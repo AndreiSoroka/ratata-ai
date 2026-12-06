@@ -55,9 +55,10 @@ describe('explorable world maps', () => {
                     : []),
                 ...createLocationEnemies(navigation, definition),
             ]
-            const chests = new WorldInventory(navigation)
+            const containers = new WorldInventory(navigation)
                 .snapshotChests()
                 .filter((chest) => !isStorageKind(chest.kind))
+            const chests = containers.filter((chest) => chest.kind !== 'cart')
             const destinations = [
                 ...[1, 2, 3, 4].map((index) =>
                     navigation.worldToTile(playerSpawn(navigation, index))
@@ -65,7 +66,7 @@ describe('explorable world maps', () => {
                 ...npcs.map(({ character }) =>
                     navigation.worldToTile(character.position)
                 ),
-                ...chests.map((chest) =>
+                ...containers.map((chest) =>
                     navigation.worldToTile(chest.position)
                 ),
                 ...FARM_PLOTS.filter((plot) => plot.locationId === id).map(

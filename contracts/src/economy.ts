@@ -1,3 +1,4 @@
+import { BAKERY_MARKET_ITEMS } from './craftOrders'
 import { clothingItemIds, type ItemId, type itemIds } from './inventory'
 
 export const marketItemIds = [
@@ -11,6 +12,7 @@ export const marketItemIds = [
     'grain',
     'wheat_seed',
     'food',
+    ...BAKERY_MARKET_ITEMS,
     'sapling',
     'simple_sword',
     ...clothingItemIds,

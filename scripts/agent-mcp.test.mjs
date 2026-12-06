@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import test from 'node:test'
 
+import { COOKING_RECIPE_IDS } from '../contracts/src/cooking.ts'
 import { WORLD_LOCATION_DEFINITIONS } from '../contracts/src/world.ts'
 
 test('MCP exposes seed purchases and municipal farm supply as bounded intentions', () => {
@@ -21,6 +22,41 @@ test('MCP exposes seed purchases and municipal farm supply as bounded intentions
         (entry) => entry.properties.type.const === 'market_trade'
     )
     assert.ok(trade.properties.itemId.enum.includes('wheat_seed'))
+})
+
+test('MCP distinguishes timed oven batches from instant crafting', () => {
+    const [message] = messages([
+        { jsonrpc: '2.0', id: 1, method: 'tools/list' },
+    ])
+    const decisions = message.result.tools.find(
+        (tool) => tool.name === 'ratata_act'
+    ).inputSchema.properties.decision.oneOf
+    const schema = (type) =>
+        decisions.find((entry) => entry.properties.type.const === type)
+    const start = schema('oven_start')
+    const collect = schema('oven_collect')
+    assert.deepEqual(start.required, [
+        'type',
+        'ovenId',
+        'recipeId',
+        'requestId',
+    ])
+    assert.deepEqual(start.properties.recipeId.enum, COOKING_RECIPE_IDS)
+    assert.deepEqual(collect.required, [
+        'type',
+        'ovenId',
+        'batchId',
+        'requestId',
+    ])
+    assert.equal(start.additionalProperties, false)
+    assert.equal(collect.additionalProperties, false)
+    assert.ok(!schema('craft').properties.recipeId.enum.includes('bake_bread'))
+    assert.ok(
+        COOKING_RECIPE_IDS.every(
+            (recipe) =>
+                !schema('craft').properties.recipeId.enum.includes(recipe)
+        )
+    )
 })
 
 function messages(input) {

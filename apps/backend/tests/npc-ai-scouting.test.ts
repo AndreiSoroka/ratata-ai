@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { memoryForCharacter } from '../src/ai/characterMinds'
 import { containsBuildingPoint } from '../src/game/mapBuildings'
+import { distance } from '../src/game/math'
 import {
     controlledNpcProvider,
     npcReply,
@@ -51,21 +52,23 @@ function scoutingFixture() {
     if (outside === undefined) {
         throw new Error('Missing reachable exterior')
     }
-    const exteriorView = [16, 32, 48, 64, 80]
-        .map((offset) => ({
-            x: building.entry.x,
-            y: building.entry.y + offset,
-        }))
-        .find(
-            (point) =>
-                point.y !== outside.y &&
+    const sightline = navigation.findWalkableTileNear(
+        navigation.worldToTile(outside),
+        (tile) => {
+            const point = navigation.tileToWorld(tile)
+            return (
+                distance(point, outside) >= navigation.grid.tileWidth &&
+                distance(point, building.entry) <= 96 &&
                 !containsBuildingPoint(building.bounds, point) &&
-                !navigation.isSolidTile(navigation.worldToTile(point)) &&
+                navigation.hasLineOfSight(point, princess.position) &&
                 navigation.findPathWorld(outside, point).length > 0
-        )
-    if (exteriorView === undefined) {
-        throw new Error('Missing exterior observation point')
+            )
+        }
+    )
+    if (sightline === undefined) {
+        throw new Error('Missing exterior sightline through the inn doorway')
     }
+    const exteriorView = navigation.tileToWorld(sightline)
     // Only fixture setup changes positions; each observed arrival below follows a validated route.
     f.actor.position = { ...outside }
     f.alice.actor.position = { ...outside }

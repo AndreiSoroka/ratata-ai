@@ -20,6 +20,7 @@ import {
 } from './hotbarActions'
 import { isOneShotAttack } from './hotbarAttackRequests'
 import { type HotbarBinding, prayerDescription, prayerPreviewUnavailable } from './hotbarBindings'
+import { useHotbarFood } from './hotbarFood'
 import { createGestures } from './hotbarGestures'
 import { hotbarPrayerTargeting, isTriagePrayer } from './hotbarPrayer'
 import { actionTooltip, bindingLabel } from './hotbarPresentation'
@@ -27,8 +28,7 @@ import { useSavedHotbarBindings } from './hotbarSession'
 
 export function useHotbarActions(props: HotbarProps, emit: HotbarEmit) {
     const { bindings, identity } = useSavedHotbarBindings(() => props.player)
-    const food = computed(() => props.player.inventory.filter((item) => item.itemId === 'food'))
-    const count = computed(() => food.value.reduce((sum, item) => sum + (item.quantity ?? 1), 0))
+    const food = useHotbarFood(props)
     const saplings = computed(() =>
         props.player.inventory
             .filter((item) => item.itemId === 'sapling')
@@ -58,20 +58,21 @@ export function useHotbarActions(props: HotbarProps, emit: HotbarEmit) {
         bindingUnavailable(
             binding,
             props,
-            count.value,
+            food.unavailable(binding),
             binding?.kind === 'ability' && isPrayerAction(binding.id)
                 ? prayerPreviewUnavailable(previewFor(binding.id))
                 : undefined,
             cooldown(binding)
         )
-    const activate = createActivator(props, emit, { bindings, food, known }, gestures, unavailable)
+    const state = { bindings, firstFood: food.first, known }
+    const activate = createActivator(props, emit, state, gestures, unavailable)
     const active = activeBindingCheck(props, gestures)
     const waiting = computed(() => controlWaitingLabel(props.player, gestures.weakAttackShortcut()))
     return {
         bindings,
         identity,
-        food,
-        count,
+        foodTypes: food.types,
+        foodCount: food.count,
         saplings,
         known,
         label: (binding: HotbarBinding | null) => bindingLabel(binding, props.player),

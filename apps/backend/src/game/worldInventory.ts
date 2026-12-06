@@ -4,7 +4,6 @@ import {
     type GameEventPayload,
     type InventoryActionClientMessage,
     type InventoryActionKind,
-    ITEM_DEFINITIONS,
     type Vector2,
     type WorldChestSnapshot,
     type WorldItemSnapshot,
@@ -25,21 +24,18 @@ import {
     beginInventoryUnequip,
     cancelEquipmentChange,
 } from './equipmentChange'
+import { foodRecoveryFor, recoverFromFood } from './foodRecovery'
+import { spoilExpiredItem, spoilInventoryInPlace } from './foodSpoilage'
 import { type InventoryItemInstance, removeInventoryItem } from './inventory'
 import { LocationCarts } from './locationCarts'
 import { resetMartyrStreak } from './martyr'
 import type { NavigationService } from './navigation'
 import { canPerformSkillAction } from './skillProgression'
-import { recordVitalityRecovery } from './vitalityPractice'
 import { parkCart } from './worldCart'
 import { isFixedLootContainer, type WorldChest } from './worldChest'
 import { snapshotWorldContainers } from './worldContainerSnapshot'
 import { WorldDeathLoot } from './worldDeathLoot'
-import {
-    dropInventoryItem,
-    dropPosition,
-    healFood,
-} from './worldInventoryHelpers'
+import { dropInventoryItem, dropPosition } from './worldInventoryHelpers'
 import {
     looseItemLanding,
     type LooseWorldItem,
@@ -62,7 +58,8 @@ export class WorldInventory {
         wallet?: CorpseWallet,
         random: () => number = Math.random,
         dungeon = false,
-        chests = createWorldChests(navigation, locationId, random, dungeon)
+        chests = createWorldChests(navigation, locationId, random, dungeon),
+        private readonly realNow = Date.now
     ) {
         this.chests = chests
         this.deathLoot = new WorldDeathLoot(locationId, this.chests, wallet)
@@ -177,6 +174,15 @@ export class WorldInventory {
         return this.deathLoot.returns.advance(now, this.containers.invalidate)
     }
 
+    public spoilFood(now: number): void {
+        for (const chest of this.chests.values()) {
+            spoilInventoryInPlace(chest.contents, now)
+        }
+        for (const loose of this.looseItems.values()) {
+            loose.item = spoilExpiredItem(loose.item, now)
+        }
+    }
+
     public readonly corpseAwaitingReturn = (chestId: string) =>
         this.deathLoot.returns.hasPending(chestId)
 
@@ -229,40 +235,23 @@ export class WorldInventory {
         itemInstanceId: string,
         now: number
     ): GameEventPayload[] {
+        spoilInventoryInPlace(player.inventory, this.realNow())
         const item = player.inventory.find(
             (candidate) => candidate.instanceId === itemInstanceId
         )
-        const healHp =
-            item === undefined
-                ? undefined
-                : ITEM_DEFINITIONS[item.itemId].healHp
-
-        if (
-            item === undefined ||
-            healHp === undefined ||
-            player.creatureType === 'undead' ||
-            player.hp >= player.maxHp
-        ) {
+        if (item === undefined) {
             return []
         }
-
+        const recovery = foodRecoveryFor(player, item.itemId)
         if (
+            recovery === undefined ||
             removeInventoryItem(player.inventory, itemInstanceId) === undefined
         ) {
             return []
         }
         parkCart(player)
         resetMartyrStreak(player)
-        const { restored, useful } = healFood(player, healHp)
-        return [
-            {
-                actorId: player.id,
-                amount: restored,
-                itemId: item.itemId,
-                kind: 'item_eat',
-            },
-            ...recordVitalityRecovery(player, useful, now),
-        ]
+        return recoverFromFood(player, item.itemId, recovery, now)
     }
 
     private stashInventoryItem(

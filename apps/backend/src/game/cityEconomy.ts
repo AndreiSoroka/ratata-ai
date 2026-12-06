@@ -17,12 +17,8 @@ export { CITY_COMMODITIES } from './cityEconomyStock'
 import {
     type AdventureRecipe,
     type AdventureRecipeId,
-    getWorldLocationDefinition,
-    ITEM_DEFINITIONS,
     type MarketClientMessage,
-    type MarketRow,
     type MarketSnapshot,
-    quoteMarketTrade,
     WORLD_LOCATION_DEFINITIONS,
 } from '@my-game-ratata/contracts'
 
@@ -34,11 +30,13 @@ import {
     prepareTrade,
     rejected,
 } from './cityMarketRules'
+import { cityMarketSnapshot, spoilCityStock } from './cityMarketStock'
 import { cityWarehouseAccess } from './cityWarehouse'
 import {
     addInventoryItems,
     countInventoryItem,
     createItemInstance,
+    type InventoryCosts,
     type InventoryItemInstance,
 } from './inventory'
 import { QuestFunding } from './questFunding'
@@ -49,6 +47,11 @@ export interface MarketResult {
     errorMessage?: import('@my-game-ratata/contracts').LocalizedMessage
 }
 
+const periodicCommodities = CITY_COMMODITIES.filter(
+    (definition) =>
+        definition.consumption > 0 || definition.replenishment !== undefined
+)
+
 /** Session-owned warehouses of real items; snapshots and quotes never mutate stock. */
 export class CityEconomyService {
     private readonly cities = new Map<string, CityState>()
@@ -57,7 +60,15 @@ export class CityEconomyService {
     )
     public readonly depositWarehouseMaterials = this.warehouse.depositMaterials
     public readonly warehouseHasMaterials = this.warehouse.hasMaterials
-    public readonly consumeWarehouseMaterials = this.warehouse.consumeMaterials
+    public readonly consumeWarehouseMaterials = (
+        cityId: string,
+        costs: InventoryCosts,
+        now: number,
+        reserve?: InventoryCosts
+    ): boolean => {
+        this.freshCity(cityId)
+        return this.warehouse.consumeMaterials(cityId, costs, now, reserve)
+    }
     public readonly recordQuestDelivery = this.warehouse.recordDelivery
     public readonly stoneDeliverySpace = this.warehouse.stoneSpace
     public readonly depositWorkerStone = this.warehouse.depositStone
@@ -83,21 +94,25 @@ export class CityEconomyService {
     }
 
     public readonly customerOrders = new CustomerOrders(
-        (id) => this.cities.get(id),
-        (id, now) => this.snapshot(id, now)
+        (id) => this.freshCity(id),
+        (id, now) => this.snapshot(id, now),
+        () => this.realNow()
     )
     private readonly workOrders = new ProductionWorkOrders(
-        (id) => this.cities.get(id),
+        (id) => this.freshCity(id),
         (id, now) => this.snapshot(id, now),
-        this.customerOrders
+        this.customerOrders,
+        this.consumeWarehouseMaterials
     )
+    public readonly bakery = this.workOrders.bakery
 
     public constructor(
         now = Date.now(),
         cityIds: readonly string[] = WORLD_LOCATION_DEFINITIONS.filter(
             (location) => location.biome === 'city'
         ).map((location) => location.id),
-        private readonly questFunding = new QuestFunding(cityIds)
+        private readonly questFunding = new QuestFunding(cityIds),
+        private readonly realNow = Date.now
     ) {
         for (const cityId of cityIds) {
             const inventory: InventoryItemInstance[] = []
@@ -129,8 +144,10 @@ export class CityEconomyService {
 
     public update(now: number): void {
         this.customerOrders.update(now)
+        const realNow = this.realNow()
         for (const city of this.cities.values()) {
-            for (const definition of CITY_COMMODITIES) {
+            spoilCityStock(city, realNow)
+            for (const definition of periodicCommodities) {
                 replenishStock(city, definition, now)
                 if (definition.consumption === 0) {
                     continue
@@ -172,53 +189,27 @@ export class CityEconomyService {
         }
     }
 
+    public updateFoodSpoilage(): void {
+        const realNow = this.realNow()
+        for (const city of this.cities.values()) {
+            spoilCityStock(city, realNow)
+        }
+        this.customerOrders.spoilReservedOutputs()
+    }
+
+    private freshCity(id: string): CityState | undefined {
+        const city = this.cities.get(id)
+        if (city !== undefined) {
+            spoilCityStock(city, this.realNow())
+        }
+        return city
+    }
+
     public snapshot(cityId: string, now: number): MarketSnapshot | undefined {
         const city = this.cities.get(cityId)
-        if (city === undefined) {
-            return undefined
-        }
-        return {
-            cityId,
-            cityName: getWorldLocationDefinition(cityId)?.name ?? cityId,
-            revision: city.revision,
-            rows: CITY_COMMODITIES.map((definition) => {
-                const row: MarketRow = {
-                    itemId: definition.itemId,
-                    label: ITEM_DEFINITIONS[definition.itemId].name,
-                    stock: countInventoryItem(
-                        city.inventory,
-                        definition.itemId
-                    ),
-                    target: definition.target,
-                    capacity: definition.target * 2,
-                    basePrice: definition.basePrice,
-                    ...(definition.fixedPrice === true
-                        ? { fixedPrice: true }
-                        : {}),
-                    consumptionPer10Minutes: definition.consumption,
-                    buyPrice: null,
-                    sellPrice: null,
-                    deliveredLast10Minutes: 0,
-                    consumedLast10Minutes: 0,
-                }
-                row.buyPrice = quoteMarketTrade(row, 'buy', 1)
-                row.sellPrice = quoteMarketTrade(row, 'sell', 1)
-                for (const event of city.history) {
-                    if (
-                        event.itemId !== row.itemId ||
-                        event.at <= now - periodMs
-                    ) {
-                        continue
-                    }
-                    if (event.kind === 'delivery') {
-                        row.deliveredLast10Minutes += event.quantity
-                    } else {
-                        row.consumedLast10Minutes += event.quantity
-                    }
-                }
-                return row
-            }),
-        }
+        return city === undefined
+            ? undefined
+            : cityMarketSnapshot(city, cityId, now, this.realNow())
     }
 
     public trade(
@@ -231,7 +222,7 @@ export class CityEconomyService {
         if (refusal !== undefined) {
             return rejected(refusal)
         }
-        const city = this.cities.get(actor.locationId)
+        const city = this.freshCity(actor.locationId)
         const row = this.snapshot(actor.locationId, now)?.rows.find(
             (candidate) => candidate.itemId === message.itemId
         )
@@ -289,8 +280,9 @@ export class CityEconomyService {
     public hasWorkOrder(actorId: string): boolean {
         return this.workOrders.has(actorId)
     }
-    public forgetActor(actorId: string): void {
+    public forgetActor(actorId: string, now: number): void {
         this.workOrders.forget(actorId)
+        this.customerOrders.retireArtisan(actorId, now)
     }
     public reconcileWorkOrder(actor: GameCharacter): void {
         this.workOrders.reconcile(actor)

@@ -1,4 +1,9 @@
 export const constellationFormulaMessages = {
+    ovenRecipe: ['Печной рецепт', 'Oven recipe'],
+    bakingChance: ['Шанс успеха выпечки', 'Baking success chance'],
+    bakingDuration: ['Время выпечки, с', 'Baking time, s'],
+    foodShelfLife: ['Срок хранения выпечки', 'Baked goods shelf life'],
+    foodHealingBonus: ['Дополнительное лечение едой', 'Additional healing from food'],
     distanceCells: [
         '{count} клетка | {count} клетки | {count} клеток',
         '{count} tile | {count} tiles',

@@ -7,7 +7,7 @@ import type {
 import type { GameCharacter } from './character'
 import type { NavigationService } from './navigation'
 import type { WorldObjectDefinition } from './worldObjectData'
-import { furnaceReachable } from './worldObjectReach'
+import { workstationReachable } from './worldObjectReach'
 
 export interface FurnaceAttendance {
     actor: GameCharacter
@@ -60,6 +60,6 @@ export function stillAttendingFurnace(
         (warehouse || actor.connected) &&
         actor.position.x === position.x &&
         actor.position.y === position.y &&
-        furnaceReachable(actor, site, navigation, now)
+        workstationReachable(actor, site, navigation, now)
     )
 }

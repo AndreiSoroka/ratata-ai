@@ -7,6 +7,7 @@ import type {
     WorldSnapshot,
 } from '@my-game-ratata/contracts'
 
+import type { HotbarItemId } from '../model/hotbarBindings'
 import type { TargetStatusData } from '../model/targetStatus'
 import GameHud from './GameHud.vue'
 import InventoryOverlay from './InventoryOverlay.vue'
@@ -23,7 +24,7 @@ const emit = defineEmits<{
     closeInventory: []
     cancelEquipment: []
     plant: []
-    assignHotbar: [payload: { slot: number; itemId: 'food' | 'sapling' }]
+    assignHotbar: [payload: { slot: number; itemId: HotbarItemId }]
     equipmentAction: [payload: { action: EquipmentActionKind; slot: EquipmentSlotId }]
     inventoryAction: [payload: { action: InventoryActionKind; itemInstanceId: string }]
 }>()

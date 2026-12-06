@@ -119,31 +119,25 @@ it('never accepts an unrelated gifted item as a production result; lost inputs r
     expect(f.marketRow('axe').stock).toBe(0)
 })
 
-it('supports ready goods and orders at each artisan and validates direct service access', () => {
-    for (const [npcId, itemId] of [
-        ['npc_weaver_1', 'boots'],
-        ['npc_baker_1', 'food'],
-    ] as const) {
-        const f = orderFixture(itemId, npcId)
-        expect(
-            f.act(f.buyer, {
-                type: 'interact',
-                targetId: npcId,
-                service: 'orders',
-            }).accepted
-        ).toBe(true)
-        expect(f.service.snapshot(f.buyer.id).dialogue?.initialView).toBe(
-            'orders'
-        )
-        expect(f.place().accepted).toBe(true)
-        f.craft()
-        expect(f.order().status).toBe('ready')
-        expect(
-            f.act(f.buyer, {
-                type: 'interact',
-                targetId: npcId,
-                service: 'repair',
-            }).accepted
-        ).toBe(false)
-    }
+it('supports ready goods and orders at the weaver and validates direct service access', () => {
+    const npcId = 'npc_weaver_1'
+    const f = orderFixture('boots', npcId)
+    expect(
+        f.act(f.buyer, {
+            type: 'interact',
+            targetId: npcId,
+            service: 'orders',
+        }).accepted
+    ).toBe(true)
+    expect(f.service.snapshot(f.buyer.id).dialogue?.initialView).toBe('orders')
+    expect(f.place().accepted).toBe(true)
+    f.craft()
+    expect(f.order().status).toBe('ready')
+    expect(
+        f.act(f.buyer, {
+            type: 'interact',
+            targetId: npcId,
+            service: 'repair',
+        }).accepted
+    ).toBe(false)
 })

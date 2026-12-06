@@ -97,6 +97,12 @@ The flat paving, transparent soil-bed strips and dark doorway threshold are smal
 - `game/assets/items/{slime-heart,bone,herbs,fiber,scrap,wood,grain,wheat_seed}.svg`: original 16×16 pixel-style SVG icons authored for this project (quest heart, seeds and material inventory items).
 - `game/assets/items/{torch,lantern}.svg`: original 16×16 pixel-style icons for portable lights.
 
+## Generated bakery art
+
+Codex generated the baking oven and its lit variant with OpenAI ImageGen. The 32×32 transparent PNGs are `apps/frontend/public/game/assets/world/oven/{idle,working}.png`. The prompts specified a compact terracotta-brick oven with a short chimney and a dark arch, then added fire inside the same arch for the working variant.
+
+Codex generated seven 16×16 transparent inventory icons with OpenAI ImageGen. The files are `apps/frontend/public/game/assets/items/{bread,rusks,apple_pie,bitter_bun,charm_bun,road_flatbread,spoiled_food}.png`. Each prompt described a single medieval RPG item with a dark outline and a small earthy palette. Scoring marks, toast crusts, a lattice, a green herb leaf, a violet swirl, toasted spots and olive mold distinguish the seven silhouettes. All nine images were sampled to the game pixel grid and saved as palette PNGs.
+
 ## Project-authored combat and interface visuals
 
 The 2026-11-13 party panel and action slots use original CSS and SVG/text symbols. Food uses the existing item catalog artwork. Arrow, blue-violet spark, flame, wind, constellation, broken-ring, casting-arc and faceted-barrier effects are original cached Canvas drawings in `apps/frontend/src/game/runtime/effectGraphics.ts` and `prayerGraphics.ts`. Bounded Excalibur ParticleEmitter bursts provide embers, motes and barrier shards. No third-party spell bitmap or generated sprite sheet was added. Existing character and item licenses are unchanged. Storybook previews show the same draw functions against grass, light stone and dark-room surfaces.

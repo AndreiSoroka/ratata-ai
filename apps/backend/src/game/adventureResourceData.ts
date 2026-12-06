@@ -20,12 +20,6 @@ const recipes: AdventureRecipe[] = [
         label: 'Сделать каменный топор',
     },
     {
-        cost: { grain: 3 },
-        id: 'bake_bread',
-        itemId: 'food',
-        label: 'Испечь хлеб',
-    },
-    {
         cost: { herbs: 3 },
         id: 'food',
         itemId: 'food',

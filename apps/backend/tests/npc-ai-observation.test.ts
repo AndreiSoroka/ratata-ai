@@ -5,7 +5,10 @@ import { parseNpcAiReply } from '../src/ai/npcCliProtocol'
 import { configureNpcScenario } from '../src/ai/npcScenarios'
 import { buildNpcAiObservation } from '../src/ai/observation'
 import type { GameCharacter } from '../src/game/character'
-import { readMapBuildings } from '../src/game/mapBuildings'
+import {
+    containsBuildingPoint,
+    readMapBuildings,
+} from '../src/game/mapBuildings'
 import {
     loadNavigationService,
     NavigationService,
@@ -45,6 +48,12 @@ function npc(room: GameRoom, id: string): GameCharacter {
 it('keeps stock and hidden residents out of initial Kaplya context but exposes authored entrances', () => {
     const room = openRoom()
     const actor = npc(room, 'npc_magic_slime_1')
+    const authoredShop = room
+        .navigationFor(actor)
+        .grid.buildings?.find(({ kind }) => kind === 'shop')
+    if (authoredShop === undefined) {
+        throw new Error('Missing authored shop')
+    }
     const observation = buildNpcAiObservation(
         room,
         actor,
@@ -62,10 +71,10 @@ it('keeps stock and hidden residents out of initial Kaplya context but exposes a
         (target) => target.kind === 'building' && target.name === 'Лавка Саввы'
     )
     expect(shop).toMatchObject({
-        position: { x: 648, y: 1032 },
+        position: authoredShop.entry,
         commands: [
-            { type: 'move_to', target: { x: 648, y: 1032 } },
-            { type: 'move_to', target: { x: 648, y: 968 } },
+            { type: 'move_to', target: authoredShop.entry },
+            { type: 'move_to', target: authoredShop.interior },
             { type: 'guide', targetKey: shop?.key },
         ],
     })
@@ -337,14 +346,16 @@ it('gives Mira the finite city ledger and published requests only in her city', 
 })
 
 it('validates authored building metadata without copying coordinates into NPC rules', () => {
+    const navigation = loadNavigationService()
+    const shop = navigation.grid.buildings?.find(({ kind }) => kind === 'shop')
+    if (shop === undefined) {
+        throw new Error('Missing authored shop')
+    }
+    expect(shop.entry).not.toEqual(shop.interior)
+    expect(containsBuildingPoint(shop.bounds, shop.interior)).toBe(true)
     expect(
-        loadNavigationService().grid.buildings?.find(
-            (building) => building.name === 'Лавка Саввы'
-        )
-    ).toMatchObject({
-        entry: { x: 648, y: 1032 },
-        interior: { x: 648, y: 968 },
-    })
+        navigation.findPathWorld(shop.entry, shop.interior, true).length
+    ).toBeGreaterThan(0)
     expect(() =>
         readMapBuildings({
             width: 10,

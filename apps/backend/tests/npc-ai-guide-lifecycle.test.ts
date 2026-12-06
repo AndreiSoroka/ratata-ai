@@ -6,8 +6,10 @@ import { parseNpcAiConfig } from '../src/ai/config'
 import { createNpcAiState } from '../src/ai/runtimeState'
 import { NpcAiSessionActions } from '../src/ai/session'
 import { CompanionService } from '../src/game/companions'
+import { CONVERSATION_REACH } from '../src/game/conversationSessions'
 import { visibleBuildingPoint } from '../src/game/mapBuildings'
 import { distance } from '../src/game/math'
+import { canConverseWithNpc } from '../src/game/socialSpeech'
 import {
     controlledNpcProvider,
     npcReply,
@@ -154,18 +156,20 @@ it('closes a lost-requester guide once and needs a fresh request before another 
                     entry['category'] === 'action_failed'
             )
     ).toHaveLength(1)
+    const navigation = f.room.navigationFor(f.actor)
+    const canTalk = () =>
+        canConverseWithNpc(
+            f.alice.actor,
+            f.actor,
+            navigation,
+            Date.now(),
+            CONVERSATION_REACH
+        )
     f.alice.send({ type: 'move_to', target: { ...f.actor.position } })
-    for (
-        let elapsed = 0;
-        elapsed < 5000 &&
-        Math.hypot(
-            f.actor.position.x - f.alice.actor.position.x,
-            f.actor.position.y - f.alice.actor.position.y
-        ) > 40;
-        elapsed += 100
-    ) {
+    for (let elapsed = 0; elapsed < 8000 && !canTalk(); elapsed += 100) {
         await f.advance(100)
     }
+    expect(canTalk()).toBe(true)
     f.talk('Теперь расскажи о гильдии.')
     await f.advance()
     expect(f.provider.turns).toHaveLength(2)

@@ -4,6 +4,39 @@ import { expect, it } from 'vitest'
 import { countInventoryItem, createItemInstance } from '../src/game/inventory'
 import { npcQuestFixture } from './npcQuestFixture'
 
+it.each(['delivery', 'reward'] as const)(
+    'rejects expired bakery %s at the wall deadline',
+    (expired) => {
+        let wallNow = 500
+        const f = npcQuestFixture(() => wallNow)
+        const bread = { ...createItemInstance('bread'), expiresAt: 501 }
+        const delivery =
+            expired === 'delivery' ? bread : createItemInstance('bone')
+        const reward =
+            expired === 'reward' ? bread : createItemInstance('boots')
+        f.player.inventory.push(delivery)
+        f.issuer.inventory.push(reward)
+        const job = f.accept(
+            f.draft({
+                objectives: [
+                    {
+                        kind: 'deliver',
+                        itemId: delivery.itemId,
+                        quantity: 1,
+                        recipientId: f.issuer.id,
+                    },
+                ],
+                rewardItems: [{ instanceId: reward.instanceId, quantity: 1 }],
+            })
+        )
+        wallNow = bread.expiresAt
+        expect(f.turnIn(job).accepted).toBe(false)
+        expect(f.player.inventory).toContain(delivery)
+        expect(f.issuer.inventory).toContain(reward)
+        expect(f.adventure.walletFor(f.player.id).gold).toBe(0)
+    }
+)
+
 it('settles pre-owned delivery and actual reward items between full bags atomically', () => {
     const f = npcQuestFixture()
     const sword = { ...createItemInstance('simple_sword'), durability: 123 }

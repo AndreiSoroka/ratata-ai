@@ -8,6 +8,9 @@ export const craftOrderStatusLabels: Record<CraftOrderStatus, string> = {
     get queued() {
         return tGame('game.world.orderQueued')
     },
+    get in_oven() {
+        return tGame('game.world.orderInOven')
+    },
     get ready() {
         return tGame('game.world.orderReady')
     },
@@ -22,6 +25,8 @@ export const craftOrderStatusLabels: Record<CraftOrderStatus, string> = {
     },
 }
 export function craftOrderPaymentText(order: CraftOrderSnapshot): string {
+    if (order.depositRefunded)
+        return tGame('game.world.depositRefunded', { deposit: order.deposit })
     if (order.status === 'collected')
         return tGame('game.world.orderPaid', { price: order.fullPrice })
     if (order.status === 'cancelled' || order.status === 'released')

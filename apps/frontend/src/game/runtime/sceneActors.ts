@@ -13,13 +13,12 @@ import { BoundingBox, Engine, type ImageSource, type SpriteSheet } from 'excalib
 
 import type { CharacterId } from '../assets/characterCatalog'
 import { AutoActionView } from './autoActionView'
-import type { BellImages } from './bellViews'
 import { BuildingViews } from './buildingViews'
 import { CombatEffects } from './combatEffects'
 import { CorpseViews } from './corpseViews'
 import { DepthPropViews } from './depthPropViews'
 import { FootstepViews } from './footstepViews'
-import { InteractionObjectViews } from './interactionObjectViews'
+import { type InteractionObjectImages, InteractionObjectViews } from './interactionObjectViews'
 import { InteractionTargetViews, type TargetHighlight } from './interactionTargetViews'
 import type { MagicViews } from './magicViews'
 import {
@@ -66,13 +65,12 @@ export class SceneActors {
         private readonly engine: Engine,
         sheets: Map<CharacterId, SpriteSheet>,
         itemImages: Map<ItemId, ImageSource>,
-        images: WorldSceneImages,
-        bellImages: BellImages,
+        images: WorldSceneImages & InteractionObjectImages,
         private readonly magicViews: MagicViews,
         private readonly prayerAreas: PrayerAreaViews
     ) {
         this.mapView = new SceneMapView(engine, this.characterPosition, magicViews.portalPositions)
-        this.interactionObjects = new InteractionObjectViews(engine, bellImages)
+        this.interactionObjects = new InteractionObjectViews(engine, images)
         this.guides = new TrainingGuides(engine)
         const characterVisible = (id: string) => this.isCharacterVisible(id)
         this.combatTarget = new InteractionTargetViews(

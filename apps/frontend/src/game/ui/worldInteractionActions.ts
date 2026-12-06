@@ -78,6 +78,7 @@ export function worldInteractionActions(
         bell: tGame('game.world.awaken'),
         quest_board: tGame('game.quests.readBoard'),
         furnace: tGame('game.world.furnaceOpen'),
+        oven: tGame('game.world.ovenOpen'),
         mastery_stone: tGame('game.world.gainMasteryLevel'),
     }
     return nearestByKind(objects, (target) => target.kind, distance).map((target) => {

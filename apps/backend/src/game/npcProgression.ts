@@ -1,9 +1,12 @@
+import { BAKER_NPC_ID } from '@my-game-ratata/contracts'
+
 import type { GameCharacter } from './character'
 import {
     HEALING_PAIR_STAR,
     herbPracticeThresholds,
 } from './constellationHerbalism'
 import { syncAbilityConstellations } from './constellations'
+import { grantStartingCookPractice } from './cookingPractice'
 import { grantStartingFarmPractice } from './farmingPractice'
 import { grantHerbalism } from './herbalism'
 
@@ -30,6 +33,9 @@ export function initializeNpcProgression(actor: GameCharacter): void {
     }
     if (actor.id === 'npc_farmer_1') {
         grantStartingFarmPractice(actor)
+    }
+    if (actor.id === BAKER_NPC_ID) {
+        grantStartingCookPractice(actor)
     }
     syncAbilityConstellations(actor)
 }

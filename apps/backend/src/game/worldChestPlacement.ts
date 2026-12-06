@@ -2,10 +2,15 @@ import {
     type AuthoredContainerDefinition,
     containerBounds,
     FARM_SUPPLY_CHESTS,
+    storageCapacities,
 } from '@my-game-ratata/contracts'
 
 import { generateChestSpawns } from '../../../../scripts/generate-dungeon-chests.mjs'
-import { createItemInstance } from './inventory'
+import {
+    addInventoryItems,
+    createItemInstance,
+    type InventoryItemInstance,
+} from './inventory'
 import type { NavigationService } from './navigation'
 import { travelZoneBounds } from './travelZone'
 import { initialCartStorage } from './worldCart'
@@ -75,6 +80,18 @@ export function addAuthoredChests(
         if (chests.has(definition.id)) {
             throw new Error(`Duplicate container: ${definition.id}`)
         }
+        const stock: InventoryItemInstance[] = []
+        if (
+            !addInventoryItems(
+                stock,
+                contents.map(({ itemId, quantity }) =>
+                    createItemInstance(itemId, quantity)
+                ),
+                storageCapacities[definition.kind]
+            )
+        ) {
+            throw new Error(`Invalid initial stocks: ${definition.id}`)
+        }
         chests.set(definition.id, {
             ...metadata,
             bounds: { ...bounds },
@@ -82,11 +99,7 @@ export function addAuthoredChests(
                 x: bounds.x + bounds.width / 2,
                 y: bounds.y + bounds.height / 2,
             },
-            contents: contents.flatMap(({ itemId, quantity }) =>
-                Array.from({ length: quantity }, () =>
-                    createItemInstance(itemId)
-                )
-            ),
+            contents: stock,
             opened: false,
         })
     }

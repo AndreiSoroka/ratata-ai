@@ -155,7 +155,21 @@ export class CityStoryQuests {
         return true
     }
 
-    public accept(
+    public acceptById(
+        actor: GameCharacter,
+        questId: string,
+        rewardMode: QuestRewardMode
+    ): boolean {
+        const definition = this.cities.byQuest(questId)
+        return (
+            definition !== undefined &&
+            this.accept(this.walletFor(actor.id), actor, definition, {
+                rewardMode,
+            })
+        )
+    }
+
+    private accept(
         state: PlayerAdventure,
         actor: GameCharacter,
         definition: CityStoryDefinition,

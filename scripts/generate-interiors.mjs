@@ -89,7 +89,20 @@ export function addInteriorBuilding(ctx, definition) {
             objects[i] = 0
             solid[i] = perimeter && !entry ? 1 : 0
         }
-    const protectedTiles = [occupant, ...(definition.extraOccupants ?? [])]
+    const furnace = kind === 'smithy' ? [x + w - 3, y + h - 3] : undefined
+    const oven = definition.oven ? [x + w - 3, y + h - 3] : undefined
+    const approach = oven === undefined ? [] : [[oven[0], oven[1] + 1]]
+    const protectedTiles = [
+        occupant,
+        ...(definition.extraOccupants ?? []),
+        ...approach,
+    ]
+    const workstation = furnace ?? oven
+    if (workstation) {
+        const [fx, fy] = workstation
+        solid[at(fx, fy)] = 1
+        solid[at(fx + 1, fy)] = 1
+    }
     function furniture(
         dx,
         dy,
@@ -109,7 +122,7 @@ export function addInteriorBuilding(ctx, definition) {
                     dy + row < 1 ||
                     dy + row >= h - 1 ||
                     protectedTiles.some(([tx, ty]) => tx === px && ty === py) ||
-                    objects[at(px, py)]
+                    solid[at(px, py)]
                 )
                     return false
             }
@@ -146,12 +159,7 @@ export function addInteriorBuilding(ctx, definition) {
         furniture(w - 2, 1, 1, 1, [kind === 'chapel' ? 6 : 2])
         furniture(w - 2, 2, 1, 1, [3])
     }
-    const furnace = kind === 'smithy' ? [x + w - 3, y + h - 3] : undefined
-    if (furnace) {
-        const [fx, fy] = furnace
-        solid[at(fx, fy)] = 1
-        solid[at(fx + 1, fy)] = 1
-    } else {
+    if (!workstation) {
         furniture(w - 2, h - 3, 1, 1, [42])
     }
     return {
@@ -186,5 +194,6 @@ export function addInteriorBuilding(ctx, definition) {
         front: [x + door, y + h],
         destinations: [[x + door, y + h - 1], ...protectedTiles],
         furnace,
+        oven,
     }
 }

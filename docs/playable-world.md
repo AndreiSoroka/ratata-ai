@@ -260,6 +260,25 @@ reason. Confirmation starts ordinary walking to the plot. F on a growing sapling
 shows growth information and **Срубить без добычи**. Exact outputs and timings
 belong to the relevant professional knowledge articles.
 
+## Baking and freshness
+
+Enter Elisey's bakery in Novogorod and press F at the bread oven. Bread costs three grain and takes 50 seconds of gameplay with a 50% chance of success. The oven needs no fuel. It holds one batch and reserves space for the result, so you can start with a full bag. You can leave while it works. A successful batch goes to your bag when you're nearby and have a free slot. Otherwise collect it from the oven. Only the baker who started it can collect it in the first 60 seconds after completion. After that anyone within reach can collect it. A burnt batch loses its ingredients and clears the oven for a new attempt.
+
+Three successful batches unlock Cooking in the Artisan constellation and raise the chance to 75%. Further practice can raise it to 90%, shorten a batch to 40 seconds or double shelf life. The recipe stars branch independently. Bitter buns also require the Herbalist's Healing Pair star. Charm buns require Herbalist.
+
+| Food           | Ingredients              | Recovery          | Shelf life |
+| -------------- | ------------------------ | ----------------- | ---------- |
+| Bread          | 3 grain                  | 35 HP             | 30 min     |
+| Rusks          | 1 fresh bread            | 20 HP             | 5 h        |
+| Apple pie      | 2 grain, 2 apples        | 50 HP             | 45 min     |
+| Bitter bun     | 3 grain, 2 healing herbs | 75 HP             | 30 min     |
+| Charm bun      | 3 grain, 2 magical herbs | 40 HP and 40 mana | 30 min     |
+| Road flatbread | 2 grain, 3 common herbs  | 40 energy         | 2 h        |
+
+Freshness uses the server's wall clock in bags, containers, on the ground, at the bakery and inside the oven. It keeps running while the world is paused. Check the item tooltip for remaining freshness. Spoiled food can be discarded. Living characters can eat when at least one of the food's resources needs recovery. Undead cannot eat these foods.
+
+When the Bell is active, Elisey works from finite city supplies and sells or accepts orders for bread, rusks and apple pies. One finished batch goes to a paid order or to the shop stock. The city refunds the deposit if an order burns through all three attempts, spoils before pickup, or loses its baker permanently.
+
 ## Trading, contracts and rescue windows
 
 Friendly character interactions open their reachable choices. **Покажи товары**
@@ -422,13 +441,13 @@ The optional native stdio MCP server controls eligible NPCs through the same aut
 GAME_AGENT_URL=http://127.0.0.1:3000 GAME_AGENT_TOKEN=your-local-token-at-least-24-characters bun scripts/agent-mcp.mjs
 ```
 
-The tools are `ratata_observe` (optional `locationId`) and `ratata_act` (`actorId` and a `decision`: `move`, `move_to`, `movement_mode`, `dash`, `attack`, `open_chest`, `take_chest_item`, `take_all_chest_items`, `take_chest_gold`, `put_chest_item`, `close_chest`, `steal`, `call_guards`, `report_theft`, `absolve`, `speak` or `wait`). The URL must be local and the matching token must contain at least 24 characters. Without a backend token the HTTP agent routes are disabled. Chest commands use the same shared rules; their agent action result includes only that controlled NPC’s validated `chest` view, while the global observation response does not expose container contents. The model control lease lasts 5 seconds, then the scripted controller resumes; `wait` releases it immediately. This bridge does not require or modify global Codex configuration. Browser `window.__ratataTest` remains the independent player-testing interface.
+The tools are `ratata_observe` (optional `locationId`) and `ratata_act` (`actorId` and a `decision`: `move`, `move_to`, `movement_mode`, `dash`, `attack`, `open_chest`, `take_chest_item`, `take_all_chest_items`, `take_chest_gold`, `put_chest_item`, `close_chest`, `oven_start`, `oven_collect`, `steal`, `call_guards`, `report_theft`, `absolve`, `speak` or `wait`). The URL must be local and the matching token must contain at least 24 characters. Without a backend token the HTTP agent routes are disabled. Chest commands use the same shared rules; their agent action result includes only that controlled NPC’s validated `chest` view, while the global observation response does not expose container contents. The model control lease lasts 5 seconds, then the scripted controller resumes; `wait` releases it immediately. This bridge does not require or modify global Codex configuration. Browser `window.__ratataTest` remains the independent player-testing interface.
 
 ## Hotbar, target focus and combat feedback
 
 The four 48px action slots reset for each new character identity. Slot 1 starts with basic melee attack. Ranger starts with Quick Shot and Sniper Shot in slots 2 and 3, Arcanist with Spark and Barrier, and Cleric with Prayer in slot 2. Vanguard starts with slot 1 only. The panel tries to place each newly known active ability in the first free slot once per character. If all slots are full, the ability stays available for manual assignment. Clearing a slot keeps it empty until a new ability fills it or you assign something manually. Reloading the same tab keeps that character's assignments in the current world.
 
-Use Shift+1–4 to choose basic attack, a known ability, an apple, or clear a slot. A second press on the same slot within 300 ms enables server repetition. Use Esc or manual movement, including clicking the ground, to stop it. Choosing a different action replaces it. Held keys do not repeat. Only one slot repeats at a time. A food double press consumes one apple, and empty food slots retain the apple icon. The active slot has an outline and ↻ marker and shows what it is waiting for.
+Use Shift+1–4 to choose basic attack, a known ability, a kind of food, or clear a slot. A second press on the same ability slot within 300 ms enables server repetition. Use Esc or manual movement, including clicking the ground, to stop it. Choosing a different action replaces it. Held keys do not repeat. Only one slot repeats at a time. The food slot retains the chosen icon when its bag supply runs out. Each use selects a fresh instance of that food when it can restore a resource. The active slot has an outline and ↻ marker and shows what it is waiting for.
 
 Focus supplies a preference to each hotbar action. A forward attack can still start while a friendly character, yourself or an unrelated object is in focus. Prayers with an incompatible preference follow their own recipient priorities. Cooldowns, resources, action locks and eligibility checks still apply.
 
@@ -529,7 +548,7 @@ The 50×50 surface has open edges and movement stops at the map boundary.
 Signs point to an open training yard with a practice dummy, Savva's refuge,
 Zlata's herb garden, the Bell, the merchants and five cave entrances. The eastern
 side has four ponds and a small grove with both trunk widths, apple trees and pines.
-The southwest storage area has a chest and all five furniture containers for testing transfers.
+The southwest storage area has a chest and all five furniture containers for testing transfers. A separate crate holds twelve grain stacks, apples and three kinds of herbs for the bread oven near Elisey's stall.
 South of the herb garden, approach a stone and click it, or select it with Tab
 and press F. The experience stones can be used repeatedly, granting exactly
 enough XP for the next level in their respective constellations.
@@ -540,10 +559,10 @@ A slime can select a nearby wild herb and press F to eat it. Press F at a body
 to open its actions, then choose Devour body. Stay still for five seconds to
 finish the meal and gain Slime experience. Eating another character's body can
 end that character's chance to be revived.
-The debug-only Mega Merchant sells every inventory item for zero gold, including
+The debug-only Mega Merchant sells ordinary stock for zero gold, including
 bones and the three slime hearts for Mira's Bell delivery. Whisper to Mira to
 accept and turn in «Сердца для колокола памяти». The regular shop opens after
-the Bell rings. The four kinds of plants regrow in ten seconds.
+the Bell rings. Elisey can then bake and sell goods from the city's finite grain supply. The four kinds of plants regrow in ten seconds.
 The Combat Cave has one floor with four labeled doors. From left to right, the doors lead
 to a sword-wielding skeleton, a fat zombie, a slime and an unarmed skeleton.
 The three fixed exploration caves have signs by their final floors' hidden walls. Attack a
@@ -552,7 +571,7 @@ Combat Cave has five procedural floors with the maximum room count for each floo
 The one-room cave also has a sign beside a concealed spike plate for testing.
 
 Set `GAME_DEBUG_LOOT_SEED` on `bun run debug:start` to reproduce the Generated Cave
-and the additional chest items in the fixed caves. The default is `ratata-debug`.
+and the additional chest items in the fixed caves. The same seed also reproduces the debug oven's sequence of baking rolls. The default is `ratata-debug`.
 After building, run `bun run debug:test` for headless Chromium playthroughs.
 Run `RATATA_DEBUG_CORPSES_ONLY=1 bun run debug:test` separately to verify that the
 Fat Zombie's corpse survives travel and that the zombie returns after a minute

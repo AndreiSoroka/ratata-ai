@@ -8,12 +8,14 @@ import type {
 import { workshopFor } from '@my-game-ratata/contracts'
 
 import { adventureRecipes } from './adventureResources'
+import { BakeryProduction } from './bakeryProduction'
 import type { GameCharacter } from './character'
 import { type CityState, recordStockDelivery } from './cityEconomyStock'
 import type { CustomerOrders } from './customerOrders'
 import {
     addInventoryItems,
     countInventoryItem,
+    type InventoryCosts,
     itemQuantity,
 } from './inventory'
 import { resetMartyrStreak } from './martyr'
@@ -33,6 +35,7 @@ interface WorkOrder {
 /** Inputs and output stay real inventory items, even after theft or the artisan's death. */
 export class ProductionWorkOrders {
     private readonly orders = new Map<string, WorkOrder>()
+    public readonly bakery: BakeryProduction
 
     public constructor(
         private readonly getCity: (id: string) => CityState | undefined,
@@ -40,17 +43,24 @@ export class ProductionWorkOrders {
             cityId: string,
             now: number
         ) => MarketSnapshot | undefined,
-        private readonly customers?: CustomerOrders
-    ) {}
+        private readonly customers: CustomerOrders,
+        consumeWarehouse: (
+            cityId: string,
+            costs: InventoryCosts,
+            now: number
+        ) => boolean
+    ) {
+        this.bakery = new BakeryProduction(getCity, consumeWarehouse, customers)
+    }
 
     public has(actorId: string): boolean {
-        return this.orders.has(actorId)
+        return this.orders.has(actorId) || this.bakery.has(actorId)
     }
 
     public forget(actorId: string): void {
         const order = this.orders.get(actorId)
         if (order?.customerOrderId !== undefined) {
-            this.customers?.retry(order.customerOrderId)
+            this.customers.retry(order.customerOrderId)
         }
         this.orders.delete(actorId)
     }
@@ -90,7 +100,7 @@ export class ProductionWorkOrders {
             recipe === undefined ||
             !artisanRecipes(actor.id).includes(recipe.id) ||
             !atWorkshop(actor, now) ||
-            this.orders.has(actor.id)
+            this.has(actor.id)
         ) {
             return false
         }
@@ -115,7 +125,7 @@ export class ProductionWorkOrders {
         })
         city.revision += 1
         if (customerOrderId !== undefined) {
-            this.customers?.started(customerOrderId)
+            this.customers.started(customerOrderId)
         }
         return true
     }
@@ -136,11 +146,7 @@ export class ProductionWorkOrders {
         }
         if (order.customerOrderId !== undefined) {
             if (
-                this.customers?.complete(
-                    order.customerOrderId,
-                    produced,
-                    now
-                ) !== true
+                !this.customers.complete(order.customerOrderId, produced, now)
             ) {
                 return false
             }
@@ -184,14 +190,12 @@ export class ProductionWorkOrders {
         actor: GameCharacter,
         now: number
     ): AdventureRecipeId | undefined {
-        const paid = this.customers?.next(actor.id)
+        const paid = this.customers.next(actor.id)
         if (paid !== undefined) {
-            return this.start(actor, paid.recipe, now, paid.id)
+            return 'cost' in paid.recipe &&
+                this.start(actor, paid.recipe, now, paid.id)
                 ? paid.recipe.id
                 : undefined
-        }
-        if (this.customers?.hasPriority(actor.id) === true) {
-            return undefined
         }
         return adventureRecipes.find(
             (recipe) =>

@@ -117,6 +117,7 @@ function manualScenarioOverride(message: ClientMessage): boolean {
         'plant_tree',
         'open_chest',
         'furnace_start',
+        'oven_start',
     ].includes(message.type)
 }
 

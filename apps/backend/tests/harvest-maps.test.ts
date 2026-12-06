@@ -89,7 +89,7 @@ describe('authored resource metadata', () => {
     })
 })
 
-it('authors seven small city pines, finite bushes and at most twelve dry branch sources per location', () => {
+it('authors the small city pines, finite bushes and at most twelve dry branch sources per location', () => {
     const sources = loadHarvestSources()
     const pines = sources.filter(
         (node) =>
@@ -97,7 +97,7 @@ it('authors seven small city pines, finite bushes and at most twelve dry branch 
             node.source === 'tree' &&
             node.treeProfile === 'pine'
     )
-    expect(pines).toHaveLength(7)
+    expect(pines).toHaveLength(8)
     expect(
         pines.every((node) => node.treeSize === 'small' && node.remaining === 2)
     ).toBe(true)

@@ -381,11 +381,11 @@ it('keeps authored placements fixed while the seed changes their loot and the ge
     }
 })
 
-it('provides six reachable shared storage fixtures with distinct capacities and finite contents', () => {
+it('provides reachable shared storage with finite general and cooking supplies', () => {
     const { maps, navigation, world } = fixture()
     const { inventory } = world.get()
     const chests = inventory.snapshotChests()
-    expect(chests).toHaveLength(7)
+    expect(chests).toHaveLength(8)
     expect(chests.some(({ id }) => id === 'debug:ash-chest')).toBe(true)
     expect(maps.adventureData().worldObjects).toEqual(
         expect.arrayContaining([
@@ -426,6 +426,42 @@ it('provides six reachable shared storage fixtures with distinct capacities and 
         expect(open).toMatchObject({ kind, chestId: id, capacity })
         expect(open?.items).toHaveLength(count)
     }
+    const suppliesId = 'debug:storage:cooking'
+    const shopper = new GameCharacter({
+        id: 'oven-tester',
+        nickname: 'Oven Tester',
+        archetype: 'human',
+        controllerKind: 'network_player',
+        spawnPosition: { x: 168, y: 472 },
+    })
+    inventory.openChestById(shopper, suppliesId, 1000)
+    const opened = inventory.containers.snapshot(shopper, 1000)
+    expect(opened).toMatchObject({
+        chestId: suppliesId,
+        capacity: storageCapacities.crate,
+    })
+    expect(
+        opened?.items
+            .filter(({ itemId }) => itemId === 'grain')
+            .map(({ quantity }) => quantity)
+    ).toEqual(Array(12).fill(9))
+    const authoredSupplies = navigation.grid.containers?.find(
+        ({ id }) => id === suppliesId
+    )
+    expect(authoredSupplies?.contents.map(({ itemId }) => itemId)).toEqual(
+        expect.arrayContaining(['food', 'herbs', 'magical_herb', 'common_herb'])
+    )
+    const oven = maps
+        .adventureData()
+        .worldObjects?.find(({ kind }) => kind === 'oven')
+    expect(oven).toMatchObject({
+        id: `${CENTER_LOCATION_ID}:oven:bakery`,
+        bounds: { x: 384, y: 96, width: 32, height: 16 },
+    })
+    const ovenApproach = { x: 392, y: 120 }
+    expect(navigation.findPathWorld(start, ovenApproach).at(-1)).toEqual(
+        ovenApproach
+    )
 })
 
 it('publishes the debug hint sign but keeps the collapse definition server-only', () => {

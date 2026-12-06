@@ -39,7 +39,8 @@ export function createLocationState(
     definition: LocationDefinition,
     center: NavigationService,
     wallet: CorpseWallet | undefined,
-    maps: WorldMaps | undefined
+    maps: WorldMaps | undefined,
+    realNow?: () => number
 ): LocationState {
     const { id } = definition
     const navigation = navigationForLocation(definition, center, maps)
@@ -50,7 +51,13 @@ export function createLocationState(
         maps?.seed ?? id,
         definition.floor
     )
-    const inventory = locationInventory(definition, navigation, wallet, maps)
+    const inventory = locationInventory(
+        definition,
+        navigation,
+        wallet,
+        maps,
+        realNow
+    )
     return {
         description: {
             ...definition,
@@ -79,7 +86,8 @@ function locationInventory(
     { id, biome, dungeonId }: LocationDefinition,
     navigation: NavigationService,
     wallet: CorpseWallet | undefined,
-    maps: WorldMaps | undefined
+    maps: WorldMaps | undefined,
+    realNow: (() => number) | undefined
 ): WorldInventory {
     const procedural = dungeonId === DEBUG_PROCEDURAL_CAVE_ID
     const loot =
@@ -94,7 +102,8 @@ function locationInventory(
         biome === 'dungeon',
         maps?.profile === 'debug' && !procedural
             ? debugChests(navigation)
-            : undefined
+            : undefined,
+        realNow
     )
 }
 

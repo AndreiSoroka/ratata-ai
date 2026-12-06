@@ -20,6 +20,7 @@ import {
     snapshotExchangeOffer,
     validExchangeOffer,
 } from './exchangeState'
+import { spoilInventoryInPlace } from './foodSpoilage'
 
 type OfferCommand = Extract<
     ExchangeClientMessage,
@@ -139,9 +140,11 @@ export function refreshExchangeOffers(
     actors: [GameCharacter, GameCharacter],
     env: ExchangeEnvironment
 ): void {
+    const realNow = env.realNow?.() ?? Date.now()
     let changed = false
     for (const index of [0, 1] as const) {
         const actor = actors[index]
+        spoilInventoryInPlace(actor.inventory, realNow)
         const offer = session.offers[index]
         const fingerprint = offerFingerprint(actor, offer.items)
         if (

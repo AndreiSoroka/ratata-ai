@@ -18,7 +18,8 @@ export const lifeChanceDetails = {
     },
     'life.ration': {
         formulas: [
-            chanceFormula('Лечение дорожной едой, HP', 'min(25, H)', {
+            chanceFormula('Лечение едой, HP', 'min(F + 15, H)', {
+                F: 'Базовое восстановление HP для этого вида еды.',
                 H: 'Недостающее здоровье.',
             }),
         ],

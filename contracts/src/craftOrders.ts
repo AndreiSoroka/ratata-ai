@@ -1,6 +1,16 @@
 import type { ItemId } from './inventory'
 import { CENTER_LOCATION_ID } from './world'
 
+export const BAKER_NPC_ID = 'npc_baker_1'
+export const BAKERY_MARKET_ITEMS = ['bread', 'rusks', 'apple_pie'] as const
+export type BakeryMarketItemId = (typeof BAKERY_MARKET_ITEMS)[number]
+
+export function isBakeryMarketItem(
+    itemId: string
+): itemId is BakeryMarketItemId {
+    return BAKERY_MARKET_ITEMS.some((id) => id === itemId)
+}
+
 export interface WorkshopDefinition {
     npcId: string
     cityId: string
@@ -24,10 +34,10 @@ export const WORKSHOP_DEFINITIONS: readonly WorkshopDefinition[] = [
         repair: false,
     },
     {
-        npcId: 'npc_baker_1',
+        npcId: BAKER_NPC_ID,
         cityId: CENTER_LOCATION_ID,
-        items: ['food'],
-        recipeIds: ['bake_bread', 'food'],
+        items: BAKERY_MARKET_ITEMS,
+        recipeIds: BAKERY_MARKET_ITEMS,
         repair: false,
     },
 ]
@@ -60,6 +70,7 @@ export type CraftOrderClientMessage =
 export type CraftOrderStatus =
     | 'waiting_materials'
     | 'queued'
+    | 'in_oven'
     | 'ready'
     | 'collected'
     | 'cancelled'
@@ -75,6 +86,8 @@ export interface CraftOrderSnapshot {
     remaining: number
     createdAt: number
     releaseAt?: number
+    batchId?: string
+    depositRefunded?: true
 }
 export interface WorkshopOffer {
     itemId: ItemId

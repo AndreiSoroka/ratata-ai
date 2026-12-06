@@ -2,6 +2,7 @@ import {
     type AdventureClientMessage,
     type AdventureTradeItemId,
     type FurnaceInput,
+    isCookingRecipeId,
     isQuestRewardMode,
 } from '@my-game-ratata/contracts'
 
@@ -34,6 +35,8 @@ export function isAdventureCommand(message: {
         'craft_order_cancel',
         'furnace_start',
         'furnace_collect',
+        'oven_start',
+        'oven_collect',
     ].includes(message.type)
 }
 
@@ -82,11 +85,36 @@ function parseSlimeMealCommand(
 
 function parseAdventureServiceCommand(record: Record<string, unknown>) {
     const type = record['type']
-    return type === 'furnace_start' || type === 'furnace_collect'
-        ? parseFurnaceCommand(type, record)
-        : (parseNpcInteractionService(record) ??
-              parseCraftOrderCommand(record) ??
-              parseEconomyCommand(record))
+    if (type === 'furnace_start' || type === 'furnace_collect') {
+        return parseFurnaceCommand(type, record)
+    }
+    if (type === 'oven_start' || type === 'oven_collect') {
+        return parseOvenCommand(type, record)
+    }
+    return (
+        parseNpcInteractionService(record) ??
+        parseCraftOrderCommand(record) ??
+        parseEconomyCommand(record)
+    )
+}
+
+function parseOvenCommand(
+    type: 'oven_start' | 'oven_collect',
+    record: Record<string, unknown>
+): ParseResult {
+    const { ovenId, requestId, batchId, recipeId } = record
+    const invalid = { error: 'Invalid oven command.' }
+    if (!validId(ovenId) || !validId(requestId)) {
+        return invalid
+    }
+    if (type === 'oven_start') {
+        return isCookingRecipeId(recipeId)
+            ? { message: { type, ovenId, requestId, recipeId } }
+            : invalid
+    }
+    return validId(batchId)
+        ? { message: { type, ovenId, requestId, batchId } }
+        : invalid
 }
 
 function parseFurnaceCommand(
@@ -190,7 +218,7 @@ function parseResourceCommand(record: Record<string, unknown>): ParseResult {
     if (type === 'trade' && isTradeItem(itemId)) {
         return { message: { type, itemId } }
     }
-    if (type === 'craft' && isRecipe(recipeId)) {
+    if (type === 'craft' && isCraftItem(recipeId)) {
         return { message: { type, recipeId } }
     }
     return parseMindCommand(record)
@@ -227,19 +255,6 @@ function isCraftItem(
 
 function isTradeItem(value: unknown): value is AdventureTradeItemId {
     return value === 'torch' || value === 'lantern' || isCraftItem(value)
-}
-
-function isRecipe(
-    value: unknown
-): value is
-    | 'food'
-    | 'simple_sword'
-    | 'boots'
-    | 'axe'
-    | 'pickaxe'
-    | 'stone_axe'
-    | 'bake_bread' {
-    return isCraftItem(value) || value === 'bake_bread'
 }
 
 function parseFarmCommand(record: Record<string, unknown>): ParseResult {

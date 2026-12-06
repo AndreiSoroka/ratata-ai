@@ -12,20 +12,26 @@ import { rejected } from './cityMarketRules'
 import { addInventoryItems, createItemInstance } from './inventory'
 import { resetMartyrStreak } from './martyr'
 
-export const debugMarketRows: MarketRow[] = itemIds.map((itemId) => ({
-    itemId,
-    label: ITEM_DEFINITIONS[itemId].name,
-    stock: MARKET_MAX_TRADE_QUANTITY,
-    capacity: MARKET_MAX_TRADE_QUANTITY,
-    target: MARKET_MAX_TRADE_QUANTITY,
-    basePrice: 0,
-    fixedPrice: true,
-    buyPrice: 0,
-    sellPrice: null,
-    consumptionPer10Minutes: 0,
-    deliveredLast10Minutes: 0,
-    consumedLast10Minutes: 0,
-}))
+export const debugMarketRows: MarketRow[] = itemIds
+    .filter(
+        (itemId) =>
+            ITEM_DEFINITIONS[itemId].shelfLifeMs === undefined &&
+            itemId !== 'spoiled_food'
+    )
+    .map((itemId) => ({
+        itemId,
+        label: ITEM_DEFINITIONS[itemId].name,
+        stock: MARKET_MAX_TRADE_QUANTITY,
+        capacity: MARKET_MAX_TRADE_QUANTITY,
+        target: MARKET_MAX_TRADE_QUANTITY,
+        basePrice: 0,
+        fixedPrice: true,
+        buyPrice: 0,
+        sellPrice: null,
+        consumptionPer10Minutes: 0,
+        deliveredLast10Minutes: 0,
+        consumedLast10Minutes: 0,
+    }))
 
 export function takeDebugItem(
     actor: GameCharacter,

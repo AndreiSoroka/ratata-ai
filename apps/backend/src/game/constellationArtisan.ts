@@ -6,6 +6,10 @@ import {
     MASTERY_NAMES,
 } from '@my-game-ratata/contracts'
 
+import {
+    cookingEnglishText,
+    cookingTemplatePositions,
+} from './constellationCooking'
 import type { ConstellationStar } from './constellationDefinition'
 import type { StarText } from './constellationEnglishText'
 import {
@@ -158,6 +162,7 @@ export const artisanEnglishText: Readonly<Record<string, StarText>> = {
     ],
     ...herbalismEnglishText,
     ...farmingEnglishText,
+    ...cookingEnglishText,
     ...Object.fromEntries(
         [...lumberjack, ...miner].map(({ id, english }) => [id, english])
     ),
@@ -167,6 +172,7 @@ export const artisanTemplatePositions: Readonly<Record<string, SkyPoint>> = {
     [root]: { x: 0, y: 0 },
     ...herbalismTemplatePositions,
     ...farmingTemplatePositions,
+    ...cookingTemplatePositions,
     [hand]: { x: 200, y: -190 },
     [economy]: { x: 275, y: -450 },
     [oneStrike]: { x: 185, y: -720 },

@@ -54,6 +54,7 @@ export class AdventureService {
         (id) => this.stateFor(id)
     )
     private readonly now: () => number
+    public readonly realNow: () => number
     public readonly economy: CityEconomyService
     public readonly farmSupply: CityFarmSupply
     private readonly commandServices: AdventureCommandServices
@@ -77,10 +78,12 @@ export class AdventureService {
             this.cities
         )
         this.now = options.now ?? Date.now
+        this.realNow = options.realNow ?? Date.now
         this.economy = new CityEconomyService(
             this.now(),
             undefined,
-            this.questFunding
+            this.questFunding,
+            this.realNow
         )
         this.farmSupply = new CityFarmSupply(this.economy, this.farmSnapshot)
         this.commandServices = createAdventureCommandServices({
@@ -90,11 +93,18 @@ export class AdventureService {
             stateFor: (id) => this.stateFor(id),
             tradeRefusal: (actor) => this.cities.tradeRefusal(actor.locationId),
             debugMerchant: options.debugMerchant,
+            realNow: this.realNow,
+            ovenRandom: options.ovenRandom,
+            navigationForLocation: options.navigationForLocation,
         })
     }
 
     public get furnace() {
         return this.commandServices.furnace
+    }
+
+    public get oven() {
+        return this.commandServices.oven
     }
 
     public update(
@@ -106,6 +116,7 @@ export class AdventureService {
         this.resources.update(now, navigationForLocation, characters, occupants)
         this.economy.update(now)
         this.furnace.update(now, navigationForLocation)
+        this.oven.update(now, navigationForLocation)
     }
 
     private readonly forest = createAdventureForest(
@@ -177,6 +188,7 @@ export class AdventureService {
             resources: this.resources,
             worldObjects: this.worldObjects,
             furnaceStatus: (id) => this.furnace.snapshot(id),
+            ovenStatus: (id, viewer) => this.oven.snapshot(id, viewer, now),
             now,
             cities: this.cities,
         })
@@ -246,7 +258,7 @@ export class AdventureService {
                 this.players.delete(id)
                 this.commandServices.trading.forget(id)
                 this.farmSupply.forget(id)
-                this.economy.forgetActor(id)
+                this.economy.forgetActor(id, this.now())
                 this.worldObjects.forgetActor(id)
             }
         )
@@ -302,20 +314,9 @@ export class AdventureService {
             rewardMode,
             this.questRewardMembers(actor.id)
         )
-    public acceptStoryOffer(
+    public readonly acceptStoryOffer = (
         actor: GameCharacter,
         questId: string,
         rewardMode: import('@my-game-ratata/contracts').QuestRewardMode
-    ): boolean {
-        const definition = this.cities.byQuest(questId)
-        return (
-            definition !== undefined &&
-            this.cityStories.accept(
-                this.stateFor(actor.id),
-                actor,
-                definition,
-                { rewardMode }
-            )
-        )
-    }
+    ) => this.cityStories.acceptById(actor, questId, rewardMode)
 }

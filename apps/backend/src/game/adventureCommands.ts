@@ -19,6 +19,7 @@ import type { CityFarmSupply } from './cityFarmSupply'
 import { CraftOrderCommands } from './customerOrderCommands'
 import { FurnaceService } from './furnaceService'
 import type { NavigationService } from './navigation'
+import { OvenService } from './ovenService'
 import type { WorldObjects } from './worldObjects'
 
 export interface AdventureCommandServices {
@@ -26,6 +27,7 @@ export interface AdventureCommandServices {
     orderCommands: CraftOrderCommands
     farmSupply: CityFarmSupply
     furnace: FurnaceService
+    oven: OvenService
 }
 
 export function createAdventureCommandServices(context: {
@@ -35,11 +37,21 @@ export function createAdventureCommandServices(context: {
     stateFor: (id: string) => PlayerAdventure
     tradeRefusal: (actor: GameCharacter) => string | undefined
     debugMerchant?: boolean | undefined
+    realNow: () => number
+    ovenRandom?: (() => number) | undefined
+    navigationForLocation?: ((id: string) => NavigationService) | undefined
 }): AdventureCommandServices {
     const { economy, farmSupply, objects, stateFor, tradeRefusal } = context
     return {
         farmSupply,
         furnace: new FurnaceService(objects, economy, stateFor),
+        oven: new OvenService(
+            objects,
+            stateFor,
+            context.realNow,
+            context.ovenRandom,
+            context.navigationForLocation
+        ),
         trading: new AdventureTrading(
             economy,
             tradeRefusal,
@@ -62,6 +74,9 @@ export function resolveAdventureService(
     now: number
 ): AdventureActionResult | undefined {
     switch (message.type) {
+        case 'oven_start':
+        case 'oven_collect':
+            return services.oven.handle(actor, state, message, navigation, now)
         case 'furnace_start':
         case 'furnace_collect':
             return services.furnace.handle(

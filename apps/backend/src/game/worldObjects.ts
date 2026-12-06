@@ -1,7 +1,6 @@
 import {
     authoredMessage,
     authoredRussian,
-    type FurnaceSnapshot,
     type GameEventPayload,
     isStorageKind,
     wallFixtureApproach,
@@ -73,9 +72,10 @@ export class WorldObjects {
 
     public snapshot(
         locationId: string,
-        furnaceStatus: (id: string) => FurnaceSnapshot = () => ({
-            status: 'idle',
-        })
+        workstationStatus: (
+            object: WorldObjectDefinition
+        ) => Pick<WorldObjectSnapshot, 'furnace' | 'oven'> = ({ kind }) =>
+            kind === 'furnace' ? { furnace: { status: 'idle' } } : {}
     ): WorldObjectSnapshot[] {
         const navigation = this.navigationForLocation?.(locationId)
         return this.inLocation(locationId)
@@ -119,22 +119,21 @@ export class WorldObjects {
                           },
                       }),
                 ...this.bellSnapshot(object),
-                ...(object.kind === 'furnace'
-                    ? { furnace: furnaceStatus(object.id) }
-                    : {}),
+                ...workstationStatus(object),
                 ...(object.masteryStone === undefined
                     ? {}
                     : { masteryStone: { ...object.masteryStone } }),
             }))
     }
 
-    public furnace(
+    public workstation(
+        kind: 'furnace' | 'oven',
         locationId: string,
         objectId?: string
     ): WorldObjectDefinition | undefined {
         return this.inLocation(locationId).find(
             (object) =>
-                object.kind === 'furnace' &&
+                object.kind === kind &&
                 (objectId === undefined || object.id === objectId)
         )
     }

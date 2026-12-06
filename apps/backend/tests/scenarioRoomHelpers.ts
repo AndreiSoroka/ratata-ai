@@ -10,6 +10,8 @@ import { vi } from 'vitest'
 import { parseNpcAiConfig } from '../src/ai/config'
 import type { GameRoomOptions } from '../src/ai/roomAi'
 import type { GameCharacter } from '../src/game/character'
+import { visibleBuildingPoint } from '../src/game/mapBuildings'
+import { distance } from '../src/game/math'
 import { GameRoom } from '../src/game/room'
 import type { RoomSocket } from '../src/game/roomMessaging'
 import { createCityTestRoom } from './cityRoomFixture'
@@ -199,7 +201,23 @@ export function nearbyScenarioPoint(
             return point
         }
     }
-    throw new Error('No nearby reachable scenario waypoint')
+    const buildings = nav.grid.buildings ?? []
+    const tile = nav.findWalkableTileNear(origin, (candidate) => {
+        const point = nav.tileToWorld(candidate)
+        const length = distance(actor.position, point)
+        return (
+            length >= 60 &&
+            length <= 112 &&
+            visibleBuildingPoint(buildings, actor.position, point) &&
+            visibleBuildingPoint(buildings, point, actor.position) &&
+            nav.hasLineOfSight(actor.position, point) &&
+            nav.findPathWorld(actor.position, point).length > 0
+        )
+    })
+    if (tile === undefined) {
+        throw new Error('No nearby reachable scenario waypoint')
+    }
+    return nav.tileToWorld(tile)
 }
 
 export function approachScenarioNpc(

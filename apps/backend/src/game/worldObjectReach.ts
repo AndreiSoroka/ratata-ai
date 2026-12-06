@@ -52,20 +52,20 @@ export function isWallFixture(object: WorldObjectDefinition): boolean {
     return object.kind === 'wall_torch' || object.waterSource === 'spring'
 }
 
-export function furnaceReachable(
+export function workstationReachable(
     actor: GameCharacter,
-    furnace: WorldObjectDefinition,
+    object: WorldObjectDefinition,
     navigation: NavigationService | undefined,
     now: number
 ): boolean {
-    const { x, y, width, height } = furnace.bounds
+    const { x, y, width, height } = object.bounds
     return (
-        actor.locationId === furnace.locationId &&
+        actor.locationId === object.locationId &&
         navigation !== undefined &&
         visibleBuildingPoint(navigation.grid.buildings ?? [], actor.position, {
             x: x + width / 2,
             y: y + height / 2,
         }) &&
-        canInteractWithWorldObject(actor, furnace, navigation, now)
+        canInteractWithWorldObject(actor, object, navigation, now)
     )
 }

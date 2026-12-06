@@ -4,6 +4,7 @@ import type { GameCharacter } from './character'
 import type { CompanionService } from './companions'
 import type { CharacterController } from './controllers'
 import { registerDungeonSpringSlimes } from './dungeonSpringSlimes'
+import { createItemInstance } from './inventory'
 import type { NavigationService } from './navigation'
 import { resolveNpcIdentitySeed } from './npcIdentityProfiles'
 import { resolveNpcSpeechSeed } from './npcSpeechProfiles'
@@ -20,12 +21,32 @@ export function createRoomWorld(
     adventure: AdventureService,
     options: GameRoomOptions
 ): WorldLocations {
-    const world = new WorldLocations(navigation, adventure, options.worldMaps)
-    const debug = options.worldMaps?.profile === 'debug'
-    const seed = debug
-        ? 'debug-world'
-        : (options.worldSeed ?? options.worldMaps?.seed)
-    const initialBellState = debug ? 'silent' : options.initialBellState
+    const { realNow } = adventure
+    const world = new WorldLocations(
+        navigation,
+        adventure,
+        options.worldMaps,
+        realNow
+    )
+    if (options.worldMaps?.profile === 'debug') {
+        adventure.economy.depositWarehouseMaterials(
+            CENTER_LOCATION_ID,
+            [
+                createItemInstance('grain', 9),
+                createItemInstance('grain', 9),
+                createItemInstance('grain', 9),
+            ],
+            'grain',
+            realNow()
+        )
+        adventure.initializeCities({
+            seed: 'debug-world',
+            initialBellState: 'silent',
+        })
+        return world
+    }
+    const seed = options.worldSeed ?? options.worldMaps?.seed
+    const { initialBellState } = options
     if (seed !== undefined || initialBellState !== undefined) {
         adventure.initializeCities({
             seed: seed ?? 'authored-test-world',
@@ -92,3 +113,4 @@ export function initializeRoomCharacters(environment: SpawnEnvironment): void {
     bindCityActivationSpawns({ ...environment, speechSeed, identitySeed })
     environment.life.registerGraves(graves, environment.now())
 }
+import { CENTER_LOCATION_ID } from '@my-game-ratata/contracts'

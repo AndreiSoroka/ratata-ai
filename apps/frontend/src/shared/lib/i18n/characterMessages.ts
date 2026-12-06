@@ -36,6 +36,10 @@ export const characterMessages = {
     andSayQuestComplete: ['и скажите «квест готов».', 'and say “quest complete”.'],
     appleAccusative: ['яблоко', 'apple'],
     appleAssigned: ['Яблоко назначено', 'Apple assigned'],
+    foodAssigned: ['Еда назначена', 'Food assigned'],
+    foodFreshMinutes: ['Свежий ещё {minutes} мин', 'Fresh for {minutes} more min'],
+    foodFreshSeconds: ['Свежий ещё {seconds} с', 'Fresh for {seconds} more s'],
+    foodExpired: ['Срок годности истёк', 'Expired'],
     askQuestGiverAboutNext: [
         'Поговорите с распорядителем поручения о следующем шаге или скажите «квест готов».',
         'Ask the quest giver about the next step or say “quest complete”.',

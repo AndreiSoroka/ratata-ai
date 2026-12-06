@@ -15,6 +15,7 @@ import {
     type LocalizedMessage,
 } from './locales'
 import { npcQuestText } from './npcQuestText'
+import { ovenNoticeLines } from './ovenNoticeText'
 import { partyNoticeLines } from './partyNoticeText'
 import { resourceNoticeLines } from './resourceNoticeText'
 import { scenarioNoticeLines } from './scenarioNoticeText'
@@ -30,6 +31,7 @@ const lines = {
     ...exchangeNoticeLines,
     ...farmSupplyNoticeLines,
     ...gameplayNoticeLines,
+    ...ovenNoticeLines,
     ...partyNoticeLines,
     ...scenarioNoticeLines,
     ...tradeNoticeLines,

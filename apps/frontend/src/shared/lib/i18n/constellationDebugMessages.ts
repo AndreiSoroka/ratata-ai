@@ -98,6 +98,22 @@ export const constellationDebugMessages = {
     ],
     unknownRequirements: ['Требования к звезде неизвестны.', 'Star requirements are unknown.'],
     unlockConditions: ['Условия открытия', 'Unlock conditions'],
+    unlockedPrerequisites: [
+        'Открыты все предшественники: {names}.',
+        'Unlock all prerequisite stars: {names}.',
+    ],
+    artisanRootPractice: [
+        'Открывается после добычи последнего бревна из стоящего дерева, последнего камня из залежи, изучения травничества, первых успешных посева и жатвы или открытия «Готовки».',
+        'Unlocked by harvesting the last log from a tree or the last stone from a deposit, learning Herbalist, completing your first successful sowing and harvest, or unlocking Cooking.',
+    ],
+    cookingPracticeThreshold: [
+        'Успешно испеките не менее {count} партий.',
+        'Successfully bake at least {count} batches.',
+    ],
+    cookingGrantsArtisan: [
+        '«Готовка» также открывает корень «Ремесленник».',
+        'Cooking also unlocks the Artisan root star.',
+    ],
     noSpecialConditions: ['Особых условий нет.', 'There are no special conditions.'],
     unlockBoosts: ['Повышают шанс открытия', 'Increase the chance of unlocking'],
     effectChance: ['Шанс срабатывания эффекта', 'Chance of triggering the effect'],

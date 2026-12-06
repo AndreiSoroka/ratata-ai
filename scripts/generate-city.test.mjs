@@ -122,6 +122,45 @@ function verify(map, style, label) {
     )
     const structures = layer(map, 'Ruins').data,
         solid = layer(map, 'Collision').data
+    const bakery = buildings.find(
+        (entry) => value(entry, 'semanticId') === 'novogorod.baker'
+    )
+    const ovens = layer(map, 'World interactions').objects.filter(
+        (object) => object.type === 'oven'
+    )
+    assert.equal(ovens.length, 1, label)
+    const oven = ovens[0]
+    const ovenTiles = tileRect(oven)
+    const bakeryTiles = tileRect(bakery)
+    assert.equal(
+        value(oven, 'interactionId'),
+        `${CENTER_LOCATION_ID}:oven:bakery`,
+        label
+    )
+    assert.ok(
+        ovenTiles.x > bakeryTiles.x &&
+            ovenTiles.x + ovenTiles.w < bakeryTiles.x + bakeryTiles.w,
+        label
+    )
+    assert.ok(
+        ovenTiles.y > bakeryTiles.y &&
+            ovenTiles.y + ovenTiles.h < bakeryTiles.y + bakeryTiles.h,
+        label
+    )
+    for (const [x, y] of cells(ovenTiles)) {
+        assert.equal(solid[y * 96 + x], 1, `${label}: solid oven footprint`)
+    }
+    const bakeryDoor = doors.find(
+        (object) =>
+            value(object, 'interactionId') ===
+            `${CENTER_LOCATION_ID}:door:novogorod.baker`
+    )
+    assert.ok(
+        reached(map, [bakeryDoor.x / 16, bakeryDoor.y / 16]).has(
+            (ovenTiles.y + ovenTiles.h) * 96 + ovenTiles.x
+        ),
+        `${label}: reachable oven approach`
+    )
     const guild = buildings.find((entry) => value(entry, 'kind') === 'guild')
     const boards = layer(map, 'World interactions').objects.filter(
         (entry) => entry.type === 'quest_board'

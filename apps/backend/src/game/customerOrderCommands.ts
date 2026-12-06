@@ -103,7 +103,7 @@ export class CraftOrderCommands {
         if (npc === undefined || actor.locationId !== workshop?.cityId) {
             return { ...reject('order.approachArtisan'), events: [] }
         }
-        const result = this.orders.handle(actor, wallet, message, now)
+        const result = this.orders.handle(actor, npc, wallet, message, now)
         const events: GameEventPayload[] = []
         if (result.accepted && message.type === 'craft_order_claim') {
             const order = this.orders

@@ -8,7 +8,7 @@ import { NpcQuestService } from '../src/game/npcQuests'
 import { PartyService } from '../src/game/parties'
 import { WorkerRequestService } from '../src/game/workerRequests'
 
-export function npcQuestFixture() {
+export function npcQuestFixture(realNow = Date.now) {
     const create = (id: string, scripted = false) =>
         new GameCharacter({
             id,
@@ -26,7 +26,7 @@ export function npcQuestFixture() {
     const characters = new Map(
         [player, friend, issuer, merchant].map((actor) => [actor.id, actor])
     )
-    const adventure = new AdventureService({ now: () => 0 })
+    const adventure = new AdventureService({ now: () => 0, realNow })
     const parties = new PartyService(adventure.grantQuestGoldOnce, {
         canContact: (_actor, npc) => npc.id === issuer.id && npc.alive,
     })

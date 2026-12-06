@@ -1,6 +1,9 @@
 import {
+    type AdventureRecipe,
     authoredPhrase,
     type AuthoredTextKey,
+    COOKING_RECIPES,
+    type CookingRecipe,
     type CraftOrderSnapshot,
     type CraftOrderStatus,
     ITEM_DEFINITIONS,
@@ -8,20 +11,28 @@ import {
     type MarketSnapshot,
     quoteMarketTrade,
     workshopFor,
+    type WorkshopOffer,
 } from '@my-game-ratata/contracts'
 
 import { adventureRecipes } from './adventureResources'
+import type { PlayerAdventure } from './adventureState'
+import type { GameCharacter } from './character'
 import type { MarketResult } from './cityEconomy'
 import type { CityState } from './cityEconomyStock'
-import {
-    addInventoryItems,
-    countInventoryItem,
-    type InventoryItemInstance,
-} from './inventory'
+import { knowsCookingRecipe } from './cookingPractice'
+import { knowsHerbalism } from './herbalism'
+import { addInventoryItems, type InventoryItemInstance } from './inventory'
+import { resetMartyrStreak } from './martyr'
+import { availableGold, availableItemQuantity } from './rewardReservations'
+
+export type WorkshopRecipe = AdventureRecipe | CookingRecipe
+const workshopRecipes = [...adventureRecipes, ...Object.values(COOKING_RECIPES)]
 
 export interface CustomerOrder {
     id: string
     ownerId: string
+    wallet: PlayerAdventure
+    artisan: GameCharacter
     npcId: string
     cityId: string
     itemId: ItemId
@@ -31,11 +42,14 @@ export interface CustomerOrder {
     remaining: number
     createdAt: number
     started: boolean
+    batchId?: string
+    bakingAttempts?: number
+    depositRefunded?: true
     releaseAt?: number
     output?: InventoryItemInstance
 }
 export const activeCustomerOrder = (order: CustomerOrder): boolean =>
-    ['waiting_materials', 'queued', 'ready'].includes(order.status)
+    ['waiting_materials', 'queued', 'in_oven', 'ready'].includes(order.status)
 export function orderSnapshot(order: CustomerOrder): CraftOrderSnapshot {
     return {
         id: order.id,
@@ -50,25 +64,43 @@ export function orderSnapshot(order: CustomerOrder): CraftOrderSnapshot {
         ...(order.releaseAt === undefined
             ? {}
             : { releaseAt: order.releaseAt }),
+        ...(order.batchId === undefined ? {} : { batchId: order.batchId }),
+        ...(order.depositRefunded === true ? { depositRefunded: true } : {}),
     }
 }
-export function orderRecipe(
-    order: Pick<CustomerOrder, 'npcId' | 'itemId'>,
-    city: CityState | undefined
-) {
-    const workshop = workshopFor(order.npcId)
-    if (city === undefined || workshop === undefined) {
+export function workshopRecipe(
+    artisan: GameCharacter,
+    itemId: ItemId
+): WorkshopRecipe | undefined {
+    const workshop = workshopFor(artisan.id)
+    if (workshop?.items.includes(itemId) !== true) {
         return undefined
     }
-    return adventureRecipes.find(
+    return workshopRecipes.find(
         (recipe) =>
-            recipe.itemId === order.itemId &&
             workshop.recipeIds.includes(recipe.id) &&
-            Object.entries(recipe.cost).every(
-                ([id, amount]) =>
-                    countInventoryItem(city.inventory, id as ItemId) >= amount
-            )
+            ('ingredients' in recipe
+                ? recipe.output === itemId &&
+                  knowsCookingRecipe(artisan, recipe.id)
+                : recipe.itemId === itemId &&
+                  (recipe.id !== 'food' || knowsHerbalism(artisan)))
     )
+}
+export function orderRecipe(
+    order: Pick<CustomerOrder, 'artisan' | 'itemId'>,
+    city: CityState | undefined
+): WorkshopRecipe | undefined {
+    const recipe = workshopRecipe(order.artisan, order.itemId)
+    if (recipe === undefined || city === undefined) {
+        return undefined
+    }
+    const costs = 'ingredients' in recipe ? recipe.ingredients : recipe.cost
+    return Object.entries(costs).every(
+        ([id, amount]) =>
+            availableItemQuantity(city.inventory, id as ItemId) >= amount
+    )
+        ? recipe
+        : undefined
 }
 export function orderPrice(
     market: MarketSnapshot | undefined,
@@ -83,6 +115,34 @@ export function orderPrice(
         quoteMarketTrade({ ...row, stock: 1 }, 'buy', 1) ??
         undefined
     )
+}
+
+export function workshopOffers(
+    items: readonly ItemId[],
+    market: MarketSnapshot | undefined,
+    activeOrder: boolean
+): WorkshopOffer[] {
+    return items.flatMap((itemId) => {
+        const row = market?.rows.find(
+            (candidate) => candidate.itemId === itemId
+        )
+        const fullPrice = orderPrice(market, itemId)
+        if (row === undefined || fullPrice === undefined) {
+            return []
+        }
+        const deposit = Math.ceil(fullPrice / 2)
+        return [
+            {
+                itemId,
+                label: ITEM_DEFINITIONS[itemId].name,
+                stock: row.stock,
+                fullPrice,
+                deposit,
+                remaining: fullPrice - deposit,
+                canOrder: row.stock === 0 && !activeOrder,
+            },
+        ]
+    })
 }
 
 export function releaseCustomerOrder(
@@ -107,6 +167,62 @@ export function releaseCustomerOrder(
     })
     delete order.output
     order.status = 'released'
+}
+
+export function retryCustomerOrder(order: CustomerOrder): void {
+    order.started = false
+    if (order.releaseAt !== undefined) {
+        order.status = 'cancelled'
+    } else if (activeCustomerOrder(order)) {
+        order.status = 'waiting_materials'
+    }
+}
+
+export function completeCustomerOrder(
+    order: CustomerOrder,
+    item: InventoryItemInstance,
+    city: CityState | undefined,
+    now: number
+): boolean {
+    if (order.output !== undefined || order.itemId !== item.itemId) {
+        return false
+    }
+    order.output = item
+    order.started = false
+    if (
+        order.status === 'cancelled' ||
+        (order.releaseAt !== undefined && now >= order.releaseAt)
+    ) {
+        releaseCustomerOrder(order, city, now)
+    } else {
+        order.status = 'ready'
+    }
+    return true
+}
+
+export function claimCustomerOrder(
+    actor: GameCharacter,
+    wallet: PlayerAdventure,
+    order: CustomerOrder,
+    expectedRemaining: number
+): MarketResult {
+    if (order.status !== 'ready' || order.output === undefined) {
+        return reject('order.notReady')
+    }
+    if (order.remaining !== expectedRemaining) {
+        return reject('order.checkBalance')
+    }
+    if (availableGold(wallet) < order.remaining) {
+        return reject('order.balanceRequired')
+    }
+    if (!addInventoryItems(actor.inventory, [order.output])) {
+        return reject('order.noSpace')
+    }
+    resetMartyrStreak(actor)
+    wallet.gold -= order.remaining
+    delete order.output
+    order.status = 'collected'
+    return ok()
 }
 
 export function reject(key: AuthoredTextKey): MarketResult {

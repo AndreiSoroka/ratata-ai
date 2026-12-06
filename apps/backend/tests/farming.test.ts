@@ -394,26 +394,8 @@ describe('frozen harvest seed drops', () => {
     })
 })
 
-describe('grain and bread', () => {
-    it('consumes exactly three harvested grain per existing food item and blocks duplicate crafting', () => {
-        const { service, ripe } = fixture()
-        const actor = farmer('baker', ripe)
-        act(service, actor, ripe, 'harvest')
-        const recipe = state(service, actor).recipes.find(
-            (candidate) => candidate.id === 'bake_bread'
-        )
-        expect(recipe).toMatchObject({ cost: { grain: 3 }, itemId: 'food' })
-        expect(
-            service.handle(actor, { type: 'craft', recipeId: 'bake_bread' }, [])
-        ).toEqual([{ actorId: actor.id, itemId: 'food', kind: 'item_pickup' }])
-        expect(state(service, actor).materials.grain).toBe(0)
-        expect(
-            service.handle(actor, { type: 'craft', recipeId: 'bake_bread' }, [])
-        ).toEqual([])
-        expect(actor.inventory.map((item) => item.itemId)).toEqual(['food'])
-    })
-
-    it('keeps bag grain on failed capacity or availability checks until identity retirement', () => {
+describe('harvested grain', () => {
+    it('keeps harvested grain on its living identity and removes it at retirement', () => {
         const { service, ripe, clock } = fixture()
         const actor = farmer('baker', ripe)
         act(service, actor, ripe, 'harvest')
@@ -422,21 +404,6 @@ describe('grain and bread', () => {
         actor.position = { ...otherPlot.position }
         clock.now += 800
         act(service, actor, otherPlot, 'harvest')
-        actor.inventory.push(
-            ...Array.from({ length: inventoryCapacity - 1 }, () =>
-                createItemInstance('food')
-            )
-        )
-        service.handle(actor, { type: 'craft', recipeId: 'bake_bread' }, [])
-        expect(state(service, actor).materials.grain).toBe(6)
-        actor.inventory = actor.inventory.filter(
-            (item) => item.itemId === 'grain'
-        )
-        actor.tags.add('offline')
-        service.handle(actor, { type: 'craft', recipeId: 'bake_bread' }, [])
-        actor.tags.delete('offline')
-        actor.alive = false
-        service.handle(actor, { type: 'craft', recipeId: 'bake_bread' }, [])
         expect(actor.inventory).toEqual([
             expect.objectContaining({ itemId: 'grain', quantity: 6 }),
         ])
@@ -468,11 +435,6 @@ describe('farm command boundary', () => {
             throw new Error('Missing parsed farm intention')
         }
         expect(isAdventureCommand(parsed.message)).toBe(true)
-        expect(
-            parseClientMessage(
-                JSON.stringify({ type: 'craft', recipeId: 'bake_bread' })
-            ).message
-        ).toEqual({ type: 'craft', recipeId: 'bake_bread' })
         expect(
             parseClientMessage(
                 JSON.stringify({ type: 'trade', itemId: 'bake_bread' })

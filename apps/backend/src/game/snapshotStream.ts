@@ -152,6 +152,9 @@ function chooseFrame(
             seq,
             tick: normalized.snapshot.tick,
             serverTime: normalized.snapshot.serverTime,
+            ...(normalized.snapshot.realTime === undefined
+                ? {}
+                : { realTime: normalized.snapshot.realTime }),
             stepMs: normalized.snapshot.stepMs ?? 0,
             ...(patch === undefined ? {} : { patch }),
         }

@@ -12,6 +12,10 @@ const meta = {
     argTypes: {
         item: { control: 'object' },
         hasNearbyChest: { control: 'boolean' },
+        changingEquipment: { control: 'boolean' },
+        canEat: { control: 'boolean' },
+        canEquip: { control: 'boolean' },
+        realTime: { control: 'number' },
     },
 } satisfies Meta<Args>
 export default meta
@@ -24,6 +28,13 @@ export const Default: Story = {
 export const Consumable: Story = {
     ...Default,
     args: { item: { instanceId: 'apple-stack', itemId: 'food', quantity: 2 } },
+}
+export const FreshFood: Story = {
+    ...Default,
+    args: {
+        item: { instanceId: 'flatbread', itemId: 'road_flatbread', expiresAt: 721_000 },
+        realTime: 1_000,
+    },
 }
 export const Plantable: Story = {
     ...Default,

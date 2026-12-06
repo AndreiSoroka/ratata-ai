@@ -6,8 +6,8 @@ import type { RatataGame } from '../../../game/runtime/ratataGame'
 import type AutomationPanels from '../ui/AutomationPanels.vue'
 import { gameUiSoundKey } from './gameUiSound'
 import { useCharacterWindow } from './useCharacterWindow'
-import { useFurnaceWindow } from './useFurnaceWindow'
 import { useGameMenu } from './useGameMenu'
+import { useStationWindow } from './useStationWindow'
 
 interface AppWindowsOptions {
     characterId?: () => string | undefined
@@ -58,9 +58,9 @@ export function useAppWindows(options: AppWindowsOptions) {
         },
     })
     const { characterOpen } = character
-    const furnace = useFurnaceWindow(options, () => automationPanels.value?.close())
+    const station = useStationWindow(options, () => automationPanels.value?.close())
     const localPanelOpen = () =>
-        Boolean(automationPanels.value?.hasOpenWindow || furnace.furnace.value)
+        Boolean(automationPanels.value?.hasOpenWindow || station.station.value)
     const worldInputBlockedByWindow = computed(() =>
         blocksDialogueSwitch(options, gameMenu.open.value, characterOpen.value, localPanelOpen())
     )
@@ -77,13 +77,13 @@ export function useAppWindows(options: AppWindowsOptions) {
         )
     }
     function toggleInventory(): void {
-        furnace.closeFurnace()
+        station.closeStation()
         characterOpen.value = false
         automationPanels.value?.close()
         options.toggleInventory()
     }
     function prepareAutomationWindow(): void {
-        furnace.closeFurnace()
+        station.closeStation()
         characterOpen.value = false
         options.closeContainers()
         if (hasDialogue())
@@ -98,7 +98,7 @@ export function useAppWindows(options: AppWindowsOptions) {
         gameMenu,
         ...character,
         worldInputBlocked,
-        ...furnace,
+        ...station,
         dialogueSwitch: createDialogueSwitchContext(
             options,
             worldInputBlockedByWindow,

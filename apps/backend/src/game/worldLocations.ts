@@ -56,7 +56,8 @@ export class WorldLocations {
     public constructor(
         center: NavigationService,
         wallet?: CorpseWallet,
-        private readonly maps?: WorldMaps
+        private readonly maps?: WorldMaps,
+        realNow = Date.now
     ) {
         this.serverEpoch = maps?.epoch
         for (const definition of [
@@ -65,7 +66,7 @@ export class WorldLocations {
         ]) {
             this.locations.set(
                 definition.id,
-                createLocationState(definition, center, wallet, maps)
+                createLocationState(definition, center, wallet, maps, realNow)
             )
         }
         if (maps !== undefined && maps.dungeons.length > 0) {

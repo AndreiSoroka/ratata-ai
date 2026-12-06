@@ -19,20 +19,20 @@ describe('private server resource checks', () => {
         const player = abilityPlayer()
         const props = { player, characters: [player], blocked: false }
         player.resourceChecks!.abilities.spark = 'mana'
-        expect(bindingUnavailable({ kind: 'ability', id: 'spark' }, props, 0, undefined, 0)).toBe(
-            'Недостаточно маны'
-        )
+        expect(
+            bindingUnavailable({ kind: 'ability', id: 'spark' }, props, undefined, undefined, 0)
+        ).toBe('Недостаточно маны')
         player.resourceChecks!.abilities.spark = 'energy'
-        expect(bindingUnavailable({ kind: 'ability', id: 'spark' }, props, 0, undefined, 0)).toBe(
-            'Недостаточно энергии'
-        )
+        expect(
+            bindingUnavailable({ kind: 'ability', id: 'spark' }, props, undefined, undefined, 0)
+        ).toBe('Недостаточно энергии')
         player.resources = {
             mana: { kind: 'percent', percent: 0, hasCapacity: true },
             energy: { kind: 'percent', percent: 0, hasCapacity: true },
         }
         player.resourceChecks!.abilities.spark = 'ready'
         expect(
-            bindingUnavailable({ kind: 'ability', id: 'spark' }, props, 0, undefined, 0)
+            bindingUnavailable({ kind: 'ability', id: 'spark' }, props, undefined, undefined, 0)
         ).toBeUndefined()
     })
 
@@ -41,9 +41,11 @@ describe('private server resource checks', () => {
         player.resourceChecks = undefined
         const props = { player, characters: [player], blocked: false }
         expect(
-            bindingUnavailable({ kind: 'ability', id: 'spark' }, props, 0, undefined, 0)
+            bindingUnavailable({ kind: 'ability', id: 'spark' }, props, undefined, undefined, 0)
         ).toBeTruthy()
-        expect(bindingUnavailable({ kind: 'attack' }, props, 0, undefined, 0)).toBeUndefined()
+        expect(
+            bindingUnavailable({ kind: 'attack' }, props, undefined, undefined, 0)
+        ).toBeUndefined()
         expect(gravePrayerPreview(player, graveFixture()).unavailableReason).toBeTruthy()
         expect(
             farmAction(

@@ -2,7 +2,9 @@ import {
     type AbilityId,
     type CharacterAutoAction,
     type CharacterSnapshot,
+    type EdibleItemId,
     gravePurifyCastMs,
+    isEdibleItem,
     isPrayerAction,
     type PrayerPreview,
     ROAD_PRAYER_RULES,
@@ -11,10 +13,14 @@ import {
 
 import { characterName, tGame, tLocalized } from '@/shared/lib/i18n'
 
+export type HotbarItemId = EdibleItemId | 'sapling'
+
+export function isHotbarItem(value: unknown): value is HotbarItemId {
+    return value === 'sapling' || isEdibleItem(value)
+}
+
 export type HotbarBinding =
-    | { kind: 'attack' }
-    | { kind: 'ability'; id: AbilityId }
-    | { kind: 'item'; id: 'food' | 'sapling' }
+    { kind: 'attack' } | { kind: 'ability'; id: AbilityId } | { kind: 'item'; id: HotbarItemId }
 export function bindingMatchesAction(
     binding: HotbarBinding | null,
     action: CharacterAutoAction | undefined

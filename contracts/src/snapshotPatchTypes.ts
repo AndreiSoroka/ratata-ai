@@ -25,6 +25,7 @@ export interface SnapshotPatch {
 export interface SnapshotFrameMeta {
     tick: number
     serverTime: number
+    realTime?: number
     stepMs: number
 }
 

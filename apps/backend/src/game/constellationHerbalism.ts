@@ -1,10 +1,13 @@
-import { ARTISAN_STARS } from '@my-game-ratata/contracts'
+import {
+    ARTISAN_STARS,
+    HEALING_PAIR_STAR,
+    HERBALIST_STAR,
+} from '@my-game-ratata/contracts'
 
 import type { ConstellationStar } from './constellationDefinition'
 import type { SkyPoint } from './constellationGeometry'
 
-export const HERBALIST_STAR = 'artisan.herbalist'
-export const HEALING_PAIR_STAR = 'artisan.herbalist_healing_pair'
+export { HEALING_PAIR_STAR, HERBALIST_STAR } from '@my-game-ratata/contracts'
 export const herbPracticeThresholds = [4, 8, 16, 28] as const
 
 const herbalist = {

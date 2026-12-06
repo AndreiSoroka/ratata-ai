@@ -10,6 +10,7 @@ export interface InventoryItemInstance {
     itemId: ItemId
     quantity?: number
     durability?: number
+    expiresAt?: number
     /** Fractional walking wear belongs to the item, even while transferred or unequipped. */
     wearDistance?: number
 }
@@ -53,5 +54,6 @@ export function snapshotItem(
         itemId: item.itemId,
         ...(quantity === 1 ? {} : { quantity }),
         ...(durability === undefined ? {} : { durability }),
+        ...(item.expiresAt === undefined ? {} : { expiresAt: item.expiresAt }),
     }
 }

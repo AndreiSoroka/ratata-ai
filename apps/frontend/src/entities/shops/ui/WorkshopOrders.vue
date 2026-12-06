@@ -168,7 +168,9 @@ function cancel(orderId: string): void {
                     </div>
                 </div>
                 <div
-                    v-if="['waiting_materials', 'queued', 'ready'].includes(order.status)"
+                    v-if="
+                        ['waiting_materials', 'queued', 'in_oven', 'ready'].includes(order.status)
+                    "
                     class="workshop-order-row__actions"
                 >
                     <UiButton

@@ -68,6 +68,14 @@ export const tradeNoticeLines = {
         'Кузнец продаёт только снаряжение.',
         'The smith sells only equipment.',
     ],
+    'trade.bakeryRestriction': [
+        'Свежую выпечку можно только купить у Елисея.',
+        'Fresh baked goods are only available for purchase from Elisey.',
+    ],
+    'trade.spoiledFood': [
+        'Испорченная еда не продаётся.',
+        'Spoiled food cannot be traded with merchants.',
+    ],
     'trade.approachMerchant': [
         'Подойди к живому мастеру или торговцу.',
         'Approach a living artisan or merchant.',

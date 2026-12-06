@@ -6,10 +6,12 @@ import {
     authoredMessage,
     authoredRussian,
     type AuthoredTextKey,
+    BAKER_NPC_ID,
     BASE_STOCK_MERCHANT_IDS,
     type CityBellState,
     DEBUG_MERCHANT_ID,
     HERBALIST_MERCHANT_ID,
+    isBakeryMarketItem,
     type LocalizedMessage,
     type MarketCatalogItemId,
     type MarketSide,
@@ -78,6 +80,12 @@ export function npcMarketItemAllowed(
     itemId: MarketCatalogItemId,
     side?: MarketSide
 ): boolean {
+    if (itemId === 'spoiled_food') {
+        return false
+    }
+    if (isBakeryMarketItem(itemId)) {
+        return npcId === BAKER_NPC_ID && side !== 'sell'
+    }
     if (npcId === DEBUG_MERCHANT_ID) {
         return side !== 'sell'
     }
@@ -140,7 +148,9 @@ export function adventureDialogue(
     return {
         canTrade: role.trade,
         choices,
-        ...(npcId === DEBUG_MERCHANT_ID ? { marketSides: ['buy'] } : {}),
+        ...(npcId === DEBUG_MERCHANT_ID || npcId === BAKER_NPC_ID
+            ? { marketSides: ['buy'] }
+            : {}),
         npcId,
         npcName,
         ...(override ?? { text: '' }),

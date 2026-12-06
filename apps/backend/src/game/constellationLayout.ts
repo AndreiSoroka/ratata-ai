@@ -1,7 +1,8 @@
-import type {
-    ConstellationId,
-    ConstellationLayoutSnapshot,
-    ConstellationRegion,
+import {
+    type ConstellationId,
+    type ConstellationLayoutSnapshot,
+    type ConstellationRegion,
+    COOKING_STARS,
 } from '@my-game-ratata/contracts'
 
 import { skyComponents, variedComponent } from './constellationComponents'
@@ -108,9 +109,11 @@ function candidatePositions(
 ): Record<string, SkyPoint> | undefined {
     const transformed = []
     for (const component of components) {
-        // Ash keeps its four authored sectors while the field as a whole rotates and scales.
+        // Ash and Artisan retain their authored sectors as each field rotates and scales.
         const varyBranches =
-            !fallback && !component.ids.includes('prayer_grave.root')
+            !fallback &&
+            !component.ids.includes('prayer_grave.root') &&
+            !component.ids.includes(COOKING_STARS.root)
         const positions = variedComponent(component, random, varyBranches)
         if (
             !fallback &&

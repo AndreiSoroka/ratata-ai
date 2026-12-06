@@ -92,11 +92,12 @@ export function drawCemetery(ctx, plot, nextId) {
 export function addCityResources(ctx) {
     const { at, objects, solid } = ctx
     function prop(key, x, y, columns, rows, tiles, kind, treeProfile) {
+        const footprintRows = kind === 'tree' ? (columns === 1 ? 1 : 2) : rows
         for (let index = 0; index < tiles.length; index++) {
             const px = x + (index % columns),
                 py = y + Math.floor(index / columns)
             objects[at(px, py)] = tiles[index]
-            if (kind !== 'tree' || py === y + rows - 1) solid[at(px, py)] = 1
+            if (py >= y + rows - footprintRows) solid[at(px, py)] = 1
         }
         recordProp(ctx, x, y, columns, rows, tiles, kind, treeProfile)
         ctx.propPlacements.at(-1).semanticId = `novogorod:resource:${key}`

@@ -175,6 +175,7 @@ function readWorldObjectText(object: MapObject, locationId: string) {
     const text =
         object.type === 'door' ||
         object.type === 'furnace' ||
+        object.type === 'oven' ||
         object.type === 'wall_torch'
             ? ''
             : propertyValue(object, 'text')
@@ -228,6 +229,7 @@ function isWorldObjectKind(type: string): type is WorldObjectKind {
         type === 'quest_board' ||
         type === 'door' ||
         type === 'furnace' ||
+        type === 'oven' ||
         type === 'mastery_stone'
     )
 }

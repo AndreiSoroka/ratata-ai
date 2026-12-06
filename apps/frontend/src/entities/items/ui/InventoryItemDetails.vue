@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import {
     type InventoryActionKind,
+    isEdibleItem,
     ITEM_DEFINITIONS,
     type ItemInstanceSnapshot,
 } from '@my-game-ratata/contracts'
 import { computed } from 'vue'
 
-import { itemDescription, tGame } from '@/shared/lib/i18n'
+import { itemDescription, itemName, tGame } from '@/shared/lib/i18n'
 import { UiButton } from '@/shared/ui/common'
 
+import { itemFreshnessLabel, itemIsFresh, useItemFreshnessClock } from '../model/itemFreshness'
 import { itemStackLabel } from '../model/itemLabels'
 import ItemCondition from './ItemCondition.vue'
 const props = withDefaults(
@@ -18,6 +20,7 @@ const props = withDefaults(
         changingEquipment?: boolean
         canEat?: boolean
         canEquip?: boolean
+        realTime?: number
     }>(),
     { canEat: true, canEquip: true }
 )
@@ -27,6 +30,18 @@ const emit = defineEmits<{
     plant: []
 }>()
 const definition = computed(() => ITEM_DEFINITIONS[props.item.itemId])
+const providedTime = useItemFreshnessClock()
+const realTime = computed(() => props.realTime ?? providedTime())
+const freshness = computed(() => itemFreshnessLabel(props.item, realTime.value))
+const edible = computed(() => props.canEat && isEdibleItem(props.item.itemId))
+const eatDisabled = computed(
+    () => props.changingEquipment || !itemIsFresh(props.item, realTime.value)
+)
+const slotItemName = computed(() => {
+    if (props.item.itemId === 'sapling') return tGame('game.character.saplingAccusative')
+    if (props.item.itemId === 'food') return tGame('game.character.appleAccusative')
+    return `«${itemName(props.item.itemId)}»`
+})
 function act(action: InventoryActionKind): void {
     if (!props.changingEquipment)
         emit('inventoryAction', { action, itemInstanceId: props.item.instanceId })
@@ -36,6 +51,7 @@ function act(action: InventoryActionKind): void {
     <div class="inventory-actions">
         <strong>{{ itemStackLabel(item) }}</strong>
         <ItemCondition :item="item" />
+        <small v-if="freshness">{{ freshness }}</small>
         <UiButton
             size="small"
             v-if="item.itemId === 'sapling'"
@@ -55,10 +71,10 @@ function act(action: InventoryActionKind): void {
         <UiButton
             size="small"
             variant="success"
-            v-if="canEat && definition.healHp !== undefined"
+            v-if="edible"
             type="button"
-            :aria-disabled="changingEquipment || undefined"
-            @click="act('eat')"
+            :aria-disabled="eatDisabled || undefined"
+            @click="!eatDisabled && act('eat')"
         >
             {{ tGame('game.character.eatItem') }}
         </UiButton>
@@ -88,19 +104,12 @@ function act(action: InventoryActionKind): void {
             @click="act('stash')"
             >{{ tGame('game.character.stashItem') }}</UiButton
         >
-        <template v-if="(item.itemId === 'food' && canEat) || item.itemId === 'sapling'">
+        <template v-if="edible || item.itemId === 'sapling'">
             <p class="inventory-hotbar-help">{{ tGame('game.character.quickAccessShift') }}</p>
             <div
                 class="inventory-hotbar-slots"
                 role="group"
-                :aria-label="
-                    tGame('game.character.assignItemQuickSlot', {
-                        item:
-                            item.itemId === 'sapling'
-                                ? tGame('game.character.saplingAccusative')
-                                : tGame('game.character.appleAccusative'),
-                    })
-                "
+                :aria-label="tGame('game.character.assignItemQuickSlot', { item: slotItemName })"
             >
                 <UiButton
                     size="small"
@@ -109,10 +118,7 @@ function act(action: InventoryActionKind): void {
                     type="button"
                     :aria-label="
                         tGame('game.character.assignItemSlot', {
-                            item:
-                                item.itemId === 'sapling'
-                                    ? tGame('game.character.saplingAccusative')
-                                    : tGame('game.character.appleAccusative'),
+                            item: slotItemName,
                             slot: slot,
                         })
                     "

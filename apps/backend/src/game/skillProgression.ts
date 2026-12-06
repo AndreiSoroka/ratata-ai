@@ -50,6 +50,7 @@ export interface CharacterProgression {
     gatheredHerbs: Set<HerbKind>
     herbPractice: Partial<Record<HerbKind, number>>
     farmPractice?: Record<FarmAction, number>
+    cookPractice?: { success: number }
     /** Species-specific practice, earned by eating rather than gathering. */
     slime?: {
         starterStars: number

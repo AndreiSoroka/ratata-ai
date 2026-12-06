@@ -132,6 +132,7 @@ export function isWorkerProduction(message: WorkerProductionCommand): boolean {
             'market_trade',
             'repair_items',
             'furnace_start',
+            'oven_start',
         ].includes(message.type)
     )
 }

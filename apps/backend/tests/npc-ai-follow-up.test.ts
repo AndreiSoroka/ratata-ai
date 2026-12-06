@@ -6,7 +6,7 @@ import {
     npcReply,
     npcRuntimeFixture,
 } from './npcAiRuntimeFixture'
-import { joinScenarioRoom } from './scenarioRoomHelpers'
+import { joinScenarioRoom, nearbyScenarioPoint } from './scenarioRoomHelpers'
 
 const fixtures: Array<ReturnType<typeof npcRuntimeFixture>> = []
 beforeEach(() => {
@@ -75,7 +75,7 @@ it('keeps ordinary following moving while a conversational model reply is pendin
     const before = { ...f.actor.position }
     f.alice.send({
         type: 'move_to',
-        target: { x: f.actor.position.x + 96, y: f.actor.position.y },
+        target: nearbyScenarioPoint(f.room, f.actor),
     })
     await f.advance(1000)
     expect(f.provider.turns[1]?.signal.aborted).toBe(false)
@@ -386,7 +386,10 @@ it('returns a newly accepted wait to the NPC position at the moment the request 
     f.talk('Подожди здесь.')
     await f.advance()
     const heard = { ...f.actor.position }
-    f.alice.send({ type: 'move_to', target: { x: heard.x + 96, y: heard.y } })
+    f.alice.send({
+        type: 'move_to',
+        target: nearbyScenarioPoint(f.room, f.actor),
+    })
     await f.advance(800)
     expect(
         Math.hypot(f.actor.position.x - heard.x, f.actor.position.y - heard.y)

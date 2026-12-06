@@ -16,6 +16,7 @@ import { WorldObjects } from './worldObjects'
 export interface AdventureServiceOptions {
     farmRandom?: () => number
     waterRandom?: () => number
+    ovenRandom?: () => number
     herbRegrowMs?: number
     harvestDrops?: HarvestDrops
     openContainer?: (
@@ -24,6 +25,7 @@ export interface AdventureServiceOptions {
         now: number
     ) => AdventureActionResult
     now?: () => number
+    realNow?: () => number
     navigationForLocation?: (id: string) => NavigationService
     resourceNodes?: AdventureResourceNode[]
     worldObjects?: WorldObjectDefinition[]

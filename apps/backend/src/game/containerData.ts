@@ -3,6 +3,8 @@ import {
     containerAcceptsItem,
     type ContainerContentsDefinition,
     isConcreteItemId,
+    ITEM_DEFINITIONS,
+    type ItemId,
     type LocalizedMessage,
     storageCapacities,
     type StorageKind,
@@ -70,13 +72,21 @@ function fitsStorage(
     contents: unknown,
     kind: StorageKind
 ): contents is ContainerContentsDefinition[] {
-    return (
-        Array.isArray(contents) &&
-        contents.every(validContents) &&
-        contents.every((entry) => containerAcceptsItem(kind, entry.itemId)) &&
-        contents.reduce((slots, entry) => slots + entry.quantity, 0) <=
-            storageCapacities[kind]
-    )
+    if (!Array.isArray(contents) || !contents.every(validContents)) {
+        return false
+    }
+    const quantities = new Map<ItemId, number>()
+    for (const { itemId, quantity } of contents) {
+        if (!containerAcceptsItem(kind, itemId)) {
+            return false
+        }
+        quantities.set(itemId, (quantities.get(itemId) ?? 0) + quantity)
+    }
+    let slots = 0
+    for (const [itemId, quantity] of quantities) {
+        slots += Math.ceil(quantity / (ITEM_DEFINITIONS[itemId].maxStack ?? 1))
+    }
+    return slots <= storageCapacities[kind]
 }
 function sameBounds(
     prop: PropertyObject,

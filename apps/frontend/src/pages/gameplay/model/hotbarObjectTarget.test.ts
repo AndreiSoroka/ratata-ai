@@ -222,6 +222,7 @@ it.each(abilityIds.filter(isAttackAbility))(
 
 it('still permits self barrier, real food consumption and planting while an object is selected', async () => {
     const player = characterFixture('self', {
+        health: { kind: 'exact', current: 27, max: 30 },
         abilities: { known: ['barrier'], cooldowns: {}, casting: null, barrier: null },
         inventory: [
             { instanceId: 'apple', itemId: 'food' },

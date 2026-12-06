@@ -10,14 +10,18 @@ import {
 import { computed, nextTick, ref, watch } from 'vue'
 
 import { hotbarGlyphs as glyphs, type QuickAction, QuickActionBar } from '@/entities/quick-actions'
-import { abilityName, tGame } from '@/shared/lib/i18n'
+import { abilityName, itemName, tGame } from '@/shared/lib/i18n'
+import { itemAssetCatalog } from '@/shared/lib/item-assets'
 import { HudFrame, UiButton, type UiButtonColors } from '@/shared/ui/common'
 
-import { itemAssetCatalog } from '../../../game/assets/itemCatalog'
 import type { PrayerPreviewHighlight } from '../../../game/runtime/prayerPreviewPresentation'
 import { focusWorldInput } from '../../../game/ui/keyboardOwnership'
 import { dialogActionKeys } from '../model/dialogActionKeys'
-import type { HotbarBinding as Binding } from '../model/hotbarBindings'
+import {
+    type HotbarBinding as Binding,
+    type HotbarItemId,
+    isHotbarItem,
+} from '../model/hotbarBindings'
 import { abilityCostLabel } from '../model/hotbarPresentation'
 import { worldHudButtonAttrs } from '../model/uiKeyboard'
 import { useDialogEscape } from '../model/useDialogEscape'
@@ -42,6 +46,7 @@ const props = defineProps<{
     characters: CharacterSnapshot[]
     canReach?: (target: CharacterSnapshot) => boolean
     blocked: boolean
+    realTime?: number
 }>()
 const emit = defineEmits<{
     command: [message: ClientMessage]
@@ -55,7 +60,8 @@ const emit = defineEmits<{
 const {
     bindings,
     identity,
-    count,
+    foodTypes,
+    foodCount,
     saplings,
     known,
     label,
@@ -76,6 +82,8 @@ const {
     rejectAbilityAction,
 } = useHotbarActions(props, emit)
 const actions = computed(() => bindings.value.map(describeAction))
+const inventoryItemIds = computed(() => [...foodTypes.value, 'sapling'] as const)
+const stock = (id: HotbarItemId) => (id === 'sapling' ? saplings.value : foodCount(id))
 
 function activate(index: number): void {
     if (props.validateSelection?.() === false) void nextTick(() => activateBinding(index))
@@ -93,12 +101,7 @@ function describeAction(binding: Binding | null, index: number): QuickAction | n
             binding.kind === 'item'
                 ? { kind: 'image', src: itemAssetCatalog[binding.id].src }
                 : { kind: 'glyph', text: binding.kind === 'attack' ? '⚔' : glyphs[binding.id] },
-        quantity:
-            binding.kind === 'item'
-                ? binding.id === 'sapling'
-                    ? saplings.value
-                    : count.value
-                : undefined,
+        quantity: binding.kind === 'item' ? stock(binding.id) : undefined,
         cooldownMs: cooldown(binding),
         active: isActive,
         repeat:
@@ -147,12 +150,12 @@ function assign(binding: Binding | null): void {
     if (editing.value !== undefined) bindings.value[editing.value] = binding
     close()
 }
-function assignItem(index: number, itemId: 'food' | 'sapling'): void {
+function assignItem(index: number, itemId: HotbarItemId): void {
     if (
         !Number.isInteger(index) ||
         index < 0 ||
         index >= bindings.value.length ||
-        (itemId !== 'food' && itemId !== 'sapling') ||
+        !isHotbarItem(itemId) ||
         !props.player.inventory.some((item) => item.itemId === itemId)
     )
         return
@@ -263,22 +266,15 @@ defineExpose({
                         ⚔ {{ label({ kind: 'attack' }) }}
                     </UiButton>
                     <UiButton
+                        v-for="id in inventoryItemIds"
+                        :key="id"
                         appearance="ghost"
                         border="border-015"
                         :colors="pickerButtonColors"
                         data-dialog-action
-                        @click="assign({ kind: 'item', id: 'food' })"
+                        @click="assign({ kind: 'item', id })"
                     >
-                        {{ tGame('game.world.apple') }} {{ count }}
-                    </UiButton>
-                    <UiButton
-                        appearance="ghost"
-                        border="border-015"
-                        :colors="pickerButtonColors"
-                        data-dialog-action
-                        @click="assign({ kind: 'item', id: 'sapling' })"
-                    >
-                        {{ tGame('game.world.sapling') }} {{ saplings }}
+                        {{ itemName(id) }} {{ stock(id) }}
                     </UiButton>
                     <UiButton
                         appearance="ghost"

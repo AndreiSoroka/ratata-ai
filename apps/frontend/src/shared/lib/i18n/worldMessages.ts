@@ -76,6 +76,7 @@ export const worldMessages = {
     closeLoot: ['Закрыть обыск', 'Close search'],
     cutWithoutLoot: ['Срубить без добычи', 'Chop without collecting'],
     depositRetained: ['Аванс {deposit} ◈ не возвращён', 'Deposit of {deposit} ◈ was not refunded'],
+    depositRefunded: ['Аванс {deposit} ◈ возвращён', 'Deposit of {deposit} ◈ refunded'],
     destroyedGrave: ['Разрушенная могила', 'Destroyed grave'],
     disconnectedFromServer: ['Нет соединения с сервером.', 'Disconnected from the server.'],
     dismissCompanion: ['Отпустить спутника', 'Dismiss companion'],

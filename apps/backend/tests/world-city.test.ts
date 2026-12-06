@@ -115,10 +115,9 @@ describe('city and wilderness initial snapshots', () => {
                 room.navigation.worldToTile(girl.position)
             )
         ).toBe(false)
-        expect(room.navigation.worldToTile(girl.position)).toEqual({
-            x: 40,
-            y: 28,
-        })
+        expect(girl.position).toEqual(
+            room.navigation.grid.cityAnchors?.['service.guild']
+        )
         expect(
             wildernessNavigation.isSolidTile(
                 wildernessNavigation.worldToTile(skeleton.position)

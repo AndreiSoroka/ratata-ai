@@ -1,6 +1,8 @@
 import {
+    BAKED_ITEM_IDS,
     CENTER_LOCATION_ID,
     DEBUG_MERCHANT_ID,
+    type ItemId,
     itemIds,
     type MarketClientMessage,
 } from '@my-game-ratata/contracts'
@@ -70,7 +72,7 @@ function setup(debugMerchant: boolean) {
     }
 }
 
-it('offers the full item catalogue for free before the bell, using ordinary trade receipts and inventory', () => {
+it('offers free supplies before the bell without minting bakery items', () => {
     const f = setup(true)
     const cityStock = f.cityStock()
     expect(f.interact().accepted).toBe(true)
@@ -79,7 +81,20 @@ it('offers the full item catalogue for free before the bell, using ordinary trad
     expect(view.dialogue?.tradeBlockedReason).toBeUndefined()
     expect(view.dialogue?.marketSides).toEqual(['buy'])
     expect(view.market?.source).toBe('debug')
-    expect(view.market?.rows.map(({ itemId }) => itemId)).toEqual([...itemIds])
+    const finiteFoodIds = [...BAKED_ITEM_IDS, 'spoiled_food'] as const
+    const finiteFood = new Set<ItemId>(finiteFoodIds)
+    expect(view.market?.rows.map(({ itemId }) => itemId)).toEqual(
+        itemIds.filter((itemId) => !finiteFood.has(itemId))
+    )
+    for (const itemId of finiteFoodIds) {
+        expect(
+            f.trade({
+                ...boneOrder,
+                itemId,
+                requestId: `unavailable-${itemId}`,
+            }).accepted
+        ).toBe(false)
+    }
     expect(
         view.market?.rows.every(
             ({ buyPrice, sellPrice }) => buyPrice === 0 && sellPrice === null

@@ -1,4 +1,5 @@
 import {
+    BAKERY_MARKET_ITEMS,
     CLOTHING_ITEMS,
     clothingItemIds,
     type ItemId,
@@ -20,6 +21,7 @@ import {
 } from './rewardReservations'
 import { type FieldSupplierJob, fieldSupplyItems } from './workerSupplies'
 export const periodMs = 600_000
+export const bakeryStockLimit = 6
 export interface CityCommodityDefinition {
     itemId: MarketItemId
     basePrice: number
@@ -29,6 +31,7 @@ export interface CityCommodityDefinition {
     replenishment?: number
     startingStock?: number
 }
+const bakeryPrices = { bread: 4, rusks: 3, apple_pie: 7 }
 export const CITY_COMMODITIES: readonly CityCommodityDefinition[] = [
     {
         itemId: 'stone_axe',
@@ -53,6 +56,14 @@ export const CITY_COMMODITIES: readonly CityCommodityDefinition[] = [
     { itemId: 'grain', basePrice: 1, target: 12, consumption: 2 },
     { itemId: 'wheat_seed', basePrice: 1, target: 12, consumption: 0 },
     { itemId: 'food', basePrice: 4, target: 24, consumption: 4 },
+    ...BAKERY_MARKET_ITEMS.map((itemId) => ({
+        itemId,
+        basePrice: bakeryPrices[itemId],
+        target: bakeryStockLimit,
+        startingStock: 0,
+        consumption: 0,
+        fixedPrice: true,
+    })),
     { itemId: 'sapling', basePrice: 1, target: 12, consumption: 0 },
     {
         itemId: 'simple_sword',

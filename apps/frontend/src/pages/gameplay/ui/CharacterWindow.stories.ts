@@ -71,7 +71,6 @@ export const Crafting = themedStory((heroClass) => {
     const adventure = adventureFixture()
     adventure.materials.fiber = 3
     adventure.recipes = [
-        { id: 'bake_bread', itemId: 'food', label: 'Испечь хлеб', cost: { grain: 3 } },
         { id: 'boots', itemId: 'boots', label: 'Сплести сапоги', cost: { fiber: 3 } },
     ]
     return windowStory('crafting', heroClass, { adventure })

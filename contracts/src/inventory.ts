@@ -1,4 +1,9 @@
 import { CLOTHING_ITEMS, clothingItemIds } from './clothing'
+import {
+    BAKED_ITEM_DEFINITIONS,
+    BAKED_ITEM_IDS,
+    type BakedItemId,
+} from './cooking'
 import type { CharacterArchetype } from './creatures'
 import { HERB_ITEM_DEFINITIONS } from './herbs'
 import type { ItemInstanceSnapshot } from './index'
@@ -36,6 +41,8 @@ export const itemIds = [
     'torch',
     'lantern',
     'zombie_heart',
+    ...BAKED_ITEM_IDS,
+    'spoiled_food',
 ] as const
 
 export type ItemId = (typeof itemIds)[number] | 'unknown_herb'
@@ -88,6 +95,9 @@ export interface ItemDefinition {
     description?: string
     equipmentSlots?: readonly EquipmentSlotId[]
     healHp?: number
+    restoreMana?: number
+    restoreEnergy?: number
+    shelfLifeMs?: number
     id: ItemId
     name: string
     price?: number
@@ -109,6 +119,7 @@ export interface ItemDefinition {
 
 export const ITEM_DEFINITIONS: Record<ItemId, ItemDefinition> = {
     ...CLOTHING_ITEMS,
+    ...BAKED_ITEM_DEFINITIONS,
     ...HERB_ITEM_DEFINITIONS,
     ...PORTABLE_LIGHT_ITEMS,
     ...TROPHY_ITEM_DEFINITIONS,
@@ -300,4 +311,10 @@ export function itemRepairPrice(item: ItemCondition): number {
                 definition.maxDurability
         )
     )
+}
+
+export type EdibleItemId = 'food' | BakedItemId
+
+export function isEdibleItem(value: unknown): value is EdibleItemId {
+    return value === 'food' || BAKED_ITEM_IDS.some((id) => id === value)
 }

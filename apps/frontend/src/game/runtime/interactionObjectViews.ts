@@ -12,7 +12,13 @@ import { FurnaceViews } from './furnaceViews'
 import type { DungeonDoorArt } from './mapDungeonArt'
 import type { MapVisibility } from './mapVisibility'
 import { MasteryStoneViews } from './masteryStoneViews'
+import { type OvenImages, OvenViews } from './ovenViews'
 import { SignReadingViews } from './signReadingViews'
+
+export interface InteractionObjectImages {
+    bellImages: BellImages
+    ovenImages: OvenImages
+}
 
 /** Scene-owned visuals for objects that players can interact with. */
 export class InteractionObjectViews {
@@ -20,13 +26,15 @@ export class InteractionObjectViews {
     private readonly doors: DoorViews
     private readonly furnaces: FurnaceViews
     private readonly masteryStones: MasteryStoneViews
+    private readonly ovens: OvenViews
     private readonly signs: SignReadingViews
 
-    public constructor(engine: Engine, images: BellImages) {
-        this.bells = new BellViews(engine, images)
+    public constructor(engine: Engine, { bellImages, ovenImages }: InteractionObjectImages) {
+        this.bells = new BellViews(engine, bellImages)
         this.doors = new DoorViews(engine)
         this.furnaces = new FurnaceViews(engine)
         this.masteryStones = new MasteryStoneViews(engine)
+        this.ovens = new OvenViews(engine, ovenImages)
         this.signs = new SignReadingViews(engine)
     }
 
@@ -39,6 +47,7 @@ export class InteractionObjectViews {
         this.doors.setMap(facadeDoorIds, dungeonDoorArt)
         this.furnaces.clear()
         this.masteryStones.clear()
+        this.ovens.clear()
         this.signs.setMap(map)
     }
 
@@ -53,6 +62,7 @@ export class InteractionObjectViews {
         this.doors.update(objects, approachVisible)
         this.furnaces.update(objects)
         this.masteryStones.update(objects, visible)
+        this.ovens.update(objects, visible)
         this.signs.update(objects, player, visible)
     }
 
@@ -61,7 +71,7 @@ export class InteractionObjectViews {
     }
 
     public nameAnchor(id: string): Vector2 | undefined {
-        return this.furnaces.nameAnchor(id)
+        return this.furnaces.nameAnchor(id) ?? this.ovens.nameAnchor(id)
     }
 
     public dispose(): void {
@@ -69,6 +79,7 @@ export class InteractionObjectViews {
         this.doors.clear()
         this.furnaces.clear()
         this.masteryStones.clear()
+        this.ovens.clear()
         this.signs.dispose()
     }
 }

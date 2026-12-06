@@ -4,6 +4,7 @@ import {
     ARTISAN_MINING_FINAL_STARS,
     ARTISAN_STARS,
     artisanBranchForStar,
+    COOKING_STARS,
     formatMasteryExperience,
     HERB_ITEM_IDS,
     type HeroClass,
@@ -12,6 +13,9 @@ import {
     masteryTotalExperience,
 } from '@my-game-ratata/contracts'
 
+import { tGame } from '@/shared/lib/i18n'
+
+import { cookPracticeThresholds } from '../../../../../backend/src/game/constellationCooking'
 import { farmPracticeThresholds } from '../../../../../backend/src/game/constellationFarming'
 import { magicLevelAbilities } from '../../../../../backend/src/game/constellationMagicStars'
 import { fullConstellationCatalog } from '../../../../../backend/src/game/constellationNodes'
@@ -23,6 +27,7 @@ import {
     slimeCombatStars,
     slimeHerbStars,
 } from '../../../../../backend/src/game/constellationSlime'
+import { debugStarName } from './constellationDebugData'
 import { constellationBuildParents } from './constellationMasteryPlan'
 
 export interface ConstellationUnlockDescription {
@@ -30,9 +35,6 @@ export interface ConstellationUnlockDescription {
     chanceBoosts: string[]
 }
 const eventConditions: Record<string, string[]> = {
-    [ARTISAN_STARS.root]: [
-        'Открывается после добычи последнего бревна из стоящего дерева, последнего камня из залежи, изучения травничества или первых успешных посева и жатвы.',
-    ],
     ...Object.fromEntries(
         Object.entries(farmPracticeThresholds).map(([id, count]) => [
             id,
@@ -61,6 +63,7 @@ const eventConditions: Record<string, string[]> = {
         'Звезда открывается автоматически при выполнении всех условий и не расходует открытие.',
     ],
 }
+const cookingCounts = new Map<string, number>(Object.entries(cookPracticeThresholds))
 const evidenceNames: Record<string, string> = {
     swordsmanship: 'удары клинком',
     arcana: 'полезные заклинания',
@@ -99,9 +102,20 @@ export function describeConstellationUnlock(
     } else if (minimum > 0)
         conditions.push(`${MASTERY_NAMES[node.constellationId]}: уровень не ниже ${minimum}.`)
     const parents = constellationBuildParents(nodeId)
-    if (parents.length)
+    if (parents.length && nodeId !== COOKING_STARS.root)
         conditions.push(
-            `Открыты все предшественники: ${parents.map((id) => `«${fullConstellationCatalog.find((entry) => entry.id === id)?.name ?? id}»`).join(', ')}.`
+            tGame('game.constellationDebug.unlockedPrerequisites', {
+                names: parents
+                    .map((id) =>
+                        tGame('game.constellationDebug.quotedStar', {
+                            name: debugStarName(
+                                id,
+                                fullConstellationCatalog.find((entry) => entry.id === id)?.name
+                            ),
+                        })
+                    )
+                    .join(', '),
+            })
         )
     const species = speciesUnlockConditions(node)
     if (species !== undefined) return { conditions: [...conditions, ...species], chanceBoosts: [] }
@@ -148,6 +162,19 @@ function speciesUnlockConditions(node: (typeof fullConstellationCatalog)[number]
     return conditions
 }
 
+function eventUnlockConditions(nodeId: string): string[] | undefined {
+    if (nodeId === ARTISAN_STARS.root) return [tGame('game.constellationDebug.artisanRootPractice')]
+    const cookingCount = cookingCounts.get(nodeId)
+    if (cookingCount !== undefined)
+        return [
+            tGame('game.constellationDebug.cookingPracticeThreshold', { count: cookingCount }),
+            ...(nodeId === COOKING_STARS.root
+                ? [tGame('game.constellationDebug.cookingGrantsArtisan')]
+                : []),
+        ]
+    return eventConditions[nodeId]
+}
+
 function acquisitionConditions(
     nodeId: string,
     acquisition: string,
@@ -159,7 +186,8 @@ function acquisitionConditions(
         return [
             'Корень открывается после первой учтённой вражеской раны или первого восстановления энергии, потраченной на успешную полевую работу.',
         ]
-    if (eventConditions[nodeId]) return [...eventConditions[nodeId]!]
+    const event = eventUnlockConditions(nodeId)
+    if (event) return [...event]
     if (acquisition === 'root')
         return [
             'Корень открывается при получении соответствующей школы или первой учтённой практике. Стартовый класс получает свой корень сразу.',

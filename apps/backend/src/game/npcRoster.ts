@@ -1,4 +1,8 @@
-import { HERBALIST_MERCHANT_ID, workshopFor } from '@my-game-ratata/contracts'
+import {
+    BAKER_NPC_ID,
+    HERBALIST_MERCHANT_ID,
+    workshopFor,
+} from '@my-game-ratata/contracts'
 
 import type { NpcAiRole } from '../ai/types'
 
@@ -24,7 +28,7 @@ const passiveNpcs = [
     'npc_tailor_1',
     'npc_smith_1',
     'npc_cleric_1',
-    'npc_baker_1',
+    BAKER_NPC_ID,
 ]
 
 const scriptedResidents = new Set([
@@ -101,7 +105,7 @@ export function npcCanOfferService(
     }
     switch (service) {
         case 'shop':
-            return actorId === 'npc_merchant_1'
+            return actorId === 'npc_merchant_1' || actorId === BAKER_NPC_ID
         case 'orders':
             return workshopFor(actorId) !== undefined
         case 'repair':

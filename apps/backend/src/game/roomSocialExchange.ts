@@ -172,6 +172,7 @@ function createExchangeService(
     const collectsHerbs = (actor: GameCharacter) =>
         usesHerbExchangePolicy(actor, ai()?.configured(actor.id) === true)
     return new ExchangeService({
+        realNow: room.realNow,
         getCharacter: (id) => room.getCharacter(id),
         navigationFor: (actor) => room.navigationFor(actor),
         aiDialogue: (actor) =>

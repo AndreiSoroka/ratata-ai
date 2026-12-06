@@ -1,19 +1,26 @@
 import {
-    type AdventureRecipe,
+    BAKER_NPC_ID,
     type CraftOrderClientMessage,
     type CraftOrderSnapshot,
-    ITEM_DEFINITIONS,
     type MarketSnapshot,
     workshopFor,
     type WorkshopSnapshot,
 } from '@my-game-ratata/contracts'
 
 import type { PlayerAdventure } from './adventureState'
+import {
+    cancelBakeryOrder,
+    resolveOrderBatch,
+    spoilOrderOutput,
+    startOrderBatch,
+} from './bakeryOrderState'
 import type { GameCharacter } from './character'
 import type { MarketResult } from './cityEconomy'
 import type { CityState } from './cityEconomyStock'
 import {
     activeCustomerOrder,
+    claimCustomerOrder,
+    completeCustomerOrder,
     type CustomerOrder,
     customerOrderFinder,
     ok,
@@ -22,9 +29,12 @@ import {
     orderSnapshot,
     reject,
     releaseCustomerOrder,
+    retryCustomerOrder,
+    workshopOffers,
+    type WorkshopRecipe,
+    workshopRecipe,
 } from './craftOrderState'
-import { addInventoryItems, type InventoryItemInstance } from './inventory'
-import { resetMartyrStreak } from './martyr'
+import type { InventoryItemInstance } from './inventory'
 import { availableGold } from './rewardReservations'
 
 /** Customer ownership and the actual reserved item outlive the owner's character record. */
@@ -37,7 +47,8 @@ export class CustomerOrders {
         private readonly market: (
             cityId: string,
             now: number
-        ) => MarketSnapshot | undefined
+        ) => MarketSnapshot | undefined,
+        private readonly realNow: () => number
     ) {}
 
     public snapshot(ownerId: string): CraftOrderSnapshot[] {
@@ -54,52 +65,41 @@ export class CustomerOrders {
         if (workshop === undefined) {
             return undefined
         }
-        const market = this.market(workshop.cityId, now)
-        const active = this.hasActive(ownerId, npcId)
         return {
             npcId,
             orders: this.snapshot(ownerId).filter(
                 (order) => order.npcId === npcId
             ),
-            offers: workshop.items.flatMap((itemId) => {
-                const row = market?.rows.find(
-                    (candidate) => candidate.itemId === itemId
-                )
-                const fullPrice = orderPrice(market, itemId)
-                if (row === undefined || fullPrice === undefined) {
-                    return []
-                }
-                const deposit = Math.ceil(fullPrice / 2)
-                return [
-                    {
-                        itemId,
-                        label: ITEM_DEFINITIONS[itemId].name,
-                        stock: row.stock,
-                        fullPrice,
-                        deposit,
-                        remaining: fullPrice - deposit,
-                        canOrder: row.stock === 0 && !active,
-                    },
-                ]
-            }),
+            offers: workshopOffers(
+                workshop.items,
+                this.market(workshop.cityId, now),
+                this.hasActive(ownerId, npcId)
+            ),
         }
     }
+
     public handle(
         actor: GameCharacter,
+        artisan: GameCharacter,
         wallet: PlayerAdventure,
         message: CraftOrderClientMessage,
         now: number
     ): MarketResult {
         this.update(now)
         if (message.type === 'craft_order_place') {
-            return this.place(actor, wallet, message, now)
+            return this.place(actor, artisan, wallet, message, now)
         }
         const order = this.orders.get(message.orderId)
         if (order?.ownerId !== actor.id || order.npcId !== message.npcId) {
             return reject('order.notOwned')
         }
         if (message.type === 'craft_order_claim') {
-            return this.claim(actor, wallet, order, message.expectedRemaining)
+            return claimCustomerOrder(
+                actor,
+                wallet,
+                order,
+                message.expectedRemaining
+            )
         }
         if (!activeCustomerOrder(order)) {
             return reject('order.alreadyResolved')
@@ -111,7 +111,16 @@ export class CustomerOrders {
         return ok()
     }
     public update(now: number): void {
+        this.spoilReservedOutputs()
         for (const order of this.orders.values()) {
+            if (
+                order.npcId === BAKER_NPC_ID &&
+                order.artisan.tags.has('state.retired') &&
+                activeCustomerOrder(order)
+            ) {
+                cancelBakeryOrder(order, this.getCity(order.cityId), now)
+                continue
+            }
             if (
                 order.output !== undefined &&
                 order.releaseAt !== undefined &&
@@ -127,6 +136,23 @@ export class CustomerOrders {
                     orderRecipe(order, this.getCity(order.cityId)) === undefined
                         ? 'waiting_materials'
                         : 'queued'
+            }
+        }
+    }
+    public spoilReservedOutputs(): void {
+        const now = this.realNow()
+        for (const order of this.orders.values()) {
+            spoilOrderOutput(order, now)
+        }
+    }
+    public retireArtisan(npcId: string, now: number): void {
+        if (npcId !== BAKER_NPC_ID) {
+            return
+        }
+        this.spoilReservedOutputs()
+        for (const order of this.orders.values()) {
+            if (order.npcId === npcId && activeCustomerOrder(order)) {
+                cancelBakeryOrder(order, this.getCity(order.cityId), now)
             }
         }
     }
@@ -150,7 +176,7 @@ export class CustomerOrders {
     }
     public next(
         npcId: string
-    ): { id: string; recipe: AdventureRecipe } | undefined {
+    ): { id: string; recipe: WorkshopRecipe } | undefined {
         for (const order of this.orders.values()) {
             if (
                 order.npcId !== npcId ||
@@ -174,45 +200,44 @@ export class CustomerOrders {
             order.status = 'queued'
         }
     }
+    public startedBaking(orderId: string, batchId: string): void {
+        startOrderBatch(this.orders.get(orderId), batchId)
+    }
+
+    public resolveBaking(
+        orderId: string,
+        batchId: string,
+        item: InventoryItemInstance | undefined,
+        now: number
+    ): boolean {
+        const order = this.orders.get(orderId)
+        if (order?.batchId !== batchId) {
+            return false
+        }
+        return resolveOrderBatch(order, item, this.getCity(order.cityId), now)
+    }
+
     public retry(orderId: string): void {
         const order = this.orders.get(orderId)
-        if (order === undefined) {
-            return
-        }
-        order.started = false
-        if (order.releaseAt !== undefined) {
-            order.status = 'cancelled'
-        } else if (activeCustomerOrder(order)) {
-            order.status = 'waiting_materials'
+        if (order !== undefined) {
+            retryCustomerOrder(order)
         }
     }
+
     public complete(
         orderId: string,
         item: InventoryItemInstance,
         now: number
     ): boolean {
         const order = this.orders.get(orderId)
-        if (
-            order === undefined ||
-            order.output !== undefined ||
-            order.itemId !== item.itemId
-        ) {
-            return false
-        }
-        order.output = item
-        order.started = false
-        if (
-            order.status === 'cancelled' ||
-            (order.releaseAt !== undefined && now >= order.releaseAt)
-        ) {
-            this.release(order, now)
-        } else {
-            order.status = 'ready'
-        }
-        return true
+        return (
+            order !== undefined &&
+            completeCustomerOrder(order, item, this.getCity(order.cityId), now)
+        )
     }
     private place(
         actor: GameCharacter,
+        artisan: GameCharacter,
         wallet: PlayerAdventure,
         message: Extract<
             CraftOrderClientMessage,
@@ -223,7 +248,7 @@ export class CustomerOrders {
         const workshop = workshopFor(message.npcId)
         if (
             workshop?.cityId !== actor.locationId ||
-            !workshop.items.includes(message.itemId)
+            workshopRecipe(artisan, message.itemId) === undefined
         ) {
             return reject('order.unsupported')
         }
@@ -248,6 +273,8 @@ export class CustomerOrders {
         const order: CustomerOrder = {
             id: `craft-order-${String(this.nextId++)}`,
             ownerId: actor.id,
+            wallet,
+            artisan,
             npcId: message.npcId,
             cityId: workshop.cityId,
             itemId: message.itemId,
@@ -265,30 +292,7 @@ export class CustomerOrders {
         this.orders.set(order.id, order)
         return ok()
     }
-    private claim(
-        actor: GameCharacter,
-        wallet: PlayerAdventure,
-        order: CustomerOrder,
-        expectedRemaining: number
-    ): MarketResult {
-        if (order.status !== 'ready' || order.output === undefined) {
-            return reject('order.notReady')
-        }
-        if (order.remaining !== expectedRemaining) {
-            return reject('order.checkBalance')
-        }
-        if (availableGold(wallet) < order.remaining) {
-            return reject('order.balanceRequired')
-        }
-        if (!addInventoryItems(actor.inventory, [order.output])) {
-            return reject('order.noSpace')
-        }
-        resetMartyrStreak(actor)
-        wallet.gold -= order.remaining
-        delete order.output
-        order.status = 'collected'
-        return ok()
-    }
+
     private release(order: CustomerOrder, now: number): void {
         releaseCustomerOrder(order, this.getCity(order.cityId), now)
     }

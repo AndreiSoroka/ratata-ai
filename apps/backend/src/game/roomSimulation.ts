@@ -10,6 +10,7 @@ import type { CompanionService } from './companions'
 import type { CharacterController } from './controllers'
 import { resolveDungeonFloorMovement } from './dungeonFloorMovement'
 import { advanceEquipmentChange } from './equipmentChange'
+import { spoilWorldFood } from './foodSpoilage'
 import { recordProjectileNoise } from './hearing'
 import { advanceMagicChannel } from './magicAbilities'
 import { magicChannelFor } from './magicState'
@@ -60,6 +61,7 @@ export interface SimulationContext {
 
 export function advanceRoomSimulation(context: SimulationContext): void {
     const { characters, room, now, onEvents } = context
+    spoilWorldFood(characters.values(), context.world, room.realNow())
     const stops = prepareRoomStopCorrections(context)
     room.social.update(now, characters.values())
     room.refreshPrayerAuraEnvironment()

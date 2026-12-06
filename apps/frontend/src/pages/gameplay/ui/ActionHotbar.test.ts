@@ -8,6 +8,7 @@ describe('four explicit hotbar bindings', () => {
     it('accepts an inventory assignment while blocked but does not consume food or move focus', async () => {
         const player = characterFixture('self', {
             inventory: [{ instanceId: 'apple-1', itemId: 'food' }],
+            health: { kind: 'exact', current: 27, max: 30 },
         })
         const wrapper = mount(ActionHotbar, {
             props: { player, characters: [player], blocked: true },
@@ -48,6 +49,7 @@ describe('four explicit hotbar bindings', () => {
     it('starts with its basic action, binds food by type, consumes a real instance, keeps a zero count and resets on new identity', async () => {
         const player = characterFixture('self', {
             inventory: [{ instanceId: 'apple-1', itemId: 'food', quantity: 1 }],
+            health: { kind: 'exact', current: 27, max: 30 },
         })
         const wrapper = mount(ActionHotbar, {
             props: { player, characters: [player], blocked: false },
@@ -104,23 +106,53 @@ describe('four explicit hotbar bindings', () => {
             wrapper.unmount()
         }
     })
-    it('closes its assignment picker with Escape after a background click', async () => {
-        const player = characterFixture('self')
-        const wrapper = mount(ActionHotbar, {
-            props: { player, characters: [player], blocked: false },
-            attachTo: document.body,
-        })
-        try {
-            await wrapper.vm.edit(0)
-            expect(wrapper.find('.hotbar-picker').exists()).toBe(true)
-            ;(document.activeElement as HTMLElement).blur()
-            document.body.dispatchEvent(
-                new KeyboardEvent('keydown', { code: 'Escape', bubbles: true })
-            )
-            await wrapper.vm.$nextTick()
-            expect(wrapper.find('.hotbar-picker').exists()).toBe(false)
-        } finally {
-            wrapper.unmount()
-        }
+})
+
+it('closes its assignment picker with Escape after a background click', async () => {
+    const player = characterFixture('self')
+    const wrapper = mount(ActionHotbar, {
+        props: { player, characters: [player], blocked: false },
+        attachTo: document.body,
     })
+    try {
+        await wrapper.vm.edit(0)
+        expect(wrapper.find('.hotbar-picker').exists()).toBe(true)
+        ;(document.activeElement as HTMLElement).blur()
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true }))
+        await wrapper.vm.$nextTick()
+        expect(wrapper.find('.hotbar-picker').exists()).toBe(false)
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it('keeps apples and energy food independent and selects a fresh instance of the bound kind', async () => {
+    const player = characterFixture('self', {
+        inventory: [
+            { instanceId: 'apple', itemId: 'food' },
+            { instanceId: 'expired', itemId: 'road_flatbread', expiresAt: 100 },
+            { instanceId: 'fresh', itemId: 'road_flatbread', expiresAt: 200 },
+        ],
+    })
+    player.resources.energy = { kind: 'exact', current: 10, max: 100 }
+    const wrapper = mount(ActionHotbar, {
+        props: { player, characters: [player], blocked: false, realTime: 100 },
+    })
+    try {
+        wrapper.vm.assignItem(1, 'food')
+        wrapper.vm.assignItem(2, 'road_flatbread')
+        await wrapper.vm.$nextTick()
+        const slot = (index: number) => wrapper.findAll('.hotbar-slot')[index]!
+        expect(slot(1).attributes('aria-description')).toContain('ничего не восстановит')
+        expect(slot(2).get('small').text()).toBe('1')
+        wrapper.vm.activate(1)
+        wrapper.vm.activate(2)
+        expect(wrapper.emitted('command')).toEqual([
+            [{ type: 'inventory_action', action: 'eat', itemInstanceId: 'fresh' }],
+        ])
+        await wrapper.setProps({ realTime: 200 })
+        expect(slot(2).attributes('aria-description')).toContain('Нет свежего предмета')
+    } finally {
+        wrapper.unmount()
+    }
 })

@@ -11,6 +11,7 @@ import {
 import type { CompanionWorld } from './agentDecisions'
 import type { GameCharacter } from './character'
 import { canWearEquipmentSlot, equipmentChangeFor } from './equipmentChange'
+import { foodRecoveryFor } from './foodRecovery'
 import {
     type InventoryItemInstance,
     itemFitsSlot,
@@ -74,14 +75,11 @@ export function tryUseNpcLoot(
 export function npcLootIntention(
     actor: GameCharacter
 ): InventoryActionClientMessage | undefined {
-    const food =
-        actor.creatureType !== 'undead' && actor.hp < actor.maxHp
-            ? actor.inventory.find(
-                  (item) =>
-                      ITEM_DEFINITIONS[item.itemId].healHp !== undefined &&
-                      !isReserved(actor, item)
-              )
-            : undefined
+    const food = actor.inventory.find(
+        (item) =>
+            foodRecoveryFor(actor, item.itemId) !== undefined &&
+            !isReserved(actor, item)
+    )
     if (food !== undefined) {
         return {
             type: 'inventory_action',

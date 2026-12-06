@@ -21,6 +21,7 @@ import {
 import { minimumConstellationLevel } from './constellationRequirements'
 import { observedConstellationCardEffectRows } from './constellationResultDisclosure'
 import { hasStar } from './constellations'
+import { hasCookPracticeForStar } from './cookingPractice'
 import { hasFarmPracticeForStar } from './farmingPractice'
 import { hasHerbPracticeForStar } from './herbalism'
 import {
@@ -155,7 +156,8 @@ function isLevelLocked(
         (node.constellationId === 'artisan' &&
             (!hasArtisanPractice(actor, node.id, minimum) ||
                 !hasHerbPracticeForStar(actor, node.id) ||
-                !hasFarmPracticeForStar(actor, node.id)))
+                !hasFarmPracticeForStar(actor, node.id) ||
+                !hasCookPracticeForStar(actor, node.id)))
     )
 }
 

@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { adventureRecipes } from '../src/game/adventureResources'
 import { GameCharacter } from '../src/game/character'
 import { type CityState, takeQuantity } from '../src/game/cityEconomyStock'
+import { CustomerOrders } from '../src/game/customerOrders'
 import {
     addInventoryItems,
     countInventoryItem,
@@ -181,9 +182,14 @@ function fixture() {
             },
         ],
     })
+    const cityFor = (id: string) =>
+        id === CENTER_LOCATION_ID ? city : undefined
+    const customers = new CustomerOrders(cityFor, snapshot, () => 0)
     const orders = new ProductionWorkOrders(
-        (id) => (id === CENTER_LOCATION_ID ? city : undefined),
-        snapshot
+        cityFor,
+        snapshot,
+        customers,
+        () => false
     )
     const recipe = adventureRecipes.find((entry) => entry.id === 'axe')
     if (recipe === undefined) {

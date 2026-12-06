@@ -166,6 +166,7 @@ export function generateDebugSurface(definition, dungeons, regionName) {
         )
     })
     const bellText = mapObjectContent('bell.name', 'debugBell.text')
+    const oven = debugOven(context, definition.id)
     // The ash grave and its two clues use the ordinary landmark and corpse art.
     objects[at(4, 18)] = signGid + 6
     objects[at(7, 19)] = signGid + 18
@@ -204,6 +205,7 @@ export function generateDebugSurface(definition, dungeons, regionName) {
             objectLayer(6, 'World interactions', [
                 ...signObjects,
                 ...storage.interactions,
+                oven,
                 ...ponds,
                 ...masteryStones(),
                 bounds(
@@ -325,13 +327,28 @@ function stampDebugStorage(context) {
             [property('anchorId', 'debug.storage.chest')]
         ),
         interactions: [
-            ['jar', 5, 28, 4, ['grain', 'wheat_seed', 'herbs']],
-            ['tub', 8, 28, 1, ['food', 'fiber', 'sapling']],
-            ['dresser', 2, 32, 2, ['boots', 'torch', 'lantern']],
-            ['barrel', 5, 32, 3, ['wood', 'brushwood']],
-            ['crate', 8, 32, 5, []],
-        ].map(([kind, x, y, tile, contents], index) => {
-            const id = `debug:storage:${kind}`
+            ['jar', 'jar', 5, 28, 4, ['grain', 'wheat_seed', 'herbs']],
+            ['tub', 'tub', 8, 28, 1, ['food', 'fiber', 'sapling']],
+            ['dresser', 'dresser', 2, 32, 2, ['boots', 'torch', 'lantern']],
+            ['barrel', 'barrel', 5, 32, 3, ['wood', 'brushwood']],
+            ['crate', 'crate', 8, 32, 5, []],
+            [
+                'cooking',
+                'crate',
+                10,
+                28,
+                5,
+                [
+                    ...Array.from({ length: 12 }, () => ['grain', 9]),
+                    ['herbs', 2],
+                    ['magical_herb', 2],
+                    ['common_herb', 3],
+                    'food',
+                    'food',
+                ],
+            ],
+        ].map(([key, kind, x, y, tile, contents], index) => {
+            const id = `debug:storage:${key}`
             const gid = signGid + tile
             const cell = at(x, y)
             objects[cell] = gid
@@ -348,13 +365,29 @@ function stampDebugStorage(context) {
                 property(
                     'contents',
                     JSON.stringify(
-                        contents.map((itemId) => ({ itemId, quantity: 1 }))
+                        contents.map((item) => {
+                            const [itemId, quantity = 1] =
+                                typeof item === 'string' ? [item] : item
+                            return { itemId, quantity }
+                        })
                     )
                 ),
                 ...mapTextProperties(content),
             ])
         }),
     }
+}
+
+function debugOven({ at, solid }, locationId) {
+    const x = 24
+    const y = 6
+    solid[at(x, y)] = 1
+    solid[at(x + 1, y)] = 1
+    const content = mapObjectContent('oven.name')
+    return bounds(2052, mapMessageText(content.nameKey), 'oven', x, y, 2, 1, [
+        property('interactionId', `${locationId}:oven:bakery`),
+        ...mapTextProperties(content),
+    ])
 }
 
 function stampDebugForest(context) {
@@ -415,6 +448,7 @@ function cityAnchors() {
         ['service.chapel', 17, 6],
         ['service.herbalist', 21, 6],
         ['resident.vera', 15, 6],
+        ['service.baker', 23, 6],
     ].map(([id, x, y], index) =>
         point(3000 + index, id, 'city_anchor', x, y, [property('anchorId', id)])
     )

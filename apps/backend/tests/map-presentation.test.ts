@@ -10,6 +10,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { loadNavigationService } from '../src/game/navigation'
+import { playerSpawn } from '../src/game/spawns'
 import { readInteractionAreas } from '../src/game/worldObjectGeometry'
 
 interface Property {
@@ -63,8 +64,15 @@ function propTiles(object: MapObject): number[] {
     return JSON.parse(String(property(object, 'tiles'))) as number[]
 }
 function reachableCells(id: string): Set<number> {
-    const { grid } = loadNavigationService(id)
-    const start = 40 * grid.width + 48
+    const navigation = loadNavigationService(id)
+    const { grid } = navigation
+    for (const door of grid.doors ?? []) {
+        if (door.initialState === 'closed') {
+            navigation.setDoorState(door.id, 'open')
+        }
+    }
+    const { x, y } = navigation.worldToTile(playerSpawn(navigation, 1))
+    const start = y * grid.width + x
     const reached = new Set([start])
     const queue = [start]
     for (const index of queue) {
@@ -226,15 +234,7 @@ describe('physical world interactions', () => {
             for (const object of interactions.filter(
                 (object) => object.type !== 'door'
             )) {
-                const readable = ['sign', 'quest_board'].includes(object.type)
-                const storage = isStorageKind(object.type)
-                expect(readable || storage || object.type === 'water').toBe(
-                    true
-                )
-                expect(property(object, 'action')).toBe(
-                    readable ? 'read' : storage ? 'open' : 'drink'
-                )
-                expect(property(object, 'text')).toBeTypeOf('string')
+                expectInteractionContent(object)
                 const areas = readInteractionAreas(
                     property(object, 'interactionAreas'),
                     object,
@@ -246,7 +246,7 @@ describe('physical world interactions', () => {
                         .some((cell) => reached.has(cell)),
                     property(object, 'interactionId') as string
                 ).toBe(true)
-                if (readable) {
+                if (['sign', 'quest_board', 'bell'].includes(object.type)) {
                     continue
                 }
                 for (const area of areas) {
@@ -289,6 +289,23 @@ describe('physical world interactions', () => {
     )
 })
 
+function expectInteractionContent(object: MapObject): void {
+    if (object.type === 'furnace' || object.type === 'oven') {
+        expect(property(object, 'nameMessageKey')).toBeTypeOf('string')
+        return
+    }
+    const actions: Record<string, string> = {
+        sign: 'read',
+        quest_board: 'read',
+        bell: 'activate',
+        water: 'drink',
+    }
+    const action = isStorageKind(object.type) ? 'open' : actions[object.type]
+    expect(action, object.type).toBeDefined()
+    expect(property(object, 'action')).toBe(action)
+    expect(property(object, 'text')).toBeTypeOf('string')
+}
+
 describe('complete authored city pines', () => {
     it('keeps every pine crown attached to its trunk and only blocks the trunk tile', () => {
         const city = load('map-2-2')
@@ -296,7 +313,7 @@ describe('complete authored city pines', () => {
             propTiles(prop).includes(516)
         )
         const solid = data(city, 'Collision')
-        expect(pines).toHaveLength(7)
+        expect(pines).toHaveLength(8)
         for (const pine of pines) {
             expect(propTiles(pine)).toEqual([516, 528])
             expect([pine.width, pine.height]).toEqual([16, 32])

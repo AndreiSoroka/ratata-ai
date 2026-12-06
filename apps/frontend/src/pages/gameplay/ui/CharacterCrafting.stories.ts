@@ -10,10 +10,7 @@ const base = adventureFixture()
 const adventure: Args['adventure'] = {
     ...base,
     materials: { ...base.materials, fiber: 3 },
-    recipes: [
-        { id: 'bake_bread', itemId: 'food', label: 'Испечь хлеб', cost: { grain: 3 } },
-        { id: 'boots', itemId: 'boots', label: 'Сплести сапоги', cost: { fiber: 3 } },
-    ],
+    recipes: [{ id: 'boots', itemId: 'boots', label: 'Сплести сапоги', cost: { fiber: 3 } }],
 }
 const meta = {
     title: 'Pages/Gameplay/CharacterCrafting',

@@ -70,7 +70,7 @@ describe('each passive owns only its authored effect', () => {
         expect(Object.keys(values('blade.root'))).toHaveLength(5)
     })
     it('shows effective food and dash values and the separate energy recovery bonuses', () => {
-        expect(values('life.ration')).toEqual({ 'Лечение дорожной едой': 'до 25 HP' })
+        expect(values('life.ration')).toEqual({ 'Дополнительное лечение едой': '+15 HP' })
         expect(values('life.long_dash')).toEqual({ 'Длительность рывка': '1300 мс' })
         expect(values('life.breath')).toEqual({
             'Восстановление энергии при ходьбе': '+20%',

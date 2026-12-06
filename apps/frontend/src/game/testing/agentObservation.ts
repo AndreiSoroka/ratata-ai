@@ -75,6 +75,7 @@ export interface AgentObservation {
     notice: string
     tick?: number
     serverTime?: number
+    realTime?: number
     player?: CharacterSnapshot
     location?: WorldSnapshot['location']
     adventure?: Omit<AdventureSnapshot, 'resourceNodes' | 'worldObjects' | 'farmPlots'>
@@ -114,6 +115,7 @@ function observeSnapshot(
     return {
         tick: snapshot.tick,
         serverTime: snapshot.serverTime,
+        realTime: snapshot.realTime,
         player,
         location,
         adventure: observeAdventure(snapshot.adventure),
@@ -250,7 +252,11 @@ function inventoryTargets(snapshot: WorldSnapshot): TargetDescription[] {
             name: itemStackLabel(item),
             position: item.position,
             interactionRange: 24,
-            details: { itemId: item.itemId, quantity: item.quantity ?? 1 },
+            details: {
+                itemId: item.itemId,
+                quantity: item.quantity ?? 1,
+                ...(item.expiresAt === undefined ? {} : { expiresAt: item.expiresAt }),
+            },
         })),
     ]
 }

@@ -5,7 +5,12 @@ import {
     SnapshotPatchError,
 } from './snapshotPatchTypes'
 
-export const snapshotMetadataKeys = new Set(['tick', 'serverTime', 'stepMs'])
+export const snapshotMetadataKeys = new Set([
+    'tick',
+    'serverTime',
+    'realTime',
+    'stepMs',
+])
 
 export function hasSnapshotKey(value: object, key: string): boolean {
     return Object.prototype.hasOwnProperty.call(value, key)

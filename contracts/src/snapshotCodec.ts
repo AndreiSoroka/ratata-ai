@@ -46,12 +46,18 @@ export function applySnapshotPatch(
                   patch,
                   true
               )
-    return {
+    const snapshot = {
         ...next,
         tick: meta.tick,
         serverTime: meta.serverTime,
         stepMs: meta.stepMs,
     } as WorldSnapshot
+    if (meta.realTime === undefined) {
+        delete snapshot.realTime
+    } else {
+        snapshot.realTime = meta.realTime
+    }
+    return snapshot
 }
 
 /** Development/test guard; shared frozen branches are not traversed again. */
@@ -76,6 +82,8 @@ function validateMetadata(meta: SnapshotFrameMeta): void {
         meta.tick < 0 ||
         !Number.isFinite(meta.serverTime) ||
         meta.serverTime < 0 ||
+        (meta.realTime !== undefined &&
+            (!Number.isFinite(meta.realTime) || meta.realTime < 0)) ||
         !Number.isFinite(meta.stepMs) ||
         (meta.stepMs !== 0 && (meta.stepMs < 1 || meta.stepMs > 250))
     ) {

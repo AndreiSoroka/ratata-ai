@@ -26,6 +26,7 @@ import type { FurnaceClientMessage } from './furnace'
 import type { HerbKind } from './herbs'
 import type { ItemId } from './index'
 import type { LocalizedMessage } from './locales'
+import type { OvenClientMessage } from './oven'
 import type { LightSourceKind } from './portableLights'
 import type { QuestRewardMode, QuestRewardShare } from './questRewards'
 import type { TreeProfile } from './trees'
@@ -44,7 +45,7 @@ export const CITY_HERB_COLLECTOR_IDS: readonly string[] = [
 type AdventureRecipeItemId =
     'food' | 'simple_sword' | 'boots' | 'axe' | 'pickaxe' | 'stone_axe'
 export type AdventureTradeItemId = AdventureRecipeItemId | LightSourceKind
-export type AdventureRecipeId = AdventureRecipeItemId | 'bake_bread'
+export type AdventureRecipeId = AdventureRecipeItemId
 export type AdventureMaterial =
     | 'herbs'
     | 'fiber'
@@ -65,6 +66,7 @@ export type AdventureClientMessage =
     | MarketClientMessage
     | CraftOrderClientMessage
     | FurnaceClientMessage
+    | OvenClientMessage
     | { type: 'plant_tree'; position: { x: number; y: number } }
     | { type: 'interact'; targetId: string; service?: NpcInteractionService }
     | {

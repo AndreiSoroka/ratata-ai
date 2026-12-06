@@ -4,9 +4,11 @@ import {
     authoredMessage,
     authoredRussian,
     type AuthoredTextKey,
+    BAKER_NPC_ID,
     DEBUG_MERCHANT_ID,
     type GameEventPayload,
     HERBALIST_MERCHANT_ID,
+    isBakeryMarketItem,
     ITEM_DEFINITIONS,
     type LocalizedMessage,
     type MarketClientMessage,
@@ -37,6 +39,7 @@ export interface AdventureActionResult {
 }
 
 const marketRestriction: Readonly<Partial<Record<string, AuthoredTextKey>>> = {
+    [BAKER_NPC_ID]: 'trade.bakeryRestriction',
     [HERBALIST_MERCHANT_ID]: 'trade.herbalistRestriction',
     [DEBUG_MERCHANT_ID]: 'trade.debugMerchantRestriction',
 }
@@ -45,7 +48,13 @@ function marketItemRefusal(
     npcId: string,
     { itemId, side }: Extract<MarketClientMessage, { type: 'market_trade' }>
 ): AuthoredTextKey | undefined {
+    if (itemId === 'spoiled_food') {
+        return 'trade.spoiledFood'
+    }
     if (!npcMarketItemAllowed(npcId, itemId, side)) {
+        if (isBakeryMarketItem(itemId)) {
+            return 'trade.bakeryRestriction'
+        }
         return marketRestriction[npcId] ?? 'trade.smithRestriction'
     }
     return undefined

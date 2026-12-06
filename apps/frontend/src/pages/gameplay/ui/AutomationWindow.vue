@@ -29,6 +29,7 @@ onMounted(async () => {
     await nextTick()
     panel.value?.focus()
 })
+defineExpose({ focus: () => panel.value?.focus() })
 </script>
 
 <template>

@@ -1,3 +1,4 @@
+import { interactionApproachPoints } from '@my-game-ratata/contracts'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { buildNpcAiObservation } from '../src/ai/observation'
@@ -23,9 +24,19 @@ it('passes an earned selected well as topic, independently from the selected con
     const provider = controlledNpcProvider()
     const f = npcRuntimeFixture(provider.decide)
     fixtures.push(f)
-    const key = 'world:map-2-2:water:56:36'
-    f.alice.actor.position = { x: 888, y: 584 }
-    f.actor.position = { x: 872, y: 584 }
+    const well = authoredWell(f)
+    const key = `world:${well.id}`
+    const navigation = f.room.navigationFor(f.alice.actor)
+    const approach = interactionApproachPoints(
+        well.position,
+        [well.bounds],
+        8
+    ).find((point) => !navigation.isSolidTile(navigation.worldToTile(point)))
+    if (approach === undefined) {
+        throw new Error('Missing walkable well approach')
+    }
+    f.alice.actor.position = { ...approach }
+    f.actor.position = { ...approach }
     const focus = projectSpeechFocus(f.room, f.alice.actor, key, Date.now())
     expect(focus).toMatchObject({
         key,
@@ -69,8 +80,21 @@ it('ignores a forged or unseen focus and never includes private inventory or dis
         projectSpeechFocus(
             f.room,
             f.alice.actor,
-            'world:map-2-2:water:56:36',
+            `world:${authoredWell(f).id}`,
             Date.now()
         )
     ).toBeUndefined()
 })
+
+function authoredWell(f: ReturnType<typeof npcRuntimeFixture>) {
+    const well = f.room
+        .adventureForWorkers()
+        .snapshot(f.alice.actor.id, f.alice.actor.locationId)
+        .worldObjects?.find(
+            ({ nameMessage }) => nameMessage?.key === 'authored.map.well.name'
+        )
+    if (well === undefined) {
+        throw new Error('Missing authored well')
+    }
+    return well
+}

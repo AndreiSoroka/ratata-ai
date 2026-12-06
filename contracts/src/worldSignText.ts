@@ -1,4 +1,5 @@
 import type { LocalizedMessage } from './locales'
+import { THEFT_RULES } from './theft.ts'
 import {
     CENTER_LOCATION_ID,
     getWorldLocationDefinition,
@@ -35,8 +36,8 @@ const landmarks = {
     chapel: {
         name: ['Часовня памяти', 'Chapel of Memory'],
         text: [
-            'Сестра Вера обучает молитвам Угольной Матери и Безымянного Путника, помогает раненым и отпускает городские грехи.',
-            'Sister Vera teaches prayers to the Coal Mother and the Nameless Wanderer, tends the wounded, and grants absolution from city offenses.',
+            `Сестра Вера учит молитвам Угольной Матери и Безымянного Путника. Отпущение грехов — ${String(THEFT_RULES.absolutionGold)} золотых.`,
+            `Sister Vera teaches prayers to the Coal Mother and Nameless Wanderer. Absolution costs ${String(THEFT_RULES.absolutionGold)} gold.`,
         ],
     },
     library: {

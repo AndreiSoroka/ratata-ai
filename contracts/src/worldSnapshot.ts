@@ -76,6 +76,8 @@ export interface WorldSnapshot {
     chests: WorldChestSnapshot[]
     characters: CharacterSnapshot[]
     items: WorldItemSnapshot[]
+    /** Wall-clock reference for item expiration, including time spent paused. */
+    realTime?: number
     serverTime: number
     tick: number
 }

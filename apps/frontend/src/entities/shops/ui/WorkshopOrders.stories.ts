@@ -105,3 +105,38 @@ export const ReadyForCollection: Story = {
         gold: 20,
     },
 }
+
+export const BakeryOrders: Story = {
+    args: {
+        workshop: {
+            npcId: 'npc_baker_1',
+            offers: [],
+            orders: [
+                {
+                    id: 'bread-in-oven',
+                    npcId: 'npc_baker_1',
+                    itemId: 'bread',
+                    label: 'Хлеб',
+                    status: 'in_oven',
+                    batchId: 'bread-batch',
+                    fullPrice: 4,
+                    deposit: 2,
+                    remaining: 2,
+                    createdAt: 0,
+                },
+                {
+                    id: 'pie-refunded',
+                    npcId: 'npc_baker_1',
+                    itemId: 'apple_pie',
+                    label: 'Яблочный пирог',
+                    status: 'cancelled',
+                    depositRefunded: true,
+                    fullPrice: 7,
+                    deposit: 4,
+                    remaining: 3,
+                    createdAt: 0,
+                },
+            ],
+        },
+    },
+}

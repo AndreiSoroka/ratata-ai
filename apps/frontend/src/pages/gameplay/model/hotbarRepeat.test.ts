@@ -369,6 +369,7 @@ it('consumes food once per double-press gesture and allows rebinding the basic a
     vi.spyOn(performance, 'now').mockImplementation(() => now)
     const player = mage()
     player.inventory = [{ instanceId: 'apple', itemId: 'food' }]
+    player.health = { kind: 'exact', current: 27, max: 30 }
     const wrapper = mount(ActionHotbar, {
         props: { player, characters: [player, enemy], target: enemy, blocked: false },
     })

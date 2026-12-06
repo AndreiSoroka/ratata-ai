@@ -113,6 +113,7 @@ export function addNovogorod(ctx, location) {
                 y,
                 occupant,
                 extraOccupants: extra,
+                oven: definition.key === 'baker',
             }
         )
         result.object.properties.push(
@@ -129,13 +130,16 @@ export function addNovogorod(ctx, location) {
                 ['baker', 'weaver'].includes(definition.key) ? 'closed' : 'open'
             )
         )
-        if (result.furnace) {
-            const [fx, fy] = result.furnace
-            const furnaceText = mapObjectContent('furnace.name')
+        const workstation = result.furnace ?? result.oven
+        if (workstation) {
+            const [fx, fy] = workstation
+            const kind = result.oven ? 'oven' : 'furnace'
+            const site = result.oven ? 'bakery' : 'smithy'
+            const content = mapObjectContent(`${kind}.name`)
             doors.push({
-                id: 65001,
-                name: mapMessageText(furnaceText.nameKey),
-                type: 'furnace',
+                id: result.oven ? 65002 : 65001,
+                name: mapMessageText(content.nameKey),
+                type: kind,
                 x: fx * 16,
                 y: fy * 16,
                 width: 32,
@@ -143,10 +147,10 @@ export function addNovogorod(ctx, location) {
                 rotation: 0,
                 visible: true,
                 properties: [
-                    ...mapTextProperties(furnaceText),
+                    ...mapTextProperties(content),
                     stringProperty(
                         'interactionId',
-                        `${location.id}:furnace:smithy`
+                        `${location.id}:${kind}:${site}`
                     ),
                 ],
             })

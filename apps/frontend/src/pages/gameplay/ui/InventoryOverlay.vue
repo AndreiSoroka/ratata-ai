@@ -19,7 +19,12 @@ import { computed, inject, nextTick, ref, watch } from 'vue'
 import { ItemCondition } from '@/entities/items'
 import { InventoryEquipment } from '@/entities/items'
 import { InventoryItemDetails } from '@/entities/items'
-import { itemStackLabel } from '@/entities/items'
+import {
+    itemFreshnessLabel,
+    itemStackLabel,
+    itemTooltip,
+    useItemFreshnessClock,
+} from '@/entities/items'
 import { gameUiSoundKey } from '@/pages/gameplay/model/gameUiSound'
 import { tGame } from '@/shared/lib/i18n'
 import { itemAssetCatalog } from '@/shared/lib/item-assets'
@@ -27,6 +32,7 @@ import { ItemSlot } from '@/shared/ui/common'
 import { UiButton } from '@/shared/ui/common'
 import { UiFrame } from '@/shared/ui/common'
 
+import { type HotbarItemId, isHotbarItem } from '../model/hotbarBindings'
 import { inventoryKey } from '../model/inventoryKeyboard'
 import { useInventoryFocus } from '../model/useInventoryFocus'
 import EquipmentChangeProgress from './EquipmentChangeProgress.vue'
@@ -42,7 +48,7 @@ const emit = defineEmits<{
     close: []
     cancelEquipment: []
     plant: []
-    assignHotbar: [payload: { slot: number; itemId: 'food' | 'sapling' }]
+    assignHotbar: [payload: { slot: number; itemId: HotbarItemId }]
     equipmentAction: [
         payload: {
             action: EquipmentActionKind
@@ -62,7 +68,8 @@ const focusSurface = useInventoryFocus(panel, () => emit('close'))
 const playUiSound = inject(gameUiSoundKey)
 const selectedItemId = ref<string>()
 const focusedItemId = ref<string>()
-const assignedSlot = ref<number>()
+const assignedSlot = ref<{ slot: number; itemId: HotbarItemId }>()
+const realTime = useItemFreshnessClock()
 const inventorySlots = computed(() =>
     Array.from({ length: INVENTORY_CAPACITY }, (_, index) => props.character.inventory[index])
 )
@@ -94,10 +101,10 @@ watch(selectedItemId, () => {
 })
 
 function assignHotbar(slot: number, item: ItemInstanceSnapshot | undefined): void {
-    if (item?.itemId === 'food' && !canEat.value) return
-    if (item?.itemId !== 'food' && item?.itemId !== 'sapling') return
-    emit('assignHotbar', { slot, itemId: item.itemId })
-    assignedSlot.value = slot
+    const itemId = item?.itemId
+    if (!isHotbarItem(itemId) || (itemId !== 'sapling' && !canEat.value)) return
+    emit('assignHotbar', { slot, itemId })
+    assignedSlot.value = { slot, itemId }
 }
 
 function onKey(event: KeyboardEvent): void {
@@ -273,7 +280,7 @@ function itemName(item: ItemInstanceSnapshot): string {
                             ? tGame('game.character.emptySlot', { number: index + 1 })
                             : itemName(item)
                     "
-                    :title="item ? itemName(item) : undefined"
+                    :title="item ? itemTooltip(item, realTime()) : undefined"
                     @focus="focusedItemId = item?.instanceId"
                     @click="selectItem(item)"
                 />
@@ -282,6 +289,9 @@ function itemName(item: ItemInstanceSnapshot): string {
             <div v-if="!selectedItem && inspectedItem" class="inventory-inspection">
                 <strong>{{ itemName(inspectedItem) }}</strong
                 ><ItemCondition :item="inspectedItem" />
+                <small v-if="inspectedItem.expiresAt !== undefined">
+                    {{ itemFreshnessLabel(inspectedItem, realTime()) }}
+                </small>
             </div>
             <InventoryItemDetails
                 v-if="selectedItem"
@@ -296,12 +306,15 @@ function itemName(item: ItemInstanceSnapshot): string {
             />
             <p v-if="assignedSlot !== undefined" class="inventory-hotbar-help" role="status">
                 {{
-                    selectedItem?.itemId === 'sapling'
+                    assignedSlot.itemId === 'sapling'
                         ? tGame('game.character.saplingAssigned')
-                        : tGame('game.character.appleAssigned')
+                        : assignedSlot.itemId === 'food'
+                          ? tGame('game.character.appleAssigned')
+                          : tGame('game.character.foodAssigned')
                 }}
-                {{ tGame('game.character.slot') }} {{ assignedSlot + 1
-                }}{{ tGame('game.character.closeYourInventoryAndPress') }} {{ assignedSlot + 1 }}.
+                {{ tGame('game.character.slot') }} {{ assignedSlot.slot + 1
+                }}{{ tGame('game.character.closeYourInventoryAndPress') }}
+                {{ assignedSlot.slot + 1 }}.
             </p>
         </section>
     </aside>

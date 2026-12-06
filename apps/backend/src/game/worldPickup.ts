@@ -33,6 +33,9 @@ export function snapshotLooseItem(item: LooseWorldItem): WorldItemSnapshot {
         id: item.id,
         itemId: item.item.itemId,
         ...(quantity === 1 ? {} : { quantity }),
+        ...(item.item.expiresAt === undefined
+            ? {}
+            : { expiresAt: item.item.expiresAt }),
         position: item.position,
     }
 }

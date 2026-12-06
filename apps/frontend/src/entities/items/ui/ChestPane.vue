@@ -4,7 +4,8 @@ import type { ItemInstanceSnapshot } from '@my-game-ratata/contracts'
 import { itemAssetCatalog } from '@/shared/lib/item-assets'
 import { darkPanelButtonColors, ItemSlot, UiButton, UiFrame } from '@/shared/ui/common'
 
-import { itemStackLabel } from '../model/itemLabels'
+import { useItemFreshnessClock } from '../model/itemFreshness'
+import { itemStackLabel, itemTooltip } from '../model/itemLabels'
 
 defineProps<{
     side: 'bag' | 'chest'
@@ -18,6 +19,7 @@ defineProps<{
 }>()
 defineSlots<{ default?: () => unknown }>()
 const emit = defineEmits<{ select: [instanceId: string] }>()
+const realTime = useItemFreshnessClock()
 </script>
 <template>
     <section
@@ -45,7 +47,7 @@ const emit = defineEmits<{ select: [instanceId: string] }>()
                 :data-dialog-action="`${side}:${item.instanceId}`"
                 type="button"
                 :disabled="disabled || isItemDisabled?.(item)"
-                :title="itemStackLabel(item)"
+                :title="itemTooltip(item, realTime())"
                 @click="emit('select', item.instanceId)"
             >
                 <ItemSlot

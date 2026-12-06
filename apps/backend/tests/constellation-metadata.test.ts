@@ -1,4 +1,4 @@
-import { ARTISAN_STARS } from '@my-game-ratata/contracts'
+import { ARTISAN_STARS, COOKING_STARS } from '@my-game-ratata/contracts'
 import { describe, expect, it } from 'vitest'
 
 import { FARMING_STARS } from '../src/game/constellationFarming'
@@ -8,6 +8,7 @@ import {
 } from '../src/game/constellationNodes'
 import { syncAbilityConstellations } from '../src/game/constellations'
 import { snapshotConstellations } from '../src/game/constellationSnapshot'
+import { recordCookSuccess } from '../src/game/cookingPractice'
 import { recordFarmPractice } from '../src/game/farmingPractice'
 import { prepareConstellationLayout } from '../src/game/personalConstellationSky'
 import { abilityHero as unpreparedHero } from './abilityTestHelpers'
@@ -93,7 +94,48 @@ describe('earned constellation metadata', () => {
             'constellations'
         )
     })
+})
 
+describe('cooking constellation metadata', () => {
+    it('opens cooking and its parallel recipe cards while keeping success counts private', () => {
+        const actor = abilityHero('vanguard')
+        actor.progression.constellations.opened.add(ARTISAN_STARS.root)
+        for (let count = 0; count < 2; count += 1) {
+            recordCookSuccess(actor)
+        }
+        expect(requiredCard(actor, COOKING_STARS.root)).toMatchObject({
+            unlocked: false,
+            levelLocked: true,
+        })
+        recordCookSuccess(actor)
+        expect(requiredCard(actor, COOKING_STARS.root)).toMatchObject({
+            unlocked: true,
+            name: 'Готовка',
+            nameMessage: { params: { text: 'Cooking' } },
+        })
+        recordCookSuccess(actor)
+        recordCookSuccess(actor)
+        for (const id of [
+            COOKING_STARS.rusks,
+            COOKING_STARS.applePie,
+            COOKING_STARS.flatbread,
+        ]) {
+            expect(requiredCard(actor, id)).toMatchObject({
+                unlocked: true,
+                parents: [constellationWireId(COOKING_STARS.root)],
+            })
+        }
+        expect(requiredCard(actor, COOKING_STARS.bitterBun)).toMatchObject({
+            unlocked: false,
+            levelLocked: true,
+        })
+        expect(actor.snapshot(1_000).progression).not.toHaveProperty(
+            'cookPractice'
+        )
+    })
+})
+
+describe('constellation requirements and disclosure', () => {
     it('indicates unmet mastery on a closed neighbor without publishing its level or name', () => {
         const actor = abilityHero('cleric')
         actor.progression.constellations.opened.add('prayer.harm')

@@ -1,7 +1,7 @@
 import { type AbilityId, isArrowAbility, isAttackAbility } from '@my-game-ratata/contracts'
 
 import { abilityUsage } from '@/entities/progression'
-import { abilityName, tGame } from '@/shared/lib/i18n'
+import { abilityName, itemName, tGame } from '@/shared/lib/i18n'
 
 import { basicAttackLabel, bladeActionTooltip } from './bladeHotbar'
 import type { HotbarProps } from './hotbarActions'
@@ -24,7 +24,7 @@ export function bindingLabel(
     return binding.kind === 'item'
         ? binding.id === 'sapling'
             ? tGame('game.world.plantTree')
-            : tGame('game.world.appleHotbarPresentation')
+            : itemName(binding.id)
         : abilityName(binding.id)
 }
 export function actionTooltip(binding: HotbarBinding | null, props: HotbarProps): string {

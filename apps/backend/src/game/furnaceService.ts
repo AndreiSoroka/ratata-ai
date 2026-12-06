@@ -30,7 +30,7 @@ import {
 import type { NavigationService } from './navigation'
 import { setAuthoredNotice } from './notices'
 import type { WorldObjectDefinition } from './worldObjectData'
-import { furnaceReachable } from './worldObjectReach'
+import { workstationReachable } from './worldObjectReach'
 import type { WorldObjects } from './worldObjects'
 
 const smithId = 'npc_smith_1'
@@ -95,11 +95,15 @@ export class FurnaceService {
                 ? previous.result
                 : rejected(state, 'furnace.requestUsed')
         }
-        const site = this.objects().furnace(actor.locationId, message.furnaceId)
+        const site = this.objects().workstation(
+            'furnace',
+            actor.locationId,
+            message.furnaceId
+        )
         const result =
             !actor.connected ||
             site === undefined ||
-            !furnaceReachable(actor, site, navigation, now)
+            !workstationReachable(actor, site, navigation, now)
                 ? rejected(state, 'furnace.unavailable')
                 : message.type === 'furnace_collect'
                   ? this.collect(actor, state, site)
@@ -162,7 +166,7 @@ export class FurnaceService {
         ) {
             return undefined
         }
-        return this.objects().furnace(actor.spawnLocationId)
+        return this.objects().workstation('furnace', actor.spawnLocationId)
     }
 
     public startSmith(
@@ -173,7 +177,7 @@ export class FurnaceService {
     ): boolean {
         if (
             this.smithWorksite(actor)?.id !== site.id ||
-            !furnaceReachable(actor, site, navigation, now)
+            !workstationReachable(actor, site, navigation, now)
         ) {
             return false
         }

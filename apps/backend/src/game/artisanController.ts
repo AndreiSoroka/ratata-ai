@@ -1,5 +1,6 @@
-import type { AdventureRecipeId } from '@my-game-ratata/contracts'
+import { type AdventureRecipeId, BAKER_NPC_ID } from '@my-game-ratata/contracts'
 
+import { advanceBakerOven } from './bakerOvenWork'
 import type { GameCharacter } from './character'
 import type { CharacterController } from './controllers'
 import type { GameRoom } from './room'
@@ -26,6 +27,10 @@ export class ArtisanController implements CharacterController {
             return
         }
         this.nextAt = now + 2000
+        if (actor.id === BAKER_NPC_ID) {
+            this.baking(actor, room, now)
+            return
+        }
         if (this.headingToFurnace && this.smelting(actor, room, now)) {
             return
         }
@@ -49,6 +54,12 @@ export class ArtisanController implements CharacterController {
             this.crafted = false
         }
         this.executeOrder(actor, room, this.recipeId, now)
+    }
+
+    private baking(actor: GameCharacter, room: GameRoom, now: number): void {
+        if (!advanceBakerOven(actor, room, now)) {
+            approach(actor, room, actor.spawnLocationId, actor.spawnPosition, 8)
+        }
     }
 
     private executeOrder(

@@ -50,6 +50,7 @@ export function createRoomSnapshotter(
     ): WorldSnapshot => {
         const state = context()
         const snapshot = roomSnapshot(state, now, locationId, playerId)
+        snapshot.realTime = room.realNow()
         const observer =
             playerId === undefined ? undefined : state.characters.get(playerId)
         if (observer !== undefined) {

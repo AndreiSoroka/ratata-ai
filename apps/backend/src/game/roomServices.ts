@@ -1,3 +1,4 @@
+import { seededRoll } from '../../../../scripts/generate-dungeons.mjs'
 import type { NpcAiCoordinator } from '../ai/coordinator'
 import { AdventureService } from './adventure'
 import { adventureWorldOptions } from './adventureWorld'
@@ -126,6 +127,10 @@ function createRoomAdventure(
     { life, room, world, worldMaps }: Options,
     debugWorld: boolean
 ): AdventureService {
+    const ovenRoll =
+        debugWorld && worldMaps !== undefined
+            ? seededRoll(`${worldMaps.seed}:oven`)
+            : undefined
     const adventure = new AdventureService({
         ...adventureWorldOptions(world),
         ...worldMaps?.adventureData(),
@@ -137,6 +142,10 @@ function createRoomAdventure(
               }
             : {}),
         now: room.gameplayNow,
+        realNow: room.realNow,
+        ...(ovenRoll === undefined
+            ? {}
+            : { ovenRandom: () => ovenRoll(2 ** 32) / 2 ** 32 }),
     })
     registerRoomSlimeFeeding(room, life)
     return adventure

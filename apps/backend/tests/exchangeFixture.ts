@@ -5,7 +5,7 @@ import { GameCharacter } from '../src/game/character'
 import { ExchangeService } from '../src/game/exchange'
 import { NavigationService } from '../src/game/navigation'
 
-export function exchangeFixture(ai = false) {
+export function exchangeFixture(ai = false, realNow?: () => number) {
     const character = (id: string, scripted = false) =>
         new GameCharacter({
             id,
@@ -34,6 +34,7 @@ export function exchangeFixture(ai = false) {
     let lease = !ai
     const invites: string[] = []
     const service = new ExchangeService({
+        ...(realNow === undefined ? {} : { realNow }),
         getCharacter: (id) => characters.get(id),
         navigationFor: () => navigation,
         aiDialogue: (actor) => ai && actor.id === b.id,

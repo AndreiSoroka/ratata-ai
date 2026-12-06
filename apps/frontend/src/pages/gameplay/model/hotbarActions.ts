@@ -4,10 +4,12 @@ import {
     type CharacterAutoAction,
     type CharacterSnapshot,
     type ClientMessage,
+    type EdibleItemId,
     isArrowAbility,
     isAshRiteId,
     isAttackAbility,
     isPrayerAction,
+    type ItemInstanceSnapshot,
     type PartyMemberSnapshot,
     type PrayerActionId,
     type WorldCombatTarget,
@@ -48,6 +50,7 @@ export interface HotbarProps {
     characters: CharacterSnapshot[]
     canReach?: (target: CharacterSnapshot) => boolean
     blocked: boolean
+    realTime?: number
 }
 export interface HotbarEmit {
     (event: 'command', command: ClientMessage): void
@@ -59,14 +62,13 @@ export interface HotbarEmit {
 export function bindingUnavailable(
     binding: HotbarBinding | null,
     props: HotbarProps,
-    count: number,
+    itemReason: string | undefined,
     prayerReason: string | undefined,
     cooldown: number
 ): string | undefined {
     if (!binding) return undefined
     if (guardBlocksBinding(binding, props)) return tGame('game.world.firstLeaveDefensiveStance')
-    if (binding.kind === 'item')
-        return binding.id === 'food' && count === 0 ? tGame('game.world.noApples') : undefined
+    if (binding.kind === 'item') return itemReason
     if (binding.kind === 'attack') return basicAttackUnavailable(props, cooldown)
     if (isPrayerAction(binding.id)) return prayerReason
     return abilityUnavailable(binding.id, props, cooldown)
@@ -108,7 +110,7 @@ function queuedAbility(
 }
 interface ActionState {
     bindings: Ref<(HotbarBinding | null)[]>
-    food: ComputedRef<CharacterSnapshot['inventory']>
+    firstFood: (id: EdibleItemId) => ItemInstanceSnapshot | undefined
     known: ComputedRef<NonNullable<CharacterSnapshot['abilities']>['known']>
 }
 export function createActivator(
@@ -118,7 +120,7 @@ export function createActivator(
     gestures: ReturnType<typeof createGestures>,
     unavailable: (binding: HotbarBinding | null) => string | undefined
 ) {
-    const { bindings, food, known } = state
+    const { bindings, firstFood, known } = state
     function activateKnownAbility(
         binding: Extract<HotbarBinding, { kind: 'ability' }>,
         index: number
@@ -168,7 +170,10 @@ export function createActivator(
         }
         if (gestures.repeat(index, binding)) return
         if (binding.kind === 'item') {
-            if (!unavailable(binding)) activateFood(food.value, emit, gestures, index)
+            if (binding.id !== 'sapling' && !unavailable(binding)) {
+                const item = firstFood(binding.id)
+                if (item) activateFood(item, emit, gestures, index)
+            }
             return
         }
         activateKnownAbility(binding, index)
@@ -200,14 +205,12 @@ function canAct(props: HotbarProps, binding: HotbarBinding): boolean {
     )
 }
 function activateFood(
-    food: CharacterSnapshot['inventory'],
+    item: ItemInstanceSnapshot,
     emit: HotbarEmit,
     gestures: ReturnType<typeof createGestures>,
     index: number
 ): void {
     if (!gestures.consumeFood(index)) return
-    const item = food[0]
-    if (!item) return
     emit('cancel')
     emit('command', { type: 'inventory_action', action: 'eat', itemInstanceId: item.instanceId })
     gestures.rememberFood(index)

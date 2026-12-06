@@ -4,7 +4,7 @@ import type { LocalizedMessage } from './locales'
 import type { MotionPongServerMessage } from './motionProbe'
 import type { PlantTreePreview } from './planting'
 import type { ContractProtocolVersion } from './service'
-import type { SnapshotPatch } from './snapshotPatchTypes'
+import type { SnapshotFrameMeta, SnapshotPatch } from './snapshotPatchTypes'
 import type { SpeechTranslation } from './social'
 
 export interface WorldInitServerMessage {
@@ -32,14 +32,11 @@ export interface SnapshotServerMessage {
     type: 'snapshot'
 }
 
-export interface SnapshotDeltaServerMessage {
+export interface SnapshotDeltaServerMessage extends SnapshotFrameMeta {
     type: 'snapshot_delta'
     streamId: number
     baseSeq: number
     seq: number
-    tick: number
-    serverTime: number
-    stepMs: number
     patch?: SnapshotPatch
 }
 

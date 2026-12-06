@@ -2,6 +2,7 @@ import type { ItemId, QuestRewardShare } from '@my-game-ratata/contracts'
 
 import { type AssetSettlementRequest } from './assetSettlement'
 import type { GameCharacter } from './character'
+import { spoilExpiredItem, spoilExpiredItems } from './foodSpoilage'
 import { rewardEligible } from './guildRules'
 import { itemQuantity } from './inventory'
 import type { NpcQuestEnvironment, NpcQuestRecord } from './npcQuestTypes'
@@ -21,7 +22,13 @@ export function settleNpcQuest(
     environment: NpcQuestEnvironment,
     now: number
 ): QuestRewardShare[] | undefined {
-    if (!promisedItemsUnchanged(issuer.inventory, job.view.rewardItems)) {
+    const realNow = environment.adventure.realNow()
+    if (
+        !promisedItemsUnchanged(
+            spoilExpiredItems(issuer.inventory, realNow),
+            job.view.rewardItems
+        )
+    ) {
         return undefined
     }
     const request = settlementRequest(
@@ -29,7 +36,8 @@ export function settleNpcQuest(
         submitter,
         issuer,
         wallet,
-        environment
+        environment,
+        realNow
     )
     if (request === undefined) {
         return undefined
@@ -73,7 +81,8 @@ function settlementRequest(
     submitter: GameCharacter,
     issuer: GameCharacter,
     wallet: AssetWallet,
-    environment: NpcQuestEnvironment
+    environment: NpcQuestEnvironment,
+    realNow: number
 ): { assets: AssetSettlementRequest; shares: QuestRewardShare[] } | undefined {
     const roster = environment.parties.contractRoster(
         job.view.instanceId
@@ -118,7 +127,8 @@ function settlementRequest(
             submitter,
             objective.itemId,
             objective.quantity,
-            selected
+            selected,
+            realNow
         )
         if (destination === undefined || items === undefined) {
             return undefined
@@ -146,7 +156,8 @@ function selectDelivery(
     actor: GameCharacter,
     itemId: ItemId,
     quantity: number,
-    selected: Map<string, number>
+    selected: Map<string, number>,
+    realNow: number
 ) {
     if (availableQuestDeliveryQuantity(actor, itemId) < quantity) {
         return undefined
@@ -154,6 +165,9 @@ function selectDelivery(
     const items: Array<{ instanceId: string; quantity: number }> = []
     let remaining = quantity
     for (const item of actor.inventory) {
+        if (spoilExpiredItem(item, realNow) !== item) {
+            continue
+        }
         const free =
             Math.min(
                 itemQuantity(item),

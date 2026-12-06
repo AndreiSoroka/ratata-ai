@@ -1,0 +1,104 @@
+import { COOKING_STARS, type OvenCookingSnapshot } from '@my-game-ratata/contracts'
+import { mount } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
+
+import OvenPanel from './OvenPanel.vue'
+
+const cooking: OvenCookingSnapshot = {
+    successChance: 0.75,
+    durationMs: 40_000,
+    recipes: [
+        { recipeId: 'bread', missingStars: [] },
+        { recipeId: 'rusks', missingStars: [] },
+        {
+            recipeId: 'bitter_bun',
+            missingStars: [COOKING_STARS.bitterBun, 'artisan.herbalist_healing_pair'],
+        },
+    ],
+}
+
+describe('oven panel', () => {
+    it('shows authoritative batch settings and sends only available recipes, counting fresh ingredients', async () => {
+        const view = mount(OvenPanel, {
+            props: {
+                ovenId: 'bakery-oven',
+                oven: { status: 'burnt', batchId: 'past', cooking },
+                inventory: [
+                    { instanceId: 'grain', itemId: 'grain', quantity: 3 },
+                    { instanceId: 'expired', itemId: 'bread', expiresAt: 10_000 },
+                ],
+                realTime: 10_000,
+                serverTime: 1_000,
+            },
+        })
+        try {
+            expect(view.text()).toMatch(/75\s*% · 40 с/)
+            expect(view.text()).toContain('Партия сгорела')
+            expect(view.text()).toContain('Горькая сдоба, Лечебная пара')
+            expect(view.text()).toContain('Не хватает свежих ингредиентов')
+            expect(view.get('button[aria-label$="Сухари"]').attributes('disabled')).toBeDefined()
+            expect(view.find('button[aria-label$="Горькая булочка"]').exists()).toBe(false)
+            await view.get('button[aria-label$="Хлеб"]').trigger('click')
+            expect(view.emitted('command')).toEqual([
+                [
+                    {
+                        type: 'oven_start',
+                        ovenId: 'bakery-oven',
+                        recipeId: 'bread',
+                        requestId: expect.any(String),
+                    },
+                ],
+            ])
+        } finally {
+            view.unmount()
+        }
+    })
+
+    it('uses the game-time deadline and collects the displayed batch only when eligible', async () => {
+        const view = mount(OvenPanel, {
+            props: {
+                ovenId: 'bakery-oven',
+                oven: {
+                    status: 'working',
+                    batchId: 'current',
+                    recipeId: 'bread',
+                    readyAt: 2_500,
+                    cooking,
+                },
+                inventory: [],
+                realTime: 100_000,
+                serverTime: 1_000,
+            },
+        })
+        try {
+            expect(view.get('[role="status"]').text()).toBe('В печи: Хлеб · 2 с')
+            const ready = {
+                status: 'ready',
+                batchId: 'current',
+                itemId: 'spoiled_food',
+                ownerOnlyUntil: 5_000,
+                canCollect: false,
+                cooking,
+            } as const
+            await view.setProps({ oven: ready })
+            expect(view.text()).toContain('ещё 4 с')
+            const collect = () =>
+                view.findAll('button').find((button) => button.text() === 'Забрать')!
+            expect(collect().attributes('disabled')).toBeDefined()
+            await view.setProps({ oven: { ...ready, canCollect: true } })
+            await collect().trigger('click')
+            expect(view.emitted('command')).toEqual([
+                [
+                    {
+                        type: 'oven_collect',
+                        ovenId: 'bakery-oven',
+                        batchId: 'current',
+                        requestId: expect.any(String),
+                    },
+                ],
+            ])
+        } finally {
+            view.unmount()
+        }
+    })
+})

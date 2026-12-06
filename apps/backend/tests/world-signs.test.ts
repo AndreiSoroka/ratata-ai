@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 
 import {
     CENTER_LOCATION_ID,
+    THEFT_RULES,
     WORLD_DIRECTIONS,
     WORLD_LOCATION_DEFINITIONS,
     type WorldDirection,
@@ -52,8 +53,12 @@ describe('authored sign readings', () => {
             expect(readings.length).toBeGreaterThanOrEqual(5)
             for (const sign of readings) {
                 const text = body(sign)
+                const key = value(sign, 'textMessageKey')
+                const localized = worldSignMessages[key]
+                expect(text, key).toBe(localized?.[0])
                 expect(text.length).toBeGreaterThan(10)
                 expect(text.length).toBeLessThanOrEqual(100)
+                expect(localized?.[1].length, key).toBeLessThanOrEqual(100)
                 expect(text.startsWith(`${sign.name}.`)).toBe(false)
                 expect(text).not.toMatch(
                     /Земли Новогорода|держитесь вместе|четырёх предместьях/
@@ -123,12 +128,24 @@ describe('authored sign readings', () => {
         const city = signs(CENTER_LOCATION_ID)
         const texts = city.map(body)
         expect(new Set(texts).size).toBe(texts.length)
-        const textFor = (name: string): string =>
-            body(city.find((sign) => sign.name === name))
-        expect(textFor('Часовня памяти')).toContain('30 золотых')
-        expect(textFor('Часовня памяти')).not.toMatch(/исцел|лечит/iu)
-        expect(textFor('Городская библиотека')).toContain('Арен')
-        expect(textFor('Таверна «Три дороги»')).toContain('Бран и Лея')
+        const textFor = (id: string): string =>
+            body(
+                city.find(
+                    (sign) =>
+                        value(sign, 'textMessageKey') ===
+                        `authored.sign.${id}.text`
+                )
+            )
+        expect(textFor('chapel')).toContain(
+            `${String(THEFT_RULES.absolutionGold)} золотых`
+        )
+        expect(textFor('chapel')).toContain('Сестра Вера')
+        expect(textFor('chapel')).not.toMatch(/исцел|лечит/iu)
+        expect(worldSignMessages['authored.sign.chapel.text']?.[1]).toContain(
+            `Absolution costs ${String(THEFT_RULES.absolutionGold)} gold.`
+        )
+        expect(textFor('library')).toContain('Арен')
+        expect(textFor('tavern')).toContain('Бран и Лея')
         expect(signs('map1')).toEqual(city)
     })
 })

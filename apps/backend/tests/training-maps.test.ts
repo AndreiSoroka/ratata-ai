@@ -10,7 +10,9 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { GameCharacter } from '../src/game/character'
+import { distance } from '../src/game/math'
 import { advanceCharacter } from '../src/game/movement'
+import { movementSpeed } from '../src/game/movementNavigation'
 import { loadNavigationService } from '../src/game/navigation'
 import { playerSpawn } from '../src/game/spawns'
 import { loadWorldObjects } from '../src/game/worldObjectData'
@@ -158,38 +160,60 @@ describe('shared authored training semantics', () => {
 })
 
 describe('Novogorod training ground placement', () => {
-    it('authors a readable stable sign beside the entrance', () => {
-        const sign = loadWorldObjects(CENTER_LOCATION_ID).find(
-            (object) => object.id === `${CENTER_LOCATION_ID}:training:sign-1`
+    it('connects the entrance landmark to its readable training sign', () => {
+        const { navigation, fence, entranceY } = cityTrainingGround()
+        const landmark = required(
+            navigation.grid.landmarks?.find(({ kind }) => kind === 'training')
+        )
+        const sign = required(
+            loadWorldObjects(CENTER_LOCATION_ID).find(
+                ({ id }) => id === `${CENTER_LOCATION_ID}:training:sign-1`
+            )
+        )
+        expect(landmark.position).toEqual(
+            navigation.tileToWorld({ x: fence.west - 1, y: entranceY })
         )
         expect(sign).toMatchObject({
             kind: 'sign',
-            name: 'Тренировочный загон',
-            bounds: { x: 896, y: 752, width: 16, height: 16 },
+            name: landmark.name,
+            bounds: {
+                width: navigation.grid.tileWidth,
+                height: navigation.grid.tileHeight,
+            },
+            textMessage: { key: 'authored.sign.training.text' },
         })
-        expect(sign?.text).toContain('Внутри ограды')
+        expect(sign.text).toContain('Внутри ограды')
+        const { x, y, width, height } = sign.bounds
+        const signPosition = { x: x + width / 2, y: y + height / 2 }
+        expect(
+            navigation.findPathWorld(landmark.position, signPosition).at(-1)
+        ).toEqual(signPosition)
     })
 
-    it('keeps stable inner bounds, a target on the east side and the exact map1 alias', () => {
-        const navigation = loadNavigationService()
-        expect(navigation.grid.training).toEqual({
-            areas: [
-                {
-                    id: `${CENTER_LOCATION_ID}:training:yard-1`,
-                    locationId: CENTER_LOCATION_ID,
-                    bounds: { x: 928, y: 704, width: 208, height: 192 },
-                },
-            ],
-            targets: [
-                {
-                    id: `${CENTER_LOCATION_ID}:training:dummy-1`,
-                    areaId: `${CENTER_LOCATION_ID}:training:yard-1`,
-                    locationId: CENTER_LOCATION_ID,
-                    position: { x: 1080, y: 792 },
-                    visualId: 'training_dummy',
-                },
-            ],
+    it('keeps the yard footprint, stable identities, an eastern dummy and the exact map1 alias', () => {
+        const { navigation, area, target, fence, entranceY } =
+            cityTrainingGround()
+        const { tileWidth, tileHeight } = navigation.grid
+        expect(navigation.grid.training?.areas).toHaveLength(1)
+        expect(navigation.grid.training?.targets).toHaveLength(1)
+        expect(area).toMatchObject({
+            id: `${CENTER_LOCATION_ID}:training:yard-1`,
+            locationId: CENTER_LOCATION_ID,
+            bounds: { width: 13 * tileWidth, height: 12 * tileHeight },
         })
+        expect(target).toMatchObject({
+            id: `${CENTER_LOCATION_ID}:training:dummy-1`,
+            areaId: area.id,
+            locationId: CENTER_LOCATION_ID,
+            visualId: 'training_dummy',
+        })
+        expect(
+            trainingAreaAt([area], CENTER_LOCATION_ID, target.position)
+        ).toBe(area)
+        const tile = navigation.worldToTile(target.position)
+        expect(tile.x).toBeGreaterThan((fence.west + fence.east) / 2)
+        expect(tile.y).toBe(entranceY)
+        expect(target.position).toEqual(navigation.tileToWorld(tile))
         expect(loadNavigationService('map1').grid.training).toEqual(
             navigation.grid.training
         )
@@ -202,67 +226,110 @@ describe('Novogorod training ground placement', () => {
     })
 
     it('blocks the complete perimeter except the three-tile west entrance', () => {
-        const navigation = loadNavigationService()
-        for (let x = 57; x <= 71; x++) {
-            expect(navigation.isSolidTile({ x, y: 43 })).toBe(true)
-            expect(navigation.isSolidTile({ x, y: 56 })).toBe(true)
+        const { navigation, target, fence, entranceY } = cityTrainingGround()
+        const { west, east, north, south } = fence
+        for (let x = west; x <= east; x++) {
+            expect(navigation.isSolidTile({ x, y: north })).toBe(true)
+            expect(navigation.isSolidTile({ x, y: south })).toBe(true)
         }
-        for (let y = 44; y <= 55; y++) {
-            expect(navigation.isSolidTile({ x: 71, y })).toBe(true)
-            expect(navigation.isSolidTile({ x: 57, y })).toBe(y < 48 || y > 50)
-            for (let x = 58; x <= 70; x++) {
+        for (let y = north + 1; y < south; y++) {
+            expect(navigation.isSolidTile({ x: east, y })).toBe(true)
+            expect(navigation.isSolidTile({ x: west, y })).toBe(
+                Math.abs(y - entranceY) > 1
+            )
+            for (let x = west + 1; x < east; x++) {
                 expect(navigation.isSolidTile({ x, y })).toBe(false)
                 expect(
                     navigation.grid.plantable?.[y * navigation.grid.width + x]
                 ).toBe(false)
             }
         }
-        const west = navigation.tileToWorld({ x: 56, y: 46 })
+        const blocked = navigation.tileToWorld({
+            x: west - 1,
+            y: entranceY - 3,
+        })
+        const { tileWidth } = navigation.grid
         expect(
-            navigation.moveWithCollision(west, { x: 48, y: 0 }).x
-        ).toBeLessThan(57 * 16)
-        const entrance = navigation.tileToWorld({ x: 56, y: 49 })
-        expect(navigation.moveWithCollision(entrance, { x: 48, y: 0 })).toEqual(
-            { x: entrance.x + 48, y: entrance.y }
-        )
-        const dummy = required(required(navigation.grid.training).targets[0])
+            navigation.moveWithCollision(blocked, { x: 3 * tileWidth, y: 0 }).x
+        ).toBeLessThan(west * tileWidth)
+        const entrance = navigation.tileToWorld({ x: west - 1, y: entranceY })
+        expect(
+            navigation.moveWithCollision(entrance, { x: 3 * tileWidth, y: 0 })
+        ).toEqual({ x: entrance.x + 3 * tileWidth, y: entrance.y })
         // Being outside does not by itself block ordinary ranged attacks: the
         // west opening preserves LOS; the other fence sections still block it.
-        expect(
-            navigation.hasLineOfSight({ x: 920, y: 792 }, dummy.position)
-        ).toBe(true)
-        expect(
-            navigation.hasLineOfSight({ x: 1152, y: 792 }, dummy.position)
-        ).toBe(false)
-    })
-
-    it('walks from the ordinary spawn through the entrance to the dummy using shared movement', () => {
-        const navigation = loadNavigationService()
-        const target = required(
-            required(navigation.grid.training).targets[0]
-        ).position
-        const actor = new GameCharacter({
-            id: 'training-route-player',
-            nickname: 'Training route',
-            archetype: 'human',
-            controllerKind: 'network_player',
-            spawnPosition: playerSpawn(navigation, 1),
+        expect(navigation.hasLineOfSight(entrance, target.position)).toBe(true)
+        const outsideEast = navigation.tileToWorld({
+            x: east + 1,
+            y: entranceY,
         })
-        const route = navigation.findPathWorld(actor.position, target)
-        expect(
-            route.some((point) => {
-                const tile = navigation.worldToTile(point)
-                return tile.x === 57 && tile.y >= 48 && tile.y <= 50
-            })
-        ).toBe(true)
-        actor.setPath(route)
-        for (let now = 1000; now < 15000 && actor.hasPath(); now += 50) {
-            advanceCharacter({ character: actor, navigation, now, deltaMs: 50 })
-        }
-        expect(actor.hasPath()).toBe(false)
-        expect(actor.position).toEqual(target)
+        expect(navigation.hasLineOfSight(outsideEast, target.position)).toBe(
+            false
+        )
     })
 })
+
+it('walks from the ordinary spawn through the entrance to the dummy using shared movement', () => {
+    const { navigation, target, fence, entranceY } = cityTrainingGround()
+    const actor = new GameCharacter({
+        id: 'training-route-player',
+        nickname: 'Training route',
+        archetype: 'human',
+        controllerKind: 'network_player',
+        spawnPosition: playerSpawn(navigation, 1),
+    })
+    const route = navigation.findPathWorld(actor.position, target.position)
+    const deltaMs = 50
+    const stepDistance = (movementSpeed(actor, navigation) * deltaMs) / 1000
+    const ticks = route.reduce(
+        (total, point, index) =>
+            total +
+            Math.ceil(
+                distance(route[index - 1] ?? actor.position, point) /
+                    stepDistance
+            ),
+        0
+    )
+    actor.setPath(route)
+    let crossedEntrance = false
+    for (let tick = 0; tick < ticks && actor.hasPath(); tick++) {
+        advanceCharacter({
+            character: actor,
+            navigation,
+            now: 1000 + tick * deltaMs,
+            deltaMs,
+        })
+        const tile = navigation.worldToTile(actor.position)
+        crossedEntrance ||=
+            tile.x === fence.west && Math.abs(tile.y - entranceY) <= 1
+    }
+    expect(crossedEntrance).toBe(true)
+    expect(actor.hasPath()).toBe(false)
+    expect(actor.position).toEqual(target.position)
+})
+
+function cityTrainingGround() {
+    const navigation = loadNavigationService()
+    const { areas, targets } = required(navigation.grid.training)
+    const area = required(areas[0])
+    const target = required(targets[0])
+    const { x, y, width, height } = area.bounds
+    const first = navigation.worldToTile({ x, y })
+    const last = navigation.worldToTile({ x: x + width - 1, y: y + height - 1 })
+    const fence = {
+        west: first.x - 1,
+        east: last.x + 1,
+        north: first.y - 1,
+        south: last.y + 1,
+    }
+    return {
+        navigation,
+        area,
+        target,
+        fence,
+        entranceY: Math.floor((first.y + last.y) / 2),
+    }
+}
 
 function required<T>(value: T | undefined): T {
     if (value === undefined) {

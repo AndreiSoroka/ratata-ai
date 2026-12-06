@@ -1,4 +1,5 @@
 import type { NpcAiCoordinator } from '../ai/coordinator'
+import { spoilFoodAfterPause } from './foodSpoilage'
 import { advanceRoomSimulation, type SimulationContext } from './roomSimulation'
 import { roomTickMs, type WorldClock } from './worldClock'
 
@@ -40,6 +41,8 @@ export class RoomLoop {
 
     public resume(): void {
         this.lastTickAt = this.clock.now()
+        const { room, characters, world } = this.context()
+        spoilFoodAfterPause(room, characters.values(), world)
     }
 
     private advance(): void {

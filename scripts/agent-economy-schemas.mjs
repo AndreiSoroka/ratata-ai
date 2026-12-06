@@ -1,3 +1,5 @@
+import { COOKING_RECIPE_IDS } from '../contracts/src/cooking.ts'
+
 const id = { type: 'string', minLength: 1, maxLength: 100 }
 const items = [
     'wood',
@@ -17,6 +19,7 @@ const items = [
     'pickaxe',
     'stone_axe',
 ]
+const marketBakedItems = ['bread', 'rusks', 'apple_pie']
 function command(type, properties) {
     return {
         type: 'object',
@@ -40,7 +43,6 @@ export const economyDecisionSchemas = [
     command('craft', {
         recipeId: {
             enum: [
-                'bake_bread',
                 'food',
                 'simple_sword',
                 'boots',
@@ -50,6 +52,12 @@ export const economyDecisionSchemas = [
             ],
         },
     }),
+    command('oven_start', {
+        ovenId: id,
+        recipeId: { enum: COOKING_RECIPE_IDS },
+        requestId: id,
+    }),
+    command('oven_collect', { ovenId: id, batchId: id, requestId: id }),
     command('farm_action', {
         plotId: id,
         action: { enum: ['sow', 'harvest'] },
@@ -66,14 +74,14 @@ export const economyDecisionSchemas = [
     command('market_trade', {
         npcId: id,
         side: { enum: ['buy', 'sell'] },
-        itemId: { enum: [...items, 'torch', 'lantern'] },
+        itemId: { enum: [...items, ...marketBakedItems, 'torch', 'lantern'] },
         quantity: { type: 'integer', minimum: 1, maximum: 100 },
         expectedTotal: { type: 'integer', minimum: 0 },
         requestId: id,
     }),
     command('craft_order_place', {
         npcId: id,
-        itemId: { enum: items },
+        itemId: { enum: [...items, ...marketBakedItems] },
         expectedTotal: { type: 'integer', minimum: 0 },
         requestId: id,
     }),

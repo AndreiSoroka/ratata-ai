@@ -185,8 +185,8 @@ export const authoredStoryLines = {
         'I’m Zlata. Gather all four kinds of herbs yourself and bring me a sample of each. I’ll teach you how to tell them apart. Poisonous herbs grow in the forest.',
     ],
     'resident.baker': [
-        'Елисей. После ночной дороги хорошо вернуться в тёплый дом. Запасы можно купить в городской лавке Саввы, когда торговля открыта.',
-        'I’m Yelisey. It’s good to come home to a warm house after a night on the road. You can buy supplies at Savva’s shop when it’s open.',
+        'Я Елисей. Пеку и продаю хлеб, сухари и яблочные пироги. Принеси три меры зерна, и сможешь сам испечь хлеб в моей печи.',
+        'I’m Elisey. I bake and sell bread, rusks, and apple pies. Bring three measures of grain and you can bake bread in my oven.',
     ],
     'resident.cartographer': [
         'Нестор. Каждая дорога от Новогорода уводит в более опасные земли. В углах моего атласа ещё возвращались не все. Держитесь вместе.',
@@ -206,7 +206,6 @@ export const authoredStoryLines = {
     'shop.torch': ['Факел', 'Torch'],
     'shop.lantern': ['Фонарь', 'Lantern'],
     'recipe.stone_axe': ['Сделать каменный топор', 'Make a stone axe'],
-    'recipe.bake_bread': ['Испечь хлеб', 'Bake bread'],
     'recipe.food': ['Приготовить походную еду', 'Prepare trail rations'],
     'recipe.boots': ['Сплести сапоги', 'Weave boots'],
     'recipe.simple_sword': ['Собрать простой меч', 'Craft a simple sword'],

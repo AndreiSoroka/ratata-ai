@@ -2,6 +2,7 @@
 import type { CharacterArchetype, ClientMessage, HeroClass } from '@my-game-ratata/contracts'
 import { provide, ref } from 'vue'
 
+import { provideItemFreshnessClock } from '@/entities/items'
 import { tGame } from '@/shared/lib/i18n'
 
 import { marketWindowContext } from '../model/marketWindowContext'
@@ -17,6 +18,7 @@ import GameWindows from './GameWindows.vue'
 import InventoryHud from './InventoryHud.vue'
 import MapLoadError from './MapLoadError.vue'
 import NearbyInteraction from './NearbyInteraction.vue'
+import OvenPanel from './OvenPanel.vue'
 import TestControlPanel from './TestControlPanel.vue'
 import TreePlanting from './TreePlanting.vue'
 
@@ -91,16 +93,17 @@ const {
     () => props.canEnterWorld(),
     () => props.debugCharacterSelection === true
 )
+provideItemFreshnessClock(() => snapshot.value?.realTime)
 
 function interact(command: ClientMessage): void {
-    if (
-        command.type === 'world_interact' &&
-        snapshot.value?.adventure?.worldObjects?.some(
-            ({ id, kind }) => id === command.objectId && kind === 'furnace'
+    if (command.type === 'world_interact') {
+        const object = snapshot.value?.adventure?.worldObjects?.find(
+            ({ id }) => id === command.objectId
         )
-    ) {
-        windows.openFurnace(command.objectId)
-        return
+        if (object?.kind === 'furnace' || object?.kind === 'oven') {
+            windows.openStation(object.id, object.kind)
+            return
+        }
     }
     gameWindows.value?.command(command)
 }
@@ -212,11 +215,21 @@ function interact(command: ClientMessage): void {
                     @command="game?.sendCommand($event)"
                 />
                 <FurnacePanel
-                    v-if="windows.furnace.value && localCharacter && snapshot"
-                    :object="windows.furnace.value"
+                    v-if="windows.station.value?.furnace && localCharacter && snapshot"
+                    :object="windows.station.value"
                     :inventory="localCharacter.inventory"
                     :server-time="snapshot.serverTime"
-                    @close="windows.closeFurnace"
+                    @close="windows.closeStation"
+                    @command="game?.sendCommand($event)"
+                />
+                <OvenPanel
+                    v-if="windows.station.value?.oven && localCharacter && snapshot"
+                    :oven-id="windows.station.value.id"
+                    :oven="windows.station.value.oven"
+                    :inventory="localCharacter.inventory"
+                    :server-time="snapshot.serverTime"
+                    :real-time="snapshot.realTime"
+                    @close="windows.closeStation"
                     @command="game?.sendCommand($event)"
                 />
                 <GameChat

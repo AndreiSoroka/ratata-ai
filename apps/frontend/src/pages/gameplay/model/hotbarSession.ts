@@ -1,7 +1,7 @@
 import { type AbilityId, abilityIds, type CharacterSnapshot } from '@my-game-ratata/contracts'
 import { computed, inject, type InjectionKey, provide, type Ref, ref, shallowRef, watch } from 'vue'
 
-import type { HotbarBinding } from './hotbarBindings'
+import { type HotbarBinding, isHotbarItem } from './hotbarBindings'
 
 interface HotbarPreset {
     bindings: (HotbarBinding | null)[]
@@ -131,7 +131,7 @@ function isBinding(value: unknown): value is HotbarBinding | null {
         (isRecord(value) &&
             (value.kind === 'attack' ||
                 (value.kind === 'ability' && isAbility(value.id)) ||
-                (value.kind === 'item' && (value.id === 'food' || value.id === 'sapling'))))
+                (value.kind === 'item' && isHotbarItem(value.id))))
     )
 }
 

@@ -11,6 +11,7 @@ import { prayerAreaSources } from '../assets/prayerAreaAssets'
 import { type GameSoundId, gameSoundIds, soundCatalog } from '../assets/soundCatalog'
 import type { BellImages } from './bellViews'
 import { EngineAssetLoader } from './engineRun'
+import type { OvenImages } from './ovenViews'
 import type { PrayerAreaImages } from './prayerAreaViews'
 
 export interface CharacterResources {
@@ -21,6 +22,7 @@ export interface CharacterResources {
     fireImage: ImageSource
     itemImages: Map<ItemId, ImageSource>
     loader: DefaultLoader
+    ovenImages: OvenImages
     plantImage: ImageSource
     prayerAreaImages: PrayerAreaImages
     sheets: Map<CharacterId, SpriteSheet>
@@ -53,6 +55,7 @@ export function createCharacterResources(): CharacterResources {
                 new ImageSource(`/game/assets/world/memory-bell/swing-${String(index)}.png`)
         ),
     }
+    const ovenImages = createOvenImages()
     const prayerAreaImages = new Map(
         prayerActionIds.map((id) => [
             id,
@@ -95,14 +98,27 @@ export function createCharacterResources(): CharacterResources {
                 plantImage,
                 ...Object.values(bellImages.states),
                 ...bellImages.swing,
+                ...Object.values(ovenImages),
                 ...prayerAreaImages.values(),
                 ...sounds.values(),
             ],
         }),
+        ovenImages,
         plantImage,
         prayerAreaImages,
         sheets,
         sounds,
+    }
+}
+
+function createOvenImages(): OvenImages {
+    return {
+        idle: new ImageSource('/game/assets/world/oven/idle.png', {
+            filtering: ImageFiltering.Pixel,
+        }),
+        working: new ImageSource('/game/assets/world/oven/working.png', {
+            filtering: ImageFiltering.Pixel,
+        }),
     }
 }
 

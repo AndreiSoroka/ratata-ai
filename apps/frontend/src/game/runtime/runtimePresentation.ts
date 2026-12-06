@@ -45,7 +45,6 @@ export function createRuntimePresentation(
             resources.sheets,
             resources.itemImages,
             resources,
-            resources.bellImages,
             new MagicViews(engine, resources.fireImage),
             new PrayerAreaViews(engine, resources.prayerAreaImages)
         )

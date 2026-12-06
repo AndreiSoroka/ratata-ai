@@ -4,11 +4,13 @@ import type { LightSourceKind } from './portableLights'
 export interface ItemInstanceSnapshot {
     quantity?: number
     durability?: number
+    expiresAt?: number
     instanceId: string
     itemId: ItemId
 }
 
 export interface WorldItemSnapshot {
+    expiresAt?: number
     quantity?: number
     id: string
     itemId: ItemId

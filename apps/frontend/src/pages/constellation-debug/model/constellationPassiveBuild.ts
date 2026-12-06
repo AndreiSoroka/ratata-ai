@@ -3,10 +3,17 @@ import {
     ARTISAN_MINING_RULES,
     ARTISAN_MINING_STARS,
     ARTISAN_STARS,
+    COOKING_DRY_STORE_MULTIPLIER,
+    COOKING_HOT_DURATION_MS,
+    COOKING_PRACTICED_CHANCE,
+    COOKING_STARS,
+    COOKING_STEADY_CHANCE,
+    type CookingRecipeId,
     FARMING_RULES,
-    ITEM_DEFINITIONS,
     MOVEMENT_RULES,
 } from '@my-game-ratata/contracts'
+
+import { itemName, tGame } from '@/shared/lib/i18n'
 
 import { resolveConstellationBonuses } from '../../../../../backend/src/game/constellationBonuses'
 import type { ConstellationStar } from '../../../../../backend/src/game/constellationCatalog'
@@ -25,6 +32,9 @@ const additive = (label: string, value: number) => [row(label, `+${percent(value
 const reduction = (label: string, value: number) => [row(label, `−${percent(value)}`)]
 const theftEnergy = (b: Bonuses) => row('Расход энергии кражи', `−${b.theftEnergyDiscount} EN`)
 const theftTempo = (b: Bonuses) => row('Общий кулдаун кражи', `−${b.theftCooldownDiscount} мс`)
+const recipeUnlock =
+    (id: CookingRecipeId): Builder =>
+    () => [row(tGame('game.constellationFormula.ovenRecipe'), itemName(id))]
 const contributions: Record<string, Builder> = {
     [ARTISAN_STARS.root]: () => [row('Исправный инструмент', 'В руке или в рюкзаке')],
     [ARTISAN_STARS.hand]: () => [row('Ударов на бревно', String(ARTISAN_LUMBER_RULES.handStrikes))],
@@ -60,6 +70,26 @@ const contributions: Record<string, Builder> = {
     [FARMING_STARS.fullSheaf]: () => [
         row('Зерна за жатву при наличии места', String(FARMING_RULES.harvestGrain)),
     ],
+    [COOKING_STARS.root]: () => [
+        row(tGame('game.constellationFormula.bakingChance'), percent(COOKING_PRACTICED_CHANCE)),
+    ],
+    [COOKING_STARS.steadyHand]: () => [
+        row(tGame('game.constellationFormula.bakingChance'), percent(COOKING_STEADY_CHANCE)),
+    ],
+    [COOKING_STARS.hotHearth]: () => [
+        row(
+            tGame('game.constellationFormula.bakingDuration'),
+            String(COOKING_HOT_DURATION_MS / 1000)
+        ),
+    ],
+    [COOKING_STARS.dryStore]: () => [
+        row(tGame('game.constellationFormula.foodShelfLife'), `×${COOKING_DRY_STORE_MULTIPLIER}`),
+    ],
+    [COOKING_STARS.rusks]: recipeUnlock('rusks'),
+    [COOKING_STARS.applePie]: recipeUnlock('apple_pie'),
+    [COOKING_STARS.flatbread]: recipeUnlock('road_flatbread'),
+    [COOKING_STARS.bitterBun]: recipeUnlock('bitter_bun'),
+    [COOKING_STARS.charmBun]: recipeUnlock('charm_bun'),
     'blade.damage1': (b) => additive('Усиление урона мечом', b.swordDamageMultiplier - 1),
     'blade.damage2': (b) => additive('Усиление урона мечом', b.swordDamageMultiplier - 1),
     'blade.economy': (b) => reduction('Расход энергии удара мечом', 1 - b.swordEnergyMultiplier),
@@ -120,8 +150,8 @@ const contributions: Record<string, Builder> = {
     'life.dash': (b) => reduction('Расход энергии рывка', 1 - b.dashEnergyMultiplier),
     'life.ration': (b) => [
         row(
-            'Лечение дорожной едой',
-            `до ${number((ITEM_DEFINITIONS.food.healHp ?? 0) + b.foodHealingBonus)} HP`
+            tGame('game.constellationFormula.foodHealingBonus'),
+            `+${number(b.foodHealingBonus)} HP`
         ),
     ],
     'life.tread': (b) => reduction('Износ обуви при ходьбе', 1 - b.walkingBootWearMultiplier),

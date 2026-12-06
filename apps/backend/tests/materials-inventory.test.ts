@@ -182,26 +182,24 @@ describe('whole harvests and barrel rewards', () => {
 describe('crafting capacity after consuming bag materials', () => {
     it('crafts in a full bag when consuming the complete ingredient stack frees its result slot', () => {
         const setup = fixture()
-        setup.service.handle(
-            setup.actor,
-            { type: 'farm_action', plotId: setup.plot.id, action: 'harvest' },
-            []
-        )
+        addInventoryItems(setup.actor.inventory, [
+            createItemInstance('herbs', 3),
+        ])
         fillFood(setup.actor, INVENTORY_CAPACITY - 1)
         expect(setup.actor.inventory).toHaveLength(INVENTORY_CAPACITY)
         setup.service.handle(
             setup.actor,
-            { type: 'craft', recipeId: 'bake_bread' },
+            { type: 'craft', recipeId: 'food' },
             []
         )
-        expect(setup.snapshot().materials.grain).toBe(0)
+        expect(setup.snapshot().materials.herbs).toBe(0)
         expect(setup.actor.inventory).toHaveLength(INVENTORY_CAPACITY)
         expect(countInventoryItem(setup.actor.inventory, 'food')).toBe(
             INVENTORY_CAPACITY
         )
         setup.service.handle(
             setup.actor,
-            { type: 'craft', recipeId: 'bake_bread' },
+            { type: 'craft', recipeId: 'food' },
             []
         )
         expect(countInventoryItem(setup.actor.inventory, 'food')).toBe(

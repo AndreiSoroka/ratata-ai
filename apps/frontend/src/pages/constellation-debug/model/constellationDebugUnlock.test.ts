@@ -1,4 +1,7 @@
+import { COOKING_STARS } from '@my-game-ratata/contracts'
 import { expect, it } from 'vitest'
+
+import { gameLocale, setGameLocale } from '@/shared/lib/i18n'
 
 import { fullConstellationCatalog } from '../../../../../backend/src/game/constellationNodes'
 import { describeConstellationUnlock } from './constellationDebugUnlock'
@@ -56,4 +59,22 @@ it('keeps immediate special conditions outside the random pool', () => {
     expect(breath.conditions.join(' ')).toContain('тройного базового запаса энергии')
     expect(breath.conditions.join(' ')).toContain('не расходует открытие')
     expect(breath.chanceBoosts).toEqual([])
+})
+
+it('localizes cooking practice gates and the automatic Artisan unlock', () => {
+    const previousLocale = gameLocale.value
+    try {
+        setGameLocale('ru')
+        expect(describeConstellationUnlock(COOKING_STARS.root).conditions).toEqual([
+            'Успешно испеките не менее 3 партий.',
+            '«Готовка» также открывает корень «Ремесленник».',
+        ])
+        setGameLocale('en')
+        expect(describeConstellationUnlock(COOKING_STARS.bitterBun).conditions).toEqual([
+            'Unlock all prerequisite stars: “Cooking”.',
+            'Successfully bake at least 6 batches.',
+        ])
+    } finally {
+        setGameLocale(previousLocale)
+    }
 })

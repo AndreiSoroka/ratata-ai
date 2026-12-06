@@ -3,8 +3,10 @@ import type { ConstellationId } from './development'
 import type { FurnaceSnapshot } from './furnace'
 import type { Vector2 } from './index'
 import type { LocalizedMessage } from './locales'
+import type { OvenSnapshot } from './oven'
 
 export * from './environmentGeometry'
+export * from './oven'
 
 export type WorldObjectKind =
     | 'sign'
@@ -15,6 +17,7 @@ export type WorldObjectKind =
     | 'quest_board'
     | 'door'
     | 'furnace'
+    | 'oven'
     | 'mastery_stone'
 export type WaterSource = 'pond' | 'clean' | 'spring'
 export type DoorState = 'open' | 'closed' | 'locked'
@@ -34,6 +37,7 @@ export interface WorldObjectSnapshot {
     bell?: { state: import('./cityState').CityBellState; activationId?: string }
     door?: { state: DoorState }
     furnace?: FurnaceSnapshot
+    oven?: OvenSnapshot
     masteryStone?: { constellationId: ConstellationId; color: string }
     id: string
     kind: WorldObjectKind

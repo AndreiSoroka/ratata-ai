@@ -6,6 +6,7 @@ import {
     type FurnaceSnapshot,
     HERBALIST_MERCHANT_ID,
     type MarketSnapshot,
+    type OvenSnapshot,
 } from '@my-game-ratata/contracts'
 
 import type { AdventureService } from './adventure'
@@ -43,6 +44,7 @@ export function adventureSnapshot(context: {
     resources: AdventureResources
     worldObjects: WorldObjects
     furnaceStatus: (id: string) => FurnaceSnapshot
+    ovenStatus: (id: string, viewer: GameCharacter | undefined) => OvenSnapshot
     cities: CityWorldState
     now: number
 }): AdventureSnapshot {
@@ -56,6 +58,7 @@ export function adventureSnapshot(context: {
         resources,
         worldObjects,
         furnaceStatus,
+        ovenStatus,
         cities,
         now,
     } = context
@@ -80,7 +83,15 @@ export function adventureSnapshot(context: {
         ...marketView(market, state.dialogue, player, identified),
         ...(actor === undefined ? {} : { repairs: repairSnapshot(actor) }),
         dialogue: trophyDialogue(state.dialogue, progress),
-        worldObjects: worldObjects.snapshot(locationId, furnaceStatus),
+        worldObjects: worldObjects.snapshot(locationId, ({ kind, id }) => {
+            if (kind === 'furnace') {
+                return { furnace: furnaceStatus(id) }
+            }
+            if (kind === 'oven') {
+                return { oven: ovenStatus(id, player) }
+            }
+            return {}
+        }),
         farmPlots: resources.snapshotFarms(locationId, now),
         gold: state.gold,
         ...(state.lastQuestRewardReceiptId === undefined

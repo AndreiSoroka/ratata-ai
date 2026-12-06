@@ -1,4 +1,5 @@
 import {
+    BAKER_NPC_ID,
     DEBUG_PROCEDURAL_CAVE_ID,
     type GraveSourceDefinition,
     HERBALIST_MERCHANT_ID,
@@ -65,6 +66,7 @@ export function spawnRoomCharacters(
                 ? {
                       debugMerchant: true,
                       onlyIds: [
+                          BAKER_NPC_ID,
                           'npc_merchant_1',
                           'npc_cleric_1',
                           HERBALIST_MERCHANT_ID,

@@ -44,8 +44,8 @@ export const craftOrderNoticeLines = {
         'Approach the artisan in their workshop.',
     ],
     'order.placed': [
-        'Заказ принят. Предоплата {gold} золотых невозвратная; остаток — при получении.',
-        'Order accepted. The {gold} gold deposit is non-refundable. Pay the balance when you collect it.',
+        'Заказ принят. Предоплата — {gold} золотых. Остаток оплати при получении.',
+        'Order accepted. You paid a deposit of {gold} gold. Pay the balance when you collect it.',
     ],
     'order.collected': [
         'Заказ получен, остаток цены оплачен.',
@@ -54,5 +54,9 @@ export const craftOrderNoticeLines = {
     'order.cancelled': [
         'Заказ отменён. Предоплата не возвращается.',
         'Order cancelled. Your deposit is non-refundable.',
+    ],
+    'order.refunded': [
+        'Пекарня отменила заказ. Предоплата возвращена: {gold} золотых.',
+        'The bakery cancelled your order and refunded your deposit of {gold} gold.',
     ],
 } as const

@@ -17,6 +17,7 @@ import { tGame } from '@/shared/lib/i18n'
 import { movementKeys } from '../../../game/runtime/input'
 import type { RatataGame } from '../../../game/runtime/ratataGame'
 import { combatKeyBlocked } from '../../../game/ui/combatTargeting'
+import type { HotbarItemId } from '../model/hotbarBindings'
 import { useEscapeOwner } from '../model/uiEscapeOwners'
 import { worldHudButtonAttrs } from '../model/uiKeyboard'
 import { useWorldTargetSelection } from '../model/useWorldTargetSelection'
@@ -143,7 +144,7 @@ function receive(event: GameEventPayload): void {
 function translate(translation: SpeechTranslationServerMessage): void {
     speech.value?.translate(translation)
 }
-function assignItem(slot: number, itemId: 'food' | 'sapling'): void {
+function assignItem(slot: number, itemId: HotbarItemId): void {
     hotbar.value?.assignItem(slot, itemId)
 }
 let closingDialogue: string | undefined
@@ -242,6 +243,7 @@ defineExpose({
         @cancel-equipment="send({ type: 'cancel_equipment' })"
     />
     <ActionHotbar
+        :real-time="snapshot.realTime"
         ref="hotbar"
         :data-selected-target-key="selectedKey"
         :data-selected-target-name="selectedKey ? focusedTarget?.name : undefined"

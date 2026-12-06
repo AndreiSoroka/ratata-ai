@@ -115,6 +115,7 @@ export function environmentTargets(snapshot: WorldSnapshot): TargetDescription[]
                     depleted: object.depleted,
                     ...(object.wallMounted ? { wallMounted: true } : {}),
                     ...(object.door ? { state: object.door.state } : {}),
+                    ...(object.oven ? { oven: object.oven } : {}),
                 },
             })),
         ...(snapshot.adventure?.resourceNodes ?? [])

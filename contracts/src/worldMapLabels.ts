@@ -61,6 +61,7 @@ export const worldMapLabels = {
     'weaverHouse.name': ['Дом ткача', 'Weaver’s House'],
     'farmBarn.name': ['Фермерский амбар', 'Farm Barn'],
     'furnace.name': ['Печь', 'Furnace'],
+    'oven.name': ['Хлебная печь', 'Baking Oven'],
     'debugOrientation.name': ['Полигон', 'Proving Grounds'],
     'debugOrientation.text': [
         'Север: пещеры, торговцы и Колокол. Запад: тренировочная площадка и Савва. Восток: травы и водоёмы. Юг: камни опыта. Юго-восток: роща. Юго-запад: хранилища.',

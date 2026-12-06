@@ -32,11 +32,13 @@ it('projects the equipped weapon name and prevents a broken weapon from becoming
     const props = { player, characters: [player], blocked: false }
     player.equipment.weapon = { itemId: 'old_sword', instanceId: 'sword', durability: 0 }
     expect(actionTooltip({ kind: 'attack' }, props)).toBe('Удар мечом')
-    expect(bindingUnavailable({ kind: 'attack' }, props, 0, undefined, 0)).toContain('сломано')
+    expect(bindingUnavailable({ kind: 'attack' }, props, undefined, undefined, 0)).toContain(
+        'сломано'
+    )
     player.equipment.weapon = { itemId: 'axe', instanceId: 'axe' }
     expect(actionTooltip({ kind: 'attack' }, props)).toBe('Удар топором')
     expect(
-        bindingUnavailable({ kind: 'ability', id: 'wide_swing' }, props, 0, undefined, 0)
+        bindingUnavailable({ kind: 'ability', id: 'wide_swing' }, props, undefined, undefined, 0)
     ).toContain('нож или меч')
 })
 

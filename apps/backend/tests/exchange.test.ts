@@ -9,6 +9,7 @@ import { parseExchangeCommand } from '../src/game/exchangeCommands'
 import { createItemInstance, itemQuantity } from '../src/game/inventoryItems'
 import { RewardReservations } from '../src/game/rewardReservations'
 import type { WorldCart } from '../src/game/worldCart'
+import { required } from './containerTestHelpers'
 import { exchangeFixture } from './exchangeFixture'
 import { enableHerbalism } from './herbalismTestFixture'
 
@@ -107,6 +108,37 @@ it('exchanges a sword for five existing gold without revealing the wallet', () =
     expect(f.a.inventory[0]?.instanceId).toBe(sword.instanceId)
     expect(f.adventure.walletFor(f.a.id).gold).toBe(3)
     expect(f.adventure.walletFor(f.b.id).gold).toBe(5)
+})
+
+it('invalidates both consents when an offered loaf expires before settlement', () => {
+    let wall = 100
+    const f = exchangeFixture(false, () => wall)
+    const bread = { ...createItemInstance('bread'), expiresAt: 101 }
+    f.a.inventory.push(bread)
+    const exchangeId = f.open()
+    expect(
+        f.offer(f.a, 0, [{ instanceId: bread.instanceId, quantity: 1 }])
+            .accepted
+    ).toBe(true)
+    expect(f.accept(f.a).accepted).toBe(true)
+    const { revision } = required(f.service.snapshot(f.a.id))
+
+    wall = 101
+    expect(
+        f.send(f.b, { type: 'exchange_accept', exchangeId, revision }).accepted
+    ).toBe(false)
+    expect(f.service.snapshot(f.a.id)).toMatchObject({
+        revision: revision + 1,
+        own: {
+            accepted: false,
+            items: [{ instanceId: bread.instanceId, itemId: 'spoiled_food' }],
+        },
+        other: { accepted: false },
+    })
+    expect(f.b.inventory).toEqual([])
+    expect(f.a.inventory).toEqual([
+        { instanceId: bread.instanceId, itemId: 'spoiled_food' },
+    ])
 })
 
 it('removes both outgoing sets before checking two full bags', () => {

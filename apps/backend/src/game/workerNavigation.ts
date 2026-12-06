@@ -1,5 +1,6 @@
 import {
     type AdventureResourceNode,
+    interactionApproachPoints,
     type Vector2,
     WORLD_LOCATION_DEFINITIONS,
 } from '@my-game-ratata/contracts'
@@ -7,12 +8,14 @@ import {
 import type { GameCharacter } from './character'
 import { findStandingApproach } from './characterSpacing'
 import { findActorPath } from './doorNavigation'
+import { visibleBuildingPoint } from './mapBuildings'
 import { distance } from './math'
 import type { NavigationService } from './navigation'
 import { resourceReachable } from './resourcePlacement'
 import type { GameRoom } from './room'
 import { navigateScenario } from './scenarioNavigation'
 import { stepState } from './scenarioState'
+import type { WorldObjectDefinition } from './worldObjectData'
 
 /** Professions prefer a known worksite, then use the same route as scenario steps. */
 export class WorkerFieldRoute {
@@ -158,6 +161,46 @@ export function approachCharacter(
         }
     }
     return approach(actor, room, target.locationId, target.position, radius)
+}
+
+/** Use walkable, visible standing points around the same interaction area as the command. */
+export function approachWorkshopObject(
+    actor: GameCharacter,
+    room: GameRoom,
+    site: WorldObjectDefinition,
+    navigation: NavigationService
+): boolean {
+    const { x, y, width, height } = site.bounds
+    const center = { x: x + width / 2, y: y + height / 2 }
+    if (actor.locationId !== site.locationId) {
+        approach(actor, room, site.locationId, center)
+        return true
+    }
+    if (actor.hasPath()) {
+        return true
+    }
+    for (const point of interactionApproachPoints(
+        actor.position,
+        site.interactionAreas ?? [site.bounds],
+        12
+    )) {
+        if (
+            navigation.isSolidTile(navigation.worldToTile(point)) ||
+            !visibleBuildingPoint(
+                navigation.grid.buildings ?? [],
+                point,
+                center
+            )
+        ) {
+            continue
+        }
+        const path = findActorPath(navigation, actor, point)
+        if (path.length > 0) {
+            actor.setPath(path)
+            return true
+        }
+    }
+    return false
 }
 
 export function walkableNear(

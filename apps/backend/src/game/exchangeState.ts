@@ -22,6 +22,7 @@ import {
 import { parkCart } from './worldCart'
 
 export interface ExchangeEnvironment {
+    realNow?: () => number
     getCharacter(id: string): GameCharacter | undefined
     navigationFor(actor: GameCharacter): NavigationService
     aiDialogue(actor: GameCharacter): boolean

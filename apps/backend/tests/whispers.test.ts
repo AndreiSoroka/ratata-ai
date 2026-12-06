@@ -102,8 +102,37 @@ it('uses inclusive 48 and 80 unit boundaries and never hears across locations', 
 it('hears nearby speech and whispers through an authored low table, with physical sight blocked', () => {
     const { a, b } = fixture()
     const navigation = loadNavigationService()
-    a.position = { x: 600, y: 408 }
-    b.position = { x: 600, y: 440 }
+    const { speechTransparent, width: tileColumns } = navigation.grid
+    const seats = [...(speechTransparent ?? [])]
+        .flatMap((index) => {
+            const x = index % tileColumns
+            const y = Math.floor(index / tileColumns)
+            return [
+                [
+                    { x, y: y - 1 },
+                    { x, y: y + 1 },
+                ],
+                [
+                    { x: x - 1, y },
+                    { x: x + 1, y },
+                ],
+            ] as const
+        })
+        .find(([first, second]) => {
+            const from = navigation.tileToWorld(first)
+            const to = navigation.tileToWorld(second)
+            return (
+                !navigation.isSolidTile(first) &&
+                !navigation.isSolidTile(second) &&
+                !navigation.hasLineOfSight(from, to) &&
+                navigation.hasSpeechLine(from, to)
+            )
+        })
+    if (seats === undefined) {
+        throw new Error('Missing authored low table with two walkable sides')
+    }
+    a.position = navigation.tileToWorld(seats[0])
+    b.position = navigation.tileToWorld(seats[1])
     const whispers = new WhisperService({
         getCharacter: (id) => (id === b.id ? b : a),
         navigationFor: () => navigation,
