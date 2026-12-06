@@ -17,6 +17,7 @@ describe('shared worker incidents', () => {
         test.enemy.alive = false
         test.until(() => test.requests.list().length === 1)
         expect(test.worker.locationId).toBe(CENTER_LOCATION_ID)
+        expect(test.current()).toMatchObject({ stage: 'waiting', reason: null })
         expect(test.movedPixels).toBeGreaterThan(300)
         expect(test.commands).toHaveLength(0)
         const id = test.current().id

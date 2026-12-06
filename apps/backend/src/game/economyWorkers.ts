@@ -9,7 +9,10 @@ import type { CharacterController } from './controllers'
 import { stopFieldWorkEnergyWait } from './fieldWorkRecovery'
 import type { GameRoom } from './room'
 import { canPerformSkillAction } from './skillProgression'
-import { recordWorkerActivity } from './workerActivityState'
+import {
+    recordWorkerActivity,
+    retainWorkerGatherActivity,
+} from './workerActivityState'
 import { executeWorkerAdventure, workerDecisionMs } from './workerCommands'
 import { farmerDeliveryCount, WorkerFarm } from './workerFarm'
 import { WorkerFieldSupplier } from './workerFieldSupplier'
@@ -253,6 +256,15 @@ export class EconomyWorkerController implements CharacterController {
             return true
         }
         if (!canPerformSkillAction(actor, now)) {
+            if (
+                retainWorkerGatherActivity(
+                    actor,
+                    this.supplier?.selected?.id,
+                    now
+                )
+            ) {
+                return true
+            }
             recordWorkerActivity(
                 actor,
                 {

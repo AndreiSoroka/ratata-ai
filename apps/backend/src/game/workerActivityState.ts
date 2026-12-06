@@ -1,6 +1,7 @@
 import type { WorkerActivitySnapshot } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
+import { blockedOnlyByFieldWorkSwing } from './skillActionAvailability'
 
 const activities = new WeakMap<GameCharacter, WorkerActivitySnapshot>()
 const sequences = new WeakMap<GameCharacter, number>()
@@ -41,6 +42,44 @@ export function readWorkerActivity(
 ): WorkerActivitySnapshot | undefined {
     const value = activities.get(actor)
     return value === undefined ? undefined : structuredClone(value)
+}
+
+export function retainWorkerGatherActivity(
+    actor: GameCharacter,
+    sourceId: string | undefined,
+    now: number,
+    requestId?: string
+): boolean {
+    const activity = activities.get(actor)
+    if (
+        activity?.reason !== 'working' ||
+        activity.intent !== 'work' ||
+        activity.worksite?.locationId !== actor.locationId ||
+        activity.worksite.sourceId !== sourceId ||
+        activity.requestId !== requestId ||
+        (requestId !== undefined && activity.stage !== 'waiting') ||
+        !gatherReceiptOwnsSwing(actor, activity.lastResult, now)
+    ) {
+        return false
+    }
+    recordWorkerActivity(
+        actor,
+        { ...activity, until: actor.actionLockUntil },
+        now
+    )
+    return true
+}
+
+function gatherReceiptOwnsSwing(
+    actor: GameCharacter,
+    receipt: WorkerActivitySnapshot['lastResult'],
+    now: number
+): boolean {
+    return (
+        receipt?.command === 'gather' &&
+        receipt.accepted &&
+        blockedOnlyByFieldWorkSwing(actor, receipt.at, now)
+    )
 }
 
 export function recordWorkerResult(

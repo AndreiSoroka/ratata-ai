@@ -26,6 +26,36 @@ it('records the selected real plot and seed supply intention at the farmer decis
     expect(f.adventure.farmSupply.workSchedule(f.worker.id).remaining).toBe(6)
 })
 
+it('keeps the normal miner worksite through consecutive accepted swings', () => {
+    const f = new WorkerSimulation('miner')
+    f.enemy.alive = false
+    for (const strike of [1, 2]) {
+        f.until(() => f.commands.length === strike)
+        const receipt = workerActivity(
+            f.worker,
+            f.adventure,
+            f.requests,
+            f.now
+        )?.lastResult
+        expect(receipt).toMatchObject({ command: 'gather', accepted: true })
+        const duringSwing = f.now + 500
+        f.until(() => f.now === duringSwing)
+        expect(f.worker.isActionLocked(f.now)).toBe(true)
+
+        expect(
+            workerActivity(f.worker, f.adventure, f.requests, f.now)
+        ).toMatchObject({
+            reason: 'working',
+            text: 'Добываю камень.',
+            intent: 'work',
+            until: f.worker.actionLockUntil,
+            worksite: { sourceId: f.node.id },
+            lastResult: receipt,
+        })
+        expect(f.commands).toHaveLength(strike)
+    }
+})
+
 it('reports a missing supplier rather than saying the harvest quota was completed', () => {
     const f = bareFarmerWorld()
     const merchant = f.characters.get('npc_merchant_1')

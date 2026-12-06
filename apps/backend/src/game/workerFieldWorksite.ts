@@ -21,6 +21,7 @@ import {
 import { hasNoRoute } from './workerFarm'
 import { WorkerGrovePlanting } from './workerGrovePlanting'
 import { sourceCost, stop, WorkerFieldRoute } from './workerNavigation'
+import { workTarget } from './workerRequestData'
 import type { FieldSupplierJob, FieldWorkMaterial } from './workerSupplies'
 
 const retryDelay = 5_000
@@ -33,15 +34,18 @@ type WorksiteOutcome =
 const worksiteText = {
     wood: {
         search: 'Ищу доступный лесной участок.',
-        work: 'Выхожу на лесной участок за древесиной.',
+        travel: 'Иду на лесной участок за древесиной.',
+        work: 'Рублю дерево.',
     },
     stone: {
         search: 'Ищу доступную залежь камня.',
-        work: 'Выхожу на участок за камнем.',
+        travel: 'Иду к каменной залежи.',
+        work: 'Добываю камень.',
     },
     iron_ore: {
         search: 'Ищу доступную жилу железной руды.',
-        work: 'Иду к руднику за железной рудой.',
+        travel: 'Иду к руднику за железной рудой.',
+        work: 'Добываю железную руду.',
     },
 } as const
 
@@ -91,22 +95,9 @@ export class WorkerFieldWorksite {
             this.clearWorksite()
             return 'depleted'
         }
-        recordWorkerActivity(
-            actor,
-            {
-                reason: 'working',
-                text: worksiteText[workMaterial(live)].work,
-                intent: 'work',
-                worksite: {
-                    kind: 'resource',
-                    sourceId: live.id,
-                    locationId: live.locationId,
-                    position: live.position,
-                },
-            },
-            now
-        )
-        if (!this.approach(actor, room, live, now)) {
+        const reached = this.approach(actor, room, live, now)
+        recordWorksiteActivity(actor, live, reached, now)
+        if (!reached) {
             return actor.hasPath() ? 'travel' : 'working'
         }
         return this.strike(actor, room, live, now)
@@ -282,6 +273,25 @@ function workMaterial(node: AdventureResourceNode): FieldWorkMaterial {
         return node.kind
     }
     return 'stone'
+}
+
+function recordWorksiteActivity(
+    actor: GameCharacter,
+    node: AdventureResourceNode,
+    reached: boolean,
+    now: number
+): void {
+    const text = worksiteText[workMaterial(node)]
+    recordWorkerActivity(
+        actor,
+        {
+            reason: 'working',
+            text: reached ? text.work : text.travel,
+            intent: 'work',
+            worksite: workTarget('resource', node),
+        },
+        now
+    )
 }
 
 function wait(

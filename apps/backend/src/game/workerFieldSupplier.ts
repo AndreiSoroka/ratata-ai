@@ -236,7 +236,7 @@ export class WorkerFieldSupplier {
             actor,
             {
                 reason: 'working',
-                text: `Доставляю ${materials} на склад через торговца ${merchant.nickname}.`,
+                text: `Доставляю ${materials} на городской склад.`,
                 intent: 'deliver',
             },
             now

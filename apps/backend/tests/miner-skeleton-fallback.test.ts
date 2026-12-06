@@ -22,6 +22,35 @@ const mineLocation = 'map-2-0'
 const nearStone = stone('near-stone', 1048)
 const farStone = stone('far-stone', 1240)
 
+it('keeps the fallback worksite during an accepted swing and reports an actual stun', () => {
+    const f = openOreRequest()
+    f.until(() => f.commands.length === 1)
+    const receipt = readWorkerActivity(f.worker)?.lastResult
+    expect(receipt).toMatchObject({ command: 'gather', accepted: true })
+    const duringSwing = f.now + 500
+    f.until(() => f.now === duringSwing)
+    expect(f.worker.isActionLocked(f.now)).toBe(true)
+    expect(readWorkerActivity(f.worker)).toMatchObject({
+        reason: 'working',
+        intent: 'work',
+        stage: 'waiting',
+        requestId: f.current().id,
+        until: f.worker.actionLockUntil,
+        worksite: { sourceId: nearStone.id },
+        lastResult: receipt,
+    })
+
+    f.worker.stunUntil = f.now + 1000
+    const duringStun = f.now + 500
+    f.until(() => f.now === duringStun)
+    expect(readWorkerActivity(f.worker)).toMatchObject({
+        reason: 'unavailable',
+        stage: 'waiting',
+        lastResult: receipt,
+    })
+    expect(f.commands).toHaveLength(1)
+})
+
 it('publishes the blocked route at Mira, works only the nearest stone, and verifies the original vein for one payout', () => {
     const f = openOreRequest()
     expect(f.current()).toMatchObject({

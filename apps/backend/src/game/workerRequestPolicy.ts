@@ -7,7 +7,11 @@ import type { AdventureActionResult } from './adventureTrading'
 import type { GameCharacter } from './character'
 import type { GameRoom } from './room'
 import { canPerformSkillAction } from './skillProgression'
-import { recordWorkerActivity, recordWorkerResult } from './workerActivityState'
+import {
+    recordWorkerActivity,
+    recordWorkerResult,
+    retainWorkerGatherActivity,
+} from './workerActivityState'
 import { isIssuedFieldWorkerEquipment } from './workerEquipment'
 import { approach, stop, WorkerFieldRoute } from './workerNavigation'
 import { repairWorker } from './workerRepair'
@@ -49,7 +53,21 @@ export function advanceWorkerIncident(
     if (!checkingSow) {
         delete incident.farmSowing
     }
+    const waitingFallback =
+        incident.view.stage === 'waiting' && incident.published
+            ? incident.stoneFallback
+            : undefined
     if (!checkingSow && !canPerformSkillAction(actor, now)) {
+        if (
+            retainWorkerGatherActivity(
+                actor,
+                waitingFallback?.stoneId,
+                now,
+                incident.view.id
+            )
+        ) {
+            return
+        }
         recordWorkerActivity(
             actor,
             {
@@ -69,9 +87,7 @@ export function advanceWorkerIncident(
     delete incident.activityUntil
     delete incident.activityWorksite
     if (
-        incident.view.stage === 'waiting' &&
-        incident.published &&
-        incident.stoneFallback?.advance(
+        waitingFallback?.advance(
             incident,
             actor,
             room,

@@ -13,7 +13,7 @@ interface FieldWorkRecovery {
     locationId: string
     lifeStartedAt: number
     deathSequence: number
-    swing?: WorkInterval
+    swing?: WorkInterval & { latestStartedAt: number }
     precedingSwing?: WorkInterval | undefined
     wait?:
         (WorkInterval & { owner: WaitOwner; confirmedAt: number }) | undefined
@@ -59,10 +59,24 @@ export function recordFieldWorkSwing(
     }
     if (state.swing !== undefined && state.swing.until >= now) {
         state.swing.until = Math.max(state.swing.until, now + duration)
+        state.swing.latestStartedAt = now
     } else {
         state.precedingSwing = state.swing
-        state.swing = { from: now, until: now + duration }
+        state.swing = { from: now, until: now + duration, latestStartedAt: now }
     }
+}
+
+export function ownsFieldWorkSwingLock(
+    actor: GameCharacter,
+    startedAt: number,
+    now: number
+): boolean {
+    const swing = current(actor)?.swing
+    return (
+        swing?.latestStartedAt === startedAt &&
+        swing.until === actor.actionLockUntil &&
+        swing.until > now
+    )
 }
 
 export function waitForFieldWorkEnergy(

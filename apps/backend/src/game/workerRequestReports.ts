@@ -90,9 +90,7 @@ function publishWorkerReport(
     const firstReport = incident.view.stage === 'reporting'
     incident.published = true
     incident.view.stage = incident.returnReady ? 'ready' : 'waiting'
-    if (incident.returnReady) {
-        incident.view.reason = null
-    }
+    incident.view.reason = null
     if (firstReport || incident.returnReady) {
         const report = agentSpeech(
             actor,
