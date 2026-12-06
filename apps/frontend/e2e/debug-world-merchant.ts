@@ -1,5 +1,5 @@
-import { DEBUG_MERCHANT_ID, type ItemId } from '@my-game-ratata/contracts'
-import { expect, type Page } from '@playwright/test'
+import { CENTER_LOCATION_ID, DEBUG_MERCHANT_ID, type ItemId } from '@my-game-ratata/contracts'
+import { expect, type Locator, type Page } from '@playwright/test'
 
 import { socialMenu } from './social-helpers'
 import { whisperQuestRequest } from './worker-contract-helpers'
@@ -8,6 +8,7 @@ import { walkTo } from './world-navigation'
 const miraId = 'npc_friendly_girl_1'
 const normalMerchantId = 'npc_merchant_1'
 const bellId = 'novogorod:memory-bell'
+const bakerId = 'npc_baker_1'
 
 export async function exerciseDebugBellAndMerchant(page: Page): Promise<void> {
     const shop = page.getByRole('dialog', { name: /^Товары · /u })
@@ -82,5 +83,36 @@ export async function exerciseDebugBellAndMerchant(page: Page): Promise<void> {
     await socialMenu(page, normalMerchantId, /^Купить:/u)
     await expect(normalBuy).toBeEnabled()
     await expect(shop.locator('.trade-refusal')).toHaveCount(0)
+    await expect(marketRow('Хлеб')).toHaveCount(0)
     await closeShop()
+
+    await exerciseBakeryPurchase(page, marketRow, owned, gold)
+    await closeShop()
+}
+
+async function exerciseBakeryPurchase(
+    page: Page,
+    marketRow: (name: string) => Locator,
+    owned: (itemId: ItemId) => Promise<number>,
+    gold: () => Promise<number | undefined>
+): Promise<void> {
+    await walkTo(page, { x: 376, y: 120 }, 6)
+    const oven = () =>
+        page.evaluate(
+            (id) =>
+                window
+                    .__ratataTest!.getState()
+                    .snapshot?.adventure?.worldObjects?.find((object) => object.id === id)?.oven,
+            `${CENTER_LOCATION_ID}:oven:bakery`
+        )
+    await expect.poll(oven).toMatchObject({ status: 'working', recipeId: 'bread' })
+    await socialMenu(page, bakerId, /^Купить:/u)
+    const buyBread = marketRow('Хлеб').getByRole('button', { name: 'Купить · 4 ◈' })
+    await expect(buyBread).toBeEnabled({ timeout: 110_000 })
+    const beforeBread = await owned('bread')
+    const beforePurchaseGold = (await gold()) ?? 0
+    expect(beforePurchaseGold).toBeGreaterThanOrEqual(4)
+    await buyBread.click()
+    await expect.poll(() => owned('bread')).toBe(beforeBread + 1)
+    await expect.poll(gold).toBe(beforePurchaseGold - 4)
 }

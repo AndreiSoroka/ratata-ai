@@ -96,8 +96,12 @@ export function passageBounds(passage: Passage): WorldObjectBounds | undefined {
     return { x, y, width, height }
 }
 
-export async function currentPassage(page: Page, destination: string): Promise<Passage> {
-    const point = mapObjects(await currentMap(page), 'Dungeon passages').find(
+export async function currentPassage(
+    page: Page,
+    destination: string,
+    backendPort?: string
+): Promise<Passage> {
+    const point = mapObjects(await currentMap(page, backendPort), 'Dungeon passages').find(
         (passage) => property(passage, 'destinationLocationId') === destination
     )
     expect(point, `Passage to ${destination}`).toBeDefined()

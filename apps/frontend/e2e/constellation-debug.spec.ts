@@ -1,4 +1,9 @@
-import { ARTISAN_MINING_STARS, ARTISAN_STARS, type HeroClass } from '@my-game-ratata/contracts'
+import {
+    ARTISAN_MINING_STARS,
+    ARTISAN_STARS,
+    COOKING_STARS,
+    type HeroClass,
+} from '@my-game-ratata/contracts'
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
 import { FARMING_STARS } from '../../backend/src/game/constellationFarming'
@@ -61,12 +66,16 @@ async function enableInspectedStar(page: Page, id: string): Promise<void> {
     await page.getByTestId('selected-star-toggle').click()
 }
 
-test('Artisan shows logging, mining, herbalism and farming with their own practice', async ({
-    page,
-}) => {
+test('Artisan shows logging, mining, herbalism, farming and cooking practice', async ({ page }) => {
     await openAtlas(page, 'artisan', 'vanguard')
     const graph = page.getByRole('group', { name: 'Созвездия развития' })
-    await expect(graph.locator('[data-node-id^="artisan."]')).toHaveCount(25)
+    await expect(graph.locator('[data-node-id^="artisan."]')).toHaveCount(
+        fullConstellationCatalog.filter(({ constellationId }) => constellationId === 'artisan')
+            .length
+    )
+    await expect(graph.locator('[data-node-id^="artisan.cooking"]')).toHaveCount(
+        Object.keys(COOKING_STARS).length
+    )
     await enableInspectedStar(page, ARTISAN_STARS.root)
     const card = page.getByTestId('selected-star-card')
     await expect(card.getByRole('heading')).toHaveText('Ремесленник')
@@ -134,7 +143,23 @@ test('Artisan shows logging, mining, herbalism and farming with their own practi
         )
     }
     await expect(mastery.getByTestId('debug-mastery-level')).toHaveText('5')
+    await assertCookingPractice(page, card)
 })
+
+async function assertCookingPractice(page: Page, card: Locator): Promise<void> {
+    await enableInspectedStar(page, COOKING_STARS.root)
+    await expect(card.getByRole('heading')).toHaveText('Готовка')
+    await expect(card).toContainText('75%')
+    const conditions = page.getByTestId('debug-unlock-conditions')
+    await expect(conditions).toContainText('Успешно испеките не менее 3 партий.')
+    await expect(conditions).toContainText('открывает корень «Ремесленник»')
+
+    await enableInspectedStar(page, COOKING_STARS.bitterBun)
+    await expect(card.getByRole('heading')).toHaveText('Горькая сдоба')
+    await expect(card).toContainText('Лечебной парой')
+    await expect(conditions).toContainText('Успешно испеките не менее 6 партий.')
+    await expect(conditions).toContainText('Открыты все предшественники: «Готовка».')
+}
 
 test('Slime atlas lists separate combat and feeding stars', async ({ page }) => {
     await openAtlas(page, 'slime-development', 'vanguard')

@@ -41,3 +41,15 @@ test('WorkshopOrders shows the merchant tax on available stock', async ({ page }
     await expectUiFits(workshop, 320)
     await expect(workshop).toHaveScreenshot('workshop-orders-in-stock-320.png')
 })
+
+test('WorkshopOrders shows the current bake and the refunded deposit', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 640 })
+    await page.goto(uiStoryUrl('entities-shops-workshoporders--bakery-orders'))
+    const workshop = page.getByRole('region', { name: 'Заказы ремесленнику' })
+    await expect(workshop.getByText('В печи', { exact: true })).toBeVisible()
+    await expect(workshop.getByText('Аванс 4 ◈ возвращён')).toBeVisible()
+    await expect(workshop.getByRole('button', { name: 'Отменить заказ' })).toHaveCount(1)
+    await readyUiStory(page)
+    await expectUiFits(workshop, 390)
+    await expect(workshop).toHaveScreenshot('workshop-orders-bakery-390.png')
+})

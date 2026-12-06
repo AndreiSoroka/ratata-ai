@@ -47,10 +47,7 @@ import {
 import { joinSocial, socialMenu } from './social-helpers'
 import { walkTo } from './world-navigation'
 
-test('shares the debug surface and completes the Bell using the free shop', async ({
-    browser,
-    page,
-}) => {
+test('shares the debug surface and completes the Bell using the free shop', async ({ page }) => {
     test.setTimeout(180_000)
     const playerId = await joinSocial(page, 'debug-shopper')
     await expectViewportFor(page, CENTER_LOCATION_ID)
@@ -58,9 +55,8 @@ test('shares the debug surface and completes the Bell using the free shop', asyn
     expect(map).toMatchObject({ width: 50, height: 50 })
     expect(await page.evaluate(() => window.__ratataTest!.observe().exits)).toEqual([])
 
-    const peer = await browser.newContext()
+    const observer = await page.context().newPage()
     try {
-        const observer = await peer.newPage()
         await joinSocial(observer, 'debug-observer')
         await expectViewportFor(observer, CENTER_LOCATION_ID)
         const seesShopper = () =>
@@ -73,7 +69,7 @@ test('shares the debug surface and completes the Bell using the free shop', asyn
             )
         await expect.poll(seesShopper).toBe(true)
     } finally {
-        await peer.close()
+        await observer.close()
     }
     await exerciseDebugBellAndMerchant(page)
 })

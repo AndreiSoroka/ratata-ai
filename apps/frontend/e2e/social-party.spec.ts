@@ -129,7 +129,7 @@ async function assertToastBelowInvitations(page: Page, toast: Locator) {
             height: Math.ceil(stack.y + stack.height + 8),
         })
     }
-    await page.evaluate(() => window.__ratataTest!.send({ type: 'craft', recipeId: 'bake_bread' }))
+    await page.evaluate(() => window.__ratataTest!.send({ type: 'craft', recipeId: 'stone_axe' }))
     await expect(toast).toHaveText('Не хватает материалов. Собери ресурсы в мире.')
     await expect(toast).toBeInViewport({ ratio: 1 })
     await expect

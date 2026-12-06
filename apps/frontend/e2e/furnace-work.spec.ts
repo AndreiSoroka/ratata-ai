@@ -67,7 +67,6 @@ test('smelts a usable sword with logs and brushwood without crypto.randomUUID', 
 
 test('buys the first pickaxe, mines ore and shares the furnace result through F', async ({
     page,
-    browser,
 }) => {
     test.setTimeout(540_000)
     await page.setViewportSize({ width: 1280, height: 800 })
@@ -86,6 +85,7 @@ test('buys the first pickaxe, mines ore and shares the furnace result through F'
     })
 
     await test.step('Smelt after using the furnace interaction and collect automatically', async () => {
+        const brushwood = await materialCount(page, 'brushwood')
         await approachFurnace(page)
         await startSmelt(page)
         await expect.poll(async () => (await furnace(page))?.furnace?.status).toBe('working')
@@ -96,15 +96,16 @@ test('buys the first pickaxe, mines ore and shares the furnace result through F'
             .toBe(furnaceId)
         await expect.poll(() => materialCount(page, 'scrap'), { timeout: 40_000 }).toBe(1)
         await expect.poll(() => materialCount(page, 'wood')).toBe(5)
-        await expect.poll(() => materialCount(page, 'brushwood')).toBe(1)
+        await expect.poll(() => materialCount(page, 'brushwood')).toBe(brushwood - 1)
     })
 
-    const other = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+    const other = await page.context().newPage()
     try {
         await test.step('Leave the second batch for another player to collect', async () => {
             await disableRandomUuid(other)
             await joinSocial(other, 'Подмастерье')
             await collapseTestControls(other)
+            await approachFurnace(other)
             await startSmelt(page)
             await expect.poll(async () => (await furnace(page))?.furnace?.status).toBe('working')
             await page.evaluate(() => {
@@ -119,7 +120,6 @@ test('buys the first pickaxe, mines ore and shares the furnace result through F'
             await page.evaluate(() =>
                 window.__ratataTest!.send({ type: 'move_input', axis: { x: 0, y: 0 } })
             )
-            await approachFurnace(other)
             await expect
                 .poll(async () => (await furnace(other))?.furnace?.status, { timeout: 40_000 })
                 .toBe('ready')
@@ -415,6 +415,7 @@ async function startSmelt(page: Page, swordInstanceId?: string): Promise<void> {
     const panel = page.getByRole('dialog', { name: 'Печь' })
     await expect(panel).toBeVisible()
     const material = panel.getByRole('combobox', { name: 'Сырьё' })
+    await expect(material).toBeVisible({ timeout: 95_000 })
     if (swordInstanceId !== undefined) {
         await material.selectOption(swordInstanceId)
         await panel.getByRole('combobox', { name: 'Топливо' }).selectOption('wood')
