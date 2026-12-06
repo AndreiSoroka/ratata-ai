@@ -1,3 +1,5 @@
+import { ITEM_DEFINITIONS } from '@my-game-ratata/contracts'
+
 import type { GameCharacter } from './character'
 import type { InventoryItemInstance } from './inventoryItems'
 import type { GameRoom } from './room'
@@ -7,21 +9,36 @@ export function spoilExpiredItem(
     item: InventoryItemInstance,
     now: number
 ): InventoryItemInstance {
-    if (item.expiresAt === undefined || item.expiresAt > now) {
+    if (item.expiresAt === undefined) {
+        const shelfLifeMs =
+            item.shelfLifeMs ?? ITEM_DEFINITIONS[item.itemId].shelfLifeMs
+        return shelfLifeMs === undefined
+            ? item
+            : { ...item, expiresAt: now + shelfLifeMs }
+    }
+    if (item.expiresAt > now) {
         return item
     }
-    return { instanceId: item.instanceId, itemId: 'spoiled_food' }
+    return {
+        instanceId: item.instanceId,
+        itemId: 'spoiled_food',
+        ...(item.quantity === undefined ? {} : { quantity: item.quantity }),
+    }
 }
 
 export function spoilExpiredItems(
     items: InventoryItemInstance[],
     now: number
 ): InventoryItemInstance[] {
-    return items.some(
-        (item) => item.expiresAt !== undefined && item.expiresAt <= now
-    )
-        ? items.map((item) => spoilExpiredItem(item, now))
-        : items
+    let updated: InventoryItemInstance[] | undefined
+    for (const [index, item] of items.entries()) {
+        const checked = spoilExpiredItem(item, now)
+        if (checked !== item) {
+            updated ??= [...items]
+            updated[index] = checked
+        }
+    }
+    return updated ?? items
 }
 
 /** Preserve the bag object, including its capacity policy and outstanding reservations. */

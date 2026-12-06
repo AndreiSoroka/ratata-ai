@@ -2,6 +2,10 @@ import { CENTER_LOCATION_ID } from '@my-game-ratata/contracts'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import type { NpcAiReply } from '../src/ai/types'
+import {
+    CITY_FOOD_CONSUMPTION_PER_10_MINUTES,
+    periodMs,
+} from '../src/game/cityEconomyStock'
 import type { GameRoom } from '../src/game/room'
 import {
     advanceNpcAi,
@@ -171,7 +175,11 @@ it('wakes autonomous Mira for actual city consumption before the next periodic r
     const before = room
         .adventureForWorkers()
         .economy.snapshot(CENTER_LOCATION_ID, Date.now())
-    vi.setSystemTime(Date.now() + 150_001)
+    vi.setSystemTime(
+        Date.now() +
+            Math.ceil(periodMs / CITY_FOOD_CONSUMPTION_PER_10_MINUTES) +
+            1
+    )
     await waitForNpcAi(() => recorded.contexts.length > 1, 2_000)
     const changed = recorded.contexts[1]
     expect(changed?.events[0]).toMatchObject({

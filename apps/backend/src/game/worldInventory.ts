@@ -24,18 +24,20 @@ import {
     beginInventoryUnequip,
     cancelEquipmentChange,
 } from './equipmentChange'
-import { foodRecoveryFor, recoverFromFood } from './foodRecovery'
+import { eatInventoryItem } from './foodRecovery'
 import { spoilExpiredItem, spoilInventoryInPlace } from './foodSpoilage'
-import { type InventoryItemInstance, removeInventoryItem } from './inventory'
+import type { InventoryItemInstance } from './inventory'
 import { LocationCarts } from './locationCarts'
-import { resetMartyrStreak } from './martyr'
 import type { NavigationService } from './navigation'
 import { canPerformSkillAction } from './skillProgression'
-import { parkCart } from './worldCart'
 import { isFixedLootContainer, type WorldChest } from './worldChest'
 import { snapshotWorldContainers } from './worldContainerSnapshot'
 import { WorldDeathLoot } from './worldDeathLoot'
-import { dropInventoryItem, dropPosition } from './worldInventoryHelpers'
+import {
+    discardSpoiledFood,
+    dropInventoryItem,
+    dropPosition,
+} from './worldInventoryHelpers'
 import {
     looseItemLanding,
     type LooseWorldItem,
@@ -58,17 +60,26 @@ export class WorldInventory {
         wallet?: CorpseWallet,
         random: () => number = Math.random,
         dungeon = false,
-        chests = createWorldChests(navigation, locationId, random, dungeon),
+        chests?: Map<string, WorldChest>,
         private readonly realNow = Date.now
     ) {
-        this.chests = chests
+        this.chests =
+            chests ??
+            createWorldChests(
+                navigation,
+                locationId,
+                random,
+                dungeon,
+                realNow()
+            )
         this.deathLoot = new WorldDeathLoot(locationId, this.chests, wallet)
         this.containers = new ChestContainers(
             this.chests,
             navigation,
             locationId,
             wallet,
-            this.deathLoot.returns
+            this.deathLoot.returns,
+            realNow
         )
         this.carts = new LocationCarts(this.chests, this.containers, navigation)
     }
@@ -82,9 +93,12 @@ export class WorldInventory {
         if (!canPerformSkillAction(player, now)) {
             return []
         }
+        spoilInventoryInPlace(player.inventory, this.realNow())
         switch (action) {
+            case 'discard':
+                return discardSpoiledFood(player, itemInstanceId)
             case 'eat':
-                return this.eatInventoryItem(player, itemInstanceId, now)
+                return eatInventoryItem(player, itemInstanceId, now)
             case 'equip':
                 return beginInventoryEquip(player, itemInstanceId, now).events
             case 'drop':
@@ -114,7 +128,8 @@ export class WorldInventory {
             this.locationId,
             worldItemId,
             now,
-            this.navigation
+            this.navigation,
+            this.realNow
         )
     }
 
@@ -230,30 +245,6 @@ export class WorldInventory {
         )
     }
 
-    private eatInventoryItem(
-        player: GameCharacter,
-        itemInstanceId: string,
-        now: number
-    ): GameEventPayload[] {
-        spoilInventoryInPlace(player.inventory, this.realNow())
-        const item = player.inventory.find(
-            (candidate) => candidate.instanceId === itemInstanceId
-        )
-        if (item === undefined) {
-            return []
-        }
-        const recovery = foodRecoveryFor(player, item.itemId)
-        if (
-            recovery === undefined ||
-            removeInventoryItem(player.inventory, itemInstanceId) === undefined
-        ) {
-            return []
-        }
-        parkCart(player)
-        resetMartyrStreak(player)
-        return recoverFromFood(player, item.itemId, recovery, now)
-    }
-
     private stashInventoryItem(
         player: GameCharacter,
         itemInstanceId: string,
@@ -296,7 +287,12 @@ export class WorldInventory {
         const landed = looseItemLanding(this.navigation, position, origin)
         const id = `${this.locationId}:world_item_${String(this.nextLooseItemIndex)}`
         this.nextLooseItemIndex += 1
-        const looseItem = { id, item, position: landed, harvestedBy }
+        const looseItem = {
+            id,
+            item: spoilExpiredItem(item, this.realNow()),
+            position: landed,
+            harvestedBy,
+        }
         this.looseItems.set(id, looseItem)
         resolveBoneDrop(
             looseItem,

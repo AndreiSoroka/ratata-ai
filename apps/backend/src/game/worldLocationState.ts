@@ -73,7 +73,8 @@ export function createLocationState(
                   secrets: new DungeonSecrets(
                       definitions,
                       navigation,
-                      inventory
+                      inventory,
+                      realNow
                   ),
               }),
         ...dungeon,
@@ -101,7 +102,7 @@ function locationInventory(
         loot === undefined ? undefined : () => loot(2 ** 32) / 2 ** 32,
         biome === 'dungeon',
         maps?.profile === 'debug' && !procedural
-            ? debugChests(navigation)
+            ? debugChests(navigation, (realNow ?? Date.now)())
             : undefined,
         realNow
     )

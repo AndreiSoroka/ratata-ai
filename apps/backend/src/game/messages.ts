@@ -313,6 +313,7 @@ function parseInventoryActionKind(
     input: unknown
 ): InventoryActionKind | undefined {
     if (
+        input === 'discard' ||
         input === 'drop' ||
         input === 'eat' ||
         input === 'equip' ||

@@ -8,9 +8,23 @@ import {
     quoteMarketTrade,
 } from '@my-game-ratata/contracts'
 
-import { CITY_COMMODITIES, type CityState, periodMs } from './cityEconomyStock'
+import {
+    CITY_COMMODITIES,
+    CITY_FOOD_CONSUMPTION_PER_10_MINUTES,
+    type CityCommodityDefinition,
+    type CityState,
+    periodMs,
+    takeQuantity,
+} from './cityEconomyStock'
+import { consumeResidentFood } from './cityFoodStock'
 import { spoilExpiredItem } from './foodSpoilage'
-import { type InventoryItemInstance, itemQuantity } from './inventory'
+import {
+    addInventoryItems,
+    countInventoryItem,
+    createItemInstance,
+    type InventoryItemInstance,
+    itemQuantity,
+} from './inventory'
 
 function isDiscardableStock(
     item: InventoryItemInstance,
@@ -21,21 +35,27 @@ function isDiscardableStock(
 
 export function spoilCityStock(city: CityState, realNow: number): void {
     const inventory = city.inventory
-    const firstDiscard = inventory.findIndex((item) =>
-        isDiscardableStock(item, realNow)
-    )
-    if (firstDiscard !== -1) {
-        let next = firstDiscard
-        for (
-            let index = firstDiscard + 1;
-            index < inventory.length;
-            index += 1
-        ) {
-            const item = inventory[index]
-            if (item !== undefined && !isDiscardableStock(item, realNow)) {
-                inventory[next++] = item
-            }
+    let next = 0
+    for (const item of inventory) {
+        const checked = spoilExpiredItem(item, realNow)
+        if (checked.itemId !== 'spoiled_food') {
+            inventory[next++] = checked
+            continue
         }
+        const at = item.expiresAt ?? realNow
+        const definition = CITY_COMMODITIES.find(
+            ({ itemId }) => itemId === item.itemId
+        )
+        if (definition !== undefined && at > realNow - periodMs) {
+            city.history.push({
+                at,
+                itemId: definition.itemId,
+                quantity: itemQuantity(item),
+                kind: 'spoilage',
+            })
+        }
+    }
+    if (next !== inventory.length) {
         inventory.length = next
         city.revision += 1
     }
@@ -59,10 +79,16 @@ export function cityMarketSnapshot(
     }
     const delivered = new Map<MarketItemId, number>()
     const consumed = new Map<MarketItemId, number>()
-    const cutoff = now - periodMs
+    const spoiled = new Map<MarketItemId, number>()
+    const historyTotals = {
+        delivery: delivered,
+        consumption: consumed,
+        spoilage: spoiled,
+    }
     for (const event of city.history) {
-        if (event.at > cutoff) {
-            const totals = event.kind === 'delivery' ? delivered : consumed
+        const clock = event.kind === 'spoilage' ? realNow : now
+        if (event.at > clock - periodMs) {
+            const totals = historyTotals[event.kind]
             totals.set(
                 event.itemId,
                 (totals.get(event.itemId) ?? 0) + event.quantity
@@ -73,6 +99,7 @@ export function cityMarketSnapshot(
         cityId,
         cityName: getWorldLocationDefinition(cityId)?.name ?? cityId,
         revision: city.revision,
+        foodDemandPer10Minutes: CITY_FOOD_CONSUMPTION_PER_10_MINUTES,
         rows: CITY_COMMODITIES.map((definition) => {
             const row: MarketRow = {
                 itemId: definition.itemId,
@@ -87,10 +114,109 @@ export function cityMarketSnapshot(
                 sellPrice: null,
                 deliveredLast10Minutes: delivered.get(definition.itemId) ?? 0,
                 consumedLast10Minutes: consumed.get(definition.itemId) ?? 0,
+                spoiledLast10Minutes: spoiled.get(definition.itemId) ?? 0,
             }
             row.buyPrice = quoteMarketTrade(row, 'buy', 1)
             row.sellPrice = quoteMarketTrade(row, 'sell', 1)
             return row
         }),
+    }
+}
+
+const periodicCommodities = CITY_COMMODITIES.filter(
+    (definition) =>
+        definition.consumption > 0 || definition.replenishment !== undefined
+)
+
+export function updateCityStock(
+    city: CityState,
+    now: number,
+    realNow: number
+): void {
+    spoilCityStock(city, realNow)
+    consumeResidentFood(city, now)
+    for (const definition of periodicCommodities) {
+        replenishStock(city, definition, now)
+        if (definition.consumption === 0) {
+            continue
+        }
+        const interval = periodMs / definition.consumption
+        const previous = city.lastConsumptionAt.get(definition.itemId) ?? now
+        const intervals = Math.floor((now - previous) / interval)
+        if (intervals <= 0) {
+            continue
+        }
+        const count = Math.min(
+            countInventoryItem(city.inventory, definition.itemId),
+            intervals
+        )
+        if (count > 0) {
+            takeQuantity(city.inventory, definition.itemId, count)
+            for (let index = 1; index <= count; index += 1) {
+                const at = previous + index * interval
+                if (at > now - periodMs) {
+                    city.history.push({
+                        at,
+                        itemId: definition.itemId,
+                        quantity: 1,
+                        kind: 'consumption',
+                    })
+                }
+            }
+            city.revision += 1
+        }
+        city.lastConsumptionAt.set(
+            definition.itemId,
+            previous + intervals * interval
+        )
+    }
+    city.history = city.history.filter(
+        (event) =>
+            event.at > (event.kind === 'spoilage' ? realNow : now) - periodMs
+    )
+}
+
+function replenishStock(
+    city: CityState,
+    definition: CityCommodityDefinition,
+    now: number
+): void {
+    const { itemId, replenishment, target } = definition
+    const previous = city.lastDeliveryAt.get(itemId)
+    if (previous === undefined || replenishment === undefined) {
+        return
+    }
+    const intervals = Math.floor((now - previous) / periodMs)
+    if (intervals <= 0) {
+        return
+    }
+    const at = previous + intervals * periodMs
+    const stock = countInventoryItem(city.inventory, itemId)
+    const availableSpace = target - stock
+    const quantity = Math.min(availableSpace, intervals * replenishment)
+    if (
+        quantity > 0 &&
+        !addInventoryItems(
+            city.inventory,
+            [createItemInstance(itemId, quantity)],
+            Infinity
+        )
+    ) {
+        return
+    }
+    city.lastDeliveryAt.set(itemId, at)
+    if (quantity <= 0) {
+        return
+    }
+    city.revision += 1
+    const deliveredAtLastInterval =
+        quantity - Math.min(availableSpace, (intervals - 1) * replenishment)
+    if (deliveredAtLastInterval > 0) {
+        city.history.push({
+            at,
+            itemId,
+            kind: 'delivery',
+            quantity: deliveredAtLastInterval,
+        })
     }
 }

@@ -50,7 +50,8 @@ export function debugHerbNodes(
 }
 
 export function debugChests(
-    navigation: NavigationService
+    navigation: NavigationService,
+    realNow = Date.now()
 ): Map<string, WorldChest> {
     const refuge = navigation.grid.encounters?.ashRefuge
     const chests = new Map<string, WorldChest>()
@@ -64,7 +65,7 @@ export function debugChests(
             position: { ...refuge.chest },
             contents: [
                 createItemInstance('simple_sword'),
-                createItemInstance('food'),
+                createItemInstance('food', 1, realNow),
                 createItemInstance('torch'),
             ],
             opened: false,
@@ -78,11 +79,11 @@ export function debugChests(
             kind: 'chest',
             position: { ...testChest },
             contents: (['simple_sword', 'food', 'stone'] as const).map(
-                (itemId) => createItemInstance(itemId)
+                (itemId) => createItemInstance(itemId, 1, realNow)
             ),
             opened: false,
         })
     }
-    addAuthoredChests(chests, navigation.grid.containers ?? [])
+    addAuthoredChests(chests, navigation.grid.containers ?? [], realNow)
     return chests
 }

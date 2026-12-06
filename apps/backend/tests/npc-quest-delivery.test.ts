@@ -31,8 +31,13 @@ it.each(['delivery', 'reward'] as const)(
         )
         wallNow = bread.expiresAt
         expect(f.turnIn(job).accepted).toBe(false)
-        expect(f.player.inventory).toContain(delivery)
-        expect(f.issuer.inventory).toContain(reward)
+        const spoiled = { instanceId: bread.instanceId, itemId: 'spoiled_food' }
+        expect(f.player.inventory).toContainEqual(
+            expired === 'delivery' ? spoiled : delivery
+        )
+        expect(f.issuer.inventory).toContainEqual(
+            expired === 'reward' ? spoiled : reward
+        )
         expect(f.adventure.walletFor(f.player.id).gold).toBe(0)
     }
 )

@@ -42,6 +42,11 @@ test('MCP distinguishes timed oven batches from instant crafting', () => {
         'requestId',
     ])
     assert.deepEqual(start.properties.recipeId.enum, COOKING_RECIPE_IDS)
+    assert.deepEqual(start.properties.quantity, {
+        type: 'integer',
+        minimum: 1,
+        maximum: 3,
+    })
     assert.deepEqual(collect.required, [
         'type',
         'ovenId',

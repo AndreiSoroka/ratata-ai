@@ -55,7 +55,12 @@ export class WorkerFieldRoute {
 
 export function sourceCost(
     actor: GameCharacter,
-    source: { locationId: string; position: Vector2 }
+    source: {
+        locationId: string
+        position: Vector2
+        treeProfile?: AdventureResourceNode['treeProfile']
+    },
+    prefersAppleTrees = false
 ): number {
     const current = WORLD_LOCATION_DEFINITIONS.find(
         (location) => location.id === actor.locationId
@@ -71,7 +76,9 @@ export function sourceCost(
     return (
         hops * 10_000 +
         (target?.dangerLevel ?? 0) * 1000 +
-        distance(actor.position, source.position)
+        distance(actor.position, source.position) -
+        // Prefer a nearby orchard over a timber-only site when the city needs apples.
+        (prefersAppleTrees && source.treeProfile === 'apple' ? 13_000 : 0)
     )
 }
 

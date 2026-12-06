@@ -38,14 +38,18 @@ export function createAdventureEnvironment(
     economy: () => CityEconomyService,
     cities?: CityWorldState
 ): [AdventureResources, WorldObjects] {
+    const { harvestDrops, realNow = Date.now } = options
     return [
         new AdventureResources(
             options.resourceNodes,
             (actor, recipeId, instanceId) =>
                 economy().recordCraftOutput(actor, recipeId, instanceId),
-            options.harvestDrops,
+            harvestDrops === undefined
+                ? undefined
+                : { ...harvestDrops, realNow },
             options.farmRandom,
-            options.herbRegrowMs
+            options.herbRegrowMs,
+            realNow
         ),
         new WorldObjects(
             options.worldObjects,

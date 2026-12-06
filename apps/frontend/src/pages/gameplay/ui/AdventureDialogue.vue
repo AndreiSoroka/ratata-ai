@@ -52,6 +52,7 @@ const dialogueName = computed(() => {
         ? ''
         : tLocalized(dialogue.npcNameMessage, characterName(dialogue.npcId, dialogue.npcName))
 })
+const cityDemand = computed(() => props.adventure.cityDemand ?? props.adventure.market)
 const tradeBlockedReason = computed(() => {
     const dialogue = props.adventure.dialogue
     return dialogue?.tradeBlockedReason
@@ -91,7 +92,7 @@ const heading = computed(() => {
         viewTitle.value === dialogueName.value ||
         viewTitle.value === tGame('game.conversation.conversation') ||
         (view.value === 'repair' && props.adventure.repairs) ||
-        (view.value === 'demand' && props.adventure.market) ||
+        (view.value === 'demand' && cityDemand.value) ||
         (view.value === 'orders' && props.adventure.workshop)
     )
         return undefined
@@ -238,10 +239,7 @@ watch(
                 :blocked="Boolean(adventure.dialogue.tradeBlockedReason)"
                 @repair="repair"
             />
-            <CityDemandReport
-                v-if="view === 'demand' && adventure.market"
-                :market="adventure.market"
-            />
+            <CityDemandReport v-if="view === 'demand' && cityDemand" :market="cityDemand" />
             <p v-if="view === 'orders' && tradeBlockedReason" class="trade-refusal" role="status">
                 {{ tradeBlockedReason }}
             </p>

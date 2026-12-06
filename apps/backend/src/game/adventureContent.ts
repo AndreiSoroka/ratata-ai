@@ -84,7 +84,10 @@ export function npcMarketItemAllowed(
         return false
     }
     if (isBakeryMarketItem(itemId)) {
-        return npcId === BAKER_NPC_ID && side !== 'sell'
+        return npcId === BAKER_NPC_ID
+    }
+    if (npcId === BAKER_NPC_ID) {
+        return false
     }
     if (npcId === DEBUG_MERCHANT_ID) {
         return side !== 'sell'
@@ -148,9 +151,7 @@ export function adventureDialogue(
     return {
         canTrade: role.trade,
         choices,
-        ...(npcId === DEBUG_MERCHANT_ID || npcId === BAKER_NPC_ID
-            ? { marketSides: ['buy'] }
-            : {}),
+        ...(npcId === DEBUG_MERCHANT_ID ? { marketSides: ['buy'] } : {}),
         npcId,
         npcName,
         ...(override ?? { text: '' }),

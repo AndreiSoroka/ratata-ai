@@ -68,7 +68,7 @@ export const characterEquipmentSlots: Record<
     slime: [],
 }
 
-export type InventoryActionKind = 'drop' | 'eat' | 'equip' | 'stash'
+export type InventoryActionKind = 'discard' | 'drop' | 'eat' | 'equip' | 'stash'
 
 export type EquipmentActionKind = 'unequip'
 
@@ -236,6 +236,7 @@ export const ITEM_DEFINITIONS: Record<ItemId, ItemDefinition> = {
         healHp: 10,
         id: 'food',
         name: 'Apple',
+        shelfLifeMs: 2 * 60 * 60_000,
     },
     old_sword: {
         gathering: {

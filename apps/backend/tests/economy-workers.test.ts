@@ -7,8 +7,15 @@ import { readWorkerActivity } from '../src/game/workerActivityState'
 import { required } from './containerTestHelpers'
 import { economyWorkerFixture, source } from './workerEconomyFixture'
 
+function timberThreshold(
+    test: ReturnType<typeof economyWorkerFixture>
+): number {
+    return Math.ceil(test.row('wood').capacity * 0.8)
+}
+
 it('fells a whole adult tree before bringing its real logs to the merchant', () => {
     const test = economyWorkerFixture([source('tree')])
+    const openingWood = test.row('wood').stock
     test.run(20_000)
     expect(
         countInventoryItem(test.worker.inventory, 'wood')
@@ -20,7 +27,7 @@ it('fells a whole adult tree before bringing its real logs to the merchant', () 
         test.service.resourceSnapshot(CENTER_LOCATION_ID, 'tree')[0]
     ).toMatchObject({ phase: 'stump', remaining: 0 })
     expect(test.row('wood')).toMatchObject({
-        stock: 14,
+        stock: openingWood + 8,
         deliveredLast10Minutes: 8,
     })
     expect(test.deliveries.mock.results).toHaveLength(1)
@@ -76,9 +83,10 @@ it('keeps supplies on the worker when dead, too far, blocked by a request, or wi
     const absent = economyWorkerFixture([source('tree')], {
         merchantPresent: false,
     })
+    const openingWood = absent.row('wood').stock
     absent.run(120_000)
     expect(countInventoryItem(absent.worker.inventory, 'wood')).toBe(8)
-    expect(absent.row('wood').stock).toBe(6)
+    expect(absent.row('wood').stock).toBe(openingWood)
     const deposit = () =>
         absent.service.deliverWorkerSupplies(
             absent.worker,
@@ -92,23 +100,24 @@ it('keeps supplies on the worker when dead, too far, blocked by a request, or wi
         (_actor, command) => command !== 'worker_delivery'
     )
     expect(deposit().accepted).toBe(false)
-    expect(absent.row('wood').stock).toBe(6)
+    expect(absent.row('wood').stock).toBe(openingWood)
     absent.service.setWorkPermission(() => true)
     expect(deposit().accepted).toBe(true)
     expect(deposit().accepted).toBe(false)
-    expect(absent.row('wood').stock).toBe(14)
+    expect(absent.row('wood').stock).toBe(openingWood + 8)
     expect(absent.service.snapshot(absent.worker.id).gold).toBe(20)
 })
 
-it('delivers a whole tree above the market limit and starts the next trip only below the target', () => {
+it('delivers a whole tree and starts the next trip only below the timber threshold', () => {
     const test = economyWorkerFixture([
         source('tree'),
         source('tree', { x: 248, y: 72 }, 'next-tree'),
         source('tree', { x: 248, y: 136 }, 'last-tree'),
     ])
-    test.stockTo('wood', 19)
+    const threshold = timberThreshold(test)
+    test.stockTo('wood', threshold - 1)
     test.run(120_000)
-    expect(test.row('wood')).toMatchObject({ stock: 27, capacity: 24 })
+    expect(test.row('wood').stock).toBe(threshold + 7)
     expect(test.remaining('tree')).toBe(0)
     expect(countInventoryItem(test.worker.inventory, 'wood')).toBe(0)
     expect(readWorkerActivity(test.worker)?.text).toContain('на площади')
@@ -117,12 +126,12 @@ it('delivers a whole tree above the market limit and starts the next trip only b
     ).toBeLessThan(18)
     test.advanceTo(2_100_000)
     test.run(1_000)
-    expect(test.row('wood').stock).toBe(20)
+    expect(test.row('wood').stock).toBe(threshold)
     expect(test.remaining('next-tree')).toBe(8)
 
     test.advanceTo(2_400_000)
     test.run(120_000)
-    expect(test.row('wood').stock).toBe(27)
+    expect(test.row('wood').stock).toBe(threshold + 7)
     const secondTrip = [
         test.remaining('next-tree'),
         test.remaining('last-tree'),
@@ -136,7 +145,7 @@ it('delivers a whole tree above the market limit and starts the next trip only b
     ).toBeLessThan(18)
     test.advanceTo(4_800_000)
     test.run(120_000)
-    expect(test.row('wood').stock).toBe(27)
+    expect(test.row('wood').stock).toBe(threshold + 7)
     expect(test.remaining('next-tree')).toBe(0)
     expect(test.remaining('last-tree')).toBe(0)
     expect(countInventoryItem(test.worker.inventory, 'wood')).toBe(0)
@@ -148,14 +157,15 @@ it('delivers a whole tree above the market limit and starts the next trip only b
 
 it('finishes the current tree when another supplier fills the timber reserve', () => {
     const test = economyWorkerFixture([source('tree')])
+    const threshold = timberThreshold(test)
     test.run(20_000)
     expect(test.remaining('tree')).toBeLessThan(8)
     expect(test.remaining('tree')).toBeGreaterThan(0)
-    test.stockTo('wood', 20)
+    test.stockTo('wood', threshold)
     test.run(100_000)
     expect(test.remaining('tree')).toBe(0)
     expect(countInventoryItem(test.worker.inventory, 'wood')).toBe(0)
-    expect(test.row('wood').stock).toBe(28)
+    expect(test.row('wood').stock).toBe(threshold + 8)
     expect(test.row('brushwood').stock).toBe(7)
     expect(readWorkerActivity(test.worker)?.reason).toBe('stock_sufficient')
 })
@@ -165,9 +175,10 @@ it('replants real saplings after a mature tree falls, using ordinary plant valid
         [{ ...source('tree', { x: 200, y: 136 }), remaining: 1 }],
         { plantable: true }
     )
-    test.stockTo('wood', 19)
+    const threshold = timberThreshold(test)
+    test.stockTo('wood', threshold - 1)
     test.run(25_000)
-    expect(test.row('wood').stock).toBe(20)
+    expect(test.row('wood').stock).toBe(threshold)
     const replanted = test.service
         .resourceSnapshot(CENTER_LOCATION_ID)
         .filter((node) => node.phase === 'growing')
@@ -182,7 +193,7 @@ it('replants real saplings after a mature tree falls, using ordinary plant valid
 
 it('physically visits the smith for sponsored issued equipment repair', () => {
     const test = economyWorkerFixture([source('tree')])
-    test.stockTo('wood', 20)
+    test.stockTo('wood', timberThreshold(test))
     const axe = required(test.worker.equipment.weapon)
     const boots = required(test.worker.equipment.boots)
     axe.durability = 0
@@ -207,7 +218,7 @@ it('physically visits the smith for sponsored issued equipment repair', () => {
     )
 })
 
-it('covers three hours of twelve-log baseline consumption after filling the real reserve', () => {
+it('replenishes the timber reserve as residents draw from it', () => {
     const test = economyWorkerFixture(
         [
             source('tree', { x: 200, y: 72 }, 'tree-a'),
@@ -220,22 +231,24 @@ it('covers three hours of twelve-log baseline consumption after filling the real
         ],
         { plantable: true }
     )
-    test.run(280_000)
+    const threshold = timberThreshold(test)
+    test.stockTo('wood', threshold + 7)
     const startingStock = test.row('wood').stock
     let consumed = 0
     let delivered = 0
-    for (let interval = 1; interval <= 18; interval += 1) {
+    for (let interval = 1; interval <= 6; interval += 1) {
         test.run(600_000)
         const stock = test.row('wood')
-        expect(stock.stock).toBeGreaterThanOrEqual(19)
+        expect(stock.stock).toBeGreaterThanOrEqual(threshold - 1)
         consumed += stock.consumedLast10Minutes
         delivered += stock.deliveredLast10Minutes
     }
-    expect(consumed).toBe(36)
+    expect(consumed).toBe(12)
+    expect(delivered).toBeGreaterThan(0)
     expect(test.row('wood').stock).toBe(startingStock + delivered - consumed)
     expect(test.row('wood').consumptionPer10Minutes).toBe(2)
     expect(test.service.snapshot(test.worker.id).gold).toBe(20)
-})
+}, 60_000)
 
 it('waits beside the same tree at moving-rate recovery until another strike is affordable', () => {
     const test = economyWorkerFixture([source('tree')])

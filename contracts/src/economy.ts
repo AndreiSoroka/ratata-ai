@@ -63,6 +63,7 @@ export interface MarketRow {
     sellPrice: number | null
     deliveredLast10Minutes: number
     consumedLast10Minutes: number
+    spoiledLast10Minutes: number
 }
 
 export interface MarketSnapshot {
@@ -70,6 +71,8 @@ export interface MarketSnapshot {
     cityName: string
     source?: 'debug'
     revision: number
+    /** Shared demand filled from all food, earliest expiration first. */
+    foodDemandPer10Minutes?: number
     rows: MarketRow[]
 }
 

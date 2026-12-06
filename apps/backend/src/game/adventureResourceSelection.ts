@@ -10,6 +10,7 @@ type ResourceCandidate = Readonly<
         | 'phase'
         | 'remaining'
         | 'source'
+        | 'treeProfile'
     > & {
         position: Readonly<AdventureResourceNode['position']>
     }

@@ -399,7 +399,7 @@ it('provides reachable shared storage with finite general and cooking supplies',
         ['tub', storageCapacities.tub, 3],
         ['dresser', storageCapacities.dresser, 3],
         ['barrel', storageCapacities.barrel, 2],
-        ['crate', storageCapacities.crate, 0],
+        ['crate', storageCapacities.crate, 17],
     ] as const) {
         const id = `debug:storage:${kind}`
         const chest = chests.find((entry) => entry.id === id)

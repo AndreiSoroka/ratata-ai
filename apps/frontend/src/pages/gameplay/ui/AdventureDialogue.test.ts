@@ -283,6 +283,7 @@ it('sends a fresh server command for each quoted purchase from the market window
         sellPrice: 2,
         deliveredLast10Minutes: 0,
         consumedLast10Minutes: 0,
+        spoiledLast10Minutes: 0,
     } as const
     const wrapper = mount(AdventureDialogue, {
         attachTo: document.body,

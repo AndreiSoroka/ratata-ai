@@ -20,8 +20,12 @@ export const ovenNoticeLines = {
         'This recipe requires more stars.',
     ],
     'oven.missingIngredients': [
-        'Не хватает свежих ингредиентов.',
-        'You need more fresh ingredients.',
+        'Не хватает свежих ингредиентов или дров.',
+        'You need more fresh ingredients or firewood.',
+    ],
+    'oven.invalidQuantity': [
+        'Можно поставить от одной до трёх порций.',
+        'An oven batch can hold one to three portions.',
     ],
     'oven.started': ['Готовка началась.', 'Baking started.'],
     'oven.burnt': ['Выпечка сгорела.', 'The batch burned.'],

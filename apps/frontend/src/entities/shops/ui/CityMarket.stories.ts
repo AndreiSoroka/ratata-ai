@@ -47,6 +47,7 @@ const meta = {
                     sellPrice: null,
                     deliveredLast10Minutes: 0,
                     consumedLast10Minutes: 1,
+                    spoiledLast10Minutes: 0,
                 },
             ],
         },
@@ -98,6 +99,7 @@ export const Clothing: Story = {
                     consumptionPer10Minutes: 0,
                     deliveredLast10Minutes: 0,
                     consumedLast10Minutes: 0,
+                    spoiledLast10Minutes: 0,
                 }
                 return {
                     ...row,
@@ -140,6 +142,7 @@ export const DebugSupply: Story = {
                     sellPrice: null,
                     deliveredLast10Minutes: 0,
                     consumedLast10Minutes: 0,
+                    spoiledLast10Minutes: 0,
                 },
             ],
         },

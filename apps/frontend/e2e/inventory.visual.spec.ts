@@ -13,6 +13,17 @@ test('inventory shows freshness and the use action for energy food', async ({ pa
     await expect(details).toHaveScreenshot('inventory-fresh-food-390.png')
 })
 
+test('inventory shows the discard action for spoiled food', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 640 })
+    await page.goto(uiStoryUrl('entities-items-inventoryitemdetails--spoiled-food'))
+    const details = page.locator('.inventory-actions')
+    await expect(details.getByText('Испорченная еда')).toBeVisible()
+    await expect(details.getByRole('button', { name: 'Утилизировать' })).toBeEnabled()
+    await readyUiStory(page)
+    await expectUiFits(details, 390)
+    await expect(details).toHaveScreenshot('inventory-spoiled-food-390.png')
+})
+
 for (const width of [1280, 390, 320]) {
     for (const { state, equipped } of [
         { state: 'user-inventory', equipped: 0 },

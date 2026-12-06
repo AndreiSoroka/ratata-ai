@@ -24,7 +24,7 @@ const ovenId = `${CENTER_LOCATION_ID}:oven:bakery`
 const suppliesId = 'debug:storage:cooking'
 const frontOfOven = { x: 400, y: 120 }
 
-test('bakes and collects a fresh loaf through the debug oven and eats it after an injury', async ({
+test('bakes two portions, collects the successful loaf, and eats it after an injury', async ({
     page,
 }) => {
     test.setTimeout(150_000)
@@ -33,12 +33,17 @@ test('bakes and collects a fresh loaf through the debug oven and eats it after a
     await walkTo(page, { x: 168, y: 472 }, 3)
     const crate = await openDungeonContainer(page, suppliesId)
     const grain = crate.items.find(({ itemId }) => itemId === 'grain')!
-    await page.evaluate(
-        ({ chestId, itemInstanceId }) =>
-            window.__ratataTest!.send({ type: 'take_chest_item', chestId, itemInstanceId }),
-        { chestId: suppliesId, itemInstanceId: grain.instanceId }
-    )
+    const logs = crate.items.filter(({ itemId }) => itemId === 'wood').slice(0, 2)
+    expect(logs).toHaveLength(2)
+    for (const { instanceId } of [grain, ...logs]) {
+        await page.evaluate(
+            ({ chestId, itemInstanceId }) =>
+                window.__ratataTest!.send({ type: 'take_chest_item', chestId, itemInstanceId }),
+            { chestId: suppliesId, itemInstanceId: instanceId }
+        )
+    }
     await expect.poll(() => materialCount(page, 'grain')).toBe(9)
+    await expect.poll(() => materialCount(page, 'wood')).toBe(2)
     await closeDungeonContainer(page, suppliesId)
 
     await walkTo(page, frontOfOven, 3)
@@ -46,9 +51,14 @@ test('bakes and collects a fresh loaf through the debug oven and eats it after a
     await openOvenWithKeyboard(page)
     await expect(panel).toBeVisible()
     await expect(panel).toContainText(/50\s*%/u)
+    await panel.getByLabel('Порций за закладку').selectOption('2')
+    await expect(panel).toContainText('Зерно × 6 · Топливо: Древесина × 2')
     await panel.getByRole('button', { name: 'Поставить в печь · Хлеб' }).click()
-    await expect.poll(() => oven(page)).toMatchObject({ status: 'working', recipeId: 'bread' })
-    await expect.poll(() => materialCount(page, 'grain')).toBe(6)
+    await expect
+        .poll(() => oven(page))
+        .toMatchObject({ status: 'working', recipeId: 'bread', quantity: 2 })
+    await expect.poll(() => materialCount(page, 'grain')).toBe(3)
+    await expect.poll(() => materialCount(page, 'wood')).toBe(0)
     await page.keyboard.press('Escape')
     await expect(panel).toBeHidden()
     await equipDebugChainmail(page)
@@ -56,7 +66,7 @@ test('bakes and collects a fresh loaf through the debug oven and eats it after a
 
     await expect
         .poll(() => oven(page), { timeout: 60_000 })
-        .toMatchObject({ status: 'ready', itemId: 'bread' })
+        .toMatchObject({ status: 'ready', itemId: 'bread', quantity: 1 })
     await walkTo(page, frontOfOven, 3)
     await openOvenWithKeyboard(page)
     await panel.getByRole('button', { name: 'Забрать', exact: true }).click()

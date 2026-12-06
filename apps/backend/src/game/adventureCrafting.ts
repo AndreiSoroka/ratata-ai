@@ -24,6 +24,7 @@ export function craftAdventureRecipe(
     state: PlayerAdventure,
     recipeId: AdventureRecipeId,
     now: number,
+    realNow: number,
     onCraft?: (
         actor: GameCharacter,
         recipeId: AdventureRecipeId,
@@ -60,7 +61,7 @@ export function craftAdventureRecipe(
         return []
     }
 
-    const output = createItemInstance(recipe.itemId)
+    const output = createItemInstance(recipe.itemId, 1, realNow)
     if (!craftInventoryItems(actor.inventory, recipe.cost, [output])) {
         setAuthoredNotice(state, 'notice.noCraftingSpace')
         return []

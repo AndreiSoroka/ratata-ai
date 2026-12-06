@@ -34,6 +34,7 @@ const providedTime = useItemFreshnessClock()
 const realTime = computed(() => props.realTime ?? providedTime())
 const freshness = computed(() => itemFreshnessLabel(props.item, realTime.value))
 const edible = computed(() => props.canEat && isEdibleItem(props.item.itemId))
+const spoiled = computed(() => props.item.itemId === 'spoiled_food')
 const eatDisabled = computed(
     () => props.changingEquipment || !itemIsFresh(props.item, realTime.value)
 )
@@ -93,8 +94,10 @@ function act(action: InventoryActionKind): void {
             variant="danger"
             type="button"
             :aria-disabled="changingEquipment || undefined"
-            @click="act('drop')"
-            >{{ tGame('game.character.dropItem') }}</UiButton
+            @click="act(spoiled ? 'discard' : 'drop')"
+            >{{
+                tGame(spoiled ? 'game.character.discardItem' : 'game.character.dropItem')
+            }}</UiButton
         >
         <UiButton
             size="small"

@@ -2,6 +2,7 @@ import {
     BAKERY_MARKET_ITEMS,
     CLOTHING_ITEMS,
     clothingItemIds,
+    isEdibleItem,
     type ItemId,
     type MarketItemId,
     PORTABLE_LIGHT_ITEMS,
@@ -9,7 +10,6 @@ import {
 
 import { planAssetSettlement } from './assetSettlement'
 import {
-    addInventoryItems,
     countInventoryItem,
     createItemInstance,
     type InventoryItemInstance,
@@ -21,7 +21,7 @@ import {
 } from './rewardReservations'
 import { type FieldSupplierJob, fieldSupplyItems } from './workerSupplies'
 export const periodMs = 600_000
-export const bakeryStockLimit = 6
+export const CITY_FOOD_CONSUMPTION_PER_10_MINUTES = 3.75
 export interface CityCommodityDefinition {
     itemId: MarketItemId
     basePrice: number
@@ -31,7 +31,14 @@ export interface CityCommodityDefinition {
     replenishment?: number
     startingStock?: number
 }
-const bakeryPrices = { bread: 4, rusks: 3, apple_pie: 7 }
+export const BAKERY_COMMODITIES = {
+    bread: { basePrice: 8, target: 12 },
+    rusks: { basePrice: 6, target: 12 },
+    apple_pie: { basePrice: 14, target: 6 },
+    bitter_bun: { basePrice: 20, target: 6 },
+    charm_bun: { basePrice: 24, target: 4 },
+    road_flatbread: { basePrice: 12, target: 6 },
+} as const
 export const CITY_COMMODITIES: readonly CityCommodityDefinition[] = [
     {
         itemId: 'stone_axe',
@@ -40,8 +47,14 @@ export const CITY_COMMODITIES: readonly CityCommodityDefinition[] = [
         consumption: 0,
         fixedPrice: true,
     },
-    { itemId: 'wood', basePrice: 4, target: 12, consumption: 2 },
-    { itemId: 'brushwood', basePrice: 1, target: 12, consumption: 1 },
+    {
+        itemId: 'wood',
+        basePrice: 4,
+        target: 24,
+        consumption: 2,
+        startingStock: 10,
+    },
+    { itemId: 'brushwood', basePrice: 1, target: 12, consumption: 0.5 },
     { itemId: 'stone', basePrice: 4, target: 6, consumption: 1 },
     { itemId: 'scrap', basePrice: 3, target: 6, consumption: 1 },
     {
@@ -53,16 +66,14 @@ export const CITY_COMMODITIES: readonly CityCommodityDefinition[] = [
     },
     { itemId: 'fiber', basePrice: 3, target: 6, consumption: 1 },
     { itemId: 'herbs', basePrice: 1, target: 12, consumption: 2 },
-    { itemId: 'grain', basePrice: 1, target: 12, consumption: 2 },
+    { itemId: 'grain', basePrice: 1, target: 12, consumption: 1 },
     { itemId: 'wheat_seed', basePrice: 1, target: 12, consumption: 0 },
-    { itemId: 'food', basePrice: 4, target: 24, consumption: 4 },
+    { itemId: 'food', basePrice: 4, target: 24, consumption: 0 },
     ...BAKERY_MARKET_ITEMS.map((itemId) => ({
         itemId,
-        basePrice: bakeryPrices[itemId],
-        target: bakeryStockLimit,
+        ...BAKERY_COMMODITIES[itemId],
         startingStock: 0,
         consumption: 0,
-        fixedPrice: true,
     })),
     { itemId: 'sapling', basePrice: 1, target: 12, consumption: 0 },
     {
@@ -112,15 +123,23 @@ export const CITY_COMMODITIES: readonly CityCommodityDefinition[] = [
     },
 ]
 
+export const CITY_FOOD_STOCK_TARGET = CITY_COMMODITIES.reduce(
+    (total, { itemId, target }) =>
+        isEdibleItem(itemId) ? total + target : total,
+    0
+)
+
 export interface StockEvent {
     at: number
     itemId: MarketItemId
     quantity: number
-    kind: 'delivery' | 'consumption'
+    /** Spoilage uses real time. Deliveries and consumption use simulation time. */
+    kind: 'delivery' | 'consumption' | 'spoilage'
 }
 export interface CityState {
     inventory: InventoryItemInstance[]
     lastConsumptionAt: Map<MarketItemId, number>
+    lastFoodConsumptionAt: number
     lastDeliveryAt: Map<MarketItemId, number>
     revision: number
     history: StockEvent[]
@@ -188,7 +207,8 @@ export function transferQuantity(
     destination: InventoryItemInstance[],
     itemId: ItemId,
     quantity: number,
-    capacity?: number
+    capacity?: number,
+    candidates: readonly InventoryItemInstance[] = source
 ): boolean {
     if (
         !Number.isSafeInteger(quantity) ||
@@ -199,7 +219,7 @@ export function transferQuantity(
     }
     let remaining = quantity
     const items = []
-    for (const item of source) {
+    for (const item of candidates) {
         const amount =
             item.itemId === itemId
                 ? Math.min(
@@ -256,49 +276,4 @@ export function takeQuantity(
         }
     }
     return output
-}
-
-export function replenishStock(
-    city: CityState,
-    definition: CityCommodityDefinition,
-    now: number
-): void {
-    const { itemId, replenishment, target } = definition
-    const previous = city.lastDeliveryAt.get(itemId)
-    if (previous === undefined || replenishment === undefined) {
-        return
-    }
-    const intervals = Math.floor((now - previous) / periodMs)
-    if (intervals <= 0) {
-        return
-    }
-    const at = previous + intervals * periodMs
-    const stock = countInventoryItem(city.inventory, itemId)
-    const availableSpace = target - stock
-    const quantity = Math.min(availableSpace, intervals * replenishment)
-    if (
-        quantity > 0 &&
-        !addInventoryItems(
-            city.inventory,
-            [createItemInstance(itemId, quantity)],
-            Infinity
-        )
-    ) {
-        return
-    }
-    city.lastDeliveryAt.set(itemId, at)
-    if (quantity <= 0) {
-        return
-    }
-    city.revision += 1
-    const deliveredAtLastInterval =
-        quantity - Math.min(availableSpace, (intervals - 1) * replenishment)
-    if (deliveredAtLastInterval > 0) {
-        city.history.push({
-            at,
-            itemId,
-            kind: 'delivery',
-            quantity: deliveredAtLastInterval,
-        })
-    }
 }

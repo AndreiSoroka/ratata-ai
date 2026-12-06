@@ -118,7 +118,7 @@ export class GameRoom {
             onRegistered: this.refreshPrayerAuraEnvironment,
             now: this.gameplayNow,
         })
-        seedNpcPockets(this.characters.values())
+        seedNpcPockets(this.characters.values(), this.realNow())
         this.refreshPrayerAuraEnvironment()
         roomScenarios.registerWandererScenarios(
             this,

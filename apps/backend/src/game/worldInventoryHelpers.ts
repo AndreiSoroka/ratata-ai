@@ -20,15 +20,16 @@ import { withWorldSound } from './worldSound'
 export function generateChestContents(
     starter = false,
     random: () => number = Math.random,
-    dungeon = false
+    dungeon = false,
+    realNow = Date.now()
 ): InventoryItemInstance[] {
     if (starter) {
-        return [createItemInstance('food')]
+        return [createItemInstance('food', 1, realNow)]
     }
     const contents: InventoryItemInstance[] = []
 
-    maybeAddChestItem(contents, 'simple_sword', 0.9, random)
-    maybeAddChestItem(contents, 'food', 0.5, random)
+    maybeAddChestItem(contents, 'simple_sword', 0.9, random, realNow)
+    maybeAddChestItem(contents, 'food', 0.5, random, realNow)
     const clothingChance = 0.3
     const clothingRoll = random()
     if (clothingRoll < clothingChance) {
@@ -101,6 +102,29 @@ export function isPointInZones(
     )
 }
 
+export function discardSpoiledFood(
+    player: GameCharacter,
+    instanceId: string
+): GameEventPayload[] {
+    const target = player.inventory.find(
+        (item) => item.instanceId === instanceId
+    )
+    if (
+        target?.itemId !== 'spoiled_food' ||
+        removeInventoryItem(player.inventory, instanceId) === undefined
+    ) {
+        return []
+    }
+    return [
+        {
+            kind: 'item_discard',
+            itemId: target.itemId,
+            actorId: player.id,
+            audienceIds: [player.id],
+        },
+    ]
+}
+
 export function heal(player: GameCharacter, amount: number): number {
     if (amount <= 0 || !player.alive || player.hp >= player.maxHp) {
         return 0
@@ -132,9 +156,10 @@ function maybeAddChestItem(
     contents: InventoryItemInstance[],
     itemId: ItemId,
     chance: number,
-    random: () => number
+    random: () => number,
+    realNow: number
 ): void {
     if (random() < chance) {
-        contents.push(createItemInstance(itemId))
+        contents.push(createItemInstance(itemId, 1, realNow))
     }
 }

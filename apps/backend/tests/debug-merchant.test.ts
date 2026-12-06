@@ -72,7 +72,7 @@ function setup(debugMerchant: boolean) {
     }
 }
 
-it('offers free supplies before the bell without minting bakery items', () => {
+it('offers free supplies before the bell while keeping food in finite stocks', () => {
     const f = setup(true)
     const cityStock = f.cityStock()
     expect(f.interact().accepted).toBe(true)
@@ -81,7 +81,7 @@ it('offers free supplies before the bell without minting bakery items', () => {
     expect(view.dialogue?.tradeBlockedReason).toBeUndefined()
     expect(view.dialogue?.marketSides).toEqual(['buy'])
     expect(view.market?.source).toBe('debug')
-    const finiteFoodIds = [...BAKED_ITEM_IDS, 'spoiled_food'] as const
+    const finiteFoodIds = ['food', ...BAKED_ITEM_IDS, 'spoiled_food'] as const
     const finiteFood = new Set<ItemId>(finiteFoodIds)
     expect(view.market?.rows.map(({ itemId }) => itemId)).toEqual(
         itemIds.filter((itemId) => !finiteFood.has(itemId))

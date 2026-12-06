@@ -1,6 +1,7 @@
 import {
     CENTER_LOCATION_ID,
     FURNACE_DURATION_MS,
+    FURNACE_FUEL_OPTIONS,
     type FurnaceClientMessage,
     type FurnaceFuel,
     type FurnaceInput,
@@ -18,6 +19,7 @@ import {
 } from '../src/game/characterControl'
 import {
     addInventoryItems,
+    consumeInventoryItems,
     countInventoryItem,
     createItemInstance,
     equipDirect,
@@ -28,6 +30,7 @@ import { NavigationService } from '../src/game/navigation'
 import { RewardReservations } from '../src/game/rewardReservations'
 import type { GameRoom } from '../src/game/room'
 import { releaseScenarioInput } from '../src/game/scenarioInput'
+import { WAREHOUSE_FUEL_RESERVE } from '../src/game/warehouseFuelReserve'
 import type { WorldObjectDefinition } from '../src/game/worldObjectData'
 import { required } from './containerTestHelpers'
 
@@ -43,6 +46,7 @@ const site: WorldObjectDefinition = {
 }
 const front = { x: 120, y: 112 }
 const ore = { kind: 'ore' } as const
+const smithFuel = FURNACE_FUEL_OPTIONS.wood
 
 describe('shared furnace', () => {
     it('parses only bounded identifiers, a selected fuel and a usable input kind', () => {
@@ -259,50 +263,68 @@ describe('shared furnace work by the smith', () => {
         f.send(f.player, startCommand('abandon'))
         cancelCharacterControl(f.player)
         f.advance(FURNACE_DURATION_MS)
-        const warehouse = f.warehouse()
-        const oldIron = countInventoryItem(warehouse, 'scrap')
-        add(warehouse, { iron_ore: 1, wood: 9, brushwood: 7 }, Infinity)
-        expect(
+        const { warehouse } = f
+        const { wood, brushwood } = WAREHOUSE_FUEL_RESERVE
+        add(
+            warehouse,
+            {
+                iron_ore: 1,
+                wood: wood + smithFuel.wood - 1,
+                brushwood: brushwood + smithFuel.brushwood,
+            },
+            Infinity
+        )
+        const start = () =>
             f.service.furnace.startSmith(
                 f.smith,
                 site,
                 f.navigation,
                 FURNACE_DURATION_MS
             )
-        ).toBe(false)
+        expect(start()).toBe(false)
         expect(f.state()).toEqual({ status: 'ready' })
         expect(
             f.stock(warehouse, 'scrap', 'iron_ore', 'wood', 'brushwood')
-        ).toEqual([oldIron, 1, 15, 13])
-        add(warehouse, { wood: 2 }, Infinity)
-        expect(
-            f.service.furnace.startSmith(
-                f.smith,
-                site,
-                f.navigation,
-                FURNACE_DURATION_MS
-            )
-        ).toBe(true)
+        ).toEqual([
+            0,
+            1,
+            wood + smithFuel.wood - 1,
+            brushwood + smithFuel.brushwood,
+        ])
+        expect(consumeInventoryItems(warehouse, { brushwood: 1 })).toBe(true)
+        add(warehouse, { wood: 1 }, Infinity)
+        expect(start()).toBe(false)
+        expect(f.state()).toEqual({ status: 'ready' })
+        add(warehouse, { brushwood: 1 }, Infinity)
+        expect(start()).toBe(true)
         expect(
             f.stock(warehouse, 'scrap', 'iron_ore', 'wood', 'brushwood')
-        ).toEqual([oldIron + 1, 0, 12, 12])
+        ).toEqual([1, 0, wood, brushwood])
         f.advance(FURNACE_DURATION_MS * 2)
         expect(f.state()).toEqual({ status: 'idle' })
-        expect(f.stock(warehouse, 'scrap')).toEqual([oldIron + 2])
+        expect(f.stock(warehouse, 'scrap')).toEqual([2])
         expect(f.smith.inventory).toEqual([])
     })
 
     it('uses the ordinary smith controller at the furnace, verifies the iron threshold and deposits without a cap', () => {
         const f = setup()
-        const warehouse = f.warehouse()
-        add(warehouse, { iron_ore: 2, wood: 6, brushwood: 36 }, Infinity)
+        const { warehouse } = f
+        const { wood, brushwood } = WAREHOUSE_FUEL_RESERVE
+        const stockedBrushwood = brushwood + 30
+        add(
+            warehouse,
+            { iron_ore: 2, wood, brushwood: stockedBrushwood },
+            Infinity
+        )
         const controller = new ArtisanController()
         controller.update(f.smith, f.room, 0)
         expect(f.state()).toEqual({ status: 'idle' })
         expect(f.stock(warehouse, 'wood', 'brushwood', 'iron_ore')).toEqual([
-            12, 42, 2,
+            wood,
+            stockedBrushwood,
+            2,
         ])
-        add(warehouse, { wood: 5 }, Infinity)
+        add(warehouse, { wood: smithFuel.wood }, Infinity)
         const startedAt = 2000
         controller.update(f.smith, f.room, startedAt)
         expect(f.state()).toEqual({
@@ -310,12 +332,14 @@ describe('shared furnace work by the smith', () => {
             readyAt: startedAt + FURNACE_DURATION_MS,
         })
         expect(f.stock(warehouse, 'wood', 'brushwood', 'iron_ore')).toEqual([
-            12, 41, 1,
+            wood,
+            stockedBrushwood - smithFuel.brushwood,
+            1,
         ])
         add(warehouse, { scrap: 12 }, Infinity)
         f.advance(startedAt + FURNACE_DURATION_MS)
-        expect(f.stock(warehouse, 'scrap')).toEqual([16])
-        add(warehouse, { wood: 5, brushwood: 1 }, Infinity)
+        expect(f.stock(warehouse, 'scrap')).toEqual([13])
+        add(warehouse, smithFuel, Infinity)
         expect(
             f.service.furnace.startSmith(
                 f.smith,
@@ -357,6 +381,18 @@ function setup() {
     const other = character('other-client')
     const smith = character('npc_smith_1', 'scripted')
     const characters = [player, other, smith]
+    const warehouse = required(service.economy.questInventory(city))
+    const suppliedItems = new Set<ItemId>([
+        'wood',
+        'brushwood',
+        'iron_ore',
+        'scrap',
+    ])
+    warehouse.splice(
+        0,
+        warehouse.length,
+        ...warehouse.filter(({ itemId }) => !suppliedItems.has(itemId))
+    )
     const room = {
         adventureForWorkers: () => service,
         navigationFor: () => navigation,
@@ -368,7 +404,7 @@ function setup() {
         service,
         navigation,
         room,
-        warehouse: () => required(service.economy.questInventory(city)),
+        warehouse,
         stock: (items: InventoryItemInstance[], ...ids: ItemId[]) =>
             ids.map((id) => countInventoryItem(items, id)),
         state: () =>

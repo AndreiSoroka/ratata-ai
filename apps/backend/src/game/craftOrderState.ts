@@ -9,6 +9,7 @@ import {
     ITEM_DEFINITIONS,
     type ItemId,
     type MarketSnapshot,
+    ovenBatchCosts,
     quoteMarketTrade,
     workshopFor,
     type WorkshopOffer,
@@ -19,11 +20,13 @@ import type { PlayerAdventure } from './adventureState'
 import type { GameCharacter } from './character'
 import type { MarketResult } from './cityEconomy'
 import type { CityState } from './cityEconomyStock'
+import { warehouseHasMaterials } from './cityWarehouse'
 import { knowsCookingRecipe } from './cookingPractice'
 import { knowsHerbalism } from './herbalism'
 import { addInventoryItems, type InventoryItemInstance } from './inventory'
 import { resetMartyrStreak } from './martyr'
 import { availableGold, availableItemQuantity } from './rewardReservations'
+import { WAREHOUSE_FUEL_RESERVE } from './warehouseFuelReserve'
 
 export type WorkshopRecipe = AdventureRecipe | CookingRecipe
 const workshopRecipes = [...adventureRecipes, ...Object.values(COOKING_RECIPES)]
@@ -94,8 +97,16 @@ export function orderRecipe(
     if (recipe === undefined || city === undefined) {
         return undefined
     }
-    const costs = 'ingredients' in recipe ? recipe.ingredients : recipe.cost
-    return Object.entries(costs).every(
+    if ('ingredients' in recipe) {
+        return warehouseHasMaterials(
+            city,
+            ovenBatchCosts(recipe.id, 1),
+            WAREHOUSE_FUEL_RESERVE
+        )
+            ? recipe
+            : undefined
+    }
+    return Object.entries(recipe.cost).every(
         ([id, amount]) =>
             availableItemQuantity(city.inventory, id as ItemId) >= amount
     )

@@ -262,9 +262,9 @@ belong to the relevant professional knowledge articles.
 
 ## Baking and freshness
 
-Enter Elisey's bakery in Novogorod and press F at the bread oven. Bread costs three grain and takes 50 seconds of gameplay with a 50% chance of success. The oven needs no fuel. It holds one batch and reserves space for the result, so you can start with a full bag. You can leave while it works. A successful batch goes to your bag when you're nearby and have a free slot. Otherwise collect it from the oven. Only the baker who started it can collect it in the first 60 seconds after completion. After that anyone within reach can collect it. A burnt batch loses its ingredients and clears the oven for a new attempt.
+Enter Elisey's bakery in Novogorod and press F at the bread oven. Choose one to three portions of a single recipe. Bread costs three grain per portion, and every batch uses two wood in addition to the ingredients. A batch takes 50 seconds of gameplay and rolls a 50% chance of success separately for each portion. You can start with a full bag and leave while it works. Successful portions go to your bag together when you're alive, nearby and have enough space. Otherwise they stay in the oven. For the first 60 seconds after completion the original baker can collect while alive, including after resurrection. Anyone within reach can collect after that. If all portions burn, the oven is free for a new attempt. Spent ingredients and fuel are used up regardless of the result.
 
-Three successful batches unlock Cooking in the Artisan constellation and raise the chance to 75%. Further practice can raise it to 90%, shorten a batch to 40 seconds or double shelf life. The recipe stars branch independently. Bitter buns also require the Herbalist's Healing Pair star. Charm buns require Herbalist.
+Three successful portions unlock Cooking in the Artisan constellation and raise the chance to 75%. A living baker gains one practice point per successful portion. Further practice can raise success to 90%, shorten a batch to 40 seconds or double the shelf life of that baker's oven output. The recipe stars branch independently. Bitter buns also require the Herbalist's Healing Pair star. Charm buns require Herbalist.
 
 | Food           | Ingredients              | Recovery          | Shelf life |
 | -------------- | ------------------------ | ----------------- | ---------- |
@@ -275,9 +275,11 @@ Three successful batches unlock Cooking in the Artisan constellation and raise t
 | Charm bun      | 3 grain, 2 magical herbs | 40 HP and 40 mana | 30 min     |
 | Road flatbread | 2 grain, 3 common herbs  | 40 energy         | 2 h        |
 
-Freshness uses the server's wall clock in bags, containers, on the ground, at the bakery and inside the oven. It keeps running while the world is paused. Check the item tooltip for remaining freshness. Spoiled food can be discarded. Living characters can eat when at least one of the food's resources needs recovery. Undead cannot eat these foods.
+Apples and travel food last two hours. Freshness uses the server's wall clock in bags, containers, on the ground, at the bakery and inside the oven. It keeps running while the world is paused. Check the item tooltip for remaining freshness. **Discard** destroys spoiled food. Living characters can eat when at least one of the food's resources needs recovery. Undead cannot eat these foods.
 
-When the Bell is active, Elisey works from finite city supplies and sells or accepts orders for bread, rusks and apple pies. One finished batch goes to a paid order or to the shop stock. The city refunds the deposit if an order burns through all three attempts, spoils before pickup, or loses its baker permanently.
+When the Bell is active, Elisey buys and sells all six kinds of baked goods at changing market prices. Savva sells and buys apples. A customer receives the freshest available items. The city buys food with at least half its shelf life remaining. Elisey takes orders for bread, rusks and apple pies. The city refunds the deposit if an order burns through all three attempts, spoils before pickup, or loses its baker permanently.
+
+The warehouse stores individual food items. Residents eat one portion every 160 seconds of gameplay from the same supply and take the earliest expiry first. The market reports each food's consumption and spoilage in the past ten minutes. Elisey uses grain and fuel from the warehouse to bake bread when stocks are low and dries surplus bread into rusks. He and the smith draw fuel from the same stock above the shared wood reserve. The lumberjack brings back apples from timber trips to nearby orchards.
 
 ## Trading, contracts and rescue windows
 
@@ -548,7 +550,7 @@ The 50×50 surface has open edges and movement stops at the map boundary.
 Signs point to an open training yard with a practice dummy, Savva's refuge,
 Zlata's herb garden, the Bell, the merchants and five cave entrances. The eastern
 side has four ponds and a small grove with both trunk widths, apple trees and pines.
-The southwest storage area has a chest and all five furniture containers for testing transfers. A separate crate holds twelve grain stacks, apples and three kinds of herbs for the bread oven near Elisey's stall.
+The southwest storage area has a chest and all five furniture containers for testing transfers. The oven supply crate holds twelve grain stacks, apples, three kinds of herbs and fuel. The neighboring crate holds more fuel, for twenty logs across the two crates. Elisey has separate grain and wood in the city warehouse.
 South of the herb garden, approach a stone and click it, or select it with Tab
 and press F. The experience stones can be used repeatedly, granting exactly
 enough XP for the next level in their respective constellations.

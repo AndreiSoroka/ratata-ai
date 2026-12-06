@@ -18,16 +18,13 @@ import { hasStar } from './constellationActivity'
 import { cookPracticeThresholds } from './constellationCooking'
 
 const thresholds = new Map(Object.entries(cookPracticeThresholds))
-const maximum = cookPracticeThresholds[COOKING_STARS.dryStore]
 
 export function recordCookSuccess(actor: GameCharacter): void {
-    // The batch belongs to the identity that spent ingredients. Travel,
-    // disconnect and a recoverable death do not invalidate that action.
     if (actor.tags.has('state.retired') || actor.trainingTarget !== undefined) {
         return
     }
     const practice = (actor.progression.cookPractice ??= { success: 0 })
-    practice.success = Math.min(maximum, practice.success + 1)
+    practice.success += 1
     const { opened } = actor.progression.constellations
     if (practice.success >= cookPracticeThresholds[COOKING_STARS.root]) {
         opened.add(ARTISAN_STARS.root)

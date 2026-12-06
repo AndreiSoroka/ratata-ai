@@ -38,3 +38,26 @@ it.each([
         wrapper.unmount()
     }
 })
+
+it('sends discard when the player disposes of spoiled food', async () => {
+    const wrapper = mount(InventoryOverlay, {
+        props: {
+            character: characterFixture('self', {
+                inventory: [{ instanceId: 'spoiled', itemId: 'spoiled_food' }],
+            }),
+            chests: [],
+        },
+        attachTo: document.body,
+    })
+    try {
+        await wrapper.get('[data-item-instance-id="spoiled"]').trigger('click')
+        const button = wrapper.get('.inventory-actions button')
+        expect(button.text()).toBe('Утилизировать')
+        await button.trigger('click')
+        expect(wrapper.emitted('inventoryAction')).toEqual([
+            [{ action: 'discard', itemInstanceId: 'spoiled' }],
+        ])
+    } finally {
+        wrapper.unmount()
+    }
+})

@@ -16,6 +16,7 @@ import { oreDiscoveryChance } from './oreSight'
 
 export interface HarvestDrops {
     random: () => number
+    realNow?: () => number
     drop: (
         actor: GameCharacter,
         item: InventoryItemInstance,
@@ -59,7 +60,11 @@ function dropTreeLoot(
         if (drops.random() < loot.chance) {
             drops.drop(
                 actor,
-                createItemInstance(loot.itemId, loot.quantity),
+                createItemInstance(
+                    loot.itemId,
+                    loot.quantity,
+                    drops.realNow?.()
+                ),
                 node
             )
         }

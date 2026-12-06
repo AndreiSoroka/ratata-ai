@@ -54,18 +54,28 @@ function fixture(
     })
     actor.inventory = []
     actor.equipment.weapon = createItemInstance('axe')
-    const inventory = new WorldInventory(navigation)
+    const clock = { now: 1000 }
+    const realNow = () => clock.now + 10_000
+    const inventory = new WorldInventory(
+        navigation,
+        undefined,
+        undefined,
+        undefined,
+        false,
+        undefined,
+        realNow
+    )
     const random = vi.fn(() => roll)
     const dropped: InventoryItemInstance[] = []
     const resources = new AdventureResources([node], undefined, {
         random,
+        realNow,
         drop: (who, item) => {
             dropped.push(item)
             inventory.dropItemNear(item, who.position)
         },
     })
     const state = createAdventureState()
-    const clock = { now: 1000 }
     const update = () => resources.update(clock.now, () => navigation, [actor])
     update()
     const gather = () =>
@@ -84,6 +94,7 @@ function fixture(
         resources,
         state,
         clock,
+        realNow,
         update,
         gather,
         gatherLog,
@@ -119,7 +130,10 @@ describe('real apple-tree food drops', () => {
                 return
             }
             const ground = required(f.inventory.snapshotItems()[0])
-            expect(ground.itemId).toBe('food')
+            expect(ground).toMatchObject({
+                itemId: 'food',
+                expiresAt: f.realNow() + 2 * 60 * 60_000,
+            })
             f.clock.now += 2000
             expect(
                 f.inventory.pickupItem(f.actor, ground.id, f.clock.now)[0]?.kind

@@ -1,9 +1,11 @@
+import { BAKED_ITEM_IDS } from './cooking'
 import type { ItemId } from './inventory'
 import { CENTER_LOCATION_ID } from './world'
 
 export const BAKER_NPC_ID = 'npc_baker_1'
-export const BAKERY_MARKET_ITEMS = ['bread', 'rusks', 'apple_pie'] as const
+export const BAKERY_MARKET_ITEMS = BAKED_ITEM_IDS
 export type BakeryMarketItemId = (typeof BAKERY_MARKET_ITEMS)[number]
+const bakeryOrderItems = ['bread', 'rusks', 'apple_pie'] as const
 
 export function isBakeryMarketItem(
     itemId: string
@@ -36,8 +38,8 @@ export const WORKSHOP_DEFINITIONS: readonly WorkshopDefinition[] = [
     {
         npcId: BAKER_NPC_ID,
         cityId: CENTER_LOCATION_ID,
-        items: BAKERY_MARKET_ITEMS,
-        recipeIds: BAKERY_MARKET_ITEMS,
+        items: bakeryOrderItems,
+        recipeIds: bakeryOrderItems,
         repair: false,
     },
 ]

@@ -8,6 +8,7 @@ it('picks up loose brushwood along the timber route and adds nearby branches to 
         source('tree'),
         source('branches', { x: 168, y: 88 }),
     ])
+    const openingWood = test.row('wood').stock
     test.inventory.dropItemNear(createItemInstance('brushwood', 2), {
         x: 112,
         y: 72,
@@ -17,7 +18,7 @@ it('picks up loose brushwood along the timber route and adds nearby branches to 
         y: 300,
     })
     test.run(120_000)
-    expect(test.row('wood').stock).toBe(14)
+    expect(test.row('wood').stock).toBe(openingWood + 8)
     expect(test.row('brushwood')).toMatchObject({
         stock: 10,
         deliveredLast10Minutes: 4,

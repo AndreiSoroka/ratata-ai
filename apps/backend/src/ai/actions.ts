@@ -112,9 +112,9 @@ function otherDecisionError(
                 ? undefined
                 : 'Only a companion can choose its own travel or company'
         case 'inventory_action':
-            return ['equip', 'eat'].includes(decision.action)
+            return ['equip', 'eat', 'discard'].includes(decision.action)
                 ? undefined
-                : 'This role can use personal items but cannot discard or store them'
+                : 'This role can use personal items but cannot drop or store them'
         default:
             return 'This role may navigate, inspect services, talk and wait; it cannot change possessions, rewards or other controllers'
     }

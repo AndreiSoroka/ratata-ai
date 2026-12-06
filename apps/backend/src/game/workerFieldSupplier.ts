@@ -75,7 +75,14 @@ export class WorkerFieldSupplier {
         if (
             this.worksite.plant(actor, room, now) ||
             this.advanceDelivery(actor, room, now, demand) ||
-            repair(this.route)
+            repair(this.route) ||
+            this.rest.waitForTimberTrip(
+                actor,
+                room,
+                demand,
+                this.selected !== undefined,
+                now
+            )
         ) {
             return
         }
@@ -93,9 +100,9 @@ export class WorkerFieldSupplier {
         demand: FieldSupplyDemand
     ): void {
         const hadWorksite = this.selected !== undefined
-        const progress = this.worksite.gather(actor, room, now, demand.material)
+        const progress = this.worksite.gather(actor, room, now, demand)
         if (progress === 'working' || progress === 'travel') {
-            this.rest.resume()
+            this.rest.beginFieldWork(demand.material, hadWorksite, now)
             if (progress === 'travel') {
                 this.collectHerbsEnRoute(actor, room, now)
             }
@@ -177,6 +184,7 @@ export class WorkerFieldSupplier {
         if (this.job === 'lumberjack') {
             if (this.returning || this.selected !== undefined) {
                 pickUpWorkerMaterial(actor, room, 'brushwood', now)
+                pickUpWorkerMaterial(actor, room, 'food', now)
             }
             return
         }
@@ -230,13 +238,12 @@ export class WorkerFieldSupplier {
             )
             return
         }
-        const materials =
-            this.job === 'miner' ? 'камень и руду' : 'древесину и хворост'
+        const cargo = this.job === 'miner' ? 'камень и руду' : 'лесные припасы'
         recordWorkerActivity(
             actor,
             {
                 reason: 'working',
-                text: `Доставляю ${materials} на городской склад.`,
+                text: `Доставляю ${cargo} на городской склад.`,
                 intent: 'deliver',
             },
             now

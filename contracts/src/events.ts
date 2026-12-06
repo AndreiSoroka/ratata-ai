@@ -71,6 +71,7 @@ export type GameEventKind =
     | 'grave_restored'
     | 'death'
     | 'item_drop'
+    | 'item_discard'
     | 'item_eat'
     | 'item_equip'
     | 'equipment_change'

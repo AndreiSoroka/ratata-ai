@@ -31,6 +31,7 @@ export const debugMarketRows: MarketRow[] = itemIds
         consumptionPer10Minutes: 0,
         deliveredLast10Minutes: 0,
         consumedLast10Minutes: 0,
+        spoiledLast10Minutes: 0,
     }))
 
 export function takeDebugItem(

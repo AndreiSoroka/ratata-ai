@@ -74,7 +74,7 @@ describe('Danila gathers medicinal herbs on a timber trip', () => {
 
     it('never starts a route just because a medicinal plant is close while resting', () => {
         const test = trip([herb('healing', { x: 88, y: 72 })])
-        test.stockTo('wood', 20)
+        test.stockTo('wood', Math.ceil(test.row('wood').capacity * 0.8))
         test.run(5_000)
 
         expect(test.remaining(healingId)).toBe(1)
@@ -131,7 +131,7 @@ describe('Danila abandons unsafe or unavailable plants', () => {
         const test = trip([herb('healing', detourPlant)])
         test.worker.inventory.push(
             ...Array.from({ length: INVENTORY_CAPACITY }, () =>
-                createItemInstance('food')
+                createItemInstance('bone')
             )
         )
         test.run(4_000)

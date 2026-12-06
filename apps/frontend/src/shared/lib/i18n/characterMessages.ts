@@ -20,6 +20,7 @@ export const characterMessages = {
     equipmentSwapping: ['Смена снаряжения · {item}', 'Changing equipment · {item}'],
     cancelEquipmentChange: ['Отменить переодевание', 'Cancel equipment change'],
     dropItem: ['Выбросить', 'Drop'],
+    discardItem: ['Утилизировать', 'Discard'],
     stashItem: ['Положить в сундук', 'Put in chest'],
     knifeDescription: [
         'Когда другое оружие не выбрано, вы пользуетесь походным ножом. Такой нож есть у каждого героя.',

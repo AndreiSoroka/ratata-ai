@@ -20,6 +20,7 @@ import {
 import { stashChestItem } from './chestStash'
 import { CorpseReturns } from './corpseReturns'
 import type { CorpseWallet } from './corpseWallet'
+import { spoilInventoryInPlace } from './foodSpoilage'
 import { knowsHerbalism } from './herbalism'
 import { observeHerbItem } from './herbObservation'
 import { snapshotItem, transferInventoryItem } from './inventory'
@@ -39,7 +40,8 @@ export class ChestContainers {
         private readonly navigation: NavigationService,
         private readonly locationId: string,
         private readonly wallet?: CorpseWallet,
-        private readonly corpseReturns = new CorpseReturns(chests, wallet)
+        private readonly corpseReturns = new CorpseReturns(chests, wallet),
+        private readonly realNow = Date.now
     ) {}
 
     public register(chest: WorldChest): void {
@@ -81,6 +83,7 @@ export class ChestContainers {
         if (returning !== undefined) {
             return returning
         }
+        spoilInventoryInPlace(chest.contents, this.realNow())
         if (message.type === 'open_chest') {
             parkCart(actor)
             cancelCharacterControl(actor)
@@ -122,6 +125,7 @@ export class ChestContainers {
         if (refusal !== undefined || chest === undefined) {
             return chestNotice(actor.id, refusal)
         }
+        spoilInventoryInPlace(actor.inventory, this.realNow())
         return stashChestItem(actor, chest, instanceId, quantity)
     }
 
@@ -144,6 +148,7 @@ export class ChestContainers {
             this.close(actor.id)
             return null
         }
+        spoilInventoryInPlace(chest.contents, this.realNow())
         const capacity = chestCapacity(chest)
         return {
             chestId: chest.id,

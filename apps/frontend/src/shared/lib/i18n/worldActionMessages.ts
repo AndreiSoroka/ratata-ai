@@ -27,14 +27,22 @@ export const worldActionMessages = {
     oven: ['Пекарская печь', 'Baking oven'],
     ovenOpen: ['Открыть', 'Open'],
     ovenBatchSettings: [
-        'Шанс успеха {chance} · {seconds} с',
-        '{chance} success chance · {seconds} s',
+        'Успех порции {chance} · {seconds} с',
+        '{chance} success chance per portion · {seconds} s',
     ],
+    ovenPortions: ['Порций за закладку', 'Portions per batch'],
+    ovenFuel: ['Топливо: {item} × {quantity}', 'Fuel: {item} × {quantity}'],
     ovenMissingStars: ['Нужны звёзды: {stars}', 'Required stars: {stars}'],
-    ovenMissingIngredients: ['Не хватает свежих ингредиентов', 'Not enough fresh ingredients'],
+    ovenMissingIngredients: [
+        'Не хватает свежих ингредиентов или дров',
+        'Not enough fresh ingredients or firewood',
+    ],
     ovenStart: ['Поставить в печь', 'Start baking'],
-    ovenWorking: ['В печи: {item} · {seconds} с', 'Baking {item} · {seconds} s'],
-    ovenReady: ['Готово: {item}', 'Ready: {item}'],
+    ovenWorking: [
+        'В печи: {item} × {quantity} · {seconds} с',
+        'Baking {item} × {quantity} · {seconds} s',
+    ],
+    ovenReady: ['Готово: {item} × {quantity}', 'Ready: {item} × {quantity}'],
     ovenReserved: [
         'Повар может забрать выпечку первым ещё {seconds} с',
         'Reserved for the baker for {seconds} s',

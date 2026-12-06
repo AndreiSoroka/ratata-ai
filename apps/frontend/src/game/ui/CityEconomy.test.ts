@@ -21,6 +21,7 @@ const market: MarketSnapshot = {
             sellPrice: 6,
             deliveredLast10Minutes: 0,
             consumedLast10Minutes: 2,
+            spoiledLast10Minutes: 0,
         },
     ],
 }
@@ -117,13 +118,14 @@ describe('city economy panels', () => {
                     sellPrice: 1,
                     deliveredLast10Minutes: 3,
                     consumedLast10Minutes: 1,
+                    spoiledLast10Minutes: 0,
                 },
             ],
         }
         const wrapper = mount(CityDemandReport, { props: { market: heating } })
         const cells = wrapper.findAll('tbody tr td').map((cell) => cell.text())
         expect(wrapper.text()).toContain('Хворост')
-        expect(cells).toEqual(['6 / 12 / 24', '1', '1 / 3 ◈', '3 / 1'])
+        expect(cells).toEqual(['6 / 12 / 24', '1', '1 / 3 ◈', '3 / 1', '0'])
         wrapper.unmount()
     })
 })

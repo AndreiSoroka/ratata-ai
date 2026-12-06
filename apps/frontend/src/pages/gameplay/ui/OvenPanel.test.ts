@@ -24,7 +24,9 @@ describe('oven panel', () => {
                 ovenId: 'bakery-oven',
                 oven: { status: 'burnt', batchId: 'past', cooking },
                 inventory: [
-                    { instanceId: 'grain', itemId: 'grain', quantity: 3 },
+                    { instanceId: 'grain', itemId: 'grain', quantity: 6 },
+                    { instanceId: 'log-1', itemId: 'wood' },
+                    { instanceId: 'log-2', itemId: 'wood' },
                     { instanceId: 'expired', itemId: 'bread', expiresAt: 10_000 },
                 ],
                 realTime: 10_000,
@@ -38,6 +40,11 @@ describe('oven panel', () => {
             expect(view.text()).toContain('Не хватает свежих ингредиентов')
             expect(view.get('button[aria-label$="Сухари"]').attributes('disabled')).toBeDefined()
             expect(view.find('button[aria-label$="Горькая булочка"]').exists()).toBe(false)
+            await view.get('select').setValue('3')
+            expect(view.text()).toContain('Зерно × 9 · Топливо: Древесина × 2')
+            expect(view.get('button[aria-label$="Хлеб"]').attributes('disabled')).toBeDefined()
+            await view.get('select').setValue('2')
+            expect(view.text()).toContain('Зерно × 6 · Топливо: Древесина × 2')
             await view.get('button[aria-label$="Хлеб"]').trigger('click')
             expect(view.emitted('command')).toEqual([
                 [
@@ -45,6 +52,7 @@ describe('oven panel', () => {
                         type: 'oven_start',
                         ovenId: 'bakery-oven',
                         recipeId: 'bread',
+                        quantity: 2,
                         requestId: expect.any(String),
                     },
                 ],
@@ -62,6 +70,7 @@ describe('oven panel', () => {
                     status: 'working',
                     batchId: 'current',
                     recipeId: 'bread',
+                    quantity: 3,
                     readyAt: 2_500,
                     cooking,
                 },
@@ -71,11 +80,12 @@ describe('oven panel', () => {
             },
         })
         try {
-            expect(view.get('[role="status"]').text()).toBe('В печи: Хлеб · 2 с')
+            expect(view.get('[role="status"]').text()).toBe('В печи: Хлеб × 3 · 2 с')
             const ready = {
                 status: 'ready',
                 batchId: 'current',
                 itemId: 'spoiled_food',
+                quantity: 2,
                 ownerOnlyUntil: 5_000,
                 canCollect: false,
                 cooking,

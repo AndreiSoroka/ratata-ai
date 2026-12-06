@@ -41,7 +41,7 @@
                         },
                         "action": {
                             "type": "string",
-                            "enum": ["equip", "eat"]
+                            "enum": ["equip", "eat", "discard"]
                         },
                         "itemInstanceId": {
                             "type": "string",

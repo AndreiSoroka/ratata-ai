@@ -24,7 +24,8 @@ export function createWorldChests(
     navigation: NavigationService,
     locationId = navigation.grid.id,
     random: () => number = Math.random,
-    dungeon = false
+    dungeon = false,
+    realNow = Date.now()
 ): Map<string, WorldChest> {
     const authoredContainers = navigation.grid.containers ?? []
     const farmChests = FARM_SUPPLY_CHESTS.filter(
@@ -53,7 +54,7 @@ export function createWorldChests(
     )
     for (const { id, position, rich } of spawns) {
         chests.set(id, {
-            contents: generateChestContents(rich, random, dungeon),
+            contents: generateChestContents(rich, random, dungeon, realNow),
             id,
             opened: false,
             position,
@@ -67,13 +68,14 @@ export function createWorldChests(
             opened: false,
         })
     }
-    addAuthoredChests(chests, authoredContainers)
+    addAuthoredChests(chests, authoredContainers, realNow)
     return chests
 }
 
 export function addAuthoredChests(
     chests: Map<string, WorldChest>,
-    containers: readonly AuthoredContainerDefinition[]
+    containers: readonly AuthoredContainerDefinition[],
+    realNow = Date.now()
 ): void {
     for (const definition of containers) {
         const { bounds, contents, ...metadata } = definition
@@ -85,7 +87,7 @@ export function addAuthoredChests(
             !addInventoryItems(
                 stock,
                 contents.map(({ itemId, quantity }) =>
-                    createItemInstance(itemId, quantity)
+                    createItemInstance(itemId, quantity, realNow)
                 ),
                 storageCapacities[definition.kind]
             )

@@ -49,12 +49,15 @@ export function resolveOrderBatch(
 }
 
 export function spoilOrderOutput(order: CustomerOrder, realNow: number): void {
-    if (
-        order.output !== undefined &&
-        spoilExpiredItem(order.output, realNow) !== order.output
-    ) {
+    if (order.output === undefined) {
+        return
+    }
+    const output = spoilExpiredItem(order.output, realNow)
+    if (output.itemId === 'spoiled_food') {
         delete order.output
         refundBakeryOrder(order)
+    } else {
+        order.output = output
     }
 }
 

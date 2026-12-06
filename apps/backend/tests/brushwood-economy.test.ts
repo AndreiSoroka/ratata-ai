@@ -10,6 +10,7 @@ import { AdventureService } from '../src/game/adventure'
 import { createAdventureState } from '../src/game/adventureState'
 import { GameCharacter } from '../src/game/character'
 import { CityEconomyService } from '../src/game/cityEconomy'
+import { periodMs } from '../src/game/cityEconomyStock'
 import {
     addInventoryItems,
     countInventoryItem,
@@ -46,20 +47,20 @@ it('keeps finite brushwood stock, read-only snapshots and positive proceeds on a
         target: 12,
         capacity: 24,
         basePrice: 1,
-        consumptionPer10Minutes: 1,
         buyPrice: 3,
         sellPrice: 1,
     })
+    const interval = periodMs / row.consumptionPer10Minutes
     expect(quoteMarketTradeBreakdown({ ...row, stock: 0 }, 'sell', 1)).toEqual({
         subtotal: 2,
         tax: 1,
         total: 1,
     })
     expect(brushwood(economy, 12_000_000).stock).toBe(6)
-    economy.update(599_999)
+    economy.update(interval - 1)
     expect(brushwood(economy).stock).toBe(6)
-    economy.update(600_000)
-    expect(brushwood(economy, 600_000)).toMatchObject({
+    economy.update(interval)
+    expect(brushwood(economy, interval)).toMatchObject({
         stock: 5,
         consumedLast10Minutes: 1,
     })
@@ -138,8 +139,11 @@ it('transfers partial brushwood stacks and rejects overflow, stale quotes and fu
 
 it('does not accumulate heating debt while empty or consume new deliveries on snapshot reads', () => {
     const economy = new CityEconomyService(0)
-    economy.update(9_000_000)
-    expect(brushwood(economy, 9_000_000)).toMatchObject({
+    const { consumptionPer10Minutes, stock } = brushwood(economy)
+    const interval = periodMs / consumptionPer10Minutes
+    const depletedAt = interval * (stock + 2)
+    economy.update(depletedAt)
+    expect(brushwood(economy, depletedAt)).toMatchObject({
         stock: 0,
         consumedLast10Minutes: 0,
     })
@@ -160,18 +164,18 @@ it('does not accumulate heating debt while empty or consume new deliveries on sn
                     quoteMarketTrade(brushwood(economy), 'sell', 3) ?? 0,
                 requestId: 'after-empty',
             },
-            9_000_001
+            depletedAt + 1
         ).accepted
     ).toBe(true)
-    economy.update(9_000_002)
-    expect(brushwood(economy, 9_000_002)).toMatchObject({
+    economy.update(depletedAt + 2)
+    expect(brushwood(economy, depletedAt + 2)).toMatchObject({
         stock: 3,
         deliveredLast10Minutes: 3,
         consumedLast10Minutes: 0,
     })
-    expect(brushwood(economy, 9_600_000).stock).toBe(3)
-    economy.update(9_600_000)
-    expect(brushwood(economy, 9_600_000).stock).toBe(2)
+    expect(brushwood(economy, depletedAt + interval).stock).toBe(3)
+    economy.update(depletedAt + interval)
+    expect(brushwood(economy, depletedAt + interval).stock).toBe(2)
 })
 
 it('funds city quests once per brushwood sale and rejects a competing last-unit sale', () => {

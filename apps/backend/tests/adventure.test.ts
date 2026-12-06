@@ -253,6 +253,7 @@ describe('adventure gathering and crafting', () => {
         ]
         const service = new AdventureService({
             now: () => now,
+            realNow: () => 7_000,
             resourceNodes: nodes,
         })
         const player = character('hero')
@@ -275,6 +276,7 @@ describe('adventure gathering and crafting', () => {
             'boots',
             'simple_sword',
         ])
+        expect(player.inventory[0]?.expiresAt).toBe(7_000 + 2 * 60 * 60_000)
         expect(
             service.snapshot(player.id, player.locationId, player).materials
         ).toEqual({

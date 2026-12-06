@@ -3,12 +3,13 @@ import { randomUUID } from 'node:crypto'
 import {
     authoredMessage,
     type AuthoredTextKey,
-    BAKED_ITEM_DEFINITIONS,
-    COOKING_RECIPES,
     type CookingIngredients,
     type CookingRecipeId,
+    isOvenQuantity,
     OVEN_OWNER_RESERVATION_MS,
+    ovenBatchCosts,
     type OvenClientMessage,
+    type OvenQuantity,
     type OvenSnapshot,
 } from '@my-game-ratata/contracts'
 
@@ -16,24 +17,16 @@ import type { PlayerAdventure } from './adventureState'
 import type { AdventureActionResult } from './adventureTrading'
 import type { GameCharacter } from './character'
 import { cancelCharacterControl } from './characterControl'
-import {
-    cookingParameters,
-    knowsCookingRecipe,
-    recordCookSuccess,
-} from './cookingPractice'
-import { spoilExpiredItem, spoilInventoryInPlace } from './foodSpoilage'
-import {
-    addInventoryItem,
-    consumeInventoryItems,
-    createItemInstance,
-    type InventoryItemInstance,
-} from './inventory'
+import { cookingParameters, knowsCookingRecipe } from './cookingPractice'
+import { spoilExpiredItems, spoilInventoryInPlace } from './foodSpoilage'
+import { addInventoryItems, consumeInventoryItems } from './inventory'
 import type { NavigationService } from './navigation'
 import { setAuthoredNotice } from './notices'
 import {
     canCollectBatch,
     canUseOven,
     type CompleteBakerBatch,
+    finishOvenPortions,
     type OvenBatch,
     projectOvenBatch,
     type WorkingBatch,
@@ -79,13 +72,11 @@ export class OvenService {
         viewer: GameCharacter | undefined,
         now: number
     ): OvenSnapshot {
-        return projectOvenBatch(
-            this.batches.get(ovenId),
-            viewer,
-            now,
-            this.realNow(),
-            this.navigationForLocation
-        )
+        const batch = this.batches.get(ovenId)
+        if (batch?.status === 'ready') {
+            batch.outputs = spoilExpiredItems(batch.outputs, this.realNow())
+        }
+        return projectOvenBatch(batch, viewer, now, this.navigationForLocation)
     }
 
     public handle(
@@ -95,12 +86,12 @@ export class OvenService {
         navigation: NavigationService | undefined,
         now: number
     ): AdventureActionResult {
-        const argument =
-            message.type === 'oven_start' ? message.recipeId : message.batchId
         const signature = JSON.stringify([
             message.type,
             message.ovenId,
-            argument,
+            ...(message.type === 'oven_start'
+                ? [message.recipeId, message.quantity ?? 1]
+                : [message.batchId]),
         ])
         const receipts =
             this.receipts.get(actor) ?? new Map<string, OvenReceipt>()
@@ -118,7 +109,7 @@ export class OvenService {
                 ? rejected(state, 'oven.unavailable')
                 : message.type === 'oven_collect'
                   ? this.collect(actor, state, message, now)
-                  : this.startPlayer(actor, state, site, message.recipeId, now)
+                  : this.startPlayer(actor, state, site, message, now)
         receipts.set(message.requestId, { signature, result })
         this.receipts.set(actor, receipts)
         return result
@@ -128,6 +119,7 @@ export class OvenService {
         actor: GameCharacter,
         site: WorldObjectDefinition,
         recipeId: CookingRecipeId,
+        quantity: OvenQuantity,
         navigation: NavigationService,
         now: number,
         consume: (cost: CookingIngredients) => boolean,
@@ -135,21 +127,23 @@ export class OvenService {
     ): string | undefined {
         const oven = this.findOven(actor.locationId, site.id)
         if (
+            !canUseOven(actor) ||
             oven === undefined ||
             !this.isAvailable(oven.id) ||
             !workstationReachable(actor, oven, navigation, now) ||
             !knowsCookingRecipe(actor, recipeId) ||
-            !consume(COOKING_RECIPES[recipeId].ingredients)
+            !isOvenQuantity(quantity) ||
+            !consume(ovenBatchCosts(recipeId, quantity))
         ) {
             return undefined
         }
-        return this.begin(actor, oven, recipeId, now, complete)
+        return this.begin(actor, oven, recipeId, quantity, now, complete)
     }
 
     public spoilOutput(realNow: number): void {
         for (const batch of this.batches.values()) {
             if (batch.status === 'ready') {
-                batch.output = spoilExpiredItem(batch.output, realNow)
+                batch.outputs = spoilExpiredItems(batch.outputs, realNow)
             }
         }
     }
@@ -170,7 +164,10 @@ export class OvenService {
         actor: GameCharacter,
         state: PlayerAdventure,
         site: WorldObjectDefinition,
-        recipeId: CookingRecipeId,
+        {
+            recipeId,
+            quantity = 1,
+        }: Extract<OvenClientMessage, { type: 'oven_start' }>,
         now: number
     ): AdventureActionResult {
         if (!this.isAvailable(site.id)) {
@@ -179,16 +176,19 @@ export class OvenService {
         if (!knowsCookingRecipe(actor, recipeId)) {
             return rejected(state, 'oven.recipeLocked')
         }
+        if (!isOvenQuantity(quantity)) {
+            return rejected(state, 'oven.invalidQuantity')
+        }
         spoilInventoryInPlace(actor.inventory, this.realNow())
         if (
             !consumeInventoryItems(
                 actor.inventory,
-                COOKING_RECIPES[recipeId].ingredients
+                ovenBatchCosts(recipeId, quantity)
             )
         ) {
             return rejected(state, 'oven.missingIngredients')
         }
-        this.begin(actor, site, recipeId, now)
+        this.begin(actor, site, recipeId, quantity, now)
         return accepted(state, 'oven.started')
     }
 
@@ -196,6 +196,7 @@ export class OvenService {
         actor: GameCharacter,
         site: WorldObjectDefinition,
         recipeId: CookingRecipeId,
+        quantity: OvenQuantity,
         now: number,
         completeBaker?: CompleteBakerBatch
     ): string {
@@ -212,6 +213,7 @@ export class OvenService {
             site,
             baker: actor,
             recipeId,
+            quantity,
             readyAt: now + durationMs,
             successChance,
             shelfLifeMultiplier,
@@ -226,33 +228,25 @@ export class OvenService {
         navigation: NavigationService
     ): void {
         const { batchId, site, baker } = batch
-        if (this.random() >= batch.successChance) {
+        const outputs = finishOvenPortions(batch, this.realNow(), this.random)
+        if (outputs.length === 0) {
             this.batches.set(site.id, { status: 'burnt', batchId })
             if (batch.completeBaker !== undefined) {
-                batch.completeBaker(batchId, undefined, now)
+                batch.completeBaker(batchId, outputs, now)
             } else if (baker.connected && baker.alive) {
                 setAuthoredNotice(this.stateFor(baker.id), 'oven.burnt')
             }
             return
         }
-        recordCookSuccess(baker)
-        const { output: itemId } = COOKING_RECIPES[batch.recipeId]
-        const output: InventoryItemInstance = {
-            ...createItemInstance(itemId),
-            expiresAt:
-                this.realNow() +
-                BAKED_ITEM_DEFINITIONS[itemId].shelfLifeMs *
-                    batch.shelfLifeMultiplier,
-        }
         if (batch.completeBaker !== undefined) {
             this.batches.delete(site.id)
-            batch.completeBaker(batchId, output, now)
+            batch.completeBaker(batchId, outputs, now)
             return
         }
         const reachable =
             canUseOven(baker) &&
             workstationReachable(baker, site, navigation, now)
-        if (reachable && addInventoryItem(baker.inventory, output)) {
+        if (reachable && addInventoryItems(baker.inventory, outputs)) {
             this.batches.delete(site.id)
             setAuthoredNotice(this.stateFor(baker.id), 'oven.collected')
             return
@@ -263,7 +257,7 @@ export class OvenService {
             batchId,
             ownerId: baker.id,
             ownerOnlyUntil: now + OVEN_OWNER_RESERVATION_MS,
-            output,
+            outputs,
         })
         if (reachable) {
             setAuthoredNotice(this.stateFor(baker.id), 'oven.ready')
@@ -283,8 +277,8 @@ export class OvenService {
         if (!canCollectBatch(batch, actor, now)) {
             return rejected(state, 'oven.reserved')
         }
-        batch.output = spoilExpiredItem(batch.output, this.realNow())
-        if (!addInventoryItem(actor.inventory, batch.output)) {
+        batch.outputs = spoilExpiredItems(batch.outputs, this.realNow())
+        if (!addInventoryItems(actor.inventory, batch.outputs)) {
             return rejected(state, 'notice.noCraftingSpace')
         }
         this.batches.delete(message.ovenId)

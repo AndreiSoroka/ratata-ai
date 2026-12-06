@@ -185,8 +185,8 @@ export const authoredStoryLines = {
         'I’m Zlata. Gather all four kinds of herbs yourself and bring me a sample of each. I’ll teach you how to tell them apart. Poisonous herbs grow in the forest.',
     ],
     'resident.baker': [
-        'Я Елисей. Пеку и продаю хлеб, сухари и яблочные пироги. Принеси три меры зерна, и сможешь сам испечь хлеб в моей печи.',
-        'I’m Elisey. I bake and sell bread, rusks, and apple pies. Bring three measures of grain and you can bake bread in my oven.',
+        'Я Елисей. Пеку хлеб и торгую свежей выпечкой. Принеси три меры зерна и две древесины, и сможешь сам испечь хлеб в моей печи.',
+        'I’m Elisey. I bake bread and trade in fresh baked goods. Bring three measures of grain and two wood to bake a loaf in my oven.',
     ],
     'resident.cartographer': [
         'Нестор. Каждая дорога от Новогорода уводит в более опасные земли. В углах моего атласа ещё возвращались не все. Держитесь вместе.',

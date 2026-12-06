@@ -4,8 +4,8 @@ import { expectUiFits, readyUiStory, uiStoryUrl } from './ui-story-ready'
 
 for (const [story, expected] of [
     ['default', 'Лечебная пара'],
-    ['working', 'В печи: Хлеб · 23 с'],
-    ['ready', 'Готово: Хлеб'],
+    ['working', 'В печи: Хлеб × 3 · 23 с'],
+    ['ready', 'Готово: Хлеб × 2'],
     ['reserved', 'Повар может забрать выпечку первым ещё 30 с'],
     ['burnt', 'Партия сгорела'],
 ] as const) {

@@ -31,7 +31,10 @@ export function isAuthoredPocketGear(
 }
 
 /** Initial world content, never replenished by snapshots, respawning or another steal request. */
-export function seedNpcPockets(characters: Iterable<GameCharacter>): void {
+export function seedNpcPockets(
+    characters: Iterable<GameCharacter>,
+    realNow = Date.now()
+): void {
     for (const character of characters) {
         if (
             character.controllerKind === 'network_player' ||
@@ -42,7 +45,7 @@ export function seedNpcPockets(characters: Iterable<GameCharacter>): void {
         const gear = new Set<string>()
         pocketGear.set(character, gear)
         for (const itemId of contents[character.id] ?? []) {
-            const item = createItemInstance(itemId)
+            const item = createItemInstance(itemId, 1, realNow)
             if (
                 addInventoryItem(character.inventory, item) &&
                 preferredEquipmentSlot(item) !== undefined

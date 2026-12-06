@@ -190,6 +190,7 @@ export class AdventureService {
             furnaceStatus: (id) => this.furnace.snapshot(id),
             ovenStatus: (id, viewer) => this.oven.snapshot(id, viewer, now),
             now,
+            realNow: this.realNow(),
             cities: this.cities,
         })
     }

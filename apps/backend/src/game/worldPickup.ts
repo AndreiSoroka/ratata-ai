@@ -6,6 +6,7 @@ import type {
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
+import { spoilExpiredItem } from './foodSpoilage'
 import {
     addInventoryItem,
     type InventoryItemInstance,
@@ -75,7 +76,8 @@ export function pickupWorldItem(
     locationId: string,
     worldItemId: string | undefined,
     now: number,
-    navigation?: NavigationService
+    navigation?: NavigationService,
+    realNow = Date.now
 ): GameEventPayload[] {
     if (
         actor.locationId !== locationId ||
@@ -92,9 +94,12 @@ export function pickupWorldItem(
         item === undefined ||
         distance(actor.position, item.position) > pickupRadius ||
         (navigation !== undefined &&
-            !navigation.hasLineOfSight(actor.position, item.position)) ||
-        !addInventoryItem(actor.inventory, item.item)
+            !navigation.hasLineOfSight(actor.position, item.position))
     ) {
+        return []
+    }
+    item.item = spoilExpiredItem(item.item, realNow())
+    if (!addInventoryItem(actor.inventory, item.item)) {
         return []
     }
     parkCart(actor)

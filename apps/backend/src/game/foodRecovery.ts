@@ -7,8 +7,11 @@ import {
 
 import type { GameCharacter } from './character'
 import { effectiveMaxEnergy, effectiveMaxMana } from './effectiveResources'
+import { removeInventoryItem } from './inventory'
+import { resetMartyrStreak } from './martyr'
 import { consumeResourceRecovery, restoreEnergy } from './resourcePractice'
 import { recordVitalityRecovery } from './vitalityPractice'
+import { parkCart } from './worldCart'
 import { healFood } from './worldInventoryHelpers'
 
 interface FoodRecovery {
@@ -37,7 +40,30 @@ export function foodRecoveryFor(
     return hp > 0 || mana > 0 || energy > 0 ? { hp, mana, energy } : undefined
 }
 
-export function recoverFromFood(
+export function eatInventoryItem(
+    actor: GameCharacter,
+    itemInstanceId: string,
+    now: number
+): GameEventPayload[] {
+    const item = actor.inventory.find(
+        ({ instanceId }) => instanceId === itemInstanceId
+    )
+    if (item === undefined) {
+        return []
+    }
+    const recovery = foodRecoveryFor(actor, item.itemId)
+    if (
+        recovery === undefined ||
+        removeInventoryItem(actor.inventory, itemInstanceId) === undefined
+    ) {
+        return []
+    }
+    parkCart(actor)
+    resetMartyrStreak(actor)
+    return recoverFromFood(actor, item.itemId, recovery, now)
+}
+
+function recoverFromFood(
     actor: GameCharacter,
     itemId: ItemId,
     { hp, mana, energy }: FoodRecovery,

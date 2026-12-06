@@ -3,6 +3,7 @@ import {
     type AdventureTradeItemId,
     type FurnaceInput,
     isCookingRecipeId,
+    isOvenQuantity,
     isQuestRewardMode,
 } from '@my-game-ratata/contracts'
 
@@ -102,14 +103,23 @@ function parseOvenCommand(
     type: 'oven_start' | 'oven_collect',
     record: Record<string, unknown>
 ): ParseResult {
-    const { ovenId, requestId, batchId, recipeId } = record
+    const { ovenId, requestId, batchId, recipeId, quantity } = record
     const invalid = { error: 'Invalid oven command.' }
     if (!validId(ovenId) || !validId(requestId)) {
         return invalid
     }
     if (type === 'oven_start') {
-        return isCookingRecipeId(recipeId)
-            ? { message: { type, ovenId, requestId, recipeId } }
+        return isCookingRecipeId(recipeId) &&
+            (quantity === undefined || isOvenQuantity(quantity))
+            ? {
+                  message: {
+                      type,
+                      ovenId,
+                      requestId,
+                      recipeId,
+                      ...(quantity === undefined ? {} : { quantity }),
+                  },
+              }
             : invalid
     }
     return validId(batchId)

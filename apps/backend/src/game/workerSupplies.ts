@@ -1,6 +1,7 @@
 import {
     CENTER_LOCATION_ID,
     HERBALIST_MERCHANT_ID,
+    type MarketRow,
     WORLD_LOCATION_DEFINITIONS,
 } from '@my-game-ratata/contracts'
 
@@ -15,7 +16,7 @@ import type { WorkerProductionCheck } from './workerRequestData'
 
 export const supplyMerchantId = 'npc_merchant_1'
 export const fieldSupplyItems = {
-    lumberjack: ['wood', 'brushwood'],
+    lumberjack: ['wood', 'brushwood', 'food'],
     miner: ['stone', 'iron_ore'],
 } as const
 export type FieldSupplierJob = keyof typeof fieldSupplyItems
@@ -24,6 +25,7 @@ export type FieldWorkMaterial = 'wood' | 'stone' | 'iron_ore'
 export interface FieldSupplyDemand {
     cityId: string
     material: FieldWorkMaterial | undefined
+    prefersAppleTrees?: boolean
 }
 
 export function fieldSupplyDemand(
@@ -43,13 +45,22 @@ export function fieldSupplyDemand(
         return undefined
     }
     if (stock.stock < Math.ceil(stock.capacity * 0.8)) {
-        return { cityId, material }
+        return {
+            cityId,
+            material,
+            prefersAppleTrees: job === 'lumberjack' && needsApples(rows),
+        }
     }
     const ore = rows?.find((row) => row.itemId === 'iron_ore')
     return {
         cityId,
         material: job === 'miner' && ore?.stock === 0 ? 'iron_ore' : undefined,
     }
+}
+
+function needsApples(rows: readonly MarketRow[] | undefined): boolean {
+    const apples = rows?.find((row) => row.itemId === 'food')
+    return apples !== undefined && apples.stock < apples.target
 }
 
 export function createWorkerDelivery(

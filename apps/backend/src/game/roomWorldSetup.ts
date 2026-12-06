@@ -29,16 +29,17 @@ export function createRoomWorld(
         realNow
     )
     if (options.worldMaps?.profile === 'debug') {
-        adventure.economy.depositWarehouseMaterials(
-            CENTER_LOCATION_ID,
-            [
-                createItemInstance('grain', 9),
-                createItemInstance('grain', 9),
-                createItemInstance('grain', 9),
-            ],
-            'grain',
-            realNow()
-        )
+        for (const [itemId, quantity] of [
+            ['grain', 27],
+            ['wood', 20],
+        ] as const) {
+            adventure.economy.depositWarehouseMaterials(
+                CENTER_LOCATION_ID,
+                [createItemInstance(itemId, quantity)],
+                itemId,
+                realNow()
+            )
+        }
         adventure.initializeCities({
             seed: 'debug-world',
             initialBellState: 'silent',

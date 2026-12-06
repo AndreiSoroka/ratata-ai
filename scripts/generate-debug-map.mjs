@@ -331,7 +331,7 @@ function stampDebugStorage(context) {
             ['tub', 'tub', 8, 28, 1, ['food', 'fiber', 'sapling']],
             ['dresser', 'dresser', 2, 32, 2, ['boots', 'torch', 'lantern']],
             ['barrel', 'barrel', 5, 32, 3, ['wood', 'brushwood']],
-            ['crate', 'crate', 8, 32, 5, []],
+            ['crate', 'crate', 8, 32, 5, Array(17).fill('wood')],
             [
                 'cooking',
                 'crate',
@@ -340,6 +340,9 @@ function stampDebugStorage(context) {
                 5,
                 [
                     ...Array.from({ length: 12 }, () => ['grain', 9]),
+                    'wood',
+                    'wood',
+                    'wood',
                     ['herbs', 2],
                     ['magical_herb', 2],
                     ['common_herb', 3],

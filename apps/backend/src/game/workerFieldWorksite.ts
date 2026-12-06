@@ -22,7 +22,11 @@ import { hasNoRoute } from './workerFarm'
 import { WorkerGrovePlanting } from './workerGrovePlanting'
 import { sourceCost, stop, WorkerFieldRoute } from './workerNavigation'
 import { workTarget } from './workerRequestData'
-import type { FieldSupplierJob, FieldWorkMaterial } from './workerSupplies'
+import type {
+    FieldSupplierJob,
+    FieldSupplyDemand,
+    FieldWorkMaterial,
+} from './workerSupplies'
 
 const retryDelay = 5_000
 const locationOrder = new Map(
@@ -71,15 +75,22 @@ export class WorkerFieldWorksite {
         actor: GameCharacter,
         room: GameRoom,
         now: number,
-        material?: FieldWorkMaterial
+        demand: FieldSupplyDemand
     ): WorksiteOutcome {
         const service = room.adventureForWorkers()
+        const { material } = demand
         if (
             this.selected === undefined &&
             material !== undefined &&
             now >= this.nextSearchAt
         ) {
-            this.selected = this.select(actor, room, material, now)
+            this.selected = this.select(
+                actor,
+                room,
+                material,
+                now,
+                demand.prefersAppleTrees
+            )
             this.nextSearchAt =
                 this.selected === undefined ? now + retryDelay : now
         }
@@ -239,7 +250,8 @@ export class WorkerFieldWorksite {
         actor: GameCharacter,
         room: GameRoom,
         material: FieldWorkMaterial,
-        now: number
+        now: number,
+        prefersAppleTrees = false
     ): AdventureResourceNode | undefined {
         for (const [id, retryAt] of this.unreachable) {
             if (now >= retryAt) {
@@ -255,7 +267,7 @@ export class WorkerFieldWorksite {
                 node.remaining > 0 &&
                 (node.phase === 'ready' || node.phase === undefined) &&
                 !this.unreachable.has(node.id)
-                    ? sourceCost(actor, node)
+                    ? sourceCost(actor, node, prefersAppleTrees)
                     : Infinity,
             (first, second) =>
                 (locationOrder.get(first.locationId) ?? Infinity) -

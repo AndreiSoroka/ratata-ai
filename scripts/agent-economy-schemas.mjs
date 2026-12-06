@@ -33,6 +33,12 @@ interact.properties.service = { enum: ['shop', 'orders', 'repair'] }
 const gather = command('gather', { nodeId: id })
 const dialogueChoice = command('dialogue_choice', { choiceId: id })
 dialogueChoice.properties.rewardMode = { enum: ['submitter', 'party_equal'] }
+const ovenStart = command('oven_start', {
+    ovenId: id,
+    recipeId: { enum: COOKING_RECIPE_IDS },
+    requestId: id,
+})
+ovenStart.properties.quantity = { type: 'integer', minimum: 1, maximum: 3 }
 gather.properties.operation = {
     enum: ['harvest', 'clear_stump', 'cut_sapling'],
 }
@@ -52,11 +58,7 @@ export const economyDecisionSchemas = [
             ],
         },
     }),
-    command('oven_start', {
-        ovenId: id,
-        recipeId: { enum: COOKING_RECIPE_IDS },
-        requestId: id,
-    }),
+    ovenStart,
     command('oven_collect', { ovenId: id, batchId: id, requestId: id }),
     command('farm_action', {
         plotId: id,
@@ -105,7 +107,7 @@ export const economyDecisionSchemas = [
         requestId: id,
     }),
     command('inventory_action', {
-        action: { enum: ['equip', 'eat', 'drop', 'stash'] },
+        action: { enum: ['equip', 'eat', 'drop', 'stash', 'discard'] },
         itemInstanceId: id,
     }),
     command('equipment_action', {

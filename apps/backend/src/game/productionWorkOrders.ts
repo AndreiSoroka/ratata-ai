@@ -47,7 +47,8 @@ export class ProductionWorkOrders {
         consumeWarehouse: (
             cityId: string,
             costs: InventoryCosts,
-            now: number
+            now: number,
+            reserve: InventoryCosts
         ) => boolean
     ) {
         this.bakery = new BakeryProduction(getCity, consumeWarehouse, customers)

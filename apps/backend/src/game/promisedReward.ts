@@ -11,16 +11,19 @@ export function promisedItemsUnchanged(
         const item = inventory.find(
             (entry) => entry.instanceId === expected.instanceId
         )
+        if (item === undefined) {
+            return false
+        }
+        const observed = snapshotItem(item)
+        if (expected.expiresAt === undefined) {
+            delete observed.expiresAt
+        }
         return (
-            item !== undefined &&
             JSON.stringify({
-                ...snapshotItem(item),
+                ...observed,
                 quantity: expected.quantity ?? 1,
             }) ===
-                JSON.stringify({
-                    ...expected,
-                    quantity: expected.quantity ?? 1,
-                })
+            JSON.stringify({ ...expected, quantity: expected.quantity ?? 1 })
         )
     })
 }

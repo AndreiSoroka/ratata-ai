@@ -45,7 +45,7 @@ export function cityWarehouseAccess(
             const city = cityFor(cityId)
             if (
                 city === undefined ||
-                !hasMaterials(cityId, costs, reserve) ||
+                !warehouseHasMaterials(city, costs, reserve ?? {}) ||
                 !consumeInventoryItems(city.inventory, costs)
             ) {
                 return false
@@ -90,7 +90,7 @@ export function cityWarehouseAccess(
     }
 }
 
-function warehouseHasMaterials(
+export function warehouseHasMaterials(
     city: CityState | undefined,
     costs: InventoryCosts,
     reserve: InventoryCosts

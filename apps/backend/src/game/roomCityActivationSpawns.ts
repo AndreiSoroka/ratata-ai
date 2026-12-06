@@ -46,7 +46,7 @@ export function bindCityActivationSpawns(
                 [entry.character],
                 environment.identitySeed
             )
-            seedNpcPockets([entry.character])
+            seedNpcPockets([entry.character], environment.adventure.realNow())
         }
         environment.onRegistered?.()
     })

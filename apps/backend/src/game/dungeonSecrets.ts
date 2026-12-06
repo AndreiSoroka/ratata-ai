@@ -16,7 +16,8 @@ export class DungeonSecrets {
     public constructor(
         private readonly definitions: readonly DungeonSecretDefinition[],
         private readonly navigation: NavigationService,
-        private readonly inventory: WorldInventory
+        private readonly inventory: WorldInventory,
+        private readonly realNow = Date.now
     ) {}
 
     public get closedWall(): DungeonSecretDefinition | undefined {
@@ -61,12 +62,13 @@ export class DungeonSecrets {
         this.opened = [...this.opened, { id, cells }]
         if (reward !== undefined) {
             const { x, y, items } = reward.chest
+            const realNow = this.realNow()
             this.inventory.containers.register({
                 id: `${id}:chest`,
                 position: { x, y },
                 opened: false,
                 contents: items.map(({ itemId, quantity }) =>
-                    createItemInstance(itemId, quantity)
+                    createItemInstance(itemId, quantity, realNow)
                 ),
             })
             this.spawnGuards?.(id, reward.guards)

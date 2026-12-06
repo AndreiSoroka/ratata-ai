@@ -1,5 +1,4 @@
 import { CustomerOrders } from './customerOrders'
-import { resetMartyrStreak } from './martyr'
 import { ProductionWorkOrders } from './productionWorkOrders'
 export { artisanRecipes } from './productionWorkOrders'
 import {
@@ -7,36 +6,31 @@ import {
     type CityState,
     type CitySupplyJob,
     depositStockSupplies,
-    periodMs,
-    recordWarehouseDelivery,
-    replenishStock,
-    takeQuantity,
-    transferQuantity,
 } from './cityEconomyStock'
 export { CITY_COMMODITIES } from './cityEconomyStock'
 import {
     type AdventureRecipe,
     type AdventureRecipeId,
+    isEdibleItem,
     type MarketClientMessage,
+    type MarketItemId,
     type MarketSnapshot,
     WORLD_LOCATION_DEFINITIONS,
 } from '@my-game-ratata/contracts'
 
 import type { PlayerAdventure } from './adventureState'
 import type { GameCharacter } from './character'
+import { marketTradeRefusal, rejected, tradeCityStock } from './cityMarketRules'
 import {
-    marketCapacity,
-    marketTradeRefusal,
-    prepareTrade,
-    rejected,
-} from './cityMarketRules'
-import { cityMarketSnapshot, spoilCityStock } from './cityMarketStock'
+    cityMarketSnapshot,
+    spoilCityStock,
+    updateCityStock,
+} from './cityMarketStock'
 import { cityWarehouseAccess } from './cityWarehouse'
+import { spoilInventoryInPlace } from './foodSpoilage'
 import {
     addInventoryItems,
-    countInventoryItem,
     createItemInstance,
-    type InventoryCosts,
     type InventoryItemInstance,
 } from './inventory'
 import { QuestFunding } from './questFunding'
@@ -47,28 +41,23 @@ export interface MarketResult {
     errorMessage?: import('@my-game-ratata/contracts').LocalizedMessage
 }
 
-const periodicCommodities = CITY_COMMODITIES.filter(
-    (definition) =>
-        definition.consumption > 0 || definition.replenishment !== undefined
-)
-
 /** Session-owned warehouses of real items; snapshots and quotes never mutate stock. */
 export class CityEconomyService {
     private readonly cities = new Map<string, CityState>()
-    private readonly warehouse = cityWarehouseAccess((id) =>
-        this.cities.get(id)
-    )
-    public readonly depositWarehouseMaterials = this.warehouse.depositMaterials
-    public readonly warehouseHasMaterials = this.warehouse.hasMaterials
-    public readonly consumeWarehouseMaterials = (
+    private readonly warehouse = cityWarehouseAccess((id) => this.freshCity(id))
+    public readonly depositWarehouseMaterials = (
         cityId: string,
-        costs: InventoryCosts,
-        now: number,
-        reserve?: InventoryCosts
+        source: InventoryItemInstance[],
+        itemId: MarketItemId,
+        now: number
     ): boolean => {
-        this.freshCity(cityId)
-        return this.warehouse.consumeMaterials(cityId, costs, now, reserve)
+        if (isEdibleItem(itemId)) {
+            spoilInventoryInPlace(source, this.realNow())
+        }
+        return this.warehouse.depositMaterials(cityId, source, itemId, now)
     }
+    public readonly warehouseHasMaterials = this.warehouse.hasMaterials
+    public readonly consumeWarehouseMaterials = this.warehouse.consumeMaterials
     public readonly recordQuestDelivery = this.warehouse.recordDelivery
     public readonly stoneDeliverySpace = this.warehouse.stoneSpace
     public readonly depositWorkerStone = this.warehouse.depositStone
@@ -82,15 +71,16 @@ export class CityEconomyService {
         supplier: CitySupplyJob,
         now: number
     ): boolean {
-        const city = this.cities.get(actor.locationId)
-        return (
-            city !== undefined &&
-            depositStockSupplies(actor.inventory, city, supplier, now)
-        )
+        const city = this.freshCity(actor.locationId)
+        if (city === undefined) {
+            return false
+        }
+        spoilInventoryInPlace(actor.inventory, this.realNow())
+        return depositStockSupplies(actor.inventory, city, supplier, now)
     }
 
     public questInventory(cityId: string): InventoryItemInstance[] | undefined {
-        return this.cities.get(cityId)?.inventory
+        return this.freshCity(cityId)?.inventory
     }
 
     public readonly customerOrders = new CustomerOrders(
@@ -114,6 +104,7 @@ export class CityEconomyService {
         private readonly questFunding = new QuestFunding(cityIds),
         private readonly realNow = Date.now
     ) {
+        const creationTime = this.realNow()
         for (const cityId of cityIds) {
             const inventory: InventoryItemInstance[] = []
             for (const row of CITY_COMMODITIES) {
@@ -121,7 +112,13 @@ export class CityEconomyService {
                 if (quantity > 0) {
                     addInventoryItems(
                         inventory,
-                        [createItemInstance(row.itemId, quantity)],
+                        [
+                            createItemInstance(
+                                row.itemId,
+                                quantity,
+                                creationTime
+                            ),
+                        ],
                         Infinity
                     )
                 }
@@ -131,6 +128,7 @@ export class CityEconomyService {
                 lastConsumptionAt: new Map(
                     CITY_COMMODITIES.map((row) => [row.itemId, now])
                 ),
+                lastFoodConsumptionAt: now,
                 lastDeliveryAt: new Map(
                     CITY_COMMODITIES.filter(
                         (row) => row.replenishment !== undefined
@@ -146,46 +144,7 @@ export class CityEconomyService {
         this.customerOrders.update(now)
         const realNow = this.realNow()
         for (const city of this.cities.values()) {
-            spoilCityStock(city, realNow)
-            for (const definition of periodicCommodities) {
-                replenishStock(city, definition, now)
-                if (definition.consumption === 0) {
-                    continue
-                }
-                const interval = periodMs / definition.consumption
-                const previous =
-                    city.lastConsumptionAt.get(definition.itemId) ?? now
-                const intervals = Math.floor((now - previous) / interval)
-                if (intervals <= 0) {
-                    continue
-                }
-                const count = Math.min(
-                    countInventoryItem(city.inventory, definition.itemId),
-                    intervals
-                )
-                if (count > 0) {
-                    takeQuantity(city.inventory, definition.itemId, count)
-                    for (let index = 1; index <= count; index += 1) {
-                        const at = previous + index * interval
-                        if (at > now - periodMs) {
-                            city.history.push({
-                                at,
-                                itemId: definition.itemId,
-                                quantity: 1,
-                                kind: 'consumption',
-                            })
-                        }
-                    }
-                    city.revision += 1
-                }
-                city.lastConsumptionAt.set(
-                    definition.itemId,
-                    previous + intervals * interval
-                )
-            }
-            city.history = city.history.filter(
-                (event) => event.at > now - periodMs
-            )
+            updateCityStock(city, now, realNow)
         }
     }
 
@@ -197,10 +156,13 @@ export class CityEconomyService {
         this.customerOrders.spoilReservedOutputs()
     }
 
-    private freshCity(id: string): CityState | undefined {
+    private freshCity(
+        id: string,
+        realNow = this.realNow()
+    ): CityState | undefined {
         const city = this.cities.get(id)
         if (city !== undefined) {
-            spoilCityStock(city, this.realNow())
+            spoilCityStock(city, realNow)
         }
         return city
     }
@@ -222,46 +184,35 @@ export class CityEconomyService {
         if (refusal !== undefined) {
             return rejected(refusal)
         }
-        const city = this.freshCity(actor.locationId)
-        const row = this.snapshot(actor.locationId, now)?.rows.find(
-            (candidate) => candidate.itemId === message.itemId
-        )
+        if (message.itemId === 'spoiled_food') {
+            return rejected('trade.spoiledFood')
+        }
+        const realNow = this.realNow()
+        const city = this.freshCity(actor.locationId, realNow)
+        const row =
+            city === undefined
+                ? undefined
+                : cityMarketSnapshot(
+                      city,
+                      actor.locationId,
+                      now,
+                      realNow
+                  ).rows.find(
+                      (candidate) => candidate.itemId === message.itemId
+                  )
         if (city === undefined || row === undefined) {
             return rejected('trade.noMarket')
         }
-        const plan = prepareTrade(
+        return tradeCityStock({
+            actor,
             wallet,
             message,
+            city,
             row,
-            this.questFunding,
-            actor.locationId
-        )
-        if (typeof plan === 'string') {
-            return rejected(plan)
-        }
-        const buying = message.side === 'buy'
-        const source = buying ? city.inventory : actor.inventory
-        const destination = buying ? actor.inventory : city.inventory
-        if (
-            !transferQuantity(
-                source,
-                destination,
-                message.itemId,
-                message.quantity,
-                marketCapacity(message.side)
-            )
-        ) {
-            return rejected(buying ? 'trade.bagFull' : 'trade.itemMissing')
-        }
-        resetMartyrStreak(actor)
-        wallet.gold += buying ? -plan.total : plan.total
-        plan.creditTax()
-        if (buying) {
-            city.revision += 1
-        } else {
-            recordWarehouseDelivery(city, message.itemId, message.quantity, now)
-        }
-        return { accepted: true, error: null }
+            funding: this.questFunding,
+            now,
+            realNow,
+        })
     }
 
     public recordCraftOutput(

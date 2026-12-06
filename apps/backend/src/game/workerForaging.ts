@@ -7,12 +7,12 @@ import { pickupRadius } from './worldPickup'
 export function pickUpWorkerMaterial(
     actor: GameCharacter,
     room: GameRoom,
-    material: 'brushwood' | 'iron_ore',
+    material: 'brushwood' | 'iron_ore' | 'food',
     now: number
 ): void {
     const navigation = room.navigationFor(actor)
     const nearby = room
-        .scenarioEnvironment(actor, material === 'iron_ore')
+        .scenarioEnvironment(actor, material !== 'brushwood')
         .items.filter(
             (item) =>
                 item.itemId === material &&

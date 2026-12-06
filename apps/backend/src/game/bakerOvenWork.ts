@@ -14,7 +14,7 @@ export function advanceBakerOven(
         site === undefined ||
         cities.tradeRefusal(locationId) !== undefined ||
         !oven.isAvailable(site.id) ||
-        !economy.bakery.available(actor)
+        !economy.bakery.available(actor, now)
     ) {
         return false
     }

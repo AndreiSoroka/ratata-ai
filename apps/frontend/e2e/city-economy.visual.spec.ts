@@ -10,7 +10,7 @@ test('CityDemandReport keeps heating figures scrollable on a narrow screen', asy
     await expect(report.getByText('Прокрутите таблицу по горизонтали')).toBeVisible()
     const fuel = report.getByRole('row').filter({ hasText: 'Хворост' })
     await expect(fuel.getByRole('rowheader').locator('.ui-item-slot img')).toBeVisible()
-    await expect(fuel.getByRole('cell')).toHaveText(['6 / 12 / 24', '2', '1 / 3 ◈', '3 / 1'])
+    await expect(fuel.getByRole('cell')).toHaveText(['6 / 12 / 24', '2', '1 / 3 ◈', '3 / 1', '0'])
     await readyUiStory(page)
     await expectUiFits(report, 320)
     const scroll = report.locator('.city-demand__scroll')
@@ -25,7 +25,10 @@ test('CityDemandReport keeps heating figures scrollable on a narrow screen', asy
 test('CityDemandReport displays all columns together on a wide screen', async ({ page }) => {
     await page.goto(uiStoryUrl('entities-shops-citydemandreport--default'))
     const report = page.getByRole('region', { name: 'Спрос города' })
-    await expect(report.getByRole('columnheader').last()).toBeInViewport()
+    await expect(report.getByText('Спрос на всю еду: 8 порций за 10 мин')).toBeVisible()
+    await expect(
+        report.getByRole('columnheader', { name: 'Испортилось за 10 мин' })
+    ).toBeInViewport()
     await expect(report.getByText('Прокрутите таблицу по горизонтали')).toBeHidden()
     await readyUiStory(page)
     await expect(report).toHaveScreenshot('city-demand-default-1280.png')

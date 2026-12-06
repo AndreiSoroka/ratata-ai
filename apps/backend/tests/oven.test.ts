@@ -1,25 +1,19 @@
 import {
     ARTISAN_STARS,
     BAKED_ITEM_DEFINITIONS,
-    CENTER_LOCATION_ID,
     COOKING_BASE_DURATION_MS,
     COOKING_HOT_DURATION_MS,
     COOKING_RECIPE_IDS,
     COOKING_RECIPES,
     COOKING_STARS,
-    type CookingRecipeId,
     HEALING_PAIR_STAR,
     HERBALIST_STAR,
-    INVENTORY_CAPACITY,
     isConcreteItemId,
     OVEN_OWNER_RESERVATION_MS,
-    type OvenClientMessage,
 } from '@my-game-ratata/contracts'
 import { describe, expect, it, vi } from 'vitest'
 
-import { AdventureService } from '../src/game/adventure'
 import { parseAgentDecision } from '../src/game/agentDecisions'
-import { GameCharacter } from '../src/game/character'
 import { retireCharacter } from '../src/game/characterLife'
 import {
     cookingParameters,
@@ -32,24 +26,16 @@ import {
     createItemInstance,
 } from '../src/game/inventory'
 import { parseClientMessage } from '../src/game/messages'
-import { NavigationService } from '../src/game/navigation'
-import type { WorldObjectDefinition } from '../src/game/worldObjectData'
-import { required } from './containerTestHelpers'
-
-const firstOven: WorldObjectDefinition = {
-    id: 'oven-one',
-    kind: 'oven',
-    name: 'Печь',
-    text: '',
-    locationId: CENTER_LOCATION_ID,
-    bounds: { x: 104, y: 80, width: 32, height: 16 },
-}
-const secondOven: WorldObjectDefinition = {
-    ...firstOven,
-    id: 'oven-two',
-    locationId: 'map-2-1',
-}
-const front = { x: 120, y: 112 }
+import {
+    character,
+    collectCommand,
+    fillBag,
+    firstOven,
+    fixture,
+    front,
+    secondOven,
+    startCommand,
+} from './ovenTestHelpers'
 
 describe('oven boundary', () => {
     it('parses commands with a recipe or a batch and discards untrusted authority', () => {
@@ -65,11 +51,19 @@ describe('oven boundary', () => {
         const collect = collectCommand('pick', 'batch')
         expect(parse({ ...collect, itemId: 'apple_pie' })).toEqual(collect)
         expect(parseAgentDecision(start)).toEqual(start)
+        const three = { ...start, quantity: 3 }
+        expect(parse(three)).toEqual(three)
+        expect(parseAgentDecision(three)).toEqual(three)
         expect(parseAgentDecision(collect)).toEqual(collect)
         for (const invalid of [
             { ...start, recipeId: 'food' },
             { ...start, ovenId: ' ' },
             { ...start, requestId: '0'.repeat(101) },
+            { ...start, quantity: 0 },
+            { ...start, quantity: 4 },
+            { ...start, quantity: 2.5 },
+            { ...start, quantity: '2' },
+            { ...start, quantity: null },
             { ...collect, batchId: undefined },
             { ...collect, batchId: '' },
             { type: 'craft', recipeId: 'bread' },
@@ -142,6 +136,7 @@ describe('oven timers and success', () => {
                 false
             )
             expect(countInventoryItem(f.player.inventory, 'grain')).toBe(6)
+            expect(countInventoryItem(f.player.inventory, 'wood')).toBe(2)
             expect(countInventoryItem(f.other.inventory, 'grain')).toBe(9)
             expect(f.snapshot(f.player)).toMatchObject({
                 status: 'working',
@@ -159,6 +154,7 @@ describe('oven timers and success', () => {
             expect(f.player.progression.cookPractice?.success ?? 0).toBe(
                 learned
             )
+            expect(countInventoryItem(f.player.inventory, 'wood')).toBe(2)
             expect(f.send(f.player, startCommand('retry')).accepted).toBe(true)
             f.advance(duration)
             expect(random).toHaveBeenCalledTimes(2)
@@ -178,6 +174,7 @@ describe('oven output', () => {
         f.supply(f.other)
         fillBag(f.player)
         expect(f.send(f.player, startCommand('full')).accepted).toBe(true)
+        fillBag(f.player)
         f.advance(COOKING_BASE_DURATION_MS)
         const first = f.snapshot(f.player)
         if (first.status !== 'ready') {
@@ -225,6 +222,7 @@ describe('oven output', () => {
         expect(countInventoryItem(f.other.inventory, 'bread')).toBe(1)
 
         expect(f.send(f.player, startCommand('next')).accepted).toBe(true)
+        fillBag(f.player)
         f.advance(COOKING_BASE_DURATION_MS)
         expect(f.snapshot(f.player)).toMatchObject({ status: 'ready' })
         expect(
@@ -359,6 +357,11 @@ describe('oven recipes and cooking practice', () => {
                 ).toBe(true)
             }
             expect(
+                addInventoryItems(f.player.inventory, [
+                    createItemInstance('wood', 2),
+                ])
+            ).toBe(true)
+            expect(
                 f.send(f.player, startCommand(recipeId, recipeId)).accepted
             ).toBe(true)
             expect(f.player.inventory).toEqual([])
@@ -400,114 +403,6 @@ describe('oven recipes and cooking practice', () => {
         expect(f.snapshot(f.player).status).toBe('idle')
     })
 })
-
-function fixture(random = () => 0) {
-    let now = 0
-    let wall = 100_000
-    const navigation = new NavigationService({
-        id: CENTER_LOCATION_ID,
-        tileWidth: 16,
-        tileHeight: 16,
-        width: 20,
-        height: 20,
-        solid: Array<boolean>(400).fill(false),
-        solidLayerNames: [],
-        buildings: [
-            {
-                id: 'bakery',
-                kind: 'home',
-                name: 'Пекарня',
-                bounds: { x: 88, y: 64, width: 80, height: 80 },
-                entry: { x: 128, y: 143 },
-                interior: front,
-            },
-        ],
-    })
-    const service = new AdventureService({
-        now: () => now,
-        realNow: () => wall,
-        ovenRandom: random,
-        navigationForLocation: () => navigation,
-        resourceNodes: [],
-        worldObjects: [firstOven, secondOven],
-    })
-    const player = character('player')
-    const other = character('other')
-    const characters = [player, other]
-    return {
-        player,
-        other,
-        service,
-        wallNow: () => wall,
-        advanceWall: (delta: number) => {
-            wall += delta
-        },
-        advance: (delta: number) => {
-            now += delta
-            wall += delta
-            service.update(now, () => navigation, characters)
-        },
-        send: (actor: GameCharacter, message: OvenClientMessage) =>
-            service.handleResult(actor, message, characters, navigation, now),
-        supply: (actor: GameCharacter) => {
-            expect(
-                addInventoryItems(actor.inventory, [
-                    createItemInstance('grain', 9),
-                ])
-            ).toBe(true)
-        },
-        snapshot: (actor: GameCharacter, oven = firstOven) =>
-            required(
-                service
-                    .snapshot(actor.id, oven.locationId, actor, now)
-                    .worldObjects?.find(({ id }) => id === oven.id)?.oven
-            ),
-    }
-}
-
-function character(
-    id: string,
-    controllerKind: 'network_player' | 'scripted' = 'network_player'
-) {
-    return new GameCharacter({
-        id,
-        nickname: id,
-        archetype: 'human',
-        locationId: CENTER_LOCATION_ID,
-        spawnPosition: front,
-        controllerKind,
-        spawnedAt: 0,
-    })
-}
-
-function fillBag(actor: GameCharacter) {
-    expect(
-        addInventoryItems(
-            actor.inventory,
-            Array.from(
-                { length: INVENTORY_CAPACITY - actor.inventory.length },
-                () => createItemInstance('food')
-            )
-        )
-    ).toBe(true)
-}
-
-function startCommand(
-    requestId: string,
-    recipeId: CookingRecipeId = 'bread',
-    ovenId = firstOven.id
-) {
-    return { type: 'oven_start', ovenId, recipeId, requestId } as const
-}
-
-function collectCommand(requestId: string, batchId: string) {
-    return {
-        type: 'oven_collect',
-        ovenId: firstOven.id,
-        batchId,
-        requestId,
-    } as const
-}
 
 function parse(message: unknown) {
     return parseClientMessage(JSON.stringify(message)).message

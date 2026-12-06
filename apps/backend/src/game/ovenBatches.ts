@@ -1,16 +1,20 @@
-import type { CookingRecipeId, OvenSnapshot } from '@my-game-ratata/contracts'
+import {
+    COOKING_RECIPES,
+    type CookingRecipeId,
+    type OvenQuantity,
+    type OvenSnapshot,
+} from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
-import { ovenCookingSnapshot } from './cookingPractice'
-import { spoilExpiredItem } from './foodSpoilage'
-import type { InventoryItemInstance } from './inventory'
+import { ovenCookingSnapshot, recordCookSuccess } from './cookingPractice'
+import { createItemInstance, type InventoryItemInstance } from './inventory'
 import type { NavigationService } from './navigation'
 import type { WorldObjectDefinition } from './worldObjectData'
 import { workstationReachable } from './worldObjectReach'
 
 export type CompleteBakerBatch = (
     batchId: string,
-    item: InventoryItemInstance | undefined,
+    outputs: InventoryItemInstance[],
     now: number
 ) => void
 
@@ -20,6 +24,7 @@ export interface WorkingBatch {
     site: WorldObjectDefinition
     baker: GameCharacter
     recipeId: CookingRecipeId
+    quantity: OvenQuantity
     readyAt: number
     successChance: number
     shelfLifeMultiplier: number
@@ -32,7 +37,7 @@ interface ReadyBatch {
     batchId: string
     ownerId: string
     ownerOnlyUntil: number
-    output: InventoryItemInstance
+    outputs: InventoryItemInstance[]
 }
 
 interface BurntBatch {
@@ -42,11 +47,35 @@ interface BurntBatch {
 
 export type OvenBatch = WorkingBatch | ReadyBatch | BurntBatch
 
+export function finishOvenPortions(
+    batch: WorkingBatch,
+    realNow: number,
+    random: () => number
+): InventoryItemInstance[] {
+    const { output: itemId } = COOKING_RECIPES[batch.recipeId]
+    const outputs: InventoryItemInstance[] = []
+    for (let portion = 0; portion < batch.quantity; portion += 1) {
+        if (random() < batch.successChance) {
+            outputs.push(
+                createItemInstance(
+                    itemId,
+                    1,
+                    realNow,
+                    batch.shelfLifeMultiplier
+                )
+            )
+            if (batch.baker.alive) {
+                recordCookSuccess(batch.baker)
+            }
+        }
+    }
+    return outputs
+}
+
 export function projectOvenBatch(
     batch: OvenBatch | undefined,
     viewer: GameCharacter | undefined,
     now: number,
-    realNow: number,
     navigationForLocation?: (id: string) => NavigationService
 ): OvenSnapshot {
     const cooking = ovenCookingSnapshot(viewer)
@@ -58,13 +87,19 @@ export function projectOvenBatch(
                 batchId: batch.batchId,
                 readyAt: batch.readyAt,
                 recipeId: batch.recipeId,
+                quantity: batch.quantity,
             }
-        case 'ready':
+        case 'ready': {
+            const first = batch.outputs[0]
+            if (first === undefined) {
+                return { cooking, status: 'idle' }
+            }
             return {
                 cooking,
                 status: batch.status,
                 batchId: batch.batchId,
-                itemId: spoilExpiredItem(batch.output, realNow).itemId,
+                itemId: first.itemId,
+                quantity: batch.outputs.length,
                 ownerOnlyUntil: batch.ownerOnlyUntil,
                 canCollect:
                     viewer !== undefined &&
@@ -77,6 +112,7 @@ export function projectOvenBatch(
                         now
                     ),
             }
+        }
         case 'burnt':
             return { cooking, ...batch }
         default:

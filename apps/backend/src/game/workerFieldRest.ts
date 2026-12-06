@@ -11,8 +11,11 @@ import { containsBuildingPoint } from './mapBuildings'
 import { distance } from './math'
 import type { NavigationService } from './navigation'
 import type { GameRoom } from './room'
+import { recordWorkerActivity } from './workerActivityState'
 import { stop, WorkerFieldRoute } from './workerNavigation'
+import type { FieldSupplyDemand, FieldWorkMaterial } from './workerSupplies'
 
+const timberTripIntervalMs = 600_000
 const restStops = [
     { id: 'plaza', name: 'на площади' },
     { id: 'shop', name: 'у лавки' },
@@ -26,6 +29,7 @@ export class WorkerFieldRest {
     private start: number | undefined
     private restingAt: { stop: RestStop; position: Vector2 } | undefined
     private readonly route = new WorkerFieldRoute()
+    private nextTimberTripAt = 0
 
     public get waiting(): boolean {
         return this.start !== undefined
@@ -34,6 +38,45 @@ export class WorkerFieldRest {
     public resume(): void {
         this.start = undefined
         this.restingAt = undefined
+    }
+
+    public beginFieldWork(
+        material: FieldWorkMaterial | undefined,
+        continuing: boolean,
+        now: number
+    ): void {
+        if (material === 'wood' && !continuing) {
+            this.nextTimberTripAt = now + timberTripIntervalMs
+        }
+        this.resume()
+    }
+
+    public waitForTimberTrip(
+        actor: GameCharacter,
+        room: GameRoom,
+        demand: FieldSupplyDemand,
+        continuing: boolean,
+        now: number
+    ): boolean {
+        if (
+            demand.material !== 'wood' ||
+            continuing ||
+            now >= this.nextTimberTripAt
+        ) {
+            return false
+        }
+        this.advance(actor, room, demand.cityId, now)
+        recordWorkerActivity(
+            actor,
+            {
+                reason: 'break',
+                text: 'Рабочий выход завершён; жду следующего выхода за древесиной.',
+                intent: 'wait',
+                until: this.nextTimberTripAt,
+            },
+            now
+        )
+        return true
     }
 
     public advance(

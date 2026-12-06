@@ -24,6 +24,10 @@ export const tradeMessages = {
     changesNotSent: ['Изменения ещё не отправлены', 'Changes have not been sent'],
     cityBuysSells: ['Город покупает / продаёт', 'City buys / sells'],
     cityDemand: ['Спрос города', 'City demand'],
+    cityFoodDemand: [
+        'Спрос на всю еду: {count} порций за 10 мин',
+        'Demand across all food: {count} portions per 10 min',
+    ],
     scrollDemandTable: ['Прокрутите таблицу по горизонтали', 'Scroll the table sideways'],
     cityMarket: ['Городской рынок', 'City market'],
     cityNeeds: ['· потребности города', '· city needs'],
@@ -126,6 +130,7 @@ export const tradeMessages = {
     startTrading: ['Начать торговлю', 'Start trading'],
     stockAvailable: ['Есть запас', 'Stock available'],
     stockTargetReserve: ['Запас / норма / лимит закупок', 'Stock / target / purchase limit'],
+    spoiledInMin: ['Испортилось за 10 мин', 'Spoiled in 10 min'],
     termsConfirmed: ['Условия подтверждены', 'Terms confirmed'],
     termsUnconfirmed: ['Условия ещё не подтверждены', 'Terms still unconfirmed'],
     tradeInvitation: ['Приглашение к торговле', 'Trade invitation'],

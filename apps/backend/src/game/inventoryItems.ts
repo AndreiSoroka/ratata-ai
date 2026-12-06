@@ -1,5 +1,6 @@
 import type { ItemId, ItemInstanceSnapshot } from '@my-game-ratata/contracts'
 import {
+    BAKED_ITEM_IDS,
     isHerbItemId,
     ITEM_DEFINITIONS,
     itemDurability,
@@ -11,6 +12,8 @@ export interface InventoryItemInstance {
     quantity?: number
     durability?: number
     expiresAt?: number
+    /** Original lifespan for food produced with a cooking shelf-life bonus. */
+    shelfLifeMs?: number
     /** Fractional walking wear belongs to the item, even while transferred or unequipped. */
     wearDistance?: number
 }
@@ -24,7 +27,9 @@ export function itemQuantity(item: InventoryItemInstance): number {
 /** Bulk output is split into legal stacks when it enters an inventory. */
 export function createItemInstance(
     itemId: ItemId,
-    quantity = 1
+    quantity = 1,
+    now = Date.now(),
+    shelfLifeMultiplier = 1
 ): InventoryItemInstance {
     if (!Number.isSafeInteger(quantity) || quantity < 1) {
         throw new RangeError('Item quantity must be a positive safe integer')
@@ -41,7 +46,27 @@ export function createItemInstance(
         itemId,
         ...(quantity === 1 ? {} : { quantity }),
         ...(durability === undefined ? {} : { durability }),
+        ...initialFreshness(itemId, now, shelfLifeMultiplier),
     }
+}
+
+function initialFreshness(
+    itemId: ItemId,
+    now: number,
+    shelfLifeMultiplier: number
+): Pick<InventoryItemInstance, 'expiresAt' | 'shelfLifeMs'> {
+    const baseShelfLife = ITEM_DEFINITIONS[itemId].shelfLifeMs
+    if (baseShelfLife === undefined) {
+        return {}
+    }
+    if (
+        shelfLifeMultiplier === 1 ||
+        !BAKED_ITEM_IDS.some((id) => id === itemId)
+    ) {
+        return { expiresAt: now + baseShelfLife }
+    }
+    const shelfLifeMs = baseShelfLife * shelfLifeMultiplier
+    return { expiresAt: now + shelfLifeMs, shelfLifeMs }
 }
 
 export function snapshotItem(

@@ -13,6 +13,10 @@ import { repairSnapshot } from '../src/game/adventureTrading'
 import { GameCharacter } from '../src/game/character'
 import { CityEconomyService } from '../src/game/cityEconomy'
 import {
+    CITY_FOOD_CONSUMPTION_PER_10_MINUTES,
+    periodMs,
+} from '../src/game/cityEconomyStock'
+import {
     addInventoryItems,
     countInventoryItem,
     createItemInstance,
@@ -100,14 +104,22 @@ it('prices every stock boundary with a spread, including batch splits and reserv
 
 it('consumes evenly on server deadlines, catches up without debt, and snapshots do not tick', () => {
     const economy = new CityEconomyService(0)
-    expect(row(economy, 'wood', 10_000_000).stock).toBe(6)
-    economy.update(299_999)
-    expect(row(economy, 'wood').stock).toBe(6)
-    economy.update(300_000)
-    expect(row(economy, 'wood').stock).toBe(5)
-    expect(row(economy, 'food').stock).toBe(10)
+    const initialWood = row(economy, 'wood', 10_000_000)
+    const deadline = periodMs / initialWood.consumptionPer10Minutes
+    economy.update(deadline - 1)
+    expect(row(economy, 'wood').stock).toBe(initialWood.stock)
+    economy.update(deadline)
+    expect(row(economy, 'wood').stock).toBe(initialWood.stock - 1)
+    expect(row(economy, 'food').stock).toBe(
+        12 -
+            Math.floor(
+                deadline / (periodMs / CITY_FOOD_CONSUMPTION_PER_10_MINUTES)
+            )
+    )
     economy.update(600_000)
-    expect(row(economy, 'wood').stock).toBe(4)
+    expect(row(economy, 'wood').stock).toBe(
+        Math.max(0, initialWood.stock - initialWood.consumptionPer10Minutes)
+    )
     economy.update(6_000_000)
     expect(row(economy, 'wood').stock).toBe(0)
     expect(row(economy, 'wood', 6_000_000).consumedLast10Minutes).toBe(0)
@@ -145,6 +157,7 @@ it('transfers actual instances atomically and keeps cities independent', () => {
     actor.inventory.push(wood)
     const initial = row(economy, 'wood')
     const openingQuestGold = funding.availableGold(CENTER_LOCATION_ID)
+    const tax = required(quoteMarketTradeBreakdown(initial, 'sell', 1)).tax
     const otherQuestGold = funding.availableGold('second-city')
     const sale = {
         type: 'market_trade' as const,
@@ -159,7 +172,9 @@ it('transfers actual instances atomically and keeps cities independent', () => {
     expect(actor.inventory).toHaveLength(0)
     expect(row(economy, 'wood').stock).toBe(initial.stock + 1)
     expect(row(economy, 'wood', 0, 'second-city').stock).toBe(initial.stock)
-    expect(funding.availableGold(CENTER_LOCATION_ID)).toBe(openingQuestGold + 1)
+    expect(funding.availableGold(CENTER_LOCATION_ID)).toBe(
+        openingQuestGold + tax
+    )
     expect(funding.availableGold('second-city')).toBe(otherQuestGold)
     wallet.gold = 100
     actor.inventory = Array.from({ length: 50 }, () =>
@@ -180,7 +195,9 @@ it('transfers actual instances atomically and keeps cities independent', () => {
             .accepted
     ).toBe(false)
     expect(row(economy, 'wood').stock).toBe(before)
-    expect(funding.availableGold(CENTER_LOCATION_ID)).toBe(openingQuestGold + 1)
+    expect(funding.availableGold(CENTER_LOCATION_ID)).toBe(
+        openingQuestGold + tax
+    )
 })
 
 it('rejects the second buyer of a finite last unit and the second seller at reserve cap', () => {
@@ -224,8 +241,10 @@ it('rejects the second buyer of a finite last unit and the second seller at rese
             0
         ).accepted
     ).toBe(false)
-    addInventoryItems(actor.inventory, [createItemInstance('wood', 18)])
-    const fill = required(quoteMarketTrade(row(economy, 'wood'), 'sell', 18))
+    const delivery = row(economy, 'wood')
+    const quantity = delivery.capacity - delivery.stock
+    addInventoryItems(actor.inventory, [createItemInstance('wood', quantity)])
+    const fill = required(quoteMarketTrade(delivery, 'sell', quantity))
     expect(
         economy.trade(
             actor,
@@ -235,7 +254,7 @@ it('rejects the second buyer of a finite last unit and the second seller at rese
                 npcId: 'merchant',
                 side: 'sell',
                 itemId: 'wood',
-                quantity: 18,
+                quantity,
                 expectedTotal: fill,
                 requestId: 'fill',
             },

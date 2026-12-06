@@ -64,7 +64,7 @@ it('visits Zlata directly after a scheduled timber trip returns with only herbs'
     addInventoryItems(test.worker.inventory, [createItemInstance('herbs')])
     test.worker.inventory.push(
         ...Array.from({ length: INVENTORY_CAPACITY - 1 }, () =>
-            createItemInstance('food')
+            createItemInstance('bone')
         )
     )
     test.run(10_000)

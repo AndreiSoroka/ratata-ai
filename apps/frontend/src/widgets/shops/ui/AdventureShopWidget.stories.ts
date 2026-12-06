@@ -114,6 +114,7 @@ export const Market: Story = {
                     sellPrice: 4,
                     deliveredLast10Minutes: 3,
                     consumedLast10Minutes: 2,
+                    spoiledLast10Minutes: 0,
                 },
             ],
         },

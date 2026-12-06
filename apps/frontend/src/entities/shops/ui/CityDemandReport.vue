@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { MarketRow, MarketSnapshot } from '@my-game-ratata/contracts'
+import { isEdibleItem, type MarketRow, type MarketSnapshot } from '@my-game-ratata/contracts'
 
 import { itemName, tGame } from '@/shared/lib/i18n'
 import { itemAssetCatalog } from '@/shared/lib/item-assets'
@@ -30,6 +30,9 @@ function stockStatus({ stock, target, capacity }: MarketRow) {
             <h3>{{ tGame('game.trade.cityDemand') }}</h3>
             <span>{{ market.cityName }}</span>
         </header>
+        <p v-if="market.foodDemandPer10Minutes !== undefined" class="city-demand__food">
+            {{ tGame('game.trade.cityFoodDemand', { count: market.foodDemandPer10Minutes }) }}
+        </p>
         <FantasyDivider
             divider="divider-002"
             ends="both"
@@ -45,6 +48,7 @@ function stockStatus({ stock, target, capacity }: MarketRow) {
                         <th scope="col">{{ tGame('game.trade.usedInMin') }}</th>
                         <th scope="col">{{ tGame('game.trade.cityBuysSells') }}</th>
                         <th scope="col">{{ tGame('game.trade.deliveredSpentInMin') }}</th>
+                        <th scope="col">{{ tGame('game.trade.spoiledInMin') }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -66,11 +70,19 @@ function stockStatus({ stock, target, capacity }: MarketRow) {
                             </div>
                         </th>
                         <td>{{ row.stock }} / {{ row.target }} / {{ row.capacity }}</td>
-                        <td>{{ row.consumptionPer10Minutes }}</td>
+                        <td>
+                            {{
+                                market.foodDemandPer10Minutes !== undefined &&
+                                isEdibleItem(row.itemId)
+                                    ? '—'
+                                    : row.consumptionPer10Minutes
+                            }}
+                        </td>
                         <td class="city-demand__price">
                             {{ row.sellPrice ?? '—' }} / {{ row.buyPrice ?? '—' }} ◈
                         </td>
                         <td>{{ row.deliveredLast10Minutes }} / {{ row.consumedLast10Minutes }}</td>
+                        <td>{{ row.spoiledLast10Minutes }}</td>
                     </tr>
                 </tbody>
             </table>
@@ -110,6 +122,9 @@ function stockStatus({ stock, target, capacity }: MarketRow) {
 .city-demand__header span {
     color: var(--ui-light-button-selected-edge);
     font-size: 12px;
+}
+.city-demand__food {
+    margin: 0 0 4px;
 }
 .city-demand__scroll {
     max-block-size: 55vh;

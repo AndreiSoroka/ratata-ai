@@ -36,6 +36,14 @@ export const FreshFood: Story = {
         realTime: 1_000,
     },
 }
+export const SpoiledFood: Story = {
+    args: {
+        item: { instanceId: 'spoiled', itemId: 'spoiled_food' },
+        hasNearbyChest: false,
+    },
+    render: (args) =>
+        renderVueStory(InventoryItemDetails, args, { background: 'var(--vt-c-black-soft)' }),
+}
 export const Plantable: Story = {
     ...Default,
     args: { item: { instanceId: 'sapling', itemId: 'sapling' } },

@@ -1,18 +1,26 @@
-import type { ItemId } from '@my-game-ratata/contracts'
+import {
+    COOKING_DRY_STORE_MULTIPLIER,
+    isEdibleItem,
+    ITEM_DEFINITIONS,
+    type ItemId,
+    itemIds,
+} from '@my-game-ratata/contracts'
 import { describe, expect, it, vi } from 'vitest'
 
+import { npcAiDecisionError } from '../src/ai/actions'
 import { GameCharacter } from '../src/game/character'
 import {
     effectiveMaxEnergy,
     effectiveMaxMana,
 } from '../src/game/effectiveResources'
-import { spoilExpiredItems } from '../src/game/foodSpoilage'
+import { spoilExpiredItem, spoilExpiredItems } from '../src/game/foodSpoilage'
 import { createItemInstance, snapshotItem } from '../src/game/inventory'
 import { NavigationService } from '../src/game/navigation'
 import { npcLootIntention } from '../src/game/npcLootPolicy'
 import { GameRoom } from '../src/game/room'
 import { type WorldChest } from '../src/game/worldChest'
 import { WorldInventory } from '../src/game/worldInventory'
+import { generateChestContents } from '../src/game/worldInventoryHelpers'
 import { joinScenarioRoom } from './scenarioRoomHelpers'
 
 const locationId = 'test'
@@ -42,6 +50,51 @@ function character(archetype: 'human' | 'skeleton' = 'human'): GameCharacter {
 function baked(itemId: ItemId, expiresAt = 100) {
     return { ...createItemInstance(itemId), expiresAt }
 }
+
+describe('food shelf life', () => {
+    it('sets shelf life on every edible item at creation and extends only baked goods', () => {
+        const now = 42_000
+        for (const id of itemIds.filter(isEdibleItem)) {
+            const life = ITEM_DEFINITIONS[id].shelfLifeMs
+            expect(life).toBeGreaterThan(0)
+            expect(createItemInstance(id, 1, now).expiresAt).toBe(
+                now + (life ?? 0)
+            )
+        }
+        const apple = createItemInstance(
+            'food',
+            1,
+            now,
+            COOKING_DRY_STORE_MULTIPLIER
+        )
+        const bread = createItemInstance(
+            'bread',
+            1,
+            now,
+            COOKING_DRY_STORE_MULTIPLIER
+        )
+        expect(apple.expiresAt).toBe(now + 2 * 60 * 60_000)
+        expect(apple).not.toHaveProperty('shelfLifeMs')
+        expect(bread.expiresAt).toBe(now + 60 * 60_000)
+        expect(bread.shelfLifeMs).toBe(60 * 60_000)
+        expect(
+            generateChestContents(true, undefined, false, now)[0]?.expiresAt
+        ).toBe(apple.expiresAt)
+    })
+
+    it('starts a legacy apple at full freshness once and later spoils the same instance', () => {
+        const old = { instanceId: 'legacy-apple', itemId: 'food' } as const
+        const now = 42_000
+        const expiresAt = now + 2 * 60 * 60_000
+        const stamped = spoilExpiredItem(old, now)
+        expect(stamped).toEqual({ ...old, expiresAt })
+        expect(spoilExpiredItem(stamped, expiresAt - 1)).toBe(stamped)
+        expect(spoilExpiredItem(stamped, expiresAt)).toEqual({
+            instanceId: old.instanceId,
+            itemId: 'spoiled_food',
+        })
+    })
+})
 
 describe('freshness on the real server clock', () => {
     it('converts only the expired item and retains its identity', () => {
@@ -83,7 +136,8 @@ describe('freshness on the real server clock', () => {
             undefined,
             undefined,
             false,
-            new Map(containers.map((container) => [container.id, container]))
+            new Map(containers.map((container) => [container.id, container])),
+            () => 99
         )
         world.dropItemNear(baked('apple_pie'), stand)
         world.spoilFood(99)
@@ -210,5 +264,31 @@ describe('recovery from meals', () => {
             world.applyInventoryAction(undead, 'eat', food.instanceId, 20)
         ).toEqual([])
         expect(undead.inventory).toEqual([food])
+    })
+
+    it('discards spoiled food without leaving loot and rejects discarding a fresh item', () => {
+        const actor = character()
+        const fresh = createItemInstance('food', 1, 100)
+        const expired = { ...createItemInstance('food', 1, 0), expiresAt: 100 }
+        actor.inventory.push(fresh, expired)
+        const discard = (itemInstanceId: string) => {
+            const command = {
+                type: 'inventory_action',
+                action: 'discard',
+                itemInstanceId,
+            } as const
+            expect(
+                npcAiDecisionError(actor, 'companion', command)
+            ).toBeUndefined()
+            return world.handleInventoryAction(actor, command, 20)
+        }
+        expect(discard(fresh.instanceId).accepted).toBe(false)
+        expect(discard(expired.instanceId)).toMatchObject({
+            accepted: true,
+            events: [{ kind: 'item_discard', itemId: 'spoiled_food' }],
+        })
+        expect(discard(expired.instanceId).accepted).toBe(false)
+        expect(actor.inventory).toEqual([fresh])
+        expect(world.snapshotItems()).toEqual([])
     })
 })

@@ -108,10 +108,11 @@ describe('warehouse prices and identity isolation', () => {
         (quantity) => {
             const setup = fixture()
             const initial = setup.wallet.gold
+            const openingStock = setup.row('wood').stock
             expect(setup.trade('buy', 'wood', quantity).accepted).toBe(true)
             expect(setup.trade('sell', 'wood', quantity).accepted).toBe(true)
             expect(setup.wallet.gold).toBeLessThan(initial)
-            expect(setup.row('wood').stock).toBe(6)
+            expect(setup.row('wood').stock).toBe(openingStock)
         }
     )
 
@@ -132,12 +133,13 @@ describe('warehouse prices and identity isolation', () => {
 
     it('updates separate city warehouses without allowing remote inventory transfers', () => {
         const setup = fixture(['map-2-2', 'test-city'])
+        const openingStock = setup.row('wood').stock
         expect(setup.trade('buy', 'wood', 1).accepted).toBe(true)
         expect(
             setup.economy
                 .snapshot('test-city', 0)
                 ?.rows.find((row) => row.itemId === 'wood')?.stock
-        ).toBe(6)
+        ).toBe(openingStock)
         setup.actor.locationId = 'map-0-0'
         const before = structuredClone(setup.actor.inventory)
         expect(setup.trade('sell', 'wood', 1).accepted).toBe(false)

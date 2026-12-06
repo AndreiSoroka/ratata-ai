@@ -166,6 +166,7 @@ export interface AdventureSnapshot {
     workshop?: import('./craftOrders').WorkshopSnapshot
     craftOrders?: Array<import('./craftOrders').CraftOrderSnapshot>
     market?: import('./economy').MarketSnapshot
+    cityDemand?: import('./economy').MarketSnapshot
     marketInventory?: Partial<
         Record<MarketCatalogItemId, { owned: number; sellable: number }>
     >

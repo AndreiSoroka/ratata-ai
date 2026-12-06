@@ -107,12 +107,29 @@ async function exerciseBakeryPurchase(
         )
     await expect.poll(oven).toMatchObject({ status: 'working', recipeId: 'bread' })
     await socialMenu(page, bakerId, /^Купить:/u)
-    const buyBread = marketRow('Хлеб').getByRole('button', { name: 'Купить · 4 ◈' })
+    const buyBread = marketRow('Хлеб').getByRole('button', { name: /^Купить · \d+ ◈$/u })
     await expect(buyBread).toBeEnabled({ timeout: 110_000 })
+    const quote = () =>
+        page.evaluate(() =>
+            window
+                .__ratataTest!.getState()
+                .snapshot?.adventure?.market?.rows.find(({ itemId }) => itemId === 'bread')
+        )
+    const buyPrice = (await quote())!.buyPrice!
+    expect(buyPrice).toBeGreaterThan(8)
     const beforeBread = await owned('bread')
     const beforePurchaseGold = (await gold()) ?? 0
-    expect(beforePurchaseGold).toBeGreaterThanOrEqual(4)
+    expect(beforePurchaseGold).toBeGreaterThanOrEqual(buyPrice)
     await buyBread.click()
     await expect.poll(() => owned('bread')).toBe(beforeBread + 1)
-    await expect.poll(gold).toBe(beforePurchaseGold - 4)
+    await expect.poll(gold).toBe(beforePurchaseGold - buyPrice)
+
+    await page.getByRole('tab', { name: 'Продать' }).click()
+    const sellBread = marketRow('Хлеб').getByRole('button', { name: /^Продать 1 · /u })
+    await expect(sellBread).toBeEnabled()
+    const sellPrice = Number((await sellBread.innerText()).match(/^Продать 1 · (\d+) ◈/u)?.[1])
+    expect(sellPrice).toBeGreaterThan(0)
+    await sellBread.click()
+    await expect.poll(() => owned('bread')).toBe(beforeBread)
+    await expect.poll(gold).toBe(beforePurchaseGold - buyPrice + sellPrice)
 }

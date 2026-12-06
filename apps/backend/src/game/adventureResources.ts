@@ -64,7 +64,8 @@ export class AdventureResources {
         ) => void,
         drops?: HarvestDrops,
         farmRandom?: () => number,
-        private readonly herbRegrowMs?: number
+        private readonly herbRegrowMs?: number,
+        private readonly realNow = Date.now
     ) {
         this.nodes = structuredClone(
             nodes ?? [
@@ -181,9 +182,8 @@ export class AdventureResources {
                 this.herbRegrowMs
             )
         }
-        if (
-            !addInventoryItems(actor.inventory, [createItemInstance(node.kind)])
-        ) {
+        const output = createItemInstance(node.kind, 1, this.realNow())
+        if (!addInventoryItems(actor.inventory, [output])) {
             setAuthoredNotice(state, 'resource.noSpace')
             return []
         }
@@ -259,7 +259,14 @@ export class AdventureResources {
         recipeId: AdventureRecipeId,
         now = Date.now()
     ): GameEventPayload[] {
-        return craftAdventureRecipe(actor, state, recipeId, now, this.onCraft)
+        return craftAdventureRecipe(
+            actor,
+            state,
+            recipeId,
+            now,
+            this.realNow(),
+            this.onCraft
+        )
     }
 }
 
@@ -270,7 +277,13 @@ function materialGatherReady(
     now: number,
     navigation: NavigationService | undefined
 ): boolean {
-    if (genericResourceUnavailable(actor, node, now, navigation)) {
+    if (
+        !canPerformSkillAction(actor, now) ||
+        actor.locationId !== node.locationId ||
+        distance(actor.position, node.position) > resourceInteractionRange ||
+        (navigation !== undefined &&
+            !navigation.hasLineOfSight(actor.position, node.position))
+    ) {
         setAuthoredNotice(state, 'resource.nearby')
     } else if (!canGatherNode(node, now)) {
         setAuthoredNotice(
@@ -285,21 +298,6 @@ function materialGatherReady(
         return true
     }
     return false
-}
-
-function genericResourceUnavailable(
-    actor: GameCharacter,
-    node: AdventureResourceNode,
-    now: number,
-    navigation?: NavigationService
-): boolean {
-    return (
-        !canPerformSkillAction(actor, now) ||
-        actor.locationId !== node.locationId ||
-        distance(actor.position, node.position) > resourceInteractionRange ||
-        (navigation !== undefined &&
-            !navigation.hasLineOfSight(actor.position, node.position))
-    )
 }
 
 export function isResourceCommand(

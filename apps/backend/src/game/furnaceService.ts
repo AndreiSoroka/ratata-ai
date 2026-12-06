@@ -29,13 +29,13 @@ import {
 } from './inventory'
 import type { NavigationService } from './navigation'
 import { setAuthoredNotice } from './notices'
+import { WAREHOUSE_FUEL_RESERVE } from './warehouseFuelReserve'
 import type { WorldObjectDefinition } from './worldObjectData'
 import { workstationReachable } from './worldObjectReach'
 import type { WorldObjects } from './worldObjects'
 
 const smithId = 'npc_smith_1'
 const warehouseIron = 6
-const warehouseFuelReserve = { wood: 12, brushwood: 12 } as const
 const warehouseCosts = { iron_ore: 1, ...FURNACE_FUEL_OPTIONS.wood } as const
 
 interface Batch {
@@ -187,7 +187,7 @@ export class FurnaceService {
                 city,
                 warehouseCosts,
                 now,
-                warehouseFuelReserve
+                WAREHOUSE_FUEL_RESERVE
             )
         ) {
             return false
@@ -249,7 +249,7 @@ export class FurnaceService {
         return economy.warehouseHasMaterials(
             city,
             warehouseCosts,
-            warehouseFuelReserve
+            WAREHOUSE_FUEL_RESERVE
         )
     }
 
