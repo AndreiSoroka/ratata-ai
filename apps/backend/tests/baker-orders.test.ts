@@ -7,6 +7,8 @@ import {
     COOKING_BASE_DURATION_MS,
     COOKING_STARS,
     DEBUG_MERCHANT_ID,
+    FURNACE_DURATION_MS,
+    FURNACE_FUEL_OPTIONS,
     type ItemId,
     type MarketCatalogItemId,
     OVEN_FUEL_WOOD,
@@ -15,10 +17,12 @@ import {
 import { expect, it } from 'vitest'
 
 import { AdventureService } from '../src/game/adventure'
+import { CITY_BREAD_PORTIONS_PER_BAKE } from '../src/game/bakeryProduction'
 import { GameCharacter } from '../src/game/character'
 import { BAKERY_COMMODITIES } from '../src/game/cityEconomyStock'
 import {
     addInventoryItems,
+    consumeInventoryItems,
     countInventoryItem,
     createItemInstance,
     type InventoryItemInstance,
@@ -30,6 +34,14 @@ import type { WorldObjectDefinition } from '../src/game/worldObjectData'
 import { required } from './craft-order-fixture'
 
 const ovenId = `${CENTER_LOCATION_ID}:oven:bakery`
+const furnaceSite: WorldObjectDefinition = {
+    id: `${CENTER_LOCATION_ID}:furnace:smithy`,
+    kind: 'furnace',
+    name: 'Furnace',
+    text: '',
+    locationId: CENTER_LOCATION_ID,
+    bounds: { x: 48, y: 32, width: 16, height: 16 },
+}
 const startingGold = 100
 
 function fixture(ovenRandom = () => 0) {
@@ -48,7 +60,7 @@ function fixture(ovenRandom = () => 0) {
         now: () => gameNow,
         realNow: () => wallNow,
         ovenRandom,
-        worldObjects: [site],
+        worldObjects: [site, furnaceSite],
         resourceNodes: [],
         debugMerchant: true,
     })
@@ -139,6 +151,8 @@ function fixture(ovenRandom = () => 0) {
         order,
         tick,
         start,
+        startSmith: (smith: GameCharacter) =>
+            service.furnace.startSmith(smith, furnaceSite, navigation, gameNow),
         place,
         claim,
         trade,
@@ -253,6 +267,60 @@ it('dries only surplus bread and never spends the smith and baker fuel reserve',
     f.tick()
     expect(f.stock('rusks')).toBe(2)
     expect(f.start()).toBe(false)
+})
+
+it('shares finite warehouse fuel and delivers the city iron after Ignat leaves', () => {
+    const f = fixture()
+    const smith = make('npc_smith_1', true)
+    const fuel = FURNACE_FUEL_OPTIONS.wood
+    const { wood, brushwood } = WAREHOUSE_FUEL_RESERVE
+    const iron = f.stock('scrap')
+    expect(
+        consumeInventoryItems(f.warehouse, {
+            wood: f.stock('wood') - wood - fuel.wood,
+        })
+    ).toBe(true)
+    expect(
+        addInventoryItems(
+            f.warehouse,
+            [
+                createItemInstance('iron_ore'),
+                createItemInstance('brushwood', fuel.brushwood),
+            ],
+            Infinity
+        )
+    ).toBe(true)
+
+    expect(f.start()).toBe(true)
+    expect(f.startSmith(smith)).toBe(false)
+    expect(f.stock('iron_ore')).toBe(1)
+    expect(f.stock('wood')).toBe(wood + fuel.wood - OVEN_FUEL_WOOD)
+    expect(f.stock('brushwood')).toBe(brushwood + fuel.brushwood)
+    expect(
+        addInventoryItems(
+            f.warehouse,
+            [createItemInstance('wood', OVEN_FUEL_WOOD)],
+            Infinity
+        )
+    ).toBe(true)
+    expect(f.startSmith(smith)).toBe(true)
+
+    smith.position = { x: 120, y: 58 }
+    f.tick(FURNACE_DURATION_MS - 1)
+    expect(f.service.furnace.attendingAsSmith(smith)).toBe(false)
+    expect(f.stock('scrap')).toBe(iron)
+    expect(f.stock('iron_ore')).toBe(0)
+    expect(f.stock('wood')).toBe(wood)
+    expect(f.stock('brushwood')).toBe(brushwood)
+
+    f.tick(FURNACE_DURATION_MS)
+    f.tick(COOKING_BASE_DURATION_MS)
+    expect(f.service.furnace.snapshot(furnaceSite.id)).toEqual({
+        status: 'idle',
+    })
+    expect(f.stock('scrap')).toBe(iron + 1)
+    expect(f.stock('bread')).toBe(CITY_BREAD_PORTIONS_PER_BAKE)
+    expect(countInventoryItem(smith.inventory, 'scrap')).toBe(0)
 })
 
 it('buys only food with at least half its actual shelf life and sells newest stock first', () => {

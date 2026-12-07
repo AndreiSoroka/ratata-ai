@@ -135,8 +135,6 @@ test('buys the first pickaxe, mines ore and shares the furnace result through F'
             await expect.poll(async () => (await furnace(other))?.furnace?.status).toBe('idle')
         })
 
-        const before = await ironDeliveries(other)
-
         const warehouse = await test.step('Supply the warehouse through normal trades', () =>
             supplySmithAtMarket(page, world.adventure!.resourceNodes))
 
@@ -147,9 +145,23 @@ test('buys the first pickaxe, mines ore and shares the furnace result through F'
                     message: `Ignat starts smelting with warehouse stock ${JSON.stringify(warehouse)}`,
                 })
                 .toBe('working')
+            const { iron: before } = await smithMarketRows(other)
+            // An older delivery can age out of the market's ten-minute window during this batch.
             await expect
-                .poll(() => ironDeliveries(other), { timeout: 45_000 })
-                .toBeGreaterThan(before)
+                .poll(
+                    async () => {
+                        const { iron: row } = await smithMarketRows(other)
+                        return (
+                            row.stock > before.stock ||
+                            row.deliveredLast10Minutes > before.deliveredLast10Minutes
+                        )
+                    },
+                    {
+                        timeout: 45_000,
+                        message: 'Ignat delivers another iron to the city warehouse',
+                    }
+                )
+                .toBe(true)
             await expect.poll(async () => (await furnace(other))?.furnace?.status).toBe('idle')
             await expect.poll(() => materialCount(other, 'scrap')).toBe(1)
         })
@@ -403,16 +415,6 @@ async function furnace(page: Page): Promise<WorldObjectSnapshot | undefined> {
                 .__ratataTest!.getState()
                 .snapshot?.adventure?.worldObjects?.find((object) => object.id === id),
         furnaceId
-    )
-}
-
-async function ironDeliveries(page: Page): Promise<number> {
-    return page.evaluate(
-        () =>
-            window
-                .__ratataTest!.getState()
-                .snapshot!.adventure!.market!.rows.find(({ itemId }) => itemId === 'scrap')!
-                .deliveredLast10Minutes
     )
 }
 

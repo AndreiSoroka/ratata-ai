@@ -276,10 +276,9 @@ export class FurnaceService {
         const iron = createItemInstance('scrap')
         const actor = batch.attendance?.actor
         this.active = { kind: 'public_iron', site: batch.site, iron }
-        if (actor === undefined) {
-            return
+        if (actor !== undefined) {
+            clearFurnaceActivity(actor)
         }
-        clearFurnaceActivity(actor)
         if (batch.warehouse) {
             if (
                 this.economy.depositWarehouseMaterials(
@@ -291,6 +290,9 @@ export class FurnaceService {
             ) {
                 this.active = undefined
             }
+            return
+        }
+        if (actor === undefined) {
             return
         }
         if (addInventoryItem(actor.inventory, iron)) {
