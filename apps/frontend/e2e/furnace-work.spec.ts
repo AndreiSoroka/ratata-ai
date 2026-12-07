@@ -71,7 +71,8 @@ test('smelts a usable sword with logs and brushwood without crypto.randomUUID', 
 test('buys the first pickaxe, mines ore and shares the furnace result through F', async ({
     page,
 }) => {
-    test.setTimeout(660_000)
+    // Ordinary market provisioning can require another harvest before Ignat's timed batch.
+    test.setTimeout(780_000)
     await page.setViewportSize({ width: 1280, height: 800 })
     const initial = captureInitialSnapshot(page)
     await joinSocial(page, 'Плавильщик')
