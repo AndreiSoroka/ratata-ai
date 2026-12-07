@@ -4,8 +4,8 @@ import {
     approachGiftPartner,
     captureExchange,
     expectGiftSettlement,
-    gatherGift,
     joinSocial,
+    joinSocialWithGift,
     socialExpect,
     socialMenu,
 } from './social-helpers'
@@ -30,11 +30,10 @@ for (const layout of [
             const firstName = `g-a-${info.project.name}-${layout.name}-${String(info.repeatEachIndex)}`
             const secondName = `g-b-${info.project.name}-${layout.name}-${String(info.repeatEachIndex)}`
             const useMouse = layout.name === 'desktop'
-            // Stage the gift with a consistent view of resources before testing the social layout.
-            await first.setViewportSize({ width: 1280, height: 800 })
-            const firstId = await joinSocial(first, firstName)
-            giftId = await gatherGift(first)
-            await first.setViewportSize(viewport)
+            // Start the mouse approach on the clear spawn lane after harvesting.
+            const firstPlayer = await joinSocialWithGift(first, firstName, useMouse)
+            const firstId = firstPlayer.playerId
+            giftId = firstPlayer.giftId
             const secondId = await joinSocial(second, secondName)
             await Promise.all(
                 [first, second].map((page) =>
@@ -144,10 +143,11 @@ test('shows both published offers and requires fresh confirmations after an edit
     try {
         const firstName = `r-a-${info.project.name}-${String(info.repeatEachIndex)}`
         const secondName = `r-b-${info.project.name}-${String(info.repeatEachIndex)}`
-        await joinSocial(first, firstName)
-        firstItem = await gatherGift(first)
-        const secondId = await joinSocial(second, secondName)
-        const secondItem = await gatherGift(second)
+        firstItem = (await joinSocialWithGift(first, firstName)).giftId
+        const { playerId: secondId, giftId: secondItem } = await joinSocialWithGift(
+            second,
+            secondName
+        )
         const position = await first.evaluate(
             () => window.__ratataTest!.getState().player!.position
         )

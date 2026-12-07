@@ -1,6 +1,9 @@
 import type { HeroClass } from '@my-game-ratata/contracts'
 import { expect as baseExpect, type Page } from '@playwright/test'
 
+import { gatherStarterMaterial } from './starter-market'
+import { captureInitialSnapshot, walkTo } from './world-navigation'
+
 export const socialExpect = baseExpect.configure({ timeout: 10_000 })
 const expect = socialExpect
 
@@ -19,36 +22,26 @@ export async function joinSocial(
     return page.evaluate(() => window.__ratataTest!.getState().localPlayerId!)
 }
 
-export async function gatherGift(page: Page): Promise<string> {
-    const node = await page.evaluate(() =>
-        window
-            .__ratataTest!.getState()
-            .snapshot!.adventure!.resourceNodes.find(
-                (entry) => entry.kind === 'fiber' && entry.remaining > 0
-            )!
-    )
-    expect(node).toBeDefined()
-    const navigation = await page.evaluate(
-        (position) => window.__ratataTest!.navigate(position, { tolerance: 30, timeoutMs: 25_000 }),
-        node.position
-    )
-    expect(navigation.status).toBe('arrived')
-    await page.evaluate((nodeId) => window.__ratataTest!.send({ type: 'gather', nodeId }), node.id)
-    await socialExpect
-        .poll(() =>
-            page.evaluate(() =>
-                window
-                    .__ratataTest!.getState()
-                    .player!.inventory.some((item) => item.itemId === 'fiber')
-            )
-        )
-        .toBe(true)
-    return page.evaluate(
+export async function joinSocialWithGift(
+    page: Page,
+    nickname: string,
+    returnToSpawn = false
+): Promise<{ playerId: string; giftId: string }> {
+    const initial = captureInitialSnapshot(page)
+    const playerId = await joinSocial(page, nickname)
+    const world = initial()!
+    await gatherStarterMaterial(page, world.adventure!.resourceNodes, 'fiber', 1)
+    if (returnToSpawn) {
+        const spawn = world.characters.find(({ id }) => id === playerId)!.position
+        await walkTo(page, spawn, 1)
+    }
+    const giftId = await page.evaluate(
         () =>
             window
                 .__ratataTest!.getState()
                 .player!.inventory.find((item) => item.itemId === 'fiber')!.instanceId
     )
+    return { playerId, giftId }
 }
 
 export async function approachGiftPartner(
