@@ -4,6 +4,7 @@ import {
     CENTER_LOCATION_ID,
     DEBUG_PROCEDURAL_CAVE_ID,
     type DungeonSize,
+    type GameEventPayload,
     type ServerMessage,
     type Vector2,
 } from '@my-game-ratata/contracts'
@@ -11,7 +12,7 @@ import { expect, type Page, test } from '@playwright/test'
 
 import { debugDungeonDefinitions } from '../../../scripts/generate-debug-dungeons.mjs'
 import { generateDungeonFloors, readDungeonFloorSize } from '../../../scripts/generate-dungeons.mjs'
-import { equipDebugMerchantGear } from './debug-world-dungeon-fixtures'
+import { equipDebugMerchantGear, recordEvents } from './debug-world-dungeon-fixtures'
 import { debugTestSeed, defaultDebugTestSeed } from './debug-world-seed'
 import {
     cross,
@@ -39,6 +40,7 @@ export async function exerciseGeneratedCave(
     depth = floors.length
 ) {
     const arrivals = recordDungeonArrivals(page)
+    const events = recordEvents(page)
     const explorerId = await joinSocial(page, 'debug-cave-explorer')
     await expectViewportFor(page, CENTER_LOCATION_ID)
     if (depth > 2) await equipDebugMerchantGear(page, 'chainmail', 'body')
@@ -57,7 +59,11 @@ export async function exerciseGeneratedCave(
             if (previous === undefined) {
                 await cross(page, passage, 60_000)
             } else {
-                await crossGeneratedPassage(page, map, passage, hazards.get(previous))
+                await crossGeneratedPassage(page, map, passage, hazards.get(previous), {
+                    explorerId,
+                    locationId: previous,
+                    events,
+                })
             }
             await expectViewportFor(page, destination)
             if (destination !== CENTER_LOCATION_ID) {
@@ -102,14 +108,58 @@ async function crossGeneratedPassage(
     page: Page,
     map: DungeonMap,
     passage: Passage,
-    danger: ReadonlySet<number> | undefined
+    danger: ReadonlySet<number> | undefined,
+    journey: { explorerId: string; locationId: string; events: readonly GameEventPayload[] }
 ) {
     if (danger?.size && (await routeCrossesHazard(page, map, passage, danger))) {
         await crossDungeonPassage(page, passage, danger, map)
     } else {
         await openDungeonDoorsTo(page, passage, map)
-        await cross(page, passage, 60_000)
+        await crossAfterStun(page, passage, journey)
     }
+}
+
+async function crossAfterStun(
+    page: Page,
+    { x, y }: Vector2,
+    {
+        explorerId,
+        locationId,
+        events,
+    }: { explorerId: string; locationId: string; events: readonly GameEventPayload[] }
+): Promise<void> {
+    const navigate = () =>
+        page.evaluate(
+            (point) => window.__ratataTest!.navigate(point, { timeoutMs: 60_000, tolerance: 1 }),
+            { x, y }
+        )
+    const before = events.length
+    let result = await navigate()
+    if (
+        result.status === 'blocked' &&
+        events
+            .slice(before)
+            .some(
+                ({ kind, statusId, targetId }) =>
+                    kind === 'status' && statusId === 'stun' && targetId === explorerId
+            )
+    ) {
+        // A hit can cancel the server path. Wait out that stun and resume the same crossing.
+        await expect
+            .poll(() =>
+                page.evaluate(() => {
+                    const { location, player } = window.__ratataTest!.getState()
+                    return {
+                        locationId: location?.id,
+                        alive: player?.alive,
+                        stun: player?.cooldowns.stunMsLeft,
+                    }
+                })
+            )
+            .toEqual({ locationId, alive: true, stun: 0 })
+        result = await navigate()
+    }
+    expect(result.status, result.reason).toBe('location_changed')
 }
 
 async function routeCrossesHazard(
