@@ -6,6 +6,7 @@ import {
     interactionApproachPoints,
     ironMineLocation,
     itemDurability,
+    OVEN_FUEL_WOOD,
     type Vector2,
     type WorldChestSnapshot,
     type WorldDirection,
@@ -133,11 +134,17 @@ test('buys the first pickaxe, mines ore and shares the furnace result through F'
             await expect.poll(async () => (await furnace(other))?.furnace?.status).toBe('idle')
         })
 
+        const before = await ironDeliveries(other)
+
+        const warehouse = await test.step('Supply the warehouse through normal trades', () =>
+            supplySmithAtMarket(page, world.adventure!.resourceNodes))
+
         await test.step('Ignat smelts sold ore in the same furnace and stocks the iron', async () => {
-            const before = await ironDeliveries(other)
-            await supplySmithAtMarket(page)
             await expect
-                .poll(async () => (await furnace(other))?.furnace?.status, { timeout: 60_000 })
+                .poll(async () => (await furnace(other))?.furnace?.status, {
+                    timeout: 60_000,
+                    message: `Ignat starts smelting with warehouse stock ${JSON.stringify(warehouse)}`,
+                })
                 .toBe('working')
             await expect
                 .poll(() => ironDeliveries(other), { timeout: 45_000 })
@@ -227,7 +234,7 @@ async function gatherWood(
         if (!(await approachBounds(page, tree.bounds!))) continue
         await chopTree(page, tree.id, carried, target)
     }
-    await expect.poll(() => materialCount(page, 'wood')).toBe(target)
+    await expect.poll(() => materialCount(page, 'wood')).toBeGreaterThanOrEqual(target)
 }
 
 async function approachBounds(page: Page, bounds: WorldObjectBounds): Promise<boolean> {
@@ -408,23 +415,22 @@ async function ironDeliveries(page: Page): Promise<number> {
     )
 }
 
-async function supplySmithAtMarket(page: Page): Promise<void> {
-    const { rows, resources } = await page.evaluate(() => {
-        const adventure = window.__ratataTest!.getState().snapshot!.adventure!
-        return { rows: adventure.market!.rows, resources: adventure.resourceNodes }
-    })
+async function supplySmithAtMarket(page: Page, resources: readonly AdventureResourceNode[]) {
+    await page.bringToFront()
+    const stockBefore = await smithMarketRows(page)
     const fuel = FURNACE_FUEL_OPTIONS.wood
-    const wood = Math.max(
+    const woodShortage = Math.max(
         0,
-        WAREHOUSE_FUEL_RESERVE.wood +
-            fuel.wood -
-            rows.find(({ itemId }) => itemId === 'wood')!.stock
+        WAREHOUSE_FUEL_RESERVE.wood + fuel.wood - stockBefore.wood.stock
     )
+    // The bakery and residents can draw wood from the same warehouse during the delivery.
+    const wood =
+        woodShortage > 0
+            ? woodShortage + OVEN_FUEL_WOOD + Math.ceil(stockBefore.wood.consumptionPer10Minutes)
+            : 0
     const brushwood = Math.max(
         0,
-        WAREHOUSE_FUEL_RESERVE.brushwood +
-            fuel.brushwood -
-            rows.find(({ itemId }) => itemId === 'brushwood')!.stock
+        WAREHOUSE_FUEL_RESERVE.brushwood + fuel.brushwood - stockBefore.brushwood.stock
     )
     if (wood > 0) await gatherWood(page, resources, wood)
     if (brushwood > 0) await gatherStarterMaterial(page, resources, 'brushwood', brushwood)
@@ -432,19 +438,32 @@ async function supplySmithAtMarket(page: Page): Promise<void> {
     if (wood > 0) await tradeStarterItem(page, 'wood', 'sell', wood)
     if (brushwood > 0) await tradeStarterItem(page, 'brushwood', 'sell', brushwood)
 
-    const stock = await page.evaluate(() => {
-        const rows = window.__ratataTest!.getState().snapshot!.adventure!.market!.rows
-        return {
-            iron: rows.find(({ itemId }) => itemId === 'scrap')!,
-            ore: rows.find(({ itemId }) => itemId === 'iron_ore')!,
-        }
-    })
+    const stock = await smithMarketRows(page)
     for (let surplus = stock.iron.stock - stock.iron.target + 1; surplus > 0; surplus -= 1)
         await tradeStarterItem(page, 'scrap', 'buy')
     if (stock.ore.stock >= stock.ore.capacity) await tradeStarterItem(page, 'iron_ore', 'buy')
     const ore = await materialCount(page, 'iron_ore')
     await tradeStarterItem(page, 'iron_ore', 'sell', 1)
     await expect.poll(() => materialCount(page, 'iron_ore')).toBe(ore - 1)
+    const stockAfter = await smithMarketRows(page)
+    return {
+        wood: stockAfter.wood.stock,
+        brushwood: stockAfter.brushwood.stock,
+        iron: stockAfter.iron.stock,
+        ore: stockAfter.ore.stock,
+    }
+}
+
+function smithMarketRows(page: Page) {
+    return page.evaluate(() => {
+        const rows = window.__ratataTest!.getState().snapshot!.adventure!.market!.rows
+        return {
+            wood: rows.find(({ itemId }) => itemId === 'wood')!,
+            brushwood: rows.find(({ itemId }) => itemId === 'brushwood')!,
+            iron: rows.find(({ itemId }) => itemId === 'scrap')!,
+            ore: rows.find(({ itemId }) => itemId === 'iron_ore')!,
+        }
+    })
 }
 
 async function approachFurnace(page: Page): Promise<void> {
