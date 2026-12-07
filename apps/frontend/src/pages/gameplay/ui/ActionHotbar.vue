@@ -274,7 +274,7 @@ defineExpose({
                         data-dialog-action
                         @click="assign({ kind: 'item', id })"
                     >
-                        {{ itemName(id) }} {{ stock(id) }}
+                        {{ itemName(id) }} · {{ stock(id) }}
                     </UiButton>
                     <UiButton
                         appearance="ghost"
