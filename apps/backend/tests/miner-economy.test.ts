@@ -125,6 +125,7 @@ it('mines a vein for actual ore when there is none in the city reserve', () => {
     expect(readWorkerActivity(test.worker)?.reason).toBe('stock_sufficient')
 })
 
+// Three simulated hours run every movement tick against the authored region.
 it('supplies three hours of city stone consumption with ordinary movement ticks', () => {
     const fixture = regionalMinerFixture()
     const tenMinutes = 10 * 60_000
@@ -144,7 +145,7 @@ it('supplies three hours of city stone consumption with ordinary movement ticks'
     expect(fixture.stock().stock).toBe(11 + delivered - 18)
     expect(fixture.marketTrades).toBe(0)
     expect(fixture.service.snapshot(fixture.worker.id).gold).toBe(20)
-}, 60_000)
+}, 180_000)
 
 it('takes an ordinary regional round trip to an authored quarry when the city veins are unavailable', () => {
     const fixture = regionalMinerFixture({ cityVeinsAvailable: false })

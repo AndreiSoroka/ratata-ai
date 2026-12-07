@@ -2,6 +2,8 @@ import {
     type AdventureResourceNode,
     CENTER_LOCATION_ID,
     DEBUG_MERCHANT_ID,
+    ITEM_DEFINITIONS,
+    resourceFillPercent,
 } from '@my-game-ratata/contracts'
 import { expect, type Page } from '@playwright/test'
 
@@ -87,17 +89,38 @@ export async function exerciseDebugGrove(page: Page): Promise<AdventureResourceN
         await expect.poll(tree).toMatchObject(expected)
     }
     expect((await tree())?.treeLog).toBeUndefined()
+    const lastChopSeenAt = await page.evaluate(
+        () => window.__ratataTest!.getState().snapshot!.serverTime
+    )
+    // The visible attack animation ends before the axe's work cooldown.
+    const nextWorkAt = lastChopSeenAt + ITEM_DEFINITIONS.axe.gathering.tree.durationMs
+    await expect
+        .poll(
+            async () => {
+                const { snapshot, player } = await page.evaluate(() =>
+                    window.__ratataTest!.getState()
+                )
+                return (
+                    snapshot!.serverTime >= nextWorkAt &&
+                    resourceFillPercent(player!.resources.energy) >= 10
+                )
+            },
+            { timeout: 15_000 }
+        )
+        .toBe(true)
     const cleared = await page.evaluate(
         (id) =>
             window.__ratataTest!.act(
-                {
-                    type: 'auto_action',
-                    action: { kind: 'gather', nodeId: id, operation: 'clear_stump' },
-                },
+                { type: 'gather', nodeId: id, operation: 'clear_stump' },
                 { until: { type: 'inventory', itemId: 'wood', atLeast: 9 }, timeoutMs: 20_000 }
             ),
         nodeId
     )
-    expect(cleared.status, cleared.observation.notice || cleared.reason).toBe('condition_met')
+    const notice = await page.evaluate(
+        () => window.__ratataTest!.getState().snapshot?.adventure?.notice
+    )
+    expect(cleared.status, notice || cleared.observation.notice || cleared.reason).toBe(
+        'condition_met'
+    )
     return tree()
 }

@@ -158,7 +158,6 @@ const firstCollapsePosition = { x: 136, y: 296 }
 const firstCollapseLanding = { x: 136, y: 168 }
 
 test('opens a shared fragile floor with a keyboard swing and keeps the hole after returning', async ({
-    browser,
     page,
 }) => {
     const upper = 'dungeon-debug-deep'
@@ -166,9 +165,8 @@ test('opens a shared fragile floor with a keyboard swing and keeps the hole afte
     const id = `${upper}:collapse`
     const events = recordEvents(page)
     const striker = await joinSocial(page, 'debug-pit-striker')
-    const other = await browser.newContext()
+    const peer = await page.context().newPage()
     try {
-        const peer = await other.newPage()
         const peerEvents = recordEvents(peer)
         const walker = await joinSocial(peer, 'debug-pit-walker', 'cleric')
         await crossDebugPassage(peer, upper)
@@ -216,7 +214,7 @@ test('opens a shared fragile floor with a keyboard swing and keeps the hole afte
         await crossDebugPassage(peer, upper)
         await expect.poll(() => collapsePatch(peer, id)).toEqual(opened)
     } finally {
-        await other.close()
+        await peer.close()
     }
 })
 

@@ -98,36 +98,38 @@ export async function expectGiftSettlement(
     second: Page,
     giftId: string
 ): Promise<void> {
-    await socialExpect
-        .poll(() =>
-            first.evaluate(() => window.__ratataTest!.getState().snapshot!.social?.exchange?.status)
-        )
-        .toBe('completed')
-    await socialExpect
-        .poll(() =>
-            second.evaluate(
-                (instanceId) =>
-                    window
-                        .__ratataTest!.getState()
-                        .player!.inventory.some((item) => item.instanceId === instanceId),
-                giftId
+    await Promise.all([
+        expect
+            .poll(() =>
+                first.evaluate((instanceId) => {
+                    const state = window.__ratataTest!.getState()
+                    const exchange = state.snapshot!.social?.exchange
+                    return {
+                        status: exchange?.status,
+                        receiptId: exchange?.receiptId,
+                        hasGift: state.player!.inventory.some(
+                            (item) => item.instanceId === instanceId
+                        ),
+                    }
+                }, giftId)
             )
-        )
-        .toBe(true)
-    expect(
-        await first.evaluate(
-            (instanceId) =>
-                window
-                    .__ratataTest!.getState()
-                    .player!.inventory.some((item) => item.instanceId === instanceId),
-            giftId
-        )
-    ).toBe(false)
-    expect(
-        await first.evaluate(
-            () => window.__ratataTest!.getState().snapshot!.social?.exchange?.receiptId
-        )
-    ).toBeTruthy()
+            .toEqual({
+                status: 'completed',
+                receiptId: expect.stringMatching(/\S/u),
+                hasGift: false,
+            }),
+        expect
+            .poll(() =>
+                second.evaluate(
+                    (instanceId) =>
+                        window
+                            .__ratataTest!.getState()
+                            .player!.inventory.some((item) => item.instanceId === instanceId),
+                    giftId
+                )
+            )
+            .toBe(true),
+    ])
     await second.evaluate(
         (itemInstanceId) =>
             window.__ratataTest!.send({ type: 'inventory_action', action: 'drop', itemInstanceId }),
@@ -135,15 +137,17 @@ export async function expectGiftSettlement(
     )
 }
 
-export async function captureExchange(page: Page, name: string): Promise<void> {
+export async function captureExchange(page: Page, path: string): Promise<void> {
     const trade = page.getByRole('dialog', { name: /^Обмен:/ })
     await expect(trade.getByRole('img', { name: 'Вы: подтверждено', exact: true })).toBeVisible()
-    const input = await trade.getByPlaceholder('Сообщение собеседнику').boundingBox()
-    const chat = await trade.getByLabel('Приватный разговор').boundingBox()
-    const actions = await trade.locator('.exchange-actions').boundingBox()
-    const panel = await trade.boundingBox()
+    const [input, chat, actions, panel] = await Promise.all([
+        trade.getByPlaceholder('Сообщение собеседнику').boundingBox(),
+        trade.getByLabel('Приватный разговор').boundingBox(),
+        trade.locator('.exchange-actions').boundingBox(),
+        trade.boundingBox(),
+    ])
     expect(input!.y + input!.height).toBeLessThanOrEqual(chat!.y + chat!.height + 1)
     expect(actions!.y + actions!.height).toBeLessThanOrEqual(panel!.y + panel!.height + 1)
     await expect(page.locator('.game-notice')).toHaveCount(0, { timeout: 6500 })
-    await page.screenshot({ path: `/private/tmp/ratata-trade-${name}.png` })
+    await page.screenshot({ path })
 }

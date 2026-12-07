@@ -11,6 +11,7 @@ import { expect, type Page, test } from '@playwright/test'
 
 import { debugDungeonDefinitions } from '../../../scripts/generate-debug-dungeons.mjs'
 import { generateDungeonFloors, readDungeonFloorSize } from '../../../scripts/generate-dungeons.mjs'
+import { equipDebugMerchantGear } from './debug-world-dungeon-fixtures'
 import { debugTestSeed, defaultDebugTestSeed } from './debug-world-seed'
 import {
     cross,
@@ -40,6 +41,7 @@ export async function exerciseGeneratedCave(
     const arrivals = recordDungeonArrivals(page)
     const explorerId = await joinSocial(page, 'debug-cave-explorer')
     await expectViewportFor(page, CENTER_LOCATION_ID)
+    if (depth > 2) await equipDebugMerchantGear(page, 'chainmail', 'body')
     const definitions = generatedCaveFloors()
     const sizes = new Map(definitions.map(({ id, floorSize }) => [id, floorSize]))
     const hazards = generatedDungeonHazards(definitions, debugTestSeed)

@@ -20,6 +20,7 @@ import { required } from './containerTestHelpers'
 
 const periods = 6
 const stepMs = 250
+const simulationSeed = 'novogorod-warehouse'
 const workerIds = [
     'npc_lumberjack_1',
     'npc_miner_1',
@@ -32,13 +33,15 @@ const workerIds = [
 
 it('supplies 80–90% of the planned city demand from normal NPC work alone', () => {
     let now = 0
-    const roll = seededRoll('novogorod-warehouse')
+    const roll = seededRoll(simulationSeed)
     vi.spyOn(Math, 'random').mockImplementation(() => roll(2 ** 32) / 2 ** 32)
     const maps = new WorldMaps({ seed: 'fortifications-browser-2026' })
     const room = createCityTestRoom(maps.navigation(CENTER_LOCATION_ID), {
         worldMaps: maps,
         initialBellState: 'active',
         emptyWorldMode: 'online_ai',
+        npcIdentitySeed: simulationSeed,
+        npcSpeechSeed: simulationSeed,
         worldClock: () => now,
     })
     // Balance ordinary shifts. The worker request tests exercise interruptions separately.

@@ -1,13 +1,12 @@
-import {
-    CENTER_LOCATION_ID,
-    DEBUG_MERCHANT_ID,
-    healthPercent,
-    ITEM_DEFINITIONS,
-} from '@my-game-ratata/contracts'
+import { CENTER_LOCATION_ID, healthPercent, ITEM_DEFINITIONS } from '@my-game-ratata/contracts'
 import { expect, type Page, test } from '@playwright/test'
 
 import { debugDungeonSpike } from '../../../scripts/generate-debug-dungeons.mjs'
-import { exerciseDungeonSpikeWarning, recordEvents } from './debug-world-dungeon-fixtures'
+import {
+    equipDebugMerchantGear,
+    exerciseDungeonSpikeWarning,
+    recordEvents,
+} from './debug-world-dungeon-fixtures'
 import {
     closeDungeonContainer,
     cross,
@@ -61,7 +60,7 @@ test('bakes two portions, collects the successful loaf, and eats it after an inj
     await expect.poll(() => materialCount(page, 'wood')).toBe(0)
     await page.keyboard.press('Escape')
     await expect(panel).toBeHidden()
-    await equipDebugChainmail(page)
+    await equipDebugMerchantGear(page, 'chainmail', 'body')
     await walkTo(page, { x: 400, y: 184 }, 3)
 
     await expect
@@ -117,34 +116,6 @@ function oven(page: Page) {
                 .snapshot?.adventure?.worldObjects?.find((object) => object.id === id)?.oven,
         ovenId
     )
-}
-
-async function equipDebugChainmail(page: Page): Promise<void> {
-    await walkTo(page, { x: 184, y: 120 }, 6)
-    await page.evaluate(
-        (npcId) =>
-            window.__ratataTest!.send({
-                type: 'market_trade',
-                npcId,
-                side: 'buy',
-                itemId: 'chainmail',
-                quantity: 1,
-                expectedTotal: 0,
-                requestId: 'armor-for-the-spike',
-            }),
-        DEBUG_MERCHANT_ID
-    )
-    await expect.poll(() => materialCount(page, 'chainmail')).toBe(1)
-    await page.evaluate(() => {
-        const api = window.__ratataTest!
-        const armor = api.getState().player!.inventory.find(({ itemId }) => itemId === 'chainmail')!
-        api.send({ type: 'inventory_action', action: 'equip', itemInstanceId: armor.instanceId })
-    })
-    await expect
-        .poll(() =>
-            page.evaluate(() => window.__ratataTest!.getState().player!.equipment.body?.itemId)
-        )
-        .toBe('chainmail')
 }
 
 async function openOvenWithKeyboard(page: Page): Promise<void> {

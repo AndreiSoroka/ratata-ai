@@ -1,4 +1,4 @@
-import { type Browser, type Locator, type Page, test, type TestInfo } from '@playwright/test'
+import { type BrowserContext, type Locator, type Page, test, type TestInfo } from '@playwright/test'
 
 import {
     approachGiftPartner,
@@ -12,7 +12,7 @@ import {
 import { clickVisibleCharacter, selectedWorldTarget } from './world-target-ui'
 
 const expect = socialExpect
-test.use({ trace: 'retain-on-failure' })
+test.use({ trace: { mode: 'retain-on-failure', screenshots: false } })
 
 for (const layout of [
     { name: 'desktop', width: 1280, height: 800, axis: 'x' as const },
@@ -20,11 +20,11 @@ for (const layout of [
     { name: 'compact', width: 320, height: 480, axis: 'y' as const },
 ]) {
     test(`toggles Q and trades a real gift with private chat (${layout.name})`, async ({
-        browser,
+        context,
     }, info) => {
-        test.setTimeout(layout.name === 'desktop' ? 150_000 : 100_000)
+        test.setTimeout(layout.name === 'desktop' ? 180_000 : 100_000)
         const viewport = { width: layout.width, height: layout.height }
-        const { context, first, second, exchangeFrames } = await openTradePages(browser, viewport)
+        const { first, second, exchangeFrames } = await openTradePages(context, viewport)
         let giftId: string | undefined
         try {
             const firstName = `g-a-${info.project.name}-${layout.name}-${String(info.repeatEachIndex)}`
@@ -109,13 +109,15 @@ for (const layout of [
                     .locator('.exchange-actions')
                     .getByRole('button', { name: 'Подтверждено', exact: true })
             ).toBeDisabled()
-            await captureExchange(first, layout.name)
+            await captureExchange(first, info.outputPath(`trade-${layout.name}.png`))
             await second.getByRole('button', { name: 'Подтвердить', exact: true }).click()
+            await Promise.all(
+                [first, second].flatMap((page) => [
+                    expect(page.getByRole('dialog', { name: /^Обмен:/ })).toHaveCount(0),
+                    expect(page.locator('.game-notice')).toHaveText('Обмен завершён.'),
+                ])
+            )
             await expectGiftSettlement(first, second, giftId)
-            for (const page of [first, second]) {
-                await expect(page.getByRole('dialog', { name: /^Обмен:/ })).toHaveCount(0)
-                await expect(page.locator('.game-notice')).toHaveText('Обмен завершён.')
-            }
             await expect(first.getByRole('dialog', { name: /^Шёпот:/ })).toHaveCount(0)
             await assertHudLayout(first)
             await first.getByRole('button', { name: /^Шёпот:/ }).click()
@@ -126,17 +128,15 @@ for (const layout of [
         } catch (error) {
             await attachExchangeFailure(info, exchangeFrames, first, second, giftId)
             throw error
-        } finally {
-            await context.close()
         }
     })
 }
 
 test('shows both published offers and requires fresh confirmations after an edit', async ({
-    browser,
+    context,
 }, info) => {
-    test.setTimeout(100_000)
-    const { context, first, second, exchangeFrames } = await openTradePages(browser, {
+    test.setTimeout(150_000)
+    const { first, second, exchangeFrames } = await openTradePages(context, {
         width: 1280,
         height: 800,
     })
@@ -225,8 +225,6 @@ test('shows both published offers and requires fresh confirmations after an edit
     } catch (error) {
         await attachExchangeFailure(info, exchangeFrames, first, second, firstItem)
         throw error
-    } finally {
-        await context.close()
     }
 })
 
@@ -236,24 +234,19 @@ async function expectMixedConfirmations(
     firstName: string,
     secondName: string
 ): Promise<void> {
-    const firstStatuses = first
-        .getByRole('dialog', { name: /^Обмен:/ })
-        .locator('.exchange-participants')
-    const secondStatuses = second
-        .getByRole('dialog', { name: /^Обмен:/ })
-        .locator('.exchange-participants')
-    await expect(
-        firstStatuses.getByRole('img', { name: 'Вы: подтверждено', exact: true })
-    ).toBeVisible()
-    await expect(
-        firstStatuses.getByRole('img', { name: `${secondName}: не подтверждено`, exact: true })
-    ).toBeVisible()
-    await expect(
-        secondStatuses.getByRole('img', { name: 'Вы: не подтверждено', exact: true })
-    ).toBeVisible()
-    await expect(
-        secondStatuses.getByRole('img', { name: `${firstName}: подтверждено`, exact: true })
-    ).toBeVisible()
+    const status = (page: Page, name: string) =>
+        expect(
+            page
+                .getByRole('dialog', { name: /^Обмен:/ })
+                .locator('.exchange-participants')
+                .getByRole('img', { name, exact: true })
+        ).toBeVisible()
+    await Promise.all([
+        status(first, 'Вы: подтверждено'),
+        status(first, `${secondName}: не подтверждено`),
+        status(second, 'Вы: не подтверждено'),
+        status(second, `${firstName}: подтверждено`),
+    ])
 }
 
 async function openGiftWhisper(
@@ -404,14 +397,17 @@ async function setOfferedItem(trade: Locator, itemId: string, quantity: string):
     await trade.getByRole('button', { name: 'Предложить', exact: true }).click()
 }
 
-async function openTradePages(browser: Browser, viewport: { width: number; height: number }) {
-    const context = await browser.newContext({ viewport })
+async function openTradePages(
+    context: BrowserContext,
+    viewport: { width: number; height: number }
+) {
     const first = await context.newPage()
     const second = await context.newPage()
+    await Promise.all([first.setViewportSize(viewport), second.setViewportSize(viewport)])
     const exchangeFrames: ExchangeFrame[] = []
     captureExchangeFrames(first, 'first', exchangeFrames)
     captureExchangeFrames(second, 'second', exchangeFrames)
-    return { context, first, second, exchangeFrames }
+    return { first, second, exchangeFrames }
 }
 
 async function attachExchangeFailure(

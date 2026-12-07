@@ -1,6 +1,8 @@
 import {
     DEBUG_MERCHANT_ID,
+    type EquipmentSlotId,
     type GameEventPayload,
+    type ItemId,
     type ServerMessage,
 } from '@my-game-ratata/contracts'
 import { expect, type Page } from '@playwright/test'
@@ -118,24 +120,33 @@ export function playingDungeonAudio(page: Page, duration: number): Promise<numbe
 }
 
 export async function prepareSpringSlimeFight(page: Page, hasSpringSlime: boolean): Promise<void> {
-    if (!hasSpringSlime) return
+    if (hasSpringSlime) await equipDebugMerchantGear(page, 'simple_sword', 'weapon')
+}
+
+export async function equipDebugMerchantGear(
+    page: Page,
+    itemId: ItemId,
+    slot: EquipmentSlotId
+): Promise<void> {
     await walkTo(page, { x: 184, y: 120 }, 12)
-    await page.evaluate((npcId) => {
-        window.__ratataTest!.send({
-            type: 'market_trade',
-            npcId,
-            requestId: 'spring-slime-sword',
-            expectedTotal: 0,
-            side: 'buy',
-            quantity: 1,
-            itemId: 'simple_sword',
-        })
-    }, DEBUG_MERCHANT_ID)
-    const sword = await page.waitForFunction(
-        () =>
-            window
-                .__ratataTest!.getState()
-                .player?.inventory.find((item) => item.itemId === 'simple_sword')?.instanceId
+    await page.evaluate(
+        ({ npcId, itemId }) =>
+            window.__ratataTest!.send({
+                type: 'market_trade',
+                npcId,
+                requestId: `debug-gear-${itemId}`,
+                expectedTotal: 0,
+                side: 'buy',
+                quantity: 1,
+                itemId,
+            }),
+        { npcId: DEBUG_MERCHANT_ID, itemId }
+    )
+    const gear = await page.waitForFunction(
+        (id) =>
+            window.__ratataTest!.getState().player?.inventory.find((item) => item.itemId === id)
+                ?.instanceId,
+        itemId
     )
     await page.evaluate(
         (itemInstanceId) =>
@@ -144,13 +155,16 @@ export async function prepareSpringSlimeFight(page: Page, hasSpringSlime: boolea
                 action: 'equip',
                 itemInstanceId: itemInstanceId!,
             }),
-        await sword.jsonValue()
+        await gear.jsonValue()
     )
     await expect
         .poll(() =>
-            page.evaluate(() => window.__ratataTest!.getState().player?.equipment.weapon?.itemId)
+            page.evaluate(
+                (slot) => window.__ratataTest!.getState().player?.equipment[slot]?.itemId,
+                slot
+            )
         )
-        .toBe('simple_sword')
+        .toBe(itemId)
 }
 
 export async function stageMarkedSecret(

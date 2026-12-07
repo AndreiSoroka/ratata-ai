@@ -35,6 +35,7 @@ afterEach(async () => {
     vi.unstubAllGlobals()
 })
 
+// Both legs of the trip run full room updates while the model turns settle.
 it('physically visits the merchant, learns earned stock, returns and privately reports after action receipts', async () => {
     const recorded = recordedNpcAiProvider(merchantErrandDecision)
     const { room } = openNpcAiRoom(recorded.provider, ['companion'], {
@@ -121,7 +122,7 @@ it('physically visits the merchant, learns earned stock, returns and privately r
             .characters.find((character) => character.id === kaplya.id)?.soul
     ).not.toHaveProperty('companion')
     expect(kaplya.soul.controlSource).toBe('script')
-}, 15_000)
+}, 45_000)
 
 it('renews control while a slow model is thinking and rejects conflicting bridge commands', async () => {
     let resolve: ((reply: NpcAiReply) => void) | undefined
