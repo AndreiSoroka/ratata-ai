@@ -2,6 +2,7 @@ import { ClaudeCliProvider } from './claudeCliProvider'
 import { CodexCliProvider } from './codexCliProvider'
 import { defaultNpcAiSettings, loadNpcAiConfig } from './config'
 import type { NpcAiProbeSchema, NpcCliProvider } from './npcCliProvider'
+import type { NpcAiProviderName } from './providerSelection'
 import type { NpcAiConfig, NpcAiModelSettings, NpcAiProvider } from './types'
 
 export interface ReadyNpcAi {
@@ -10,9 +11,9 @@ export interface ReadyNpcAi {
     name: string
 }
 
-type NpcAiProviderName = 'codex' | 'claude'
+export type { NpcAiProviderName }
 
-const cliProviders = {
+export const cliProviders = {
     codex: () => new CodexCliProvider(),
     claude: () => new ClaudeCliProvider(),
 }
@@ -86,7 +87,7 @@ export async function verifyNpcAiStartup(
     throw new Error('No configured NPC AI provider passed startup checks')
 }
 
-function startupProbes(config: NpcAiConfig) {
+export function startupProbes(config: NpcAiConfig) {
     const probes = new Map<
         string,
         {

@@ -33,6 +33,16 @@ export function localAdminOrigin(): URL | undefined {
     return origin
 }
 
+/** The backend serves NPC AI settings on its own loopback-only port. */
+export function npcAiSettingsUrl(): string | undefined {
+    if (!loopbackHosts.includes(window.location.hostname)) return undefined
+    const configured = import.meta.env.VITE_NPC_AI_SETTINGS_URL || 'http://127.0.0.1:3002/'
+    if (!URL.canParse(configured)) return undefined
+    const url = new URL(configured)
+    if (!loopbackHosts.includes(url.hostname) || url.protocol !== 'http:') return undefined
+    return url.href
+}
+
 export function canUseRemoteAdmin(): boolean {
     return window.location.protocol === 'https:' && resolveBackendHttpUrl('/').protocol === 'https:'
 }

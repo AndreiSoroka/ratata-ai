@@ -13,17 +13,26 @@ interface StoryArgs {
     open: boolean
     error: string
     mode: WorldEmptyMode
+    aiSettingsUrl: string
 }
 
 const meta = {
     title: 'Pages/StartGame/StartGameSettings',
-    args: { access: 'code', busy: false, open: false, error: '', mode: 'online_ai' },
+    args: {
+        access: 'code',
+        busy: false,
+        open: false,
+        error: '',
+        mode: 'online_ai',
+        aiSettingsUrl: 'http://127.0.0.1:3002/',
+    },
     argTypes: {
         access: { control: 'select', options: ['checking', 'code', 'unavailable', 'authorized'] },
         busy: { control: 'boolean' },
         mode: { control: 'select', options: worldEmptyModes },
         open: { control: 'boolean' },
         error: { control: 'text' },
+        aiSettingsUrl: { control: 'text' },
     },
     render: (args) => renderVueStory(StartGameSettings, { ...args }, { background: '#172820' }),
 } satisfies Meta<StoryArgs>
