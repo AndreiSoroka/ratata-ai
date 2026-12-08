@@ -11,6 +11,7 @@ import type { NpcAiProvider } from '../src/ai/types'
 import type { GameCharacter } from '../src/game/character'
 import { NavigationService } from '../src/game/navigation'
 import type { GameRoom } from '../src/game/room'
+import { roomTickMs } from '../src/game/worldClock'
 import { createCityTestRoom } from './cityRoomFixture'
 import { joinScenarioRoom } from './scenarioRoomHelpers'
 
@@ -41,7 +42,18 @@ function fixture(
 ) {
     vi.stubGlobal('Bun', { env: {} })
     vi.useFakeTimers()
-    vi.setSystemTime(1_000)
+    let wall = 1_000
+    vi.setSystemTime(wall)
+    // Advance the room clock while running only the ticks the scenario observes.
+    const tick = (elapsed = roomTickMs) => {
+        wall += elapsed
+        return vi.advanceTimersByTimeAsync(roomTickMs)
+    }
+    const startScene = async () => {
+        await tick()
+        await tick(30_000)
+        await tick()
+    }
     const provider = {
         decide: vi.fn<NpcAiProvider['decide']>().mockResolvedValue({
             decision: null,
@@ -75,6 +87,7 @@ function fixture(
     })
     const activeRoom = createCityTestRoom(navigation, {
         emptyWorldMode: 'online_ai',
+        worldClock: () => wall,
         ai: {
             config: parseNpcAiConfig(
                 {
@@ -102,7 +115,15 @@ function fixture(
     scholar.position = { x: 304, y: 296 }
     overhearer.position = { x: 288, y: 362 }
     activeRoom.start()
-    return { room: activeRoom, provider, merchant, scholar, overhearer }
+    return {
+        room: activeRoom,
+        provider,
+        merchant,
+        scholar,
+        overhearer,
+        tick,
+        startScene,
+    }
 }
 
 function actor(world: GameRoom, id: string): GameCharacter {
@@ -130,14 +151,16 @@ function heard(sent: ServerMessage[]): GameEventPayload[] {
 }
 
 it('records each spoken line without an observer, then sends only live audible lines and independently recalls both views', async () => {
-    const { room, provider, merchant, scholar, overhearer } = fixture()
+    const { room, provider, merchant, scholar, overhearer, tick } = fixture()
     const approaching = listener(room, 'Walker', 312, 430)
     const distant = listener(room, 'Far listener', 340, 620)
     const behindWall = listener(room, 'Wall listener', 232, 296)
 
-    await vi.advanceTimersByTimeAsync(29_950)
+    await tick()
+    await tick(29_950)
     expect(provider.decideAmbientConversation).not.toHaveBeenCalled()
-    await vi.advanceTimersByTimeAsync(250)
+    await tick(50)
+    await tick()
     expect(provider.decideAmbientConversation).toHaveBeenCalledTimes(1)
     expect(heard(approaching.sent)).toEqual([])
     expect(
@@ -157,7 +180,12 @@ it('records each spoken line without an observer, then sends only live audible l
     ).toMatchObject([{ text: sceneTexts[0] }])
 
     approaching.send({ type: 'move_to', target: { x: 296, y: 327 } })
-    await vi.advanceTimersByTimeAsync(12_000)
+    for (let frame = 0; frame < 12; frame++) {
+        await tick(250)
+    }
+    await tick(4_000)
+    await tick(4_000)
+    await tick()
 
     expect(heard(approaching.sent).map((event) => event.text)).toEqual(
         sceneTexts.slice(1)
@@ -196,7 +224,7 @@ it('records each spoken line without an observer, then sends only live audible l
         scholarMemory.messages?.[0]?.id,
         scholarMemory.messages?.[2]?.id,
     ])
-    await vi.advanceTimersByTimeAsync(1_000)
+    await tick(1_000)
     expect(heard(approaching.sent).map((event) => event.text)).toEqual(
         sceneTexts.slice(1)
     )
@@ -204,9 +232,9 @@ it('records each spoken line without an observer, then sends only live audible l
 })
 
 it('interrupts playback for a direct player question and processes only the spoken prefix', async () => {
-    const { room, provider, merchant, scholar } = fixture()
+    const { room, provider, merchant, scholar, tick, startScene } = fixture()
     const player = listener(room, 'Direct listener', 280, 326)
-    await vi.advanceTimersByTimeAsync(30_200)
+    await startScene()
     expect(heard(player.sent).map((event) => event.text)).toEqual(
         sceneTexts.slice(0, 1)
     )
@@ -216,7 +244,8 @@ it('interrupts playback for a direct player question and processes only the spok
         targetId: merchant.id,
         text: 'Могу я задать вопрос?',
     })
-    await vi.advanceTimersByTimeAsync(12_000)
+    await tick(12_000)
+    await tick()
 
     expect(provider.decide).toHaveBeenCalledTimes(1)
     expect(heard(player.sent).map((event) => event.text)).toEqual(
@@ -241,11 +270,12 @@ it('releases the model slot for a player outside the scene even if an aborted pr
     const generation = vi
         .fn<NonNullable<NpcAiProvider['decideAmbientConversation']>>()
         .mockReturnValue(late.promise)
-    const { room, provider, merchant, scholar, overhearer } = fixture({
-        decideAmbientConversation: generation,
-    })
+    const { room, provider, merchant, scholar, overhearer, tick, startScene } =
+        fixture({
+            decideAmbientConversation: generation,
+        })
     const player = listener(room, 'Priority listener', 280, 352)
-    await vi.advanceTimersByTimeAsync(30_200)
+    await startScene()
     expect(generation).toHaveBeenCalledTimes(1)
 
     player.send({
@@ -257,7 +287,8 @@ it('releases the model slot for a player outside the scene even if an aborted pr
     expect(generation.mock.calls[0]?.[2].aborted).toBe(true)
     expect(provider.decide).toHaveBeenCalledTimes(1)
     late.resolve(transcript)
-    await vi.advanceTimersByTimeAsync(12_000)
+    await tick(12_000)
+    await tick()
     expect(heard(player.sent)).toEqual([])
     expect(provider.decideAmbientMemory).not.toHaveBeenCalled()
     expect(memoryForCharacter(scholar).deep(merchant.id).status).toBe(
@@ -266,9 +297,9 @@ it('releases the model slot for a player outside the scene even if an aborted pr
 })
 
 it('does not spend a foreground reservation on ambient calls when the background budget is empty', async () => {
-    const { room, provider, merchant } = fixture({}, 1)
+    const { room, provider, merchant, tick, startScene } = fixture({}, 1)
     const player = listener(room, 'Budget listener', 280, 326)
-    await vi.advanceTimersByTimeAsync(31_000)
+    await startScene()
     expect(provider.decideAmbientConversation).not.toHaveBeenCalled()
 
     player.send({
@@ -276,7 +307,7 @@ it('does not spend a foreground reservation on ambient calls when the background
         targetId: merchant.id,
         text: 'Вы свободны?',
     })
-    await vi.advanceTimersByTimeAsync(1_000)
+    await tick()
     expect(provider.decide).toHaveBeenCalledTimes(1)
 })
 
@@ -292,9 +323,14 @@ it('keeps a newer personal note when a previous memory response arrives late', a
                 ? late.promise
                 : Promise.resolve({ summary: null, sourceIndexes: [] })
         )
-    const { room, merchant, scholar } = fixture({ decideAmbientMemory: recall })
+    const { room, merchant, scholar, tick, startScene } = fixture({
+        decideAmbientMemory: recall,
+    })
     listener(room, 'Quiet listener', 340, 620)
-    await vi.advanceTimersByTimeAsync(42_000)
+    await startScene()
+    await tick(4_000)
+    await tick(4_000)
+    await tick()
     expect(recall).toHaveBeenCalledTimes(2)
     const mind = memoryForCharacter(scholar)
     const last = mind.context(merchant.id, '').recent.at(-1)
@@ -314,22 +350,26 @@ it('keeps a newer personal note when a previous memory response arrives late', a
         )
     ).toBe(true)
     late.resolve({ summary: 'Запоздалая заметка.', sourceIndexes: [1] })
-    await vi.advanceTimersByTimeAsync(100)
+    await tick()
+    await tick()
     expect(mind.deep(merchant.id).summary).toBe(newerNote)
     expect(mind.deep(merchant.id).sourceMessageIds).toEqual([last.id])
 })
 
 it('waits for a full first interval after autonomy resumes', async () => {
-    const { room, provider } = fixture()
+    const { room, provider, tick } = fixture()
     const first = listener(room, 'Short visit', 340, 620)
-    await vi.advanceTimersByTimeAsync(1_000)
+    await tick()
+    await tick(950)
     room.handleClose(first.socket)
-    await vi.advanceTimersByTimeAsync(35_000)
+    await tick(35_000)
     expect(provider.decideAmbientConversation).not.toHaveBeenCalled()
 
     listener(room, 'Second visit', 340, 620)
-    await vi.advanceTimersByTimeAsync(29_950)
+    await tick()
+    await tick(29_950)
     expect(provider.decideAmbientConversation).not.toHaveBeenCalled()
-    await vi.advanceTimersByTimeAsync(250)
+    await tick(50)
+    await tick()
     expect(provider.decideAmbientConversation).toHaveBeenCalledTimes(1)
 })
