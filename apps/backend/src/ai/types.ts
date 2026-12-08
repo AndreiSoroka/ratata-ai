@@ -11,6 +11,12 @@ import type {
     NecromancerModelDecision,
 } from '../game/necromancerTactics'
 import type { NpcConversationFeedback } from '../game/roomConversationDepartures'
+import type {
+    NpcAmbientConversationContext,
+    NpcAmbientConversationReply,
+    NpcAmbientMemoryContext,
+    NpcAmbientMemoryReply,
+} from './ambientConversationProtocol'
 import type { NpcAiObservation } from './observation'
 
 export type NpcAiRole =
@@ -266,4 +272,14 @@ export interface NpcAiProvider {
         settings: NpcAiModelSettings,
         signal: AbortSignal
     ): Promise<NecromancerModelDecision>
+    decideAmbientConversation?(
+        context: NpcAmbientConversationContext,
+        settings: NpcAiModelSettings,
+        signal: AbortSignal
+    ): Promise<NpcAmbientConversationReply>
+    decideAmbientMemory?(
+        context: NpcAmbientMemoryContext,
+        settings: NpcAiModelSettings,
+        signal: AbortSignal
+    ): Promise<NpcAmbientMemoryReply>
 }

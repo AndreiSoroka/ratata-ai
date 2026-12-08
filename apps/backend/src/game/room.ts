@@ -171,13 +171,11 @@ export class GameRoom {
     public readonly allowsAutonomousNpcAi = () => this.clock.allowsAutonomy
 
     private readonly refreshPresence = (): boolean => {
-        const occupied = [...this.connections.values()].some(
-            (id) => this.characters.get(id ?? '')?.connected === true
-        )
-        this.social.society.presence(occupied)
+        const presence = roomQueries.presence(this.connections, this.characters)
+        this.social.society.presence(presence.cityOccupied)
         const { paused, resumed, suspended } = this.clock.setMode(
             this.emptyWorldMode,
-            occupied
+            presence.occupied
         )
         if (resumed) {
             this.loop.resume()

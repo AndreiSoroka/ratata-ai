@@ -7,7 +7,8 @@ import type {
     SocialRumorEncounter,
     SocialRumorReceipt,
 } from './socialHistoryTypes'
-import { SocialRumorClock } from './socialRumorClock'
+import { SocialRumorBackground } from './socialRumorBackground'
+import { firsthandReport, type SocialRumorLedger } from './socialRumorReport'
 import { SocialRumors } from './socialRumors'
 import { socialKey, SocialScores } from './socialScores'
 
@@ -21,11 +22,14 @@ export class SocialHistory {
     private readonly contacts = new Set<string>()
     private readonly scores = new SocialScores()
     private readonly observedScores = new SocialScores()
-    private readonly clock = new SocialRumorClock()
+    private readonly background: SocialRumorBackground
     private readonly rumors: SocialRumors
 
-    public constructor(private readonly world: SocialHistoryWorld) {
-        this.rumors = new SocialRumors(world, {
+    public constructor(
+        private readonly world: SocialHistoryWorld,
+        realNow?: () => number
+    ) {
+        const ledger: SocialRumorLedger = {
             incident: (id) => this.incidents.get(id),
             known: (id, locationId) => this.knownIncidents(id, locationId),
             knows: (id, incidentId) => this.memories.get(id)?.get(incidentId),
@@ -34,7 +38,14 @@ export class SocialHistory {
                 this.contacts.has(contactKey(left, right)),
             relationship: (observerId, subjectId, now) =>
                 this.relationship(observerId, subjectId, now),
-        })
+        }
+        this.rumors = new SocialRumors(world, ledger)
+        this.background = new SocialRumorBackground(
+            world,
+            ledger,
+            this.rumors,
+            realNow
+        )
     }
 
     public record(
@@ -66,6 +77,7 @@ export class SocialHistory {
         const receipt = newRecord ? { ...incident } : existing
         if (newRecord) {
             this.incidents.set(receipt.id, receipt)
+            this.background.register(receipt)
             if (receipt.visibility !== 'participants') {
                 this.scores.changeReputation(
                     receipt.locationId,
@@ -76,7 +88,7 @@ export class SocialHistory {
             }
         }
         for (const witnessId of witnesses) {
-            this.remember(witnessId, observed(receipt, witnessId))
+            this.remember(witnessId, firsthandReport(receipt, witnessId))
         }
         return true
     }
@@ -176,9 +188,7 @@ export class SocialHistory {
         realNow: number,
         gameNow = realNow
     ): SocialRumorReceipt[] | undefined {
-        return this.clock.due(locationId, occupied, realNow)
-            ? this.rumors.backgroundRound(locationId, gameNow)
-            : undefined
+        return this.background.advance(locationId, occupied, realNow, gameNow)
     }
 
     private remember(observerId: string, entry: KnownSocialIncident): void {
@@ -277,26 +287,6 @@ function sameIncident(
         left.severity === right.severity &&
         (left.visibility === right.visibility || publicized)
     )
-}
-
-function observed(
-    incident: SocialIncident,
-    witnessId: string
-): KnownSocialIncident {
-    return {
-        incidentId: incident.id,
-        kind: incident.kind,
-        actorId: incident.actorId,
-        targetId: incident.targetId,
-        locationId: incident.locationId,
-        at: incident.at,
-        learnedAt: incident.at,
-        severity: incident.severity,
-        confidence: 100,
-        believed: true,
-        firsthand: true,
-        witnessId,
-    }
 }
 
 function addsKnowledge(

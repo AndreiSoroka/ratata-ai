@@ -7,6 +7,14 @@ import type {
     NecromancerModelContext,
     NecromancerModelDecision,
 } from '../game/necromancerTactics'
+import {
+    ambientConversationProtocol,
+    ambientMemoryProtocol,
+    type NpcAmbientConversationContext,
+    type NpcAmbientConversationReply,
+    type NpcAmbientMemoryContext,
+    type NpcAmbientMemoryReply,
+} from './ambientConversationProtocol'
 import decisionSchema from './decision-schema.json'
 import {
     necromancerDecisionSchema,
@@ -165,6 +173,37 @@ export class NpcCliProvider implements NpcAiProvider {
             instructions,
             necromancerDecisionSchema,
             parseNecromancerDecision
+        )
+    }
+
+    public async decideAmbientConversation(
+        context: NpcAmbientConversationContext,
+        settings: NpcAiModelSettings,
+        signal: AbortSignal
+    ): Promise<NpcAmbientConversationReply> {
+        return this.run(
+            context,
+            settings,
+            signal,
+            ambientConversationProtocol.instructions,
+            ambientConversationProtocol.schema,
+            ambientConversationProtocol.parse
+        )
+    }
+
+    public async decideAmbientMemory(
+        context: NpcAmbientMemoryContext,
+        settings: NpcAiModelSettings,
+        signal: AbortSignal
+    ): Promise<NpcAmbientMemoryReply> {
+        return this.run(
+            context,
+            settings,
+            signal,
+            ambientMemoryProtocol.instructions,
+            ambientMemoryProtocol.schema,
+            (output) =>
+                ambientMemoryProtocol.parse(output, context.lines.length)
         )
     }
 

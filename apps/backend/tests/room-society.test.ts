@@ -154,6 +154,34 @@ it('shares one delayed round without moving residents even with the world clock 
     expect(room.gameplayNow()).toBe(gameAt)
 })
 
+it('treats Novogorod as empty while a connected player is elsewhere in the running world', () => {
+    const player = joinScenarioRoom(room, 'Visitor')
+    const mira = citizen('npc_friendly_girl_1')
+    const merchant = citizen('npc_merchant_1')
+    const outside = WORLD_LOCATION_DEFINITIONS.find(
+        ({ id }) => id !== CENTER_LOCATION_ID
+    )
+    if (outside === undefined) {
+        throw new Error('No location outside Novogorod')
+    }
+    permit(mira, 'believe')
+    incident(player.actor.id, merchant)
+    player.actor.locationId = outside.id
+    room.setEmptyWorldMode('paused_when_empty')
+    const gameAt = room.gameplayNow()
+    const history = room.social.society.history
+
+    vi.setSystemTime(room.realNow() + 299_950)
+    expect(history.knownIncidents(mira.id, CENTER_LOCATION_ID)).toEqual([])
+    vi.advanceTimersByTime(50)
+
+    expect(player.actor.connected).toBe(true)
+    expect(room.gameplayNow()).toBeGreaterThan(gameAt)
+    expect(history.knownIncidents(mira.id, CENTER_LOCATION_ID)).toMatchObject([
+        { heardFromId: merchant.id, witnessId: merchant.id, firsthand: false },
+    ])
+})
+
 it('keeps an incident attached to the retired identity after the same name joins again', () => {
     const first = joinScenarioRoom(room, 'Visitor')
     const merchant = citizen('npc_merchant_1')

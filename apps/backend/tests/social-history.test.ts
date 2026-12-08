@@ -14,7 +14,8 @@ const city = 'map-2-2'
 const outside = 'map-3-2'
 
 function fixture(
-    choose?: (id: string, request: ReactionRequest) => ReactionAction
+    choose?: (id: string, request: ReactionRequest) => ReactionAction,
+    realNow?: () => number
 ) {
     const people = new Map(
         ['actor', 'merchant', 'mira', 'smith', 'guard', 'new-actor'].map(
@@ -30,22 +31,26 @@ function fixture(
         )
     )
     const reactions: Array<{ id: string; request: ReactionRequest }> = []
-    const history = new SocialHistory({
-        participant: (id) => people.get(id),
-        residents: (locationId) =>
-            ['merchant', 'mira', 'smith', 'guard'].filter(
-                (id) => people.get(id)?.locationId === locationId
-            ),
-        react(id, request) {
-            reactions.push({ id, request })
-            return {
-                action: choose?.(id, request) ?? request.available[0] ?? 'wait',
-                weights: {},
-                roll: 0,
-                reason: request,
-            }
+    const history = new SocialHistory(
+        {
+            participant: (id) => people.get(id),
+            residents: (locationId) =>
+                ['merchant', 'mira', 'smith', 'guard'].filter(
+                    (id) => people.get(id)?.locationId === locationId
+                ),
+            react(id, request) {
+                reactions.push({ id, request })
+                return {
+                    action:
+                        choose?.(id, request) ?? request.available[0] ?? 'wait',
+                    weights: {},
+                    roll: 0,
+                    reason: request,
+                }
+            },
         },
-    })
+        realNow
+    )
     return {
         history,
         reactions,
@@ -171,7 +176,13 @@ it('preserves source and belief across real meetings with separately evaluated p
         ['smith', 'hear_news'],
     ])
     move('actor', outside)
-    expect(history.nextEncounter(city)).toBeUndefined()
+    history.noteMeeting('merchant', 'smith')
+    const afterDeparture = encounter('merchant', 'smith')
+    expect(history.nextEncounter(city)).toEqual(afterDeparture)
+    expect(told(history.share(afterDeparture, 40)).knowledge).toMatchObject({
+        witnessId: 'merchant',
+        believed: false,
+    })
 })
 
 it('allows a better source to refine hearsay without a second hit to reputation or trust', () => {
@@ -234,7 +245,7 @@ it('resets the real-time timer when occupied and calculates one round without a 
     const { history } = fixture()
     history.noteMeeting('merchant', 'mira')
     history.noteMeeting('mira', 'smith')
-    history.record(theft(), ['merchant'])
+    history.record({ ...theft(), kind: 'help' }, ['merchant'])
     expect(history.advanceBackground(city, false, 0)).toBeUndefined()
     expect(history.advanceBackground(city, false, 179_999)).toBeUndefined()
     expect(history.advanceBackground(city, true, 180_000)).toBeUndefined()
@@ -257,7 +268,7 @@ it('uses one report rule for real meetings and quiet rounds', () => {
     const ambient = fixture().history
     for (const history of [live, ambient]) {
         history.noteMeeting('merchant', 'mira')
-        history.record(theft(), ['merchant'])
+        history.record({ ...theft(), kind: 'help' }, ['merchant'])
     }
     const intended = encounter('merchant', 'mira')
     expect(live.nextEncounter(city, () => false)).toBeUndefined()
@@ -269,6 +280,96 @@ it('uses one report rule for real meetings and quiet rounds', () => {
     expect(ambient.knownIncidents('mira', city)).toEqual(
         live.knownIncidents('mira', city)
     )
+})
+
+it('shares a recorded crime across the city at five minutes even on reentry and after its subjects leave', () => {
+    const { history, move, reactions } = fixture((id, request) =>
+        id === 'smith' && request.trigger === 'hear_news'
+            ? 'doubt'
+            : (request.available[0] ?? 'wait')
+    )
+    const attack = { ...theft('fight'), kind: 'attack' } as const
+    const privateCrime = {
+        ...theft('private'),
+        visibility: 'participants',
+    } as const
+    expect(history.record(attack, ['mira', 'merchant'])).toBe(true)
+    expect(history.record(privateCrime, ['merchant'])).toBe(true)
+    expect(history.record(theft('unwitnessed'), [])).toBe(false)
+    move('actor', outside)
+    move('merchant', outside)
+
+    history.advanceBackground(city, false, 100)
+    history.advanceBackground(city, false, 300_099)
+    expect(history.knownIncidents('guard', city)).toEqual([])
+    expect(history.knownIncidents('smith', city)).toEqual([])
+
+    const reports = history.advanceBackground(city, true, 300_100, 25)
+    expect(reports).toHaveLength(2)
+    expect(history.knownIncidents('guard', city)).toMatchObject([
+        {
+            incidentId: attack.id,
+            heardFromId: 'mira',
+            witnessId: 'mira',
+            believed: true,
+            learnedAt: 25,
+        },
+    ])
+    expect(history.knownIncidents('smith', city)).toMatchObject([
+        { incidentId: attack.id, heardFromId: 'mira', believed: false },
+    ])
+    expect(history.knownIncidents('mira', city)).toMatchObject([
+        { incidentId: attack.id, firsthand: true, confidence: 100 },
+    ])
+    expect(
+        history.overhear(told(reports?.[0]).transmissionId, ['new-actor'], 25)
+    ).toEqual([])
+    history.advanceBackground(city, false, 300_200, 30)
+    history.advanceBackground(city, false, 600_200, 35)
+    expect(
+        reactions.filter(({ request }) => request.trigger === 'hear_news')
+    ).toHaveLength(2)
+})
+
+it('waits five minutes from real registration or the latest vacancy and leaves existing hearsay intact', () => {
+    let realAt = 120_000
+    const { history, move } = fixture(undefined, () => realAt)
+    history.noteMeeting('merchant', 'mira')
+    history.advanceBackground(city, false, 0)
+    history.record(theft(), ['merchant'])
+    const heard = told(
+        history.share(encounter('merchant', 'mira'), 20)
+    ).knowledge
+
+    history.advanceBackground(city, false, 419_999, 25)
+    expect(history.knownIncidents('smith', city)).toEqual([])
+    history.advanceBackground(city, true, 419_999, 25)
+    history.advanceBackground(city, false, 420_000, 30)
+    realAt = 500_000
+    history.record(theft(), ['merchant'])
+    move('merchant', outside)
+    history.advanceBackground(city, false, 719_999, 35)
+    expect(history.knownIncidents('smith', city)).toEqual([])
+
+    history.advanceBackground(city, false, 720_000, 40)
+    expect(history.knownIncidents('smith', city)).toMatchObject([
+        { heardFromId: 'mira', witnessId: 'merchant', learnedAt: 40 },
+    ])
+    expect(history.knownIncidents('mira', city)).toEqual([heard])
+})
+
+it('has nobody pass on a crime until a local source who knows it is available', () => {
+    const { history, move } = fixture()
+    history.record(theft(), ['merchant'])
+    move('merchant', city, false)
+    history.advanceBackground(city, false, 100)
+    history.advanceBackground(city, false, 300_100, 20)
+    expect(history.knownIncidents('mira', city)).toEqual([])
+    move('merchant', city)
+    history.advanceBackground(city, false, 300_101, 21)
+    expect(history.knownIncidents('mira', city)).toMatchObject([
+        { heardFromId: 'merchant', witnessId: 'merchant' },
+    ])
 })
 
 it('uses about ten-percent deterministic distortion and cannot exceed one severity step', () => {

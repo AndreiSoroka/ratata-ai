@@ -247,6 +247,10 @@ export class RoomNpcConversations {
         return false
     }
 
+    public hasPendingFor(npc: GameCharacter): boolean {
+        return this.pending.hasActor(npc.id, this.room.realNow())
+    }
+
     public activity(
         recipient: GameCharacter,
         now: number

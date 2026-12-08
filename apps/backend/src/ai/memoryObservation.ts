@@ -111,6 +111,12 @@ function remembersEvent(
     const hears = event.channel === 'say' ? canHearNearbySpeech : canHearSpeech
     return hears(listener, speaker, room.navigationFor(listener), at)
 }
+export function publishedSpeechMemoryId(
+    speaker: GameCharacter,
+    speechId: number
+): string {
+    return 'speech:' + speaker.id + ':' + String(speechId)
+}
 function eventMemory(
     event: GameEventPayload,
     speaker: GameCharacter,
@@ -120,7 +126,7 @@ function eventMemory(
 ): import('./characterMemory').MemoryMessage {
     const partnerId = addressedSpeechPartner(event)
     return {
-        id: `speech:${speaker.id}:${String(speechId)}`,
+        id: publishedSpeechMemoryId(speaker, speechId),
         senderId: speaker.id,
         senderName: speaker.nickname,
         ...(event.targetId === undefined

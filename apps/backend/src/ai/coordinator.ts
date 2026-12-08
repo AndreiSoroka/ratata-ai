@@ -184,7 +184,7 @@ export class NpcAiCoordinator {
         if (targetId !== undefined && event.system !== true) {
             this.ticks.yieldCombatReactions(this.states.values(), event.at)
         }
-        this.scheduler.schedule()
+        this.scheduler.schedule(event)
     }
 
     public observeCombat(
@@ -215,6 +215,10 @@ export class NpcAiCoordinator {
         if (state !== undefined) {
             cancelNpcActorSession(this.room, this.sessions, state, now)
         }
+    }
+
+    public get ambient() {
+        return this.scheduler.ambient
     }
 
     public suspendAutonomy(now: number): void {

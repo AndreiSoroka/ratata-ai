@@ -2,6 +2,7 @@ import type { GameCharacter } from '../game/character'
 import { distance } from '../game/math'
 import { NPC_OBSERVATION_RADIUS } from '../game/queries'
 import type { GameRoom } from '../game/room'
+import type { NpcAiCallBudget } from './callBudget'
 import { npcCombatReactionStillAvailable } from './combatReactions'
 import { npcAiActorAvailable, type NpcAiActorState } from './runtimeState'
 import { savvaPersuasionOffer } from './savvaDialogue'
@@ -56,6 +57,20 @@ export function npcNearPlayer(room: GameRoom, actor: GameCharacter): boolean {
                 distance(actor.position, other.position) <=
                     NPC_OBSERVATION_RADIUS
         )
+}
+
+export function informationCallAvailable(
+    room: GameRoom,
+    budget: NpcAiCallBudget,
+    state: NpcAiActorState,
+    actor: GameCharacter,
+    wall: number
+): boolean {
+    const background = isBackgroundNpcTurn(state)
+    return (
+        budget.limit(wall, background) === undefined &&
+        (!background || !budget.isScarce(wall) || npcNearPlayer(room, actor))
+    )
 }
 
 export function npcAiMessageAvailable(

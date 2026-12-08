@@ -7,11 +7,76 @@ import type {
     SocialSeverity,
 } from './socialHistoryTypes'
 import { socialRoll } from './socialRumorClock'
+import { socialKey } from './socialScores'
+
+export interface SocialRumorLedger {
+    incident(id: string): SocialIncident | undefined
+    known(id: string, locationId: string): readonly KnownSocialIncident[]
+    knows(id: string, incidentId: string): KnownSocialIncident | undefined
+    remember(id: string, entry: KnownSocialIncident): void
+    acquainted(leftId: string, rightId: string): boolean
+    relationship(
+        observerId: string,
+        subjectId: string,
+        now: number
+    ): SocialRelationship
+}
 
 export interface SpokenRumor {
     encounter: SocialRumorEncounter
     incident: SocialIncident
     source: KnownSocialIncident
+}
+
+export function isPublicCrime(incident: SocialIncident): boolean {
+    return (
+        incident.visibility === undefined &&
+        (incident.kind === 'theft' || incident.kind === 'attack')
+    )
+}
+
+export function encounterKey(encounter: SocialRumorEncounter): string {
+    const { incidentId, speakerId, listenerId } = encounter
+    return socialKey(incidentId, speakerId, listenerId)
+}
+
+export function createSpokenRumor(
+    encounter: SocialRumorEncounter,
+    incident: SocialIncident,
+    source: KnownSocialIncident
+): SpokenRumor {
+    return {
+        encounter: { ...encounter },
+        incident: {
+            ...incident,
+            severity: reportedSeverity(
+                incident.severity,
+                source.severity,
+                encounterKey(encounter)
+            ),
+        },
+        source,
+    }
+}
+
+export function firsthandReport(
+    incident: SocialIncident,
+    witnessId: string
+): KnownSocialIncident {
+    return {
+        incidentId: incident.id,
+        kind: incident.kind,
+        actorId: incident.actorId,
+        targetId: incident.targetId,
+        locationId: incident.locationId,
+        at: incident.at,
+        learnedAt: incident.at,
+        severity: incident.severity,
+        confidence: 100,
+        believed: true,
+        firsthand: true,
+        witnessId,
+    }
 }
 
 export function hearRumor(
@@ -65,7 +130,7 @@ export function hearRumor(
     return entry
 }
 
-export function reportedSeverity(
+function reportedSeverity(
     origin: SocialSeverity,
     incoming: SocialSeverity,
     key: string

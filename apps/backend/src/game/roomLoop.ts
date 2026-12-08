@@ -15,7 +15,7 @@ export class RoomLoop {
         private readonly clock: WorldClock,
         private readonly context: () => Omit<
             SimulationContext,
-            'now' | 'deltaMs'
+            'now' | 'deltaMs' | 'advanceAmbient'
         >,
         private readonly ai: () => NpcAiCoordinator | undefined,
         private readonly refreshPresence: () => boolean
@@ -51,14 +51,15 @@ export class RoomLoop {
             this.clock.realNow(),
             this.clock.now()
         )
+        const ai = this.ai()
         if (this.clock.paused) {
+            ai?.ambient.suspend()
             return
         }
         const now = this.clock.now()
         const deltaMs = Math.max(1, Math.min(250, now - this.lastTickAt))
         this.lastTickAt = now
         this.tick += 1
-        const ai = this.ai()
         context.room.social.npcSpeech.turns.advance(now)
         ai?.beforeTick(now)
         context.onEvents(context.life.ashRites.advance(now))
@@ -67,6 +68,7 @@ export class RoomLoop {
             now,
             deltaMs,
             observeAttackResolution: ai?.observeAttackResolution,
+            advanceAmbient: ai?.ambient.advance,
         })
         if (!this.refreshPresence()) {
             ai?.afterTick(now)

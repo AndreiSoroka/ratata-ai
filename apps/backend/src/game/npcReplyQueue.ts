@@ -82,6 +82,15 @@ export class NpcReplyQueue {
         }
     }
 
+    public hasActor(actorId: string, wall: number): boolean {
+        for (const [, turn] of this.entries()) {
+            if (turn.actorId === actorId && turn.deadline > wall) {
+                return true
+            }
+        }
+        return false
+    }
+
     public remove(recipientId: string, turn: PendingNpcReply): void {
         const turns = this.pending.get(recipientId)
         turns?.delete(slot(turn.source, turn.actorId))

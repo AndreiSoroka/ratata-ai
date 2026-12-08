@@ -156,6 +156,12 @@ export class CharacterMemory {
             this.recordConversation(personId, at)
         }
     }
+    public person(personId: string): PersonMemory | null {
+        return currentConversationPerson(this.people.get(personId))
+    }
+    public hasMessage(id: string): boolean {
+        return this.ids.has(id)
+    }
     public updatePerson(
         update: PersonMemoryUpdate,
         currentPersonId: string
@@ -169,12 +175,10 @@ export class CharacterMemory {
         )
     }
     public context(personId: string | undefined, query: string) {
-        const person =
-            personId === undefined ? undefined : this.people.get(personId)
         return {
             conversationId: this.conversationId,
             ownerId: this.ownerId,
-            person: currentConversationPerson(person),
+            person: personId === undefined ? null : this.person(personId),
             knownPeople: knownMemoryPeople(this.people, personId, query),
             recent: this.activeEntries()
                 .filter(

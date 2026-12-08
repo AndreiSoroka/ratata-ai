@@ -24,6 +24,7 @@ import { advanceControllers } from './roomControllers'
 import { resourceOccupants } from './roomEconomy'
 import type { RoomLife } from './roomLife'
 import type { RoomSocket } from './roomMessaging'
+import type { BusyResident } from './roomRumorMeetings'
 import { slimeFeedingFor } from './roomSlimeFeeding'
 import { publishRoomSnapshots } from './roomSnapshotPublication'
 import { prepareRoomStopCorrections } from './roomStopCorrections'
@@ -32,6 +33,13 @@ import type { TheftService } from './theft'
 import type { WorldLocations } from './worldLocations'
 
 export interface SimulationContext {
+    advanceAmbient?:
+        | ((
+              now: number,
+              actors: Iterable<GameCharacter>,
+              busy: BusyResident
+          ) => void)
+        | undefined
     companions: CompanionService
     characters: Map<string, GameCharacter>
     connections: Map<RoomSocket, string | undefined>
@@ -82,16 +90,14 @@ export function advanceRoomSimulation(context: SimulationContext): void {
     room.scenarios.reconcile(characters, now)
     advanceSavvaTerritory(room, now)
     const conversations = reconcileRoomConversations(context, reacting)
-    room.social.society.prepareMeetings(
-        now,
-        (actor) =>
-            reacting.has(actor.id) ||
-            conversations.has(actor.id) ||
-            room.social.merchantVisits.has(actor.id) ||
-            room.scenarios.busy(actor.id) ||
-            room.social.exchanges.isPaused(actor.id) ||
-            context.companions.blocksScenario(actor, now, room)
-    )
+    const busyResident: BusyResident = (actor) =>
+        reacting.has(actor.id) ||
+        conversations.has(actor.id) ||
+        room.social.merchantVisits.has(actor.id) ||
+        room.scenarios.busy(actor.id) ||
+        room.social.exchanges.isPaused(actor.id) ||
+        context.companions.blocksScenario(actor, now, room)
+    room.social.society.prepareMeetings(now, busyResident)
     for (const character of characters.values()) {
         if (magicChannelFor(character) !== undefined) {
             const abilityContext = room.abilityContextFor(character, now)
@@ -137,6 +143,7 @@ export function advanceRoomSimulation(context: SimulationContext): void {
     room.refreshPrayerAuraEnvironment()
     context.world.updateChestViews(characters, now)
     context.onEvents(context.parties.update(characters.values(), now))
+    context.advanceAmbient?.(now, characters.values(), busyResident)
     publishRoomSnapshots(context, motionDeadlines)
 }
 

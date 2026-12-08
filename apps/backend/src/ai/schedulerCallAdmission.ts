@@ -53,6 +53,26 @@ export class NpcAiCallAdmission {
         return false
     }
 
+    public withinDecisionLimit(
+        state: NpcAiActorState,
+        now: number,
+        maxDecisions: number
+    ): boolean {
+        if (
+            state.inbox.length === 0 &&
+            (state.task?.steps ?? 0) >= maxDecisions
+        ) {
+            recordNpcTaskLimit(this.diagnostics, state, 'decision_limit', now)
+            this.sessions.finishWithNotice(
+                state,
+                'Не получилось закончить поручение за отведённое время.',
+                now
+            )
+            return false
+        }
+        return true
+    }
+
     public reviewInboxes(
         states: Iterable<NpcAiActorState>,
         wall: number,

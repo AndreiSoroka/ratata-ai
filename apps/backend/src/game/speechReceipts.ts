@@ -5,6 +5,7 @@ import type { GameCharacter } from './character'
 const serials = new WeakMap<GameCharacter, number>()
 const addressedSpeech = new WeakMap<GameEventPayload, string>()
 const dialogueSpeech = new WeakSet<GameEventPayload>()
+const ambientConversationSpeech = new WeakSet<GameEventPayload>()
 
 /** Server-only attribution preserves the ordinary public audience. */
 export function attributeNpcSpeech(
@@ -56,6 +57,22 @@ export function createDialogueSpeechEvent(
     })
     dialogueSpeech.add(event)
     return event
+}
+
+export function createAmbientConversationSpeech(
+    speaker: GameCharacter,
+    partner: GameCharacter,
+    text: string
+): GameEventPayload & { speechId: number } {
+    const event = createSpeechEvent(speaker, text)
+    event.channel = 'say'
+    ambientConversationSpeech.add(event)
+    attributeNpcSpeech(event, partner.id)
+    return event
+}
+
+export function isAmbientConversationSpeech(event: GameEventPayload): boolean {
+    return ambientConversationSpeech.has(event)
 }
 
 export function isDialogueSpeech(event: GameEventPayload): boolean {

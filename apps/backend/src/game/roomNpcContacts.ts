@@ -107,6 +107,7 @@ export class RoomNpcContacts {
         event: NpcHeardSpeech,
         model: boolean
     ): NpcHeardSpeech {
+        this.ai()?.ambient.interruptForActor(npc.id)
         this.room.rememberNpcMeeting(actor, npc)
         return this.room.social.society.observeDialogue(
             npc,

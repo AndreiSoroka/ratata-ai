@@ -15,28 +15,27 @@ import { acquireNpcTurnLease } from './npcTurnLease'
 import { reportNpcRequestStatus } from './requestStatus'
 import { createRoomKnowledge } from './roomKnowledge'
 import { npcAiActorAvailable, type NpcAiActorState } from './runtimeState'
-import {
-    NpcAiCallAdmission,
-    recordNpcTaskLimit,
-} from './schedulerCallAdmission'
+import { NpcAiAmbientCalls } from './schedulerAmbient'
+import { NpcAiCallAdmission } from './schedulerCallAdmission'
 import {
     prepareNpcReplyCommit,
     prepareNpcTurnEligibility,
 } from './schedulerCommit'
 import {
+    informationCallAvailable,
     isBackgroundNpcTurn,
-    npcNearPlayer,
     prepareNpcAiTurns,
 } from './schedulerPolicy'
 import type { NpcAiSessionActions } from './session'
 import { invokeNpcAiTurn } from './turn'
-import type { NpcAiConfig, NpcAiProvider } from './types'
+import type { NpcAiConfig, NpcAiEvent, NpcAiProvider } from './types'
 
 export class NpcAiScheduler {
     private readonly knowledge: CharacterKnowledge
     private readonly budget: NpcAiCallBudget
     private readonly admission: NpcAiCallAdmission
     private readonly necromancerTurns: NecromancerTurns
+    public readonly ambient: NpcAiAmbientCalls
     private busy = false
     private scheduled = false
 
@@ -54,6 +53,14 @@ export class NpcAiScheduler {
     ) {
         this.knowledge = createRoomKnowledge(room)
         this.budget = new NpcAiCallBudget(config.limits)
+        this.ambient = new NpcAiAmbientCalls(
+            room,
+            config,
+            provider,
+            states,
+            this.budget,
+            () => this.schedule()
+        )
         this.admission = new NpcAiCallAdmission(
             room,
             this.budget,
@@ -72,7 +79,13 @@ export class NpcAiScheduler {
         prepareKnowledgeCatalog(room, [...states.keys()])
     }
 
-    public schedule(): void {
+    public schedule(message?: Extract<NpcAiEvent, { kind: 'message' }>): void {
+        if (
+            message !== undefined &&
+            (message.system !== true || message.conversationId !== undefined)
+        ) {
+            this.ambient.interrupt()
+        }
         if (this.scheduled || !this.current()) {
             return
         }
@@ -85,7 +98,7 @@ export class NpcAiScheduler {
             const now = this.clock()
             const wall = this.room.realNow()
             this.admission.reviewInboxes(this.states.values(), wall, now)
-            if (this.busy) {
+            if (this.busy || this.ambient.running) {
                 return
             }
             const scarce = this.budget.isScarce(wall)
@@ -100,7 +113,9 @@ export class NpcAiScheduler {
                     return
                 }
             }
-            this.beginNecromancer(now, wall, scarce)
+            if (!this.beginNecromancer(now, wall, scarce)) {
+                this.ambient.begin(wall, scarce)
+            }
         })
     }
 
@@ -110,18 +125,23 @@ export class NpcAiScheduler {
 
     public interruptAdvice(): void {
         this.necromancerTurns.interrupt()
+        this.ambient.interrupt()
     }
 
-    private beginNecromancer(now: number, wall: number, scarce: boolean): void {
+    private beginNecromancer(
+        now: number,
+        wall: number,
+        scarce: boolean
+    ): boolean {
         if (
             !this.room.allowsAutonomousNpcAi() ||
             this.budget.limit(wall, true) !== undefined
         ) {
-            return
+            return false
         }
         const turn = this.necromancerTurns.begin(now, scarce)
         if (turn === undefined) {
-            return
+            return false
         }
         this.busy = true
         this.budget.spend(wall, true)
@@ -129,6 +149,7 @@ export class NpcAiScheduler {
             this.busy = false
             this.schedule()
         })
+        return true
     }
 
     private begin(state: NpcAiActorState, now: number, wall: number): boolean {
@@ -136,7 +157,11 @@ export class NpcAiScheduler {
         if (
             !npcAiActorAvailable(actor) ||
             !this.admission.allows(state, wall, now) ||
-            !this.withinDecisionLimit(state, now)
+            !this.admission.withinDecisionLimit(
+                state,
+                now,
+                this.config.limits.maxDecisionsPerTask
+            )
         ) {
             return false
         }
@@ -207,7 +232,9 @@ export class NpcAiScheduler {
                 knowledgeScope: characterKnowledgeScope(
                     actor,
                     !combat &&
-                        this.informationCallAvailable(
+                        informationCallAvailable(
+                            this.room,
+                            this.budget,
                             state,
                             actor,
                             this.room.realNow()
@@ -255,26 +282,14 @@ export class NpcAiScheduler {
         })
     }
 
-    private informationCallAvailable(
-        state: NpcAiActorState,
-        actor: GameCharacter,
-        at: number
-    ): boolean {
-        const background = isBackgroundNpcTurn(state)
-        return (
-            this.budget.limit(at, background) === undefined &&
-            (!background ||
-                !this.budget.isScarce(at) ||
-                npcNearPlayer(this.room, actor))
-        )
-    }
-
     private reserveInformationCall(
         state: NpcAiActorState,
         actor: GameCharacter
     ): boolean {
         const at = this.room.realNow()
-        if (!this.informationCallAvailable(state, actor, at)) {
+        if (
+            !informationCallAvailable(this.room, this.budget, state, actor, at)
+        ) {
             return false
         }
         this.budget.spend(at, isBackgroundNpcTurn(state))
@@ -282,25 +297,10 @@ export class NpcAiScheduler {
     }
 
     public stop(): void {
+        this.ambient.stop()
         this.necromancerTurns.stop()
         this.admission.clear()
         this.knowledge.stop()
         void this.diagnostics.flush()
-    }
-
-    private withinDecisionLimit(state: NpcAiActorState, now: number): boolean {
-        if (
-            state.inbox.length === 0 &&
-            (state.task?.steps ?? 0) >= this.config.limits.maxDecisionsPerTask
-        ) {
-            recordNpcTaskLimit(this.diagnostics, state, 'decision_limit', now)
-            this.sessions.finishWithNotice(
-                state,
-                'Не получилось закончить поручение за отведённое время.',
-                now
-            )
-            return false
-        }
-        return true
     }
 }

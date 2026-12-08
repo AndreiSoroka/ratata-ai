@@ -39,15 +39,20 @@ export class RoomSociety {
             (actor, now) =>
                 this.conflicts?.hasPhysicalReaction(actor, now) === true
         )
-        this.history = new SocialHistory({
-            participant: (id) => this.participant(id),
-            residents: (locationId) =>
-                this.residents(locationId).map((npc) => npc.id),
-            react: (id, decision, now) =>
-                this.room.getCharacter(id)?.temperament.react(decision, now),
-            resentment: (id) =>
-                this.room.getCharacter(id)?.temperament.traits.resentment,
-        })
+        this.history = new SocialHistory(
+            {
+                participant: (id) => this.participant(id),
+                residents: (locationId) =>
+                    this.residents(locationId).map((npc) => npc.id),
+                react: (id, decision, now) =>
+                    this.room
+                        .getCharacter(id)
+                        ?.temperament.react(decision, now),
+                resentment: (id) =>
+                    this.room.getCharacter(id)?.temperament.traits.resentment,
+            },
+            room.realNow
+        )
         this.meetings = new RoomRumorMeetings(
             room,
             this.history,

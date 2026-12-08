@@ -1,4 +1,7 @@
-import { ABILITY_DEFINITIONS } from '@my-game-ratata/contracts'
+import {
+    ABILITY_DEFINITIONS,
+    CENTER_LOCATION_ID,
+} from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import { distance } from './math'
@@ -54,6 +57,24 @@ export function createNearbyCorpseFinder(world: () => WorldLocations) {
             navigation.hasLineOfSight(actor.position, chest.position)
         )?.chest.id
     }
+}
+
+export function presence(
+    connections: ReadonlyMap<RoomSocket, string | undefined>,
+    characters: ReadonlyMap<string, GameCharacter>
+): { occupied: boolean; cityOccupied: boolean } {
+    let occupied = false
+    for (const id of connections.values()) {
+        const actor = characters.get(id ?? '')
+        if (actor?.connected !== true) {
+            continue
+        }
+        occupied = true
+        if (actor.locationId === CENTER_LOCATION_ID) {
+            return { occupied, cityOccupied: true }
+        }
+    }
+    return { occupied, cityOccupied: false }
 }
 
 export function connectionsInLocation(

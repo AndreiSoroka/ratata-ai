@@ -2,30 +2,18 @@ import type {
     KnownSocialIncident,
     SocialHistoryWorld,
     SocialIncident,
-    SocialRelationship,
     SocialRumorEncounter,
     SocialRumorReceipt,
 } from './socialHistoryTypes'
 import {
+    createSpokenRumor,
+    encounterKey,
     hearRumor,
-    reportedSeverity,
+    isPublicCrime,
+    type SocialRumorLedger,
     type SpokenRumor,
     willTellRumor,
 } from './socialRumorReport'
-import { socialKey } from './socialScores'
-
-interface SocialRumorLedger {
-    incident(id: string): SocialIncident | undefined
-    known(id: string, locationId: string): readonly KnownSocialIncident[]
-    knows(id: string, incidentId: string): KnownSocialIncident | undefined
-    remember(id: string, entry: KnownSocialIncident): void
-    acquainted(leftId: string, rightId: string): boolean
-    relationship(
-        observerId: string,
-        subjectId: string,
-        now: number
-    ): SocialRelationship
-}
 
 interface CandidateReport {
     encounter: SocialRumorEncounter
@@ -71,7 +59,8 @@ export class SocialRumors {
             for (const report of this.encountersFor(
                 speakerId,
                 locationId,
-                residents
+                residents,
+                (incident) => !isPublicCrime(incident)
             )) {
                 planned.push(report)
                 break
@@ -102,7 +91,7 @@ export class SocialRumors {
         if (
             rumor === undefined ||
             this.spokenAt !== now ||
-            !this.incidentPresent(rumor.incident) ||
+            !this.canDiscuss(rumor.incident) ||
             !this.canSpeakAt(
                 rumor.encounter.speakerId,
                 rumor.encounter.locationId
@@ -127,16 +116,19 @@ export class SocialRumors {
     private *encountersFor(
         speakerId: string,
         locationId: string,
-        residentIds: readonly string[]
+        residentIds: readonly string[],
+        include: (incident: SocialIncident) => boolean = () => true
     ): Iterable<CandidateReport> {
         if (!this.canSpeakAt(speakerId, locationId)) {
             return
         }
         for (const source of this.ledger.known(speakerId, locationId)) {
+            const incident = this.rumorIncident(source.incidentId)
             if (
                 !source.believed ||
-                !this.incidentPresent(source) ||
-                this.rumorIncident(source.incidentId) === undefined
+                incident === undefined ||
+                !include(incident) ||
+                !this.canDiscuss(incident)
             ) {
                 continue
             }
@@ -172,7 +164,7 @@ export class SocialRumors {
             incident === undefined ||
             source?.believed !== true ||
             incident.locationId !== encounter.locationId ||
-            !this.incidentPresent(incident) ||
+            !this.canDiscuss(incident) ||
             !this.canSpeakAt(encounter.speakerId, encounter.locationId) ||
             !this.canTell(encounter, source)
         ) {
@@ -190,19 +182,23 @@ export class SocialRumors {
             relationship,
             now
         )
-        this.attempted.set(transmissionId, willing ? 'told' : 'withheld')
         if (!willing) {
+            this.attempted.set(transmissionId, 'withheld')
             return { status: 'withheld' }
         }
-        const heard = {
-            ...incident,
-            severity: reportedSeverity(
-                incident.severity,
-                source.severity,
-                transmissionId
-            ),
-        }
-        const rumor = { encounter: { ...encounter }, incident: heard, source }
+        return this.report(encounter, incident, source, now, live)
+    }
+
+    public report(
+        encounter: SocialRumorEncounter,
+        incident: SocialIncident,
+        source: KnownSocialIncident,
+        now: number,
+        live: boolean
+    ): SocialRumorReceipt {
+        const transmissionId = encounterKey(encounter)
+        this.attempted.set(transmissionId, 'told')
+        const rumor = createSpokenRumor(encounter, incident, source)
         if (live) {
             this.rememberSpeech(transmissionId, rumor, now)
         }
@@ -210,7 +206,7 @@ export class SocialRumors {
         return {
             status: 'told',
             transmissionId,
-            incident: { ...heard },
+            incident: { ...rumor.incident },
             knowledge,
         }
     }
@@ -282,12 +278,11 @@ export class SocialRumors {
         return entry
     }
 
-    private incidentPresent(
-        incident: Pick<SocialIncident, 'actorId' | 'targetId' | 'locationId'>
-    ): boolean {
+    private canDiscuss(incident: SocialIncident): boolean {
         return (
-            this.present(incident.actorId, incident.locationId) &&
-            this.present(incident.targetId, incident.locationId)
+            isPublicCrime(incident) ||
+            (this.present(incident.actorId, incident.locationId) &&
+                this.present(incident.targetId, incident.locationId))
         )
     }
 
@@ -310,9 +305,4 @@ export class SocialRumors {
         const incident = this.ledger.incident(id)
         return incident?.visibility === 'participants' ? undefined : incident
     }
-}
-
-function encounterKey(encounter: SocialRumorEncounter): string {
-    const { incidentId, speakerId, listenerId } = encounter
-    return socialKey(incidentId, speakerId, listenerId)
 }

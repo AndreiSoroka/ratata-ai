@@ -11,6 +11,8 @@ import type { CombatObserver } from './combatObservation'
 import { knowsHerbalism } from './herbalism'
 import { observedHerbItemId } from './herbObservation'
 import { visibilityRadius } from './queries'
+import { canHearNearbySpeech } from './socialSpeech'
+import { isAmbientConversationSpeech } from './speechReceipts'
 import { projectWorldSound } from './worldSound'
 
 const dungeonSoundEvents = new Set<GameEventPayload['kind']>([
@@ -95,7 +97,23 @@ function projectObservedDetails(
         visible.text = authoredRussian('world.drinkObserved')
         visible.textMessage = authoredMessage('world.drinkObserved')
     }
-    return visible
+    return isAmbientConversationSpeech(source) &&
+        !heardAmbientSpeech(visible, view)
+        ? undefined
+        : visible
+}
+
+function heardAmbientSpeech(
+    event: GameEventPayload,
+    { observer, navigation, getCharacter, now }: CombatObserver
+): boolean {
+    const speaker = getCharacter(event.actorId ?? '')
+    return (
+        observer !== undefined &&
+        navigation !== undefined &&
+        speaker !== undefined &&
+        canHearNearbySpeech(observer, speaker, navigation, now)
+    )
 }
 
 function requiresVisibleActor(
