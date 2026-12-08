@@ -1,5 +1,6 @@
 import {
     ASH_RITE_RULES,
+    ASTRAL_SATIETY_STAR,
     NPC_NAMES,
     type Vector2,
     WESTERN_RUINS_LOCATION_ID,
@@ -99,6 +100,7 @@ function teachSavvaAsh(character: GameCharacter): void {
     character.progression.patron = 'grave'
     character.abilities.known.add('pray_grave')
     character.progression.masteries.prayer_grave.level = 5
+    character.progression.constellations.opened.add(ASTRAL_SATIETY_STAR)
     for (const star of [
         'heal_power1',
         'heal_power2',

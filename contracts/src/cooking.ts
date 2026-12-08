@@ -1,4 +1,5 @@
 import type { ItemDefinition, ItemId } from './inventory'
+import { MAX_SATIETY } from './satiety.ts'
 
 const minute = 60_000
 export const COOKING_BASE_DURATION_MS = 50_000
@@ -25,6 +26,7 @@ export const BAKED_ITEM_DEFINITIONS = {
         description:
             'Восстанавливает 35 здоровья. Обычный срок хранения — 30 минут.',
         healHp: 35,
+        restoreSatiety: MAX_SATIETY,
         shelfLifeMs: 30 * minute,
         maxStack: 1,
     },
@@ -34,6 +36,7 @@ export const BAKED_ITEM_DEFINITIONS = {
         description:
             'Восстанавливают 20 здоровья. Обычный срок хранения — 5 часов.',
         healHp: 20,
+        restoreSatiety: 50,
         shelfLifeMs: 300 * minute,
         maxStack: 1,
     },
@@ -43,6 +46,7 @@ export const BAKED_ITEM_DEFINITIONS = {
         description:
             'Восстанавливает 50 здоровья. Обычный срок хранения — 45 минут.',
         healHp: 50,
+        restoreSatiety: 65,
         shelfLifeMs: 45 * minute,
         maxStack: 1,
     },
@@ -52,6 +56,7 @@ export const BAKED_ITEM_DEFINITIONS = {
         description:
             'Восстанавливает 75 здоровья. Обычный срок хранения — 30 минут.',
         healHp: 75,
+        restoreSatiety: 50,
         shelfLifeMs: 30 * minute,
         maxStack: 1,
     },
@@ -62,6 +67,7 @@ export const BAKED_ITEM_DEFINITIONS = {
             'Восстанавливает 40 здоровья и 40 маны. Обычный срок хранения — 30 минут.',
         healHp: 40,
         restoreMana: 40,
+        restoreSatiety: 50,
         shelfLifeMs: 30 * minute,
         maxStack: 1,
     },
@@ -71,6 +77,7 @@ export const BAKED_ITEM_DEFINITIONS = {
         description:
             'Восстанавливает 40 энергии. Обычный срок хранения — 2 часа.',
         restoreEnergy: 40,
+        restoreSatiety: 60,
         shelfLifeMs: 120 * minute,
         maxStack: 1,
     },

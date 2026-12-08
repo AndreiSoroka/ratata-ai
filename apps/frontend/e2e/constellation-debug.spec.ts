@@ -2,6 +2,8 @@ import {
     ARTISAN_MINING_STARS,
     ARTISAN_STARS,
     COOKING_STARS,
+    FARM_HARVEST_GRAIN,
+    FARMING_RULES,
     type HeroClass,
 } from '@my-game-ratata/contracts'
 import { expect, type Locator, type Page, test } from '@playwright/test'
@@ -132,7 +134,12 @@ test('Artisan shows logging, mining, herbalism, farming and cooking practice', a
         [FARMING_STARS.thriftySowing, 'Бережный сев', 1, 'до 20 энергии'],
         [FARMING_STARS.measuredSowing, 'Мерный сев', 3, '5 секунд вместо 15'],
         [FARMING_STARS.quickSprout, 'Скорый всход', 6, '30 секунд вместо 45'],
-        [FARMING_STARS.fullSheaf, 'Полный сноп', 16, '4 зерна вместо 3'],
+        [
+            FARMING_STARS.fullSheaf,
+            'Полный сноп',
+            16,
+            `${FARMING_RULES.harvestGrain} зерна вместо ${FARM_HARVEST_GRAIN}`,
+        ],
     ] as const) {
         await enableInspectedStar(page, id)
         await expect(card.getByRole('heading')).toHaveText(name)

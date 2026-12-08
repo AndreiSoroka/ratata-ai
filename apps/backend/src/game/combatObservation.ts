@@ -54,6 +54,9 @@ export function observeCharacterCombat(
         ...description,
         health: observedHealth(snapshot, target, owner, view),
         resources: {
+            ...(owner !== undefined && snapshot.resources.satiety !== undefined
+                ? { satiety: snapshot.resources.satiety }
+                : {}),
             mana: observeResource(
                 snapshot.resources.mana,
                 canReadPool(target, view, 'magic.mana3'),

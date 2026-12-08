@@ -1,8 +1,8 @@
 import type { GameEventPayload } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
-import { applyCharacterDamage, resolveRespawnDelayMs } from './characterDamage'
-import { combatDeathEvent } from './damageEvents'
+import { applyCharacterDamage } from './characterDamage'
+import { environmentalDeathEvent } from './damageEvents'
 
 export function canSufferPoison(actor: GameCharacter): boolean {
     return (
@@ -34,8 +34,5 @@ export function applyEnvironmentalPoisonDamage(
     if (actor.alive) {
         return []
     }
-    actor.abilities.barrier = null
-    actor.abilities.casting = null
-    actor.queueRespawn(now, resolveRespawnDelayMs(actor))
-    return [combatDeathEvent(actor, actor, false)]
+    return [environmentalDeathEvent(actor, now)]
 }

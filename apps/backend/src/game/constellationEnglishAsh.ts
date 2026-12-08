@@ -1,7 +1,13 @@
+import { ASTRAL_SATIETY_STAR } from '@my-game-ratata/contracts'
+
 import { ashSkeletonHealingText } from './constellationAshStars'
 import type { StarText } from './constellationEnglishText'
 
 export const constellationEnglishAsh: Readonly<Record<string, StarText>> = {
+    [ASTRAL_SATIETY_STAR]: [
+        'Astral Satiety',
+        'Your satiety stays the same while an active skeleton is within five tiles.',
+    ],
     'prayer_grave.root': [
         'Prayer of ashes',
         'Call on the Ash Guardian to heal yourself or an undead ally. Healing another skeleton draws on your HP.',

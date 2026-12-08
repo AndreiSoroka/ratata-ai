@@ -10,13 +10,11 @@ import {
 
 import {
     CITY_COMMODITIES,
-    CITY_FOOD_CONSUMPTION_PER_10_MINUTES,
     type CityCommodityDefinition,
     type CityState,
     periodMs,
     takeQuantity,
 } from './cityEconomyStock'
-import { consumeResidentFood } from './cityFoodStock'
 import { spoilExpiredItem } from './foodSpoilage'
 import {
     addInventoryItems,
@@ -99,7 +97,6 @@ export function cityMarketSnapshot(
         cityId,
         cityName: getWorldLocationDefinition(cityId)?.name ?? cityId,
         revision: city.revision,
-        foodDemandPer10Minutes: CITY_FOOD_CONSUMPTION_PER_10_MINUTES,
         rows: CITY_COMMODITIES.map((definition) => {
             const row: MarketRow = {
                 itemId: definition.itemId,
@@ -134,7 +131,6 @@ export function updateCityStock(
     realNow: number
 ): void {
     spoilCityStock(city, realNow)
-    consumeResidentFood(city, now)
     for (const definition of periodicCommodities) {
         replenishStock(city, definition, now)
         if (definition.consumption === 0) {

@@ -1,4 +1,8 @@
-import { INVENTORY_CAPACITY } from '@my-game-ratata/contracts'
+import {
+    FARM_WORK_CYCLE_MS,
+    FARM_WORK_GRAIN,
+    INVENTORY_CAPACITY,
+} from '@my-game-ratata/contracts'
 import { expect, it, vi } from 'vitest'
 
 import { createItemInstance } from '../src/game/inventory'
@@ -23,7 +27,9 @@ it('records the selected real plot and seed supply intention at the farmer decis
         observedAt: 0,
     })
     expect(status?.worksite?.sourceId).toMatch(/^farm_/)
-    expect(f.adventure.farmSupply.workSchedule(f.worker.id).remaining).toBe(6)
+    expect(f.adventure.farmSupply.workSchedule(f.worker.id).remaining).toBe(
+        FARM_WORK_GRAIN
+    )
 })
 
 it('keeps the normal miner worksite through consecutive accepted swings', () => {
@@ -87,7 +93,7 @@ it('retries a real failed path after one second without spending the remaining w
         workerActivity(f.worker, f.adventure, f.requests, 500)
     ).toMatchObject({ reason: 'route', intent: 'wait', until: 1000 })
     expect(f.commands).toHaveLength(0)
-    expect(f.adventure.farmSupply.remaining(f.worker.id)).toBe(6)
+    expect(f.adventure.farmSupply.remaining(f.worker.id)).toBe(FARM_WORK_GRAIN)
     find.mockRestore()
     farm.update(f.worker, f.room, 1000)
     expect(f.worker.hasPath()).toBe(true)
@@ -146,7 +152,7 @@ it('distinguishes an actually lost seed advance from a completed quota', () => {
     f.adventure.farmSupply.reconcile(f.worker)
     expect(f.adventure.farmSupply.workStatus(f.worker, 1000)).toMatchObject({
         reason: 'seeds',
-        until: 600_000,
+        until: FARM_WORK_CYCLE_MS,
     })
 })
 

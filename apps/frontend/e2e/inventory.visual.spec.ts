@@ -2,11 +2,12 @@ import { expect, test } from '@playwright/test'
 
 import { expectUiFits, readyUiStory, uiStoryUrl } from './ui-story-ready'
 
-test('inventory shows freshness and the use action for energy food', async ({ page }) => {
+test('inventory shows freshness, satiety and the use action for energy food', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 640 })
     await page.goto(uiStoryUrl('entities-items-inventoryitemdetails--fresh-food'))
     const details = page.locator('.inventory-actions')
     await expect(details.getByText('Свежий ещё 12 мин')).toBeVisible()
+    await expect(details.getByText('+60 к сытости')).toBeVisible()
     await expect(details.getByRole('button', { name: 'Съесть' })).toBeEnabled()
     await readyUiStory(page)
     await expectUiFits(details, 390)
@@ -18,6 +19,7 @@ test('inventory shows the discard action for spoiled food', async ({ page }) => 
     await page.goto(uiStoryUrl('entities-items-inventoryitemdetails--spoiled-food'))
     const details = page.locator('.inventory-actions')
     await expect(details.getByText('Испорченная еда')).toBeVisible()
+    await expect(details.getByText(/сытост/u)).toHaveCount(0)
     await expect(details.getByRole('button', { name: 'Утилизировать' })).toBeEnabled()
     await readyUiStory(page)
     await expectUiFits(details, 390)

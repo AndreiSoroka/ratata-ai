@@ -53,6 +53,7 @@
     --ui-light-bar-health: #d64a50;
     --ui-light-bar-mana: #3c79de;
     --ui-light-bar-energy: #e7b033;
+    --ui-light-bar-satiety: #8cb768;
     --ui-light-bar-text: var(--ui-light-button-text);
     --ui-light-bar-highlight: #ffffff;
     --ui-light-bar-shade: #21170e;

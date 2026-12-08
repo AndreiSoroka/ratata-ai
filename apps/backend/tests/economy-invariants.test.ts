@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest'
 
 import { createAdventureState } from '../src/game/adventureState'
 import { CityEconomyService } from '../src/game/cityEconomy'
+import { periodMs } from '../src/game/cityEconomyStock'
 import {
     addInventoryItems,
     countInventoryItem,
@@ -89,15 +90,20 @@ describe('finite city warehouse invariants', () => {
 
     it('leaves an exhausted stock empty without accruing a consumption debt', () => {
         const setup = fixture()
-        setup.economy.update(3_600_000)
+        const opening = setup.row('wood')
+        const interval = periodMs / opening.consumptionPer10Minutes
+        const afterDepletion = (opening.stock + 2) * interval
+        setup.economy.update(afterDepletion)
         expect(setup.row('wood').stock).toBe(0)
         addInventoryItems(setup.actor.inventory, [
             createItemInstance('wood', 2),
         ])
-        expect(setup.trade('sell', 'wood', 2, 3_600_000).accepted).toBe(true)
-        setup.economy.update(3_600_001)
+        expect(setup.trade('sell', 'wood', 2, afterDepletion).accepted).toBe(
+            true
+        )
+        setup.economy.update(afterDepletion + 1)
         expect(setup.row('wood').stock).toBe(2)
-        setup.economy.update(4_200_000)
+        setup.economy.update(afterDepletion + 2 * interval)
         expect(setup.row('wood').stock).toBe(0)
     })
 })

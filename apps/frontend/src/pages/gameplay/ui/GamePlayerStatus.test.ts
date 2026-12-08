@@ -123,6 +123,27 @@ describe('production player status', () => {
     })
 })
 
+it('shows only supplied satiety and keeps zero readable', async () => {
+    const character = playerStatusFixture()
+    const wrapper = mount(GamePlayerStatus, {
+        props: { character },
+    })
+    const bar = () => wrapper.find('[role="progressbar"][aria-label="Сытость"]')
+    expect(bar().exists()).toBe(false)
+
+    for (const satiety of [100, 25, 0]) {
+        await wrapper.setProps({
+            character: { ...character, resources: { ...character.resources, satiety } },
+        })
+        expect(bar().attributes('aria-valuenow')).toBe(String(satiety))
+        expect(bar().attributes('aria-valuetext')).toBe(`${satiety}/100`)
+    }
+
+    await wrapper.setProps({ character })
+    expect(bar().exists()).toBe(false)
+    wrapper.unmount()
+})
+
 describe('resource knowledge in production player status', () => {
     it('uses server-supplied segment layouts only for the owner pools that have them', async () => {
         const character = playerStatusFixture({

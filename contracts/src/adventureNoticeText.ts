@@ -152,6 +152,10 @@ export const adventureNoticeLines = {
         'Ты утолил жажду. Силы уже восстановлены.',
         'You quenched your thirst. Your energy was already full.',
     ],
+    'world.drinkSatiety': [
+        'Вода немного утолила голод.',
+        'The water eased your hunger a little.',
+    ],
     'world.drinkPoison': [
         'Вода вызвала отравление на пять минут.',
         'The water poisoned you for five minutes.',

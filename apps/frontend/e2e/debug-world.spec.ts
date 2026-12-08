@@ -101,8 +101,11 @@ test('takes a wall torch with F and drinks from the cave spring', async ({ page 
     const events = recordEvents(page)
     await joinSocial(page, 'debug-wall-fixtures')
     await crossDebugPassage(page, cave)
-    await exerciseDungeonWallFixtures(page, await debugMap(page))
+    const before = await exerciseDungeonWallFixtures(page, await debugMap(page))
     await expect.poll(() => events.some((event) => event.kind === 'water_drink')).toBe(true)
+    await expect
+        .poll(() => page.evaluate(() => window.__ratataTest!.getState().player!.resources.satiety))
+        .toBeGreaterThan(before)
 })
 
 test('reads the spike warning with F and triggers the marked floor tile', async ({ page }) => {

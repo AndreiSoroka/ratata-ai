@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 import { expectUiFits, readyUiStory } from './ui-story-ready'
 
 for (const width of [320, 1280]) {
-    test(`player HUD renders segmented HP, MP and EN at ${width}px`, async ({ page }, info) => {
+    test(`player HUD shows segmented pools and numeric satiety at ${width}px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 844 })
         await page.goto('/iframe.html?id=game-player-hud--segmented-resources&viewMode=story')
         const frame = page.locator('.game-player-status__vitals')
@@ -18,9 +18,13 @@ for (const width of [320, 1280]) {
             await expect(segments).toHaveCount(count)
             await expect(segments.first()).toHaveCSS('border-radius', '3px')
         }
-        await expect(frame.locator('.game-bar__label')).toHaveCount(0)
+        await expect(frame.locator('.game-bar__label')).toHaveCount(1)
+        const satiety = frame.getByRole('progressbar', { name: 'Сытость' })
+        await expect(satiety).toHaveAttribute('aria-valuenow', '23')
+        await expect(satiety).toHaveAttribute('aria-valuetext', '23/100')
+        await expect(satiety).toHaveText('23/100')
         await expectUiFits(frame, width)
         await readyUiStory(page)
-        await frame.screenshot({ path: info.outputPath(`player-status-segmented-${width}.png`) })
+        await expect(frame).toHaveScreenshot(`player-status-satiety-${width}.png`)
     })
 }

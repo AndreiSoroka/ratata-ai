@@ -34,6 +34,7 @@ const meta = {
         manaPercent: percentage,
         manaAnimated: { control: 'boolean' },
         energyPercent: percentage,
+        satiety: percentage,
         energySegments: { control: 'object' },
         energyAnimated: { control: 'boolean' },
         dimSecondaryResources: { control: 'boolean' },

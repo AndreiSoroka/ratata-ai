@@ -231,7 +231,8 @@ Nearby signs show their name while faced, or while standing on their footprint.
 Press F to read the authored details. Turning or moving away hides the hint.
 Wells, troughs, cave springs and eligible small pond shorelines offer a drinking
 action. Wells and troughs restore up to 65 energy, cave springs 75, bare ponds
-40, and ponds with plants 30. Drinking from a pond with
+40, and ponds with plants 30. Each drink also restores 3 satiety to living
+characters, even at full energy. Drinking from a pond with
 plants carries a 95% poison risk, compared with 10% at a bare pond. Wells are safe
 to drink from. Pond poisoning lasts five minutes and appears in the effect strip.
 Some vegetated ponds have submerged rocks with animated ripples.
@@ -260,34 +261,49 @@ reason. Confirmation starts ordinary walking to the plot. F on a growing sapling
 shows growth information and **Срубить без добычи**. Exact outputs and timings
 belong to the relevant professional knowledge articles.
 
-## Baking and freshness
+## Satiety, baking and freshness
+
+Living players, residents and creatures start with 100 satiety and lose 5 points
+per minute of gameplay. At zero they die through the normal death and revival
+rules. The world pause stops hunger. A disconnected character still present as
+an Echo gets hungry while the world runs. Travel and reconnect keep the current
+satiety. Resurrection restores at least 30 points and an ordinary respawn
+restores 100. Undead and training dummies have no satiety meter.
+
+The HUD shows your satiety. The necromancer Savva starts with Astral Satiety, a
+passive star of Ash. A surviving skeleton within five tiles of him in the same
+location pauses the loss of satiety, regardless of whom it serves. The loss
+resumes at the same value when the last nearby skeleton leaves or dies.
 
 Enter Elisey's bakery in Novogorod and press F at the bread oven. Choose one to three portions of a single recipe. Bread costs three grain per portion, and every batch uses two wood in addition to the ingredients. A batch takes 50 seconds of gameplay and rolls a 50% chance of success separately for each portion. You can start with a full bag and leave while it works. Successful portions go to your bag together when you're alive, nearby and have enough space. Otherwise they stay in the oven. For the first 60 seconds after completion the original baker can collect while alive, including after resurrection. Anyone within reach can collect after that. If all portions burn, the oven is free for a new attempt. Spent ingredients and fuel are used up regardless of the result.
 
 Three successful portions unlock Cooking in the Artisan constellation and raise the chance to 75%. A living baker gains one practice point per successful portion. Further practice can raise success to 90%, shorten a batch to 40 seconds or double the shelf life of that baker's oven output. The recipe stars branch independently. Bitter buns also require the Herbalist's Healing Pair star. Charm buns require Herbalist.
 
-| Food           | Ingredients              | Recovery          | Shelf life |
-| -------------- | ------------------------ | ----------------- | ---------- |
-| Bread          | 3 grain                  | 35 HP             | 30 min     |
-| Rusks          | 1 fresh bread            | 20 HP             | 5 h        |
-| Apple pie      | 2 grain, 2 apples        | 50 HP             | 45 min     |
-| Bitter bun     | 3 grain, 2 healing herbs | 75 HP             | 30 min     |
-| Charm bun      | 3 grain, 2 magical herbs | 40 HP and 40 mana | 30 min     |
-| Road flatbread | 2 grain, 3 common herbs  | 40 energy         | 2 h        |
+| Food           | Ingredients              | Recovery          | Satiety      | Shelf life |
+| -------------- | ------------------------ | ----------------- | ------------ | ---------- |
+| Bread          | 3 grain                  | 35 HP             | Fills to 100 | 30 min     |
+| Rusks          | 1 fresh bread            | 20 HP             | +50          | 5 h        |
+| Apple pie      | 2 grain, 2 apples        | 50 HP             | +65          | 45 min     |
+| Bitter bun     | 3 grain, 2 healing herbs | 75 HP             | +50          | 30 min     |
+| Charm bun      | 3 grain, 2 magical herbs | 40 HP and 40 mana | +50          | 30 min     |
+| Road flatbread | 2 grain, 3 common herbs  | 40 energy         | +60          | 2 h        |
 
-Apples and travel food last two hours. Freshness uses the server's wall clock in bags, containers, on the ground, at the bakery and inside the oven. It keeps running while the world is paused. Check the item tooltip for remaining freshness. **Discard** destroys spoiled food. Living characters can eat when at least one of the food's resources needs recovery. Undead cannot eat these foods.
+Apples restore 15 satiety and last two hours. Freshness uses the server's wall clock in bags, containers, on the ground, at the bakery and inside the oven. It keeps running while the world is paused. Check the item tooltip for remaining freshness. **Discard** destroys spoiled food. Living characters can eat for satiety, health, mana or energy when the food can replenish that resource.
 
 When the Bell is active, Elisey buys and sells all six kinds of baked goods at changing market prices. Savva sells and buys apples. A customer receives the freshest available items. The city buys food with at least half its shelf life remaining. Elisey takes orders for bread, rusks and apple pies. The city refunds the deposit if an order burns through all three attempts, spoils before pickup, or loses its baker permanently.
 
-The warehouse stores individual food items. Residents eat one portion every 160 seconds of gameplay from the same supply and take the earliest expiry first. The market reports each food's consumption and spoilage in the past ten minutes. Elisey uses grain and fuel from the warehouse to bake bread when stocks are low and dries surplus bread into rusks. He and the smith draw fuel from the same stock above the shared wood reserve. The lumberjack brings back apples from timber trips to nearby orchards.
+At 25 satiety or less, residents eat fresh, unreserved food from their own bag first. In their home city they can take a portion from the shared warehouse when their bag has no available food. The hungriest residents eat first, and the soonest-expiring portions go first. A resident may eat again whenever their satiety falls to 25. The market reports food actually consumed and spoiled in the last ten minutes. Elisey bakes up to three loaves every 75 seconds when the bread stock is below 24 and dries surplus bread into rusks. He and the smith draw fuel from the same stock above the shared wood reserve. The lumberjack brings back apples from timber trips to nearby orchards.
 
 ## Trading, contracts and rescue windows
 
 Friendly character interactions open their reachable choices. **Покажи товары**
 opens a separate shop; the return button or Escape goes back to dialogue. Until
 the city Bell is active, purchases, sales, repairs and artisan order placement or
-collection are unavailable, including through old windows. Conversation, quests,
-Sister Vera, self-crafting and ordinary work remain available. Artisans
+collection are unavailable to customers, including through old windows. The
+municipal farmer can deliver grain, the baker can stock the warehouse, and the
+town smith can repair issued worker tools without charge while the Bell is
+silent. Conversation, quests, Sister Vera, self-crafting and ordinary work remain
+available. Artisans
 have **Купить** and **Заказать**; Ignat also has **Ремонт**. An order confirmation
 shows its deposit and remaining payment, and its status shows material shortage,
 queue or readiness. See [orders](../knowledge/crafting/orders.md) and
@@ -425,9 +441,9 @@ NPCs without an active model-control lease use local authored rules. The UI repo
 
 The server checks Codex CLI or Claude Code before the world starts. Mira, the necromancer Savva, Kaplya, Leia and Bran use the model to choose activities. Passive NPCs use it in addressed conversations. An exclusive lease renews while a task is active, and the server determines completion from ordinary action receipts. [NPC reasoning, readiness and world modes](npc-ai.md).
 
-Routine gathering and farming use the same scenario movement and work actions as assigned jobs. Danila finishes felling a tree before returning to the merchant with the logs and any collected brushwood. At 20 logs in the warehouse he takes a break at the plaza, by the shop or near the guild. When stock drops below 20, he delivers any logs still in his bag before heading back to the grove.
+Routine gathering and farming use the same scenario movement and work actions as assigned jobs. Danila finishes felling a tree before returning to the merchant with the logs and any collected brushwood. When the timber reserve is sufficient, he takes a break at the plaza, by the shop or near the guild. When the city needs more wood, he delivers any logs still in his bag before heading back to the grove.
 
-Agafya uses the same town rest stops when the grain warehouse is at its target. When the warehouse needs grain, she can deliver the whole available batch up to warehouse capacity, even if it exceeds the amount requested. If she has less than the warehouse needs, she may finish collecting her current batch before selling. She keeps one grain for municipal seed exchange when she has no seeds.
+Agafya uses the same town rest stops when the grain warehouse reaches its target of 66. She starts with Full Sheaf and works toward 36 grain per five-minute shift while the city needs grain. She can deliver the whole available batch up to warehouse capacity, even if it exceeds the amount requested. If she has less than the warehouse needs, she may finish collecting her current batch before selling. She keeps one grain for municipal seed exchange when she has no seeds. Field workers with no food in their bag head back for a meal at 35 satiety or less and retain their assignment.
 
 When danger blocks work, Danila, Gordey or Agafya reports to Mira. After the quest holder requests turn-in, the worker returns to the original worksite, checks safety with a real profession action and reports back before the reward is available. Guard, artisan, companion and hostile strategies retain their server-owned policies.
 
@@ -559,12 +575,13 @@ opens one available star per use for a fat zombie. Compare attack reach and
 timing at the dummy, then use the Combat Cave to test against moving enemies.
 A slime can select a nearby wild herb and press F to eat it. Press F at a body
 to open its actions, then choose Devour body. Stay still for five seconds to
-finish the meal and gain Slime experience. Eating another character's body can
+finish the meal and gain Slime experience. A body restores 50 satiety and a wild
+herb restores 15. Eating another character's body can
 end that character's chance to be revived.
 The debug-only Mega Merchant sells ordinary stock for zero gold, including
 bones and the three slime hearts for Mira's Bell delivery. Whisper to Mira to
 accept and turn in «Сердца для колокола памяти». The regular shop opens after
-the Bell rings. Elisey can then bake and sell goods from the city's finite grain supply. The four kinds of plants regrow in ten seconds.
+the Bell rings. Elisey bakes for the warehouse from the city's finite grain supply and opens public sales when the Bell rings. The four kinds of plants regrow in ten seconds.
 The Combat Cave has one floor with four labeled doors. From left to right, the doors lead
 to a sword-wielding skeleton, a fat zombie, a slime and an unarmed skeleton.
 The three fixed exploration caves have signs by their final floors' hidden walls. Attack a
@@ -618,6 +635,8 @@ window.__ratataTest.stop()
 Backend tests cover combat reach, map connectivity, crossings, isolated locations, quest credit, reward duplication, gathering/crafting, progression, resurrection/permadeath, atomic theft, private outcomes and bounded crime reactions. Frontend tests cover controls, theft interactions, hit presentation and movement cleanup.
 
 The pre-commit hook uses `lint-staged` to check formatting and lint only staged files. Run `bun run check` separately for repository-wide formatting, types, lint, unit/script tests and builds. When gameplay or UI behavior changes, run the affected browser E2E scenarios manually, for example `bun run test:e2e -- e2e/social-exchange.spec.ts`. Documentation and formatting changes do not require browser runs.
+
+The ordinary food economy test simulates one hour of city work for each Bell state. Run `RATATA_FULL_CITY_BALANCE=1 bun run test:backend -- tests/food-economy-balance.test.ts` to extend both simulations to six hours. Both durations use real worker routes, harvests, oven batches, stock accounting and resident meals.
 
 `bun run test:e2e` runs the full standard headless Chromium suite. `bun run check:full` combines `bun run check` with that suite for an explicitly requested full verification. App browser runs start a fresh test world on backend/frontend ports 3500/5500. Plain `playwright test` also defaults to Chromium; other browser projects require an explicit selection.
 

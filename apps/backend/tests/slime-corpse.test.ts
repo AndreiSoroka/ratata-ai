@@ -2,10 +2,12 @@ import {
     INVENTORY_CAPACITY,
     MASTERY_XP_SCALE,
     masteryTotalExperience,
+    SATIETY_DURATION_MS,
 } from '@my-game-ratata/contracts'
 import { expect, it } from 'vitest'
 
 import { GameCharacter } from '../src/game/character'
+import { satietyPoints } from '../src/game/characterHunger'
 import { advanceRevive, beginRevive } from '../src/game/characterLife'
 import { syncAbilityConstellations } from '../src/game/constellations'
 import { countInventoryItem, createItemInstance } from '../src/game/inventory'
@@ -42,6 +44,7 @@ function fall(f: ReturnType<typeof fixture>, target = f.hero, ally = true) {
 
 it('ends a revivable ally, moves real loot once and retains blocked items on the ground', () => {
     const f = fixture()
+    f.kaplya.satietyReserveMs = SATIETY_DURATION_MS / 4
     f.kaplya.inventory.push(
         ...Array.from({ length: INVENTORY_CAPACITY - 1 }, () =>
             createItemInstance('food')
@@ -61,6 +64,7 @@ it('ends a revivable ally, moves real loot once and retains blocked items on the
         { id: corpse, position: f.hero.position },
     ])
     expect(f.life.eatSlimeCorpse(f.kaplya, corpse, now + 5_000)).toBeDefined()
+    expect(satietyPoints(f.kaplya)).toBe(75)
 
     expect(f.hero.reviveUntil).toBe(0)
     expect(f.hero.respawnAt).toBe(0)
@@ -86,6 +90,7 @@ it('ends a revivable ally, moves real loot once and retains blocked items on the
         eatenAt: now + 5_000,
     })
     expect(f.life.eatSlimeCorpse(f.kaplya, corpse, now + 5_000)).toBeUndefined()
+    expect(satietyPoints(f.kaplya)).toBe(75)
     expect(f.inventory.snapshotItems()).toHaveLength(1)
 })
 

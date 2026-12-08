@@ -1,3 +1,4 @@
+import type { MarketRow } from '@my-game-ratata/contracts'
 import type {
     FarmPlotSnapshot,
     WorkerActivitySnapshot,
@@ -108,4 +109,26 @@ export function recordFarmPlotIntent(
         },
         now
     )
+}
+
+export function delayGrainDelivery(
+    actor: GameCharacter,
+    room: GameRoom,
+    row: MarketRow,
+    available: number,
+    deliverAvailable: boolean,
+    resting: boolean
+): boolean {
+    if (available === 0 || row.stock >= row.capacity) {
+        return true
+    }
+    if (deliverAvailable) {
+        return false
+    }
+    const shortage = row.target - row.stock
+    if (shortage <= 0) {
+        return resting
+    }
+    const work = room.adventureForWorkers().farmSupply.workSchedule(actor.id)
+    return available < shortage && work.remaining > 0 && work.stop === undefined
 }

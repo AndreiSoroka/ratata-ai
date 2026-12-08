@@ -145,6 +145,12 @@ export function economyWorkerFixture(
     }
 }
 
+export function timberThreshold(
+    test: ReturnType<typeof economyWorkerFixture>
+): number {
+    return Math.ceil(test.row('wood').capacity * 0.8)
+}
+
 function workerEconomyNavigation(
     plantable: boolean,
     walls: readonly TileCoordinate[]

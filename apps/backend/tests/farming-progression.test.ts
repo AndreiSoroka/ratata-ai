@@ -2,6 +2,7 @@ import {
     ARTISAN_STARS,
     FARM_ACTION_COOLDOWN_MS,
     FARM_GROW_MS,
+    FARM_HARVEST_GRAIN,
     FARM_SOW_ENERGY,
     FARM_SOW_MS,
     FARMING_RULES,
@@ -54,11 +55,14 @@ describe('farming constellation practice', () => {
         expect(formatAuthoredText(notice, 'en')).toContain('45 seconds')
     })
 
-    it('unlocks time reductions only on the next sow after the 3/3 and 6/6 thresholds', () => {
+    it('applies each new farming star to subsequent actions', () => {
         const f = fixture()
         const { actor, service, bare } = f
-        actor.inventory.push(createItemInstance('wheat_seed', 7))
-        for (let cycle = 1; cycle <= 7; cycle += 1) {
+        actor.inventory.push(
+            createItemInstance('wheat_seed', 9),
+            createItemInstance('wheat_seed', 8)
+        )
+        for (let cycle = 1; cycle <= 17; cycle += 1) {
             actor.energy = actor.config.resources.maxEnergy
             const duration = cycle <= 3 ? FARM_SOW_MS : FARMING_RULES.sowMs
             const growth = cycle <= 6 ? FARM_GROW_MS : FARMING_RULES.growMs
@@ -72,17 +76,19 @@ describe('farming constellation practice', () => {
                 readyAt: f.clock.now + growth,
             })
             advance(f, growth)
-            expect(act(service, actor, bare, 'harvest')).toHaveLength(1)
+            expect(act(service, actor, bare, 'harvest')[0]?.amount).toBe(
+                cycle <= 16 ? FARM_HARVEST_GRAIN : FARMING_RULES.harvestGrain
+            )
             expect(hasStar(actor, FARMING_STARS.measuredSowing)).toBe(
                 cycle >= 3
             )
             expect(hasStar(actor, FARMING_STARS.quickSprout)).toBe(cycle >= 6)
-            expect(hasStar(actor, FARMING_STARS.fullSheaf)).toBe(false)
+            expect(hasStar(actor, FARMING_STARS.fullSheaf)).toBe(cycle >= 16)
             advance(f, FARM_ACTION_COOLDOWN_MS)
         }
     })
 
-    it('starts the authored farmer at 6/6 and opens Full Sheaf after ten more successful pairs', () => {
+    it('starts the authored farmer with Full Sheaf and applies it to her first harvest', () => {
         const f = fixture()
         const { service, bare } = f
         const { character: agafya } = required(
@@ -90,7 +96,10 @@ describe('farming constellation practice', () => {
                 ({ character }) => character.id === 'npc_farmer_1'
             )
         )
-        expect(agafya.progression.farmPractice).toEqual({ sow: 6, harvest: 6 })
+        expect(agafya.progression.farmPractice).toEqual({
+            sow: 16,
+            harvest: 16,
+        })
         expect(agafya.progression.masteries.artisan).toEqual({
             level: 0,
             experience: 0n,
@@ -102,26 +111,23 @@ describe('farming constellation practice', () => {
             FARMING_STARS.thriftySowing,
             FARMING_STARS.measuredSowing,
             FARMING_STARS.quickSprout,
+            FARMING_STARS.fullSheaf,
         ]) {
             expect(hasStar(agafya, id)).toBe(true)
         }
-        expect(hasStar(agafya, FARMING_STARS.fullSheaf)).toBe(false)
         agafya.locationId = bare.locationId
         agafya.position = { ...bare.position }
-        for (let cycle = 1; cycle <= 10; cycle += 1) {
-            agafya.energy = agafya.config.resources.maxEnergy
-            expect(beginSow(f, agafya).farmSowing?.completesAt).toBe(
-                f.clock.now + FARMING_RULES.sowMs
-            )
-            expect(advance(f, FARMING_RULES.sowMs)).toHaveLength(1)
-            const notice = required(state(service, agafya).noticeMessage)
-            expect(formatAuthoredText(notice, 'ru')).toContain('30 с.')
-            expect(formatAuthoredText(notice, 'en')).toContain('30 seconds')
-            advance(f, FARMING_RULES.growMs)
-            expect(act(service, agafya, bare, 'harvest')[0]?.amount).toBe(3)
-            expect(hasStar(agafya, FARMING_STARS.fullSheaf)).toBe(cycle === 10)
-            advance(f, FARM_ACTION_COOLDOWN_MS)
-        }
+        expect(beginSow(f, agafya).farmSowing?.completesAt).toBe(
+            f.clock.now + FARMING_RULES.sowMs
+        )
+        expect(advance(f, FARMING_RULES.sowMs)).toHaveLength(1)
+        const notice = required(state(service, agafya).noticeMessage)
+        expect(formatAuthoredText(notice, 'ru')).toContain('30 с.')
+        expect(formatAuthoredText(notice, 'en')).toContain('30 seconds')
+        advance(f, FARMING_RULES.growMs)
+        expect(act(service, agafya, bare, 'harvest')[0]?.amount).toBe(
+            FARMING_RULES.harvestGrain
+        )
         expect(agafya.progression.farmPractice).toEqual({
             sow: 16,
             harvest: 16,

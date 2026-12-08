@@ -41,6 +41,8 @@ export const characterMessages = {
     foodFreshMinutes: ['Свежий ещё {minutes} мин', 'Fresh for {minutes} more min'],
     foodFreshSeconds: ['Свежий ещё {seconds} с', 'Fresh for {seconds} more s'],
     foodExpired: ['Срок годности истёк', 'Expired'],
+    foodSatiety: ['+{amount} к сытости', '+{amount} satiety'],
+    foodFullSatiety: ['Полностью восстанавливает сытость', 'Fully restores satiety'],
     askQuestGiverAboutNext: [
         'Поговорите с распорядителем поручения о следующем шаге или скажите «квест готов».',
         'Ask the quest giver about the next step or say “quest complete”.',
@@ -118,6 +120,8 @@ export const characterMessages = {
     saplingAccusative: ['саженец', 'sapling'],
     saplingAssigned: ['Саженец назначен', 'Sapling assigned'],
     saplings: ['Саженцы', 'Saplings'],
+    satiety: ['Сытость', 'Satiety'],
+    satietyShort: ['СЫТ', 'SAT'],
     slot: ['в слот', 'to slot'],
     stats: ['Характеристики', 'Stats'],
     stone: ['Камень', 'Stone'],

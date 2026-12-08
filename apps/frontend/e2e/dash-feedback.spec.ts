@@ -1,4 +1,8 @@
-import type { GameEventPayload, ServerMessage } from '@my-game-ratata/contracts'
+import {
+    formatAuthoredText,
+    type GameEventPayload,
+    type ServerMessage,
+} from '@my-game-ratata/contracts'
 import { expect, type Page, test } from '@playwright/test'
 
 declare global {
@@ -32,7 +36,13 @@ for (const [viewport, size] of [
         await expect(health.locator('.game-bar__segment')).toHaveCount(4)
         await expect(energy.locator('.game-bar__segment')).toHaveCount(4)
         await expect(mana.locator('.game-bar__segment')).toHaveCount(4)
-        await expect(vitals.locator('.game-bar__label')).toHaveCount(0)
+        for (const vitalsBar of [health, energy, mana]) {
+            await expect(vitalsBar.locator('.game-bar__label')).toHaveCount(0)
+        }
+        await expect(vitals.getByRole('progressbar', { name: 'Сытость' })).toHaveAttribute(
+            'aria-valuetext',
+            /^(?:9\d|100)\/100$/u
+        )
 
         await page.keyboard.press('Space')
         await page.waitForFunction(() => {
@@ -40,13 +50,17 @@ for (const [viewport, size] of [
             return (movement?.dashCooldownMsLeft ?? 0) > 0
         })
         await page.keyboard.press('Space')
-        await expect.poll(() => rejections[0]?.text).toMatch(cooldownCaption)
-        await expectCaption(page, rejections[0]!.text!)
+        await expect
+            .poll(() => rejections[0]?.textMessage?.key)
+            .toBe('authored.combat.dashCooldown')
+        const cooldown = formatAuthoredText(rejections[0]!.textMessage!, 'ru')
+        expect(cooldown).toMatch(cooldownCaption)
+        await expectCaption(page, cooldown)
         await page.screenshot({ path: info.outputPath('dash-cooldown.png') })
 
         // Consecutive ordinary dashes spend energy faster than passive regeneration.
         await dashUntilEnergyRejection(page)
-        await expect.poll(() => rejections[1]?.text).toBe(energyCaption)
+        await expect.poll(() => rejections[1]?.textMessage?.key).toBe('authored.combat.lowEnergy')
         await expectCaption(page, energyCaption)
         await expect(energy.locator('.game-bar__segment')).toHaveCount(1)
         await expect(energy).toHaveAttribute('data-animated', 'true')

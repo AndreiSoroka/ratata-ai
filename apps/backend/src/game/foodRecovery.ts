@@ -6,10 +6,17 @@ import {
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
+import { canRestoreSatiety, restoreSatiety } from './characterHunger'
 import { effectiveMaxEnergy, effectiveMaxMana } from './effectiveResources'
-import { removeInventoryItem } from './inventory'
+import {
+    consumeInventoryPortion,
+    type InventoryItemInstance,
+} from './inventory'
+import { itemQuantity } from './inventoryItems'
 import { resetMartyrStreak } from './martyr'
 import { consumeResourceRecovery, restoreEnergy } from './resourcePractice'
+import { reservedInventoryQuantity } from './rewardReservations'
+import { canPerformSkillAction } from './skillProgression'
 import { recordVitalityRecovery } from './vitalityPractice'
 import { parkCart } from './worldCart'
 import { healFood } from './worldInventoryHelpers'
@@ -18,11 +25,13 @@ interface FoodRecovery {
     hp: number
     mana: number
     energy: number
+    satiety: number
 }
 
 export function foodRecoveryFor(
     actor: GameCharacter,
-    itemId: ItemId
+    itemId: ItemId,
+    includeSatiety = true
 ): FoodRecovery | undefined {
     if (actor.creatureType === 'undead' || !isEdibleItem(itemId)) {
         return undefined
@@ -37,24 +46,77 @@ export function foodRecoveryFor(
         definition.restoreEnergy ?? 0,
         Math.max(0, effectiveMaxEnergy(actor) - actor.energy)
     )
-    return hp > 0 || mana > 0 || energy > 0 ? { hp, mana, energy } : undefined
+    const satiety =
+        includeSatiety && canRestoreSatiety(actor)
+            ? (definition.restoreSatiety ?? 0)
+            : 0
+    return hp + mana + energy + satiety > 0
+        ? { hp, mana, energy, satiety }
+        : undefined
+}
+
+export function firstFreshFood(
+    inventory: readonly InventoryItemInstance[],
+    realNow: number
+): InventoryItemInstance | undefined {
+    let first: InventoryItemInstance | undefined
+    for (const item of inventory) {
+        if (
+            isFreshFood(item, realNow) &&
+            (first === undefined ||
+                (item.expiresAt ?? Infinity) < (first.expiresAt ?? Infinity)) &&
+            reservedInventoryQuantity(inventory, item.instanceId) <
+                itemQuantity(item)
+        ) {
+            first = item
+        }
+    }
+    return first
+}
+
+function isFreshFood(item: InventoryItemInstance, realNow: number): boolean {
+    return (
+        isEdibleItem(item.itemId) &&
+        (item.expiresAt === undefined || item.expiresAt > realNow)
+    )
 }
 
 export function eatInventoryItem(
     actor: GameCharacter,
     itemInstanceId: string,
-    now: number
+    now: number,
+    realNow = now
 ): GameEventPayload[] {
-    const item = actor.inventory.find(
+    return eatFoodFromInventory(
+        actor,
+        actor.inventory,
+        itemInstanceId,
+        now,
+        realNow
+    )
+}
+
+export function eatFoodFromInventory(
+    actor: GameCharacter,
+    inventory: InventoryItemInstance[],
+    itemInstanceId: string,
+    now: number,
+    realNow = now
+): GameEventPayload[] {
+    const item = inventory.find(
         ({ instanceId }) => instanceId === itemInstanceId
     )
-    if (item === undefined) {
+    if (
+        item === undefined ||
+        !isFreshFood(item, realNow) ||
+        !canPerformSkillAction(actor, now)
+    ) {
         return []
     }
     const recovery = foodRecoveryFor(actor, item.itemId)
     if (
         recovery === undefined ||
-        removeInventoryItem(actor.inventory, itemInstanceId) === undefined
+        !consumeInventoryPortion(inventory, itemInstanceId)
     ) {
         return []
     }
@@ -66,7 +128,7 @@ export function eatInventoryItem(
 function recoverFromFood(
     actor: GameCharacter,
     itemId: ItemId,
-    { hp, mana, energy }: FoodRecovery,
+    { hp, mana, energy, satiety }: FoodRecovery,
     now: number
 ): GameEventPayload[] {
     const healing = hp > 0 ? healFood(actor, hp) : { restored: 0, useful: 0 }
@@ -79,6 +141,7 @@ function recoverFromFood(
         )
         actor.mana += mana
     }
+    restoreSatiety(actor, satiety)
     return [
         {
             actorId: actor.id,

@@ -94,7 +94,10 @@ export * from './furnace'
 export * from './graves'
 import type { HealthSnapshot } from './health'
 export * from './health'
-import type { CharacterResourceChecks, ResourceSnapshot } from './resources'
+import type {
+    CharacterResourceChecks,
+    CharacterResourcesSnapshot,
+} from './resources'
 export * from './exchange'
 export { isPlayerResumeToken } from './identity'
 import type { JoinClientMessage } from './identity'
@@ -111,6 +114,7 @@ export * from './npcQuests'
 export * from './npcQuestText'
 export * from './pursuit'
 export * from './resources'
+export * from './satiety'
 export * from './service'
 export * from './social'
 export * from './training'
@@ -155,11 +159,6 @@ export type CharacterReputation = Partial<Record<CharacterFactionId, number>>
 
 export type CharacterAnimationAction =
     'idle' | 'walk' | 'attack' | 'damaged' | 'death'
-
-export interface CharacterResourcesSnapshot {
-    energy: ResourceSnapshot
-    mana: ResourceSnapshot
-}
 
 export interface CharacterCooldownsSnapshot {
     attackMsLeft: number

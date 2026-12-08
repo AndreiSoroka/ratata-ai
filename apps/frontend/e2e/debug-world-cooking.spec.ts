@@ -1,4 +1,9 @@
-import { CENTER_LOCATION_ID, healthPercent, ITEM_DEFINITIONS } from '@my-game-ratata/contracts'
+import {
+    CENTER_LOCATION_ID,
+    healthPercent,
+    ITEM_DEFINITIONS,
+    MAX_SATIETY,
+} from '@my-game-ratata/contracts'
 import { expect, type Page, test } from '@playwright/test'
 
 import { debugDungeonSpike } from '../../../scripts/generate-debug-dungeons.mjs'
@@ -26,7 +31,7 @@ const frontOfOven = { x: 400, y: 120 }
 test('bakes two portions, collects the successful loaf, and eats it after an injury', async ({
     page,
 }) => {
-    test.setTimeout(150_000)
+    test.setTimeout(180_000)
     const events = recordEvents(page)
     const actorId = await joinSocial(page, 'debug-baker-player')
     await walkTo(page, { x: 168, y: 472 }, 3)
@@ -49,6 +54,8 @@ test('bakes two portions, collects the successful loaf, and eats it after an inj
     const panel = page.getByRole('dialog', { name: 'Пекарская печь' })
     await openOvenWithKeyboard(page)
     await expect(panel).toBeVisible()
+    // The municipal baker can finish a stock batch while the Bell is silent.
+    await expect.poll(() => oven(page), { timeout: 60_000 }).toMatchObject({ status: 'idle' })
     await expect(panel).toContainText(/50\s*%/u)
     await panel.getByLabel('Порций за закладку').selectOption('2')
     await expect(panel).toContainText('Зерно × 6 · Топливо: Древесина × 2')
@@ -70,7 +77,7 @@ test('bakes two portions, collects the successful loaf, and eats it after an inj
     await openOvenWithKeyboard(page)
     await panel.getByRole('button', { name: 'Забрать', exact: true }).click()
     await expect.poll(() => materialCount(page, 'bread')).toBe(1)
-    await expect.poll(() => oven(page)).toMatchObject({ status: 'idle' })
+    await expect.poll(async () => (await oven(page))?.status).not.toBe('ready')
     await page.keyboard.press('Escape')
     const freshness = await page.evaluate(() => {
         const { player, snapshot } = window.__ratataTest!.getState()
@@ -91,6 +98,9 @@ test('bakes two portions, collects the successful loaf, and eats it after an inj
         healthPercent(await page.evaluate(() => window.__ratataTest!.getState().player!.health))
     await expect.poll(hp).toBeLessThan(95)
     const injured = await hp()
+    const satiety = () =>
+        page.evaluate(() => window.__ratataTest!.getState().player!.resources.satiety)
+    expect(await satiety()).toBeLessThan(MAX_SATIETY - 1)
     await page.evaluate(
         (itemInstanceId) =>
             window.__ratataTest!.send({ type: 'inventory_action', action: 'eat', itemInstanceId }),
@@ -106,6 +116,7 @@ test('bakes two portions, collects the successful loaf, and eats it after an inj
         )
         .toBe(true)
     await expect.poll(hp).toBeGreaterThan(injured + 10)
+    await expect.poll(satiety).toBeGreaterThanOrEqual(MAX_SATIETY - 1)
 })
 
 function oven(page: Page) {

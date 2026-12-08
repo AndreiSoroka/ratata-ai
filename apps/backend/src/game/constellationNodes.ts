@@ -1,6 +1,7 @@
 import {
     ABILITY_DEFINITIONS,
     type AbilityId,
+    ASTRAL_SATIETY_STAR,
     type CharacterArchetype,
     type ConstellationId,
     ROAD_PRAYER_RULES,
@@ -192,7 +193,7 @@ const authoredNodes = [
     ...arrowExpansionStars,
     ...roots.filter((node) => node.constellationId === 'undead'),
     ...undeadStars,
-    ...ashStars,
+    ...ashStars.filter(({ id }) => id !== ASTRAL_SATIETY_STAR),
     ...roots.filter(({ constellationId }) => constellationId === 'fat_zombie'),
     ...fatZombieStars,
     ...roots.filter(({ constellationId }) => constellationId === 'artisan'),
@@ -202,6 +203,7 @@ const authoredNodes = [
     // Wire IDs are catalog indices. Append new stars after existing entries.
     ...farmingStars,
     ...cookingStars,
+    ...ashStars.filter(({ id }) => id === ASTRAL_SATIETY_STAR),
 ]
 export const fullConstellationCatalog: readonly ConstellationStar[] =
     Object.freeze(

@@ -25,7 +25,9 @@ test('CityDemandReport keeps heating figures scrollable on a narrow screen', asy
 test('CityDemandReport displays all columns together on a wide screen', async ({ page }) => {
     await page.goto(uiStoryUrl('entities-shops-citydemandreport--default'))
     const report = page.getByRole('region', { name: 'Спрос города' })
-    await expect(report.getByText('Спрос на всю еду: 8 порций за 10 мин')).toBeVisible()
+    await expect(report.getByText('Расход еды за 10 мин: 4 порц.')).toBeVisible()
+    const apple = report.getByRole('row').filter({ hasText: 'Яблоко' })
+    await expect(apple.getByRole('cell')).toHaveText(['24 / 24 / 48', '—', '1 / 3 ◈', '6 / 4', '2'])
     await expect(
         report.getByRole('columnheader', { name: 'Испортилось за 10 мин' })
     ).toBeInViewport()

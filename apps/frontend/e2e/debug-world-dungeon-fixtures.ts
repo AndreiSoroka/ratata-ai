@@ -3,7 +3,9 @@ import {
     type EquipmentSlotId,
     type GameEventPayload,
     type ItemId,
+    MAX_SATIETY,
     type ServerMessage,
+    WATER_SATIETY,
 } from '@my-game-ratata/contracts'
 import { expect, type Page } from '@playwright/test'
 
@@ -11,7 +13,7 @@ import { debugDungeonSpike } from '../../../scripts/generate-debug-dungeons.mjs'
 import { type DungeonMap, mapObjects, property } from './dungeon-navigation'
 import { walkTo } from './world-navigation'
 
-export async function exerciseDungeonWallFixtures(page: Page, map: DungeonMap): Promise<void> {
+export async function exerciseDungeonWallFixtures(page: Page, map: DungeonMap): Promise<number> {
     const objects = mapObjects(map, 'World interactions')
     const torch = objects.find((object) => object.type === 'wall_torch')!
     const spring = objects.find((object) => property(object, 'waterSource') === 'spring')!
@@ -19,13 +21,19 @@ export async function exerciseDungeonWallFixtures(page: Page, map: DungeonMap): 
     expect(spring).toBeDefined()
     await walkTo(page, { x: torch.x + 8, y: torch.y + 46 }, 1)
     await walkTo(page, { x: torch.x + 8, y: torch.y + 29 }, 1)
+    await expect(page.getByRole('button', { name: /Настенный факел · Снять факел/u })).toBeVisible()
     await page.locator('canvas[data-game-canvas=true]').focus()
-    await page.keyboard.press('f')
+    const torchId = property(torch, 'interactionId')
+    await page.keyboard.press('Tab')
+    await expect(page.locator('.hotbar')).toHaveAttribute(
+        'data-focused-target-key',
+        `world:${String(torchId)}`
+    )
+    await page.keyboard.press('KeyF')
     await expect(page.getByRole('progressbar', { name: /Надевание.*Факел/u })).toBeVisible()
     await expect
         .poll(() => page.evaluate(() => window.__ratataTest!.getState().player?.lightSource))
         .toBe('torch')
-    const torchId = property(torch, 'interactionId')
     await expect
         .poll(() =>
             page.evaluate(
@@ -40,10 +48,15 @@ export async function exerciseDungeonWallFixtures(page: Page, map: DungeonMap): 
         .toBe(true)
 
     await walkTo(page, { x: spring.x + 8, y: spring.y + 29 }, 1)
+    const satiety = () =>
+        page.evaluate(() => window.__ratataTest!.getState().player!.resources.satiety!)
+    await expect.poll(satiety, { timeout: 36_000 }).toBeLessThanOrEqual(MAX_SATIETY - WATER_SATIETY)
+    const before = await satiety()
     await page.evaluate(
         (id) => window.__ratataTest!.send({ type: 'world_interact', objectId: id }),
         String(property(spring, 'interactionId'))
     )
+    return before
 }
 
 export async function exerciseDungeonSpikeWarning(

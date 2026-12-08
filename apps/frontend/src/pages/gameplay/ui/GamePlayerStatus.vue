@@ -24,13 +24,14 @@ const vitals = computed<PlayerVitalsData>(() => {
     const {
         nickname,
         health: hp,
-        resources: { mana, energy },
+        resources: { mana, energy, satiety },
     } = props.character
     return {
         nickname,
         hpPercent: healthBarPercent(hp),
         manaPercent: healthBarPercent(mana),
         energyPercent: healthBarPercent(energy),
+        ...(satiety !== undefined && { satiety }),
         ...(mana.kind === 'percent' && mana.segments && { manaSegments: mana.segments }),
         ...(hp.kind === 'percent' && hp.segments && { hpSegments: hp.segments }),
         ...(energy.kind === 'percent' && energy.segments && { energySegments: energy.segments }),

@@ -24,10 +24,7 @@ export const tradeMessages = {
     changesNotSent: ['Изменения ещё не отправлены', 'Changes have not been sent'],
     cityBuysSells: ['Город покупает / продаёт', 'City buys / sells'],
     cityDemand: ['Спрос города', 'City demand'],
-    cityFoodDemand: [
-        'Спрос на всю еду: {count} порций за 10 мин',
-        'Demand across all food: {count} portions per 10 min',
-    ],
+    cityFoodSpent: ['Расход еды за 10 мин: {count} порц.', 'Food used in 10 min: {count} portions'],
     scrollDemandTable: ['Прокрутите таблицу по горизонтали', 'Scroll the table sideways'],
     cityMarket: ['Городской рынок', 'City market'],
     cityNeeds: ['· потребности города', '· city needs'],

@@ -7,6 +7,7 @@ import { snapshotAbilities } from './abilityState'
 import type { GameCharacter } from './character'
 import { displayVisualId } from './characterAppearance'
 import { snapshotControl } from './characterControl'
+import { satietyPoints, usesSatiety } from './characterHunger'
 import { shouldRetireCharacter } from './characterLife'
 import { constellationModifiers } from './constellationModifiers'
 import { effectiveCharacterStats } from './effectiveParameters'
@@ -76,6 +77,9 @@ export function createCharacterSnapshot(
         position: character.position,
         reputation: character.reputation,
         resources: {
+            ...(includePrivate && usesSatiety(character)
+                ? { satiety: satietyPoints(character) }
+                : {}),
             energy: {
                 kind: 'exact',
                 current: character.energy,

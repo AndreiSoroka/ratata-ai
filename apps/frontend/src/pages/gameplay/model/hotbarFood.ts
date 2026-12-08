@@ -5,6 +5,7 @@ import {
     isEdibleItem,
     ITEM_DEFINITIONS,
     type ItemInstanceSnapshot,
+    MAX_SATIETY,
     resourceNeedsRestoration,
 } from '@my-game-ratata/contracts'
 import { computed } from 'vue'
@@ -50,8 +51,16 @@ export function useHotbarFood(props: HotbarProps) {
 function wouldRestoreResource(player: CharacterSnapshot, id: EdibleItemId): boolean {
     const { healHp = 0, restoreMana = 0, restoreEnergy = 0 } = ITEM_DEFINITIONS[id]
     return (
+        wouldRestoreSatiety(player, id) ||
         (healHp > 0 && healthNeedsRestoration(player.health)) ||
         (restoreMana > 0 && resourceNeedsRestoration(player.resources.mana)) ||
         (restoreEnergy > 0 && resourceNeedsRestoration(player.resources.energy))
+    )
+}
+
+function wouldRestoreSatiety(player: CharacterSnapshot, id: EdibleItemId): boolean {
+    return (
+        (ITEM_DEFINITIONS[id].restoreSatiety ?? 0) > 0 &&
+        (player.resources.satiety ?? MAX_SATIETY) < MAX_SATIETY
     )
 }

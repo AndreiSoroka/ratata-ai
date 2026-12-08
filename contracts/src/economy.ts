@@ -71,8 +71,6 @@ export interface MarketSnapshot {
     cityName: string
     source?: 'debug'
     revision: number
-    /** Shared demand filled from all food, earliest expiration first. */
-    foodDemandPer10Minutes?: number
     rows: MarketRow[]
 }
 

@@ -1,5 +1,6 @@
 import {
     CENTER_LOCATION_ID,
+    FARMING_RULES,
     type PartyClientMessage,
 } from '@my-game-ratata/contracts'
 import { expect, it } from 'vitest'
@@ -55,7 +56,6 @@ it('abandons a threatened sow, repeats an Agafya trial on one bone, and resumes 
     const returningThreat = addSkeleton(f, 'returning')
     f.tick()
     expect(sow.state).toBe('interrupted')
-    expect(f.worker.progression.farmPractice).toEqual({ sow: 6, harvest: 6 })
     expect(countInventoryItem(f.worker.inventory, 'wheat_seed')).toBe(3)
     expect(
         f.adventure
@@ -75,7 +75,6 @@ it('abandons a threatened sow, repeats an Agafya trial on one bone, and resumes 
     expect(completed).toMatchObject({ state: 'completed', plotId: sow.plotId })
     expect(f.worker.locationId).toBe(CENTER_LOCATION_ID)
     expect(countInventoryItem(f.worker.inventory, 'wheat_seed')).toBe(2)
-    expect(f.worker.progression.farmPractice).toEqual({ sow: 7, harvest: 6 })
     command({ type: 'guild_turn_in', instanceId })
     command({ type: 'guild_turn_in', instanceId })
     expect(f.current().stage).toBe('completed')
@@ -91,7 +90,16 @@ it('abandons a threatened sow, repeats an Agafya trial on one bone, and resumes 
                     result.events.some(({ kind }) => kind === 'farm_harvest')
             )
     )
-    expect(f.worker.progression.farmPractice?.harvest).toBeGreaterThan(6)
+    expect(
+        f.commands
+            .slice(verificationCommands)
+            .flatMap(({ result }) => result.events)
+    ).toContainEqual(
+        expect.objectContaining({
+            kind: 'farm_harvest',
+            amount: FARMING_RULES.harvestGrain,
+        })
+    )
 })
 
 function addSkeleton(f: WorkerSimulation, name: string): GameCharacter {

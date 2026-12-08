@@ -9,6 +9,7 @@ import {
 
 import type { GameCharacter } from './character'
 import { cancelCharacterControl } from './characterControl'
+import { restoreSatiety } from './characterHunger'
 import { distance } from './math'
 import type { NavigationService } from './navigation'
 import type { RoomLife } from './roomLife'
@@ -200,9 +201,11 @@ export class SlimeFeeding {
             this.navigationFor(actor),
             now
         )
-        return kind === undefined
-            ? []
-            : creditSlimeHerb(actor, kind, meal.receipt, now)
+        if (kind === undefined) {
+            return []
+        }
+        restoreSatiety(actor, 15)
+        return creditSlimeHerb(actor, kind, meal.receipt, now)
     }
 
     private target(

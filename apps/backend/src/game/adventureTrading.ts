@@ -23,6 +23,7 @@ import type { PlayerAdventure } from './adventureState'
 import type { GameCharacter } from './character'
 import type { CityEconomyService } from './cityEconomy'
 import { rejected as marketRejection } from './cityMarketRules'
+import { marketServiceRefusal } from './citySupplyServices'
 import { cityTradeRefusal } from './crimeRules'
 import type { NavigationService } from './navigation'
 import { setAuthoredNotice, setNotice } from './notices'
@@ -239,9 +240,11 @@ export class AdventureTrading {
         now: number
     ): AdventureActionResult {
         const debugMerchant = this.isDebugMerchant(message.npcId)
-        const refusal =
-            (debugMerchant ? undefined : this.cityRefusal(actor)) ??
-            cityTradeRefusal(actor)
+        const refusal = marketServiceRefusal(
+            actor,
+            message,
+            debugMerchant ? undefined : this.cityRefusal(actor)
+        )
         if (refusal !== undefined) {
             const errorMessage = tradeRefusalMessage(refusal)
             return {

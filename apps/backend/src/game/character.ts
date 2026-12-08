@@ -10,6 +10,7 @@ import {
     type CharacterVisualId,
     type CreatureType,
     type HeroClass,
+    SATIETY_DURATION_MS,
     type Vector2,
 } from '@my-game-ratata/contracts'
 
@@ -127,6 +128,7 @@ export class GameCharacter {
     public inventory = registerUntrainedBag([])
     public lastAttackAt = -Infinity
     public mana: number
+    public satietyReserveMs = SATIETY_DURATION_MS
     public path: Vector2[] = []
     public pendingAttack: PendingAttackHit | undefined
     public position: Vector2
@@ -269,11 +271,8 @@ export class GameCharacter {
         now: number,
         attack: Omit<PendingAttackHit, 'hitAt'> & { windupMs: number }
     ): void {
-        this.pendingAttack = createPendingAttackHit(
-            now,
-            attack,
-            this.equipment.weapon?.instanceId
-        )
+        const weaponId = this.equipment.weapon?.instanceId
+        this.pendingAttack = createPendingAttackHit(now, attack, weaponId)
     }
 
     public isAttackHitDue(now: number): boolean {

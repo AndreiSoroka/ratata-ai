@@ -5,5 +5,5 @@ export interface FarmSupplyClientMessage {
     requestId: string
 }
 
-export const FARM_WORK_CYCLE_MS = 600_000
-export const FARM_WORK_GRAIN = 6
+export const FARM_WORK_CYCLE_MS = 300_000
+export const FARM_WORK_GRAIN = 36

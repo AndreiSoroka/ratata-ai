@@ -12,7 +12,6 @@ import {
     BAKERY_COMMODITIES,
     CITY_FOOD_STOCK_TARGET,
     type CityState,
-    periodMs,
     recordStockDelivery,
 } from './cityEconomyStock'
 import { foodStock } from './cityFoodStock'
@@ -33,8 +32,8 @@ interface BakeryJob {
     customerOrderId?: string
 }
 
-// A regular city bake uses one ordinary farmer's grain delivery.
-export const CITY_BREAD_PORTIONS_PER_BAKE = 2
+export const CITY_BREAD_PORTIONS_PER_BAKE = 3
+const breadBakeIntervalMs = 75_000
 const breadReserve = { ...WAREHOUSE_FUEL_RESERVE, grain: 1 }
 
 export class BakeryProduction {
@@ -56,8 +55,12 @@ export class BakeryProduction {
         return actorId === BAKER_NPC_ID && this.batchId !== undefined
     }
 
-    public available(actor: GameCharacter, now: number): boolean {
-        return this.next(actor, now) !== undefined
+    public available(
+        actor: GameCharacter,
+        now: number,
+        allowCustomerOrders = true
+    ): boolean {
+        return this.next(actor, now, allowCustomerOrders) !== undefined
     }
 
     public start(
@@ -65,9 +68,10 @@ export class BakeryProduction {
         oven: OvenService,
         site: WorldObjectDefinition,
         navigation: NavigationService,
-        now: number
+        now: number,
+        allowCustomerOrders = true
     ): boolean {
-        const order = this.next(actor, now)
+        const order = this.next(actor, now, allowCustomerOrders)
         const city = this.getCity(site.locationId)
         if (
             order === undefined ||
@@ -118,16 +122,22 @@ export class BakeryProduction {
         if (order.customerOrderId !== undefined) {
             this.customers.startedBaking(order.customerOrderId, batchId)
         } else if (order.recipeId === 'bread') {
-            this.nextBreadAt = now + periodMs
+            this.nextBreadAt = now + breadBakeIntervalMs
         }
         return true
     }
 
-    private next(actor: GameCharacter, now: number): BakeryJob | undefined {
+    private next(
+        actor: GameCharacter,
+        now: number,
+        allowCustomerOrders: boolean
+    ): BakeryJob | undefined {
         if (actor.id !== BAKER_NPC_ID || this.has(actor.id)) {
             return undefined
         }
-        const paid = this.customers.next(actor.id)
+        const paid = allowCustomerOrders
+            ? this.customers.next(actor.id)
+            : undefined
         if (paid !== undefined && 'ingredients' in paid.recipe) {
             return {
                 recipeId: paid.recipe.id,
@@ -163,19 +173,14 @@ function stockJob(
             { ...WAREHOUSE_FUEL_RESERVE, bread: breadTarget }
         )
     }
-    return bread < breadTarget &&
-        breadDue &&
-        knowsCookingRecipe(actor, 'bread') &&
-        warehouseHasMaterials(
-            city,
-            ovenBatchCosts('bread', CITY_BREAD_PORTIONS_PER_BAKE),
-            breadReserve
-        )
-        ? {
-              recipeId: 'bread',
-              quantity: CITY_BREAD_PORTIONS_PER_BAKE,
-              reserve: breadReserve,
-          }
+    return bread < breadTarget && breadDue
+        ? bakeryStockJob(
+              actor,
+              city,
+              'bread',
+              CITY_BREAD_PORTIONS_PER_BAKE,
+              breadReserve
+          )
         : undefined
 }
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { MAX_SATIETY } from '@my-game-ratata/contracts'
 import { computed } from 'vue'
 
 import { tGame } from '@/shared/lib/i18n'
@@ -34,8 +35,8 @@ const resourcePresentation = {
     },
 } as const
 
-const bars = computed(() =>
-    playerResourceKinds.map((kind) => {
+const bars = computed(() => {
+    const combatBars = playerResourceKinds.map((kind) => {
         const current = props[`${kind}Current`]
         const max = props[`${kind}Max`]
         return {
@@ -50,13 +51,31 @@ const bars = computed(() =>
                     : undefined,
         }
     })
-)
+    if (props.satiety === undefined) return combatBars
+    return [
+        ...combatBars,
+        {
+            kind: 'satiety',
+            label: tGame('game.character.satietyShort'),
+            name: 'game.character.satiety',
+            color: lightUiColors.bar.satiety.color,
+            compactHeight: 12,
+            percent: props.satiety,
+            segments: undefined,
+            animated: false,
+            text: resourceNumbersText({ current: props.satiety, max: MAX_SATIETY }),
+        } as const,
+    ]
+})
 </script>
 
 <template>
     <section
         class="player-vitals"
-        :class="{ 'player-vitals--compact': compact }"
+        :class="{
+            'player-vitals--compact': compact,
+            'player-vitals--with-satiety': satiety !== undefined,
+        }"
         role="region"
         :aria-label="tGame('game.world.playerVitals')"
     >
@@ -233,5 +252,9 @@ const bars = computed(() =>
     .player-vitals--compact .player-vitals__name {
         font-size: 11px;
     }
+}
+
+.player-vitals--with-satiety .player-vitals__resource {
+    --hud-row-leading-width: 24px;
 }
 </style>

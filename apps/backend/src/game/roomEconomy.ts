@@ -8,7 +8,28 @@ import type {
 import type { AdventureService } from './adventure'
 import type { GameCharacter } from './character'
 import type { NavigationService } from './navigation'
+import type { SimulationContext } from './roomSimulation'
 import type { WorldLocations } from './worldLocations'
+
+export function advanceRoomEconomy({
+    characters,
+    room,
+    now,
+    onEvents,
+    world,
+}: SimulationContext): void {
+    const adventure = room.adventureForWorkers()
+    adventure.update(
+        now,
+        (id) => world.get(id).navigation,
+        characters.values(),
+        (id) => resourceOccupants(world, id)
+    )
+    const meals = adventure.economy.feedResidents(characters.values(), now)
+    if (meals.length > 0) {
+        onEvents(meals)
+    }
+}
 
 export function createAdventureRequester(
     service: () => AdventureService,

@@ -11,6 +11,7 @@ export { CITY_COMMODITIES } from './cityEconomyStock'
 import {
     type AdventureRecipe,
     type AdventureRecipeId,
+    type GameEventPayload,
     isEdibleItem,
     type MarketClientMessage,
     type MarketItemId,
@@ -26,7 +27,9 @@ import {
     spoilCityStock,
     updateCityStock,
 } from './cityMarketStock'
+import { feedCityResidents, isHungryCityResident } from './cityResidentMeals'
 import { cityWarehouseAccess } from './cityWarehouse'
+import { firstFreshFood } from './foodRecovery'
 import { spoilInventoryInPlace } from './foodSpoilage'
 import {
     addInventoryItems,
@@ -128,7 +131,6 @@ export class CityEconomyService {
                 lastConsumptionAt: new Map(
                     CITY_COMMODITIES.map((row) => [row.itemId, now])
                 ),
-                lastFoodConsumptionAt: now,
                 lastDeliveryAt: new Map(
                     CITY_COMMODITIES.filter(
                         (row) => row.replenishment !== undefined
@@ -154,6 +156,39 @@ export class CityEconomyService {
             spoilCityStock(city, realNow)
         }
         this.customerOrders.spoilReservedOutputs()
+    }
+
+    public feedResidents(
+        characters: Iterable<GameCharacter>,
+        now: number
+    ): GameEventPayload[] {
+        const byCity = new Map<string, GameCharacter[]>()
+        for (const actor of characters) {
+            if (
+                !this.cities.has(actor.locationId) ||
+                !isHungryCityResident(actor, now)
+            ) {
+                continue
+            }
+            const residents = byCity.get(actor.locationId) ?? []
+            residents.push(actor)
+            byCity.set(actor.locationId, residents)
+        }
+        const realNow = this.realNow()
+        return [...byCity].flatMap(([cityId, residents]) => {
+            const city = this.freshCity(cityId, realNow)
+            return city === undefined
+                ? []
+                : feedCityResidents(city, residents, now, realNow)
+        })
+    }
+
+    public hasResidentFood(cityId: string): boolean {
+        const city = this.cities.get(cityId)
+        return (
+            city !== undefined &&
+            firstFreshFood(city.inventory, this.realNow()) !== undefined
+        )
     }
 
     private freshCity(

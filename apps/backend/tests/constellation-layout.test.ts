@@ -1,4 +1,4 @@
-import { COOKING_STARS } from '@my-game-ratata/contracts'
+import { ASTRAL_SATIETY_STAR, COOKING_STARS } from '@my-game-ratata/contracts'
 import { describe, expect, it } from 'vitest'
 
 import { skyComponents } from '../src/game/constellationComponents'
@@ -28,6 +28,7 @@ it('extends the Artisan component without renumbering existing wire IDs', () => 
     expect(constellationWireId('slime.magical4')).toBe('node-344')
     expect(constellationWireId(FARMING_STARS.thriftySowing)).toBe('node-345')
     expect(constellationWireId(COOKING_STARS.root)).toBe('node-349')
+    expect(constellationWireId(ASTRAL_SATIETY_STAR)).toBe('node-358')
     const artisan = skyComponents(expandedConstellationCatalog).find(
         ({ ids }) => ids.includes('artisan.root')
     )
@@ -47,10 +48,10 @@ describe('personal planar skies', () => {
         ).toHaveLength(261)
         expect(skyComponents(historicalCatalogue)).toHaveLength(11)
 
-        expect(expandedConstellationCatalog).toHaveLength(358)
+        expect(expandedConstellationCatalog).toHaveLength(359)
         expect(
             expandedConstellationCatalog.flatMap((node) => node.parents)
-        ).toHaveLength(375)
+        ).toHaveLength(376)
         const components = skyComponents(expandedConstellationCatalog)
         expect(components).toHaveLength(14)
         const zombieIds = expandedConstellationCatalog

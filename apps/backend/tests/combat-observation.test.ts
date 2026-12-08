@@ -57,6 +57,7 @@ describe('observer combat information', () => {
             needsRestoration: false,
         })
         expect(own.resources).toEqual({
+            satiety: 100,
             mana: {
                 kind: 'percent',
                 percent: 100,
@@ -80,6 +81,7 @@ describe('observer combat information', () => {
         )
         expect(foreign.health).toEqual({ kind: 'percent', percent: 37 })
         expect(foreign.abilities?.barrier).toEqual({ expiresAt: 5000 })
+        expect(foreign.resources).not.toHaveProperty('satiety')
         expect(JSON.stringify(foreign)).not.toContain('"current"')
         expect(foreign).not.toHaveProperty('hp')
         expect(foreign).not.toHaveProperty('maxHp')
@@ -127,7 +129,8 @@ describe('observer combat information', () => {
             max: target.maxHp,
         })
         expect(snapshot.abilities?.barrier).toEqual({ expiresAt: 5000 })
-        expect(snapshot.resources).toEqual(target.snapshot(1000).resources)
+        const { mana, energy } = target.snapshot(1000).resources
+        expect(snapshot.resources).toEqual({ mana, energy })
         expect(snapshot).not.toHaveProperty('resourceChecks')
         expect(observeGraveCombat(grave, view).health).toEqual({
             kind: 'exact',

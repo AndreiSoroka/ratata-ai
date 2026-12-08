@@ -9,6 +9,13 @@ import {
 export type ResourceSnapshot =
     ExactHealthSnapshot | (PercentHealthSnapshot & { hasCapacity: boolean })
 
+export interface CharacterResourcesSnapshot {
+    energy: ResourceSnapshot
+    mana: ResourceSnapshot
+    /** Owner only. Omitted for undead and training targets. */
+    satiety?: number
+}
+
 export type ResourceCheck = 'ready' | 'mana' | 'energy'
 
 /** Private affordability hints; commands always validate the current server state. */

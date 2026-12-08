@@ -97,6 +97,7 @@ export interface ItemDefinition {
     healHp?: number
     restoreMana?: number
     restoreEnergy?: number
+    restoreSatiety?: number
     shelfLifeMs?: number
     id: ItemId
     name: string
@@ -236,6 +237,7 @@ export const ITEM_DEFINITIONS: Record<ItemId, ItemDefinition> = {
         healHp: 10,
         id: 'food',
         name: 'Apple',
+        restoreSatiety: 15,
         shelfLifeMs: 2 * 60 * 60_000,
     },
     old_sword: {

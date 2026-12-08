@@ -1,11 +1,13 @@
 import {
     CENTER_LOCATION_ID,
     INVENTORY_CAPACITY,
+    SATIETY_DURATION_MS,
 } from '@my-game-ratata/contracts'
 import { describe, expect, it, vi } from 'vitest'
 
 import { AdventureService } from '../src/game/adventure'
 import { GameCharacter } from '../src/game/character'
+import { satietyPoints } from '../src/game/characterHunger'
 import { retireCharacter } from '../src/game/characterLife'
 import { executeContainerCommand } from '../src/game/containerCommands'
 import { advanceEquipmentChange } from '../src/game/equipmentChange'
@@ -281,6 +283,19 @@ it('restores energy from a spring facing the room without rolling pond poison', 
     expect(act()).toMatchObject([{ kind: 'water_drink' }])
     expect(actor.energy).toBe(Math.min(75, actor.config.resources.maxEnergy))
     expect(actor.snapshot(clock.now).pondPoisonUntil).toBeUndefined()
+})
+
+it('restores satiety when drinking at full energy and honors the existing cooldown', () => {
+    const { actor, act, clock, object } = fixture('water')
+    object.waterSource = 'spring'
+    actor.satietyReserveMs = SATIETY_DURATION_MS / 2
+    expect(act()).toMatchObject([{ kind: 'water_drink' }])
+    expect(satietyPoints(actor)).toBe(53)
+    expect(act()).toEqual([])
+    expect(satietyPoints(actor)).toBe(53)
+    clock.now += 5000
+    expect(act()).toMatchObject([{ kind: 'water_drink' }])
+    expect(satietyPoints(actor)).toBe(56)
 })
 
 describe('world object validation', () => {

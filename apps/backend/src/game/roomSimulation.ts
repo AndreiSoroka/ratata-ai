@@ -4,6 +4,10 @@ import type { OnProjectileRelease } from './abilityContext'
 import { expireAshExhaustion } from './ashExhaustion'
 import type { GameCharacter } from './character'
 import { resolveRespawnDelayMs } from './characterDamage'
+import {
+    advanceCharacterSatiety,
+    refreshAstralSatiety,
+} from './characterHunger'
 import { resolvePendingAttackHit } from './combat'
 import { takeProjectileInterruptions } from './combatInterruption'
 import type { CompanionService } from './companions'
@@ -21,7 +25,7 @@ import { trackRoadPrayerRecovery } from './roadPrayerRecovery'
 import type { GameRoom } from './room'
 import { advanceWorldCharacter } from './roomCharacterMovement'
 import { advanceControllers } from './roomControllers'
-import { resourceOccupants } from './roomEconomy'
+import { advanceRoomEconomy } from './roomEconomy'
 import type { RoomLife } from './roomLife'
 import type { RoomSocket } from './roomMessaging'
 import type { BusyResident } from './roomRumorMeetings'
@@ -69,19 +73,14 @@ export interface SimulationContext {
 
 export function advanceRoomSimulation(context: SimulationContext): void {
     const { characters, room, now, onEvents } = context
-    spoilWorldFood(characters.values(), context.world, room.realNow())
+    advanceRoomHunger(context)
     const stops = prepareRoomStopCorrections(context)
     room.social.update(now, characters.values())
     room.refreshPrayerAuraEnvironment()
     context.world.portals.expire(now)
     context.parties.update(characters.values(), now)
     room.workerRequests.reconcile(characters, now)
-    room.adventureForWorkers().update(
-        now,
-        (id) => context.world.get(id).navigation,
-        characters.values(),
-        (id) => resourceOccupants(context.world, id)
-    )
+    advanceRoomEconomy(context)
     for (const character of characters.values()) {
         expireAshExhaustion(character, now)
         context.companions.hasActiveLease(character, now, room)
@@ -147,6 +146,22 @@ export function advanceRoomSimulation(context: SimulationContext): void {
     publishRoomSnapshots(context, motionDeadlines)
 }
 
+function advanceRoomHunger({
+    characters,
+    now,
+    onEvents,
+    room,
+    world,
+}: SimulationContext): void {
+    spoilWorldFood(characters.values(), world, room.realNow())
+    for (const character of characters.values()) {
+        const events = advanceCharacterSatiety(character, now, room)
+        if (events.length > 0) {
+            onEvents(events)
+        }
+    }
+}
+
 function reconcileRoomConversations(
     { room, now, characters }: SimulationContext,
     reacting: ReadonlySet<string>
@@ -184,6 +199,7 @@ function resolveWorldCombatAndLife(context: SimulationContext): void {
     life.advance(now, (actor, at) => room.abilityContextFor(actor, at))
     slimeFeedingFor(room)?.advanceAll(characters.values(), now, onEvents)
     for (const character of characters.values()) {
+        refreshAstralSatiety(character, room)
         const events = advanceEquipmentChange(character, now)
         if (events.length > 0) {
             onEvents(events)

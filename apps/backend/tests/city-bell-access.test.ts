@@ -1,19 +1,28 @@
 import {
     type AdventureClientMessage,
+    BAKER_NPC_ID,
     CENTER_LOCATION_ID,
+    ITEM_DEFINITIONS,
     itemRepairPrice,
+    quoteMarketTrade,
 } from '@my-game-ratata/contracts'
 import { describe, expect, it } from 'vitest'
 
 import { npcCityStoryContext } from '../src/ai/npcCityStoryContext'
-import { createItemInstance } from '../src/game/inventory'
+import {
+    countInventoryItem,
+    createItemInstance,
+    equipDirect,
+} from '../src/game/inventory'
 import { createWhisperObserver } from '../src/game/roomWhisperObserver'
 import {
     attributeNpcSpeech,
     createSpeechEvent,
 } from '../src/game/speechReceipts'
 import { WhisperService } from '../src/game/whispers'
+import { registerFieldWorkerEquipment } from '../src/game/workerEquipment'
 import { cityActor, cityBellFixture } from './cityBellFixture'
+import { required } from './containerTestHelpers'
 import { enableHerbalism } from './herbalismTestFixture'
 
 describe('city service authority', () => {
@@ -23,7 +32,8 @@ describe('city service authority', () => {
             const f = cityBellFixture(state)
             const merchant = cityActor('npc_merchant_1', 'scripted')
             const smith = cityActor('npc_smith_1', 'scripted')
-            f.actors.push(merchant, smith)
+            const baker = cityActor(BAKER_NPC_ID, 'scripted')
+            f.actors.push(merchant, smith, baker)
             const wallet = f.service.walletFor(f.actor.id)
             wallet.gold = 200
             const sword = createItemInstance('simple_sword')
@@ -90,6 +100,13 @@ describe('city service authority', () => {
                     requestId: 'place',
                 },
                 {
+                    type: 'craft_order_place',
+                    npcId: baker.id,
+                    itemId: 'bread',
+                    expectedTotal: 8,
+                    requestId: 'place-bread',
+                },
+                {
                     type: 'craft_order_claim',
                     npcId: smith.id,
                     orderId: 'old-world-order',
@@ -124,6 +141,103 @@ describe('city service authority', () => {
             ).toEqual([])
         }
     )
+})
+
+describe('municipal supply while the Bell is silent', () => {
+    it('accepts a municipal grain delivery only from the assigned farmer to the seed merchant within reach', () => {
+        const f = cityBellFixture()
+        const farmer = cityActor('npc_farmer_1', 'scripted')
+        farmer.tags.add('worker.farmer')
+        farmer.tags.add(`worker.city.${CENTER_LOCATION_ID}`)
+        const merchant = cityActor('npc_merchant_1', 'scripted')
+        const baker = cityActor('npc_baker_1', 'scripted')
+        f.actors.push(farmer, merchant, baker)
+        farmer.inventory.push(createItemInstance('grain', 2))
+        f.actor.inventory.push(createItemInstance('grain', 2))
+        const stock = () =>
+            required(
+                f.service.economy
+                    .snapshot(CENTER_LOCATION_ID, f.clock.now)
+                    ?.rows.find(({ itemId }) => itemId === 'grain')
+            )
+        const before = stock().stock
+        const sale = {
+            type: 'market_trade',
+            npcId: merchant.id,
+            side: 'sell',
+            itemId: 'grain',
+            quantity: 1,
+            expectedTotal: required(quoteMarketTrade(stock(), 'sell', 1)),
+        } as const
+        const sell = (
+            who: typeof farmer,
+            requestId: string,
+            npcId = merchant.id
+        ) =>
+            f.service.handleResult(
+                who,
+                { ...sale, requestId, npcId },
+                f.actors,
+                f.navigation,
+                f.clock.now
+            )
+        expect(sell(f.actor, 'player').accepted).toBe(false)
+        expect(sell(farmer, 'wrong-merchant', baker.id).accepted).toBe(false)
+        const near = { ...farmer.position }
+        farmer.position = { x: 8, y: 8 }
+        expect(sell(farmer, 'out-of-reach').accepted).toBe(false)
+        farmer.position = near
+        farmer.tags.add('city.blacklisted')
+        expect(sell(farmer, 'blacklisted').accepted).toBe(false)
+        farmer.tags.delete('city.blacklisted')
+        f.service.setWorkPermission(() => false)
+        expect(sell(farmer, 'work-blocked').accepted).toBe(false)
+        f.service.setWorkPermission(() => true)
+        expect(stock().stock).toBe(before)
+
+        expect(sell(farmer, 'delivery').accepted).toBe(true)
+        expect(sell(farmer, 'delivery').accepted).toBe(true)
+        expect(stock().stock).toBe(before + 1)
+        expect(countInventoryItem(farmer.inventory, 'grain')).toBe(1)
+    })
+
+    it('repairs issued worker tools without opening public repairs while the Bell is silent', () => {
+        const f = cityBellFixture()
+        const worker = cityActor('npc_lumberjack_1', 'scripted')
+        worker.tags.add('worker.lumberjack')
+        worker.tags.add(`worker.city.${CENTER_LOCATION_ID}`)
+        const tool = createItemInstance('axe')
+        tool.durability = 0
+        equipDirect(worker.equipment, tool)
+        registerFieldWorkerEquipment(worker)
+        const personal = createItemInstance('axe')
+        personal.durability = 0
+        worker.inventory.push(personal)
+        const smith = cityActor('npc_smith_1', 'scripted')
+        f.actors.push(worker, smith)
+        const repair = (requestId: string, instanceIds: string[]) =>
+            f.service.handleResult(
+                worker,
+                {
+                    type: 'repair_items',
+                    npcId: smith.id,
+                    instanceIds,
+                    expectedTotal: 0,
+                    requestId,
+                },
+                f.actors,
+                f.navigation,
+                f.clock.now
+            )
+
+        expect(
+            repair('mixed', [tool.instanceId, personal.instanceId]).accepted
+        ).toBe(false)
+        expect(tool.durability).toBe(0)
+        expect(repair('issued', [tool.instanceId]).accepted).toBe(true)
+        expect(tool.durability).toBe(ITEM_DEFINITIONS.axe.maxDurability)
+        expect(personal.durability).toBe(0)
+    })
 })
 
 describe('city service availability', () => {

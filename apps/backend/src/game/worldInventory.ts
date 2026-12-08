@@ -93,12 +93,13 @@ export class WorldInventory {
         if (!canPerformSkillAction(player, now)) {
             return []
         }
-        spoilInventoryInPlace(player.inventory, this.realNow())
+        const realNow = this.realNow()
+        spoilInventoryInPlace(player.inventory, realNow)
         switch (action) {
             case 'discard':
                 return discardSpoiledFood(player, itemInstanceId)
             case 'eat':
-                return eatInventoryItem(player, itemInstanceId, now)
+                return eatInventoryItem(player, itemInstanceId, now, realNow)
             case 'equip':
                 return beginInventoryEquip(player, itemInstanceId, now).events
             case 'drop':

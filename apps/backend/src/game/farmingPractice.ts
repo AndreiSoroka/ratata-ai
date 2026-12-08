@@ -26,7 +26,7 @@ export function recordFarmPractice(
 }
 
 export function grantStartingFarmPractice(actor: GameCharacter): void {
-    const experienced = farmPracticeThresholds[FARMING_STARS.quickSprout]
+    const experienced = farmPracticeThresholds[FARMING_STARS.fullSheaf]
     actor.progression.farmPractice ??= {
         sow: experienced,
         harvest: experienced,

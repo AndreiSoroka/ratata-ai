@@ -12,10 +12,7 @@ import { createAdventureState } from '../src/game/adventureState'
 import { repairSnapshot } from '../src/game/adventureTrading'
 import { GameCharacter } from '../src/game/character'
 import { CityEconomyService } from '../src/game/cityEconomy'
-import {
-    CITY_FOOD_CONSUMPTION_PER_10_MINUTES,
-    periodMs,
-} from '../src/game/cityEconomyStock'
+import { periodMs } from '../src/game/cityEconomyStock'
 import {
     addInventoryItems,
     countInventoryItem,
@@ -110,19 +107,16 @@ it('consumes evenly on server deadlines, catches up without debt, and snapshots 
     expect(row(economy, 'wood').stock).toBe(initialWood.stock)
     economy.update(deadline)
     expect(row(economy, 'wood').stock).toBe(initialWood.stock - 1)
-    expect(row(economy, 'food').stock).toBe(
-        12 -
-            Math.floor(
-                deadline / (periodMs / CITY_FOOD_CONSUMPTION_PER_10_MINUTES)
-            )
-    )
+    expect(row(economy, 'food').stock).toBe(12)
+    expect(row(economy, 'grain').stock).toBe(48)
     economy.update(600_000)
     expect(row(economy, 'wood').stock).toBe(
         Math.max(0, initialWood.stock - initialWood.consumptionPer10Minutes)
     )
-    economy.update(6_000_000)
+    economy.update(16_000_000)
     expect(row(economy, 'wood').stock).toBe(0)
-    expect(row(economy, 'wood', 6_000_000).consumedLast10Minutes).toBe(0)
+    expect(row(economy, 'wood', 16_000_000).consumedLast10Minutes).toBe(0)
+    expect(row(economy, 'grain').stock).toBe(48)
     const actor = character()
     const wallet = createAdventureState()
     actor.inventory.push(createItemInstance('wood'))
@@ -140,10 +134,10 @@ it('consumes evenly on server deadlines, catches up without debt, and snapshots 
                 expectedTotal: price,
                 requestId: 'new',
             },
-            6_000_001
+            16_000_001
         ).accepted
     ).toBe(true)
-    economy.update(6_000_002)
+    economy.update(16_000_002)
     expect(row(economy, 'wood').stock).toBe(1)
 })
 

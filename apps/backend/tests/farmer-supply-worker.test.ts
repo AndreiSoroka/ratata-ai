@@ -1,6 +1,7 @@
 import {
     CENTER_LOCATION_ID,
     FARM_WORK_CYCLE_MS,
+    FARM_WORK_GRAIN,
 } from '@my-game-ratata/contracts'
 import { describe, expect, it } from 'vitest'
 
@@ -86,7 +87,9 @@ describe('municipal farm work recovers without bypassing the quota', () => {
         (failure) => {
             const test = new FarmerSimulation({ grain: 3, failure })
             test.tick()
-            expect(test.service.farmSupply.remaining(test.worker.id)).toBe(6)
+            expect(test.service.farmSupply.remaining(test.worker.id)).toBe(
+                FARM_WORK_GRAIN
+            )
             for (let step = 0; step < 100; step += 1) {
                 test.tick()
             }
@@ -105,7 +108,9 @@ describe('municipal farm work recovers without bypassing the quota', () => {
                 )
             )
             expect(test.count('grain')).toBe(1)
-            expect(test.service.farmSupply.remaining(test.worker.id)).toBe(6)
+            expect(test.service.farmSupply.remaining(test.worker.id)).toBe(
+                FARM_WORK_GRAIN
+            )
             expect(
                 test.records.find(
                     (record) => record.message.type === 'market_trade'

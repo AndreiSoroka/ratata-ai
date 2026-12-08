@@ -4,7 +4,6 @@ export const cityMarketExample: MarketSnapshot = {
     cityId: 'novogorod',
     cityName: 'Новогород',
     revision: 1,
-    foodDemandPer10Minutes: 8,
     rows: [
         {
             itemId: 'wood',

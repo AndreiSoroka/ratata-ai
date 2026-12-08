@@ -5,13 +5,11 @@ import { repairSnapshot } from '../src/game/adventureTrading'
 import { countInventoryItem, createItemInstance } from '../src/game/inventory'
 import { readWorkerActivity } from '../src/game/workerActivityState'
 import { required } from './containerTestHelpers'
-import { economyWorkerFixture, source } from './workerEconomyFixture'
-
-function timberThreshold(
-    test: ReturnType<typeof economyWorkerFixture>
-): number {
-    return Math.ceil(test.row('wood').capacity * 0.8)
-}
+import {
+    economyWorkerFixture,
+    source,
+    timberThreshold,
+} from './workerEconomyFixture'
 
 it('fells a whole adult tree before bringing its real logs to the merchant', () => {
     const test = economyWorkerFixture([source('tree')])

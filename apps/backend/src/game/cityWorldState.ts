@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 
 import {
     authoredPhrase,
+    authoredRussian,
     type CityBellState,
     type CityStateSnapshot,
     type GameEventPayload,
@@ -78,7 +79,7 @@ export class CityWorldState {
         const state = this.cities.get(cityId)
         return state === undefined || state.bellState === 'active'
             ? undefined
-            : 'Городская торговля и услуги мастеров откроются, когда зазвучит Колокол памяти.'
+            : authoredRussian('trade.bellSilent')
     }
 
     public prepare(cityId: string): boolean {

@@ -9,6 +9,7 @@ import {
     consumeHealingProvenance,
 } from './abilityState'
 import type { GameCharacter } from './character'
+import { restoreLifeSatiety } from './characterHunger'
 import { regen } from './characterState'
 import { refreshCombatState } from './combatState'
 import { constellationModifiers } from './constellationModifiers'
@@ -82,6 +83,7 @@ export function restoreCharacter(
     clearPursuit(character)
     character.alive = true
     character.lifeStartedAt = now
+    restoreLifeSatiety(character, atSpawn)
     character.movement = createMovementState()
     character.actionLockUntil = 0
     character.attackZones = []

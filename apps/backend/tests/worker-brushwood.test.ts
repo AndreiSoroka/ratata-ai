@@ -1,7 +1,11 @@
 import { expect, it } from 'vitest'
 
 import { countInventoryItem, createItemInstance } from '../src/game/inventory'
-import { economyWorkerFixture, source } from './workerEconomyFixture'
+import {
+    economyWorkerFixture,
+    source,
+    timberThreshold,
+} from './workerEconomyFixture'
 
 it('picks up loose brushwood along the timber route and adds nearby branches to the same delivery', () => {
     const test = economyWorkerFixture([
@@ -34,11 +38,12 @@ it('delivers the final cut and nearby brushwood together beyond the purchase lim
         { ...source('tree'), remaining: 1 },
         source('bush', { x: 168, y: 88 }),
     ])
-    test.stockTo('wood', 19)
+    const threshold = timberThreshold(test)
+    test.stockTo('wood', threshold - 1)
     test.stockTo('brushwood', 24)
     const before = test.row('brushwood').deliveredLast10Minutes
     test.run(20_000)
-    expect(test.row('wood').stock).toBe(20)
+    expect(test.row('wood').stock).toBe(threshold)
     expect(test.row('brushwood')).toMatchObject({
         stock: 26,
         capacity: 24,
@@ -50,7 +55,7 @@ it('delivers the final cut and nearby brushwood together beyond the purchase lim
 
 it('leaves loose brushwood and branch sources alone while resting or when no timber route exists', () => {
     const resting = economyWorkerFixture([source('branches', { x: 88, y: 72 })])
-    resting.stockTo('wood', 20)
+    resting.stockTo('wood', timberThreshold(resting))
     resting.inventory.dropItemNear(
         createItemInstance('brushwood'),
         resting.worker.position

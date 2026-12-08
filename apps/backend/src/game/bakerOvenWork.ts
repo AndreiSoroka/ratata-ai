@@ -10,17 +10,23 @@ export function advanceBakerOven(
     const { oven, economy, cities } = room.adventureForWorkers()
     const locationId = actor.spawnLocationId
     const site = oven.findOven(locationId, `${locationId}:oven:bakery`)
+    const allowCustomerOrders = cities.tradeRefusal(locationId) === undefined
     if (
         site === undefined ||
-        cities.tradeRefusal(locationId) !== undefined ||
         !oven.isAvailable(site.id) ||
-        !economy.bakery.available(actor, now)
+        !economy.bakery.available(actor, now, allowCustomerOrders)
     ) {
         return false
     }
     const navigation = room.navigationFor(actor)
     return (
-        economy.bakery.start(actor, oven, site, navigation, now) ||
-        approachWorkshopObject(actor, room, site, navigation)
+        economy.bakery.start(
+            actor,
+            oven,
+            site,
+            navigation,
+            now,
+            allowCustomerOrders
+        ) || approachWorkshopObject(actor, room, site, navigation)
     )
 }

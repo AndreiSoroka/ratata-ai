@@ -1,4 +1,5 @@
 export const combatNoticeLines = {
+    'combat.starved': ['Ты умер от голода.', 'You died of starvation.'],
     'combat.dashStunned': ['Рывок: оглушение', 'Dash: stunned'],
     'combat.actionInProgress': ['Действие выполняется', 'Action in progress'],
     'combat.dashCooldown': [

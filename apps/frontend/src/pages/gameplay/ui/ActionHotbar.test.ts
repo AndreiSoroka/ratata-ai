@@ -156,3 +156,26 @@ it('keeps apples and energy food independent and selects a fresh instance of the
         wrapper.unmount()
     }
 })
+
+it('allows food when satiety alone is below full', async () => {
+    const player = characterFixture('hungry', {
+        inventory: [{ instanceId: 'apple', itemId: 'food' }],
+        health: { kind: 'exact', current: 30, max: 30 },
+    })
+    player.resources.satiety = 99
+    const wrapper = mount(ActionHotbar, {
+        props: { player, characters: [player], blocked: false },
+    })
+    try {
+        wrapper.vm.assignItem(1, 'food')
+        await wrapper.vm.$nextTick()
+        const slot = wrapper.findAll('.hotbar-slot')[1]!
+        expect(slot.attributes('aria-description')).toContain('+15 к сытости')
+        wrapper.vm.activate(1)
+        expect(wrapper.emitted('command')).toEqual([
+            [{ type: 'inventory_action', action: 'eat', itemInstanceId: 'apple' }],
+        ])
+    } finally {
+        wrapper.unmount()
+    }
+})

@@ -6,6 +6,7 @@ export interface PlayerVitalsResources {
     hpPercent: number
     manaPercent: number
     energyPercent: number
+    satiety?: number
     hpSegments?: readonly number[]
     manaSegments?: readonly number[]
     energySegments?: readonly number[]
@@ -37,6 +38,7 @@ function copyResources(next: PlayerVitalsResources): PlayerVitalsResources {
         hpPercent: next.hpPercent,
         manaPercent: next.manaPercent,
         energyPercent: next.energyPercent,
+        ...(next.satiety !== undefined && { satiety: next.satiety }),
         ...(next.hpSegments && { hpSegments: [...next.hpSegments] }),
         ...(next.manaSegments && { manaSegments: [...next.manaSegments] }),
         ...(next.energySegments && { energySegments: [...next.energySegments] }),

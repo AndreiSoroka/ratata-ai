@@ -113,6 +113,7 @@ export const SegmentedResources: Story = {
             character: playerStatusFixture({
                 health: { kind: 'percent', percent: 60, segments: [40, 20, 20, 20] },
                 resources: {
+                    satiety: 23,
                     mana: {
                         kind: 'percent',
                         percent: 50,

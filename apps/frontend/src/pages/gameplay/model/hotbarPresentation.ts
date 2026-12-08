@@ -1,5 +1,6 @@
 import { type AbilityId, isArrowAbility, isAttackAbility } from '@my-game-ratata/contracts'
 
+import { itemSatietyLabel } from '@/entities/items'
 import { abilityUsage } from '@/entities/progression'
 import { abilityName, itemName, tGame } from '@/shared/lib/i18n'
 
@@ -28,6 +29,9 @@ export function bindingLabel(
         : abilityName(binding.id)
 }
 export function actionTooltip(binding: HotbarBinding | null, props: HotbarProps): string {
+    if (binding?.kind === 'item' && binding.id !== 'sapling') {
+        return [itemName(binding.id), itemSatietyLabel(binding.id)].filter(Boolean).join(' · ')
+    }
     if (
         binding?.kind === 'ability' &&
         isAttackAbility(binding.id) &&

@@ -21,7 +21,6 @@ import {
 } from './rewardReservations'
 import { type FieldSupplierJob, fieldSupplyItems } from './workerSupplies'
 export const periodMs = 600_000
-export const CITY_FOOD_CONSUMPTION_PER_10_MINUTES = 3.75
 export interface CityCommodityDefinition {
     itemId: MarketItemId
     basePrice: number
@@ -32,7 +31,7 @@ export interface CityCommodityDefinition {
     startingStock?: number
 }
 export const BAKERY_COMMODITIES = {
-    bread: { basePrice: 8, target: 12 },
+    bread: { basePrice: 8, target: 24 },
     rusks: { basePrice: 6, target: 12 },
     apple_pie: { basePrice: 14, target: 6 },
     bitter_bun: { basePrice: 20, target: 6 },
@@ -52,7 +51,7 @@ export const CITY_COMMODITIES: readonly CityCommodityDefinition[] = [
         basePrice: 4,
         target: 24,
         consumption: 2,
-        startingStock: 10,
+        startingStock: 30,
     },
     { itemId: 'brushwood', basePrice: 1, target: 12, consumption: 0.5 },
     { itemId: 'stone', basePrice: 4, target: 6, consumption: 1 },
@@ -66,7 +65,13 @@ export const CITY_COMMODITIES: readonly CityCommodityDefinition[] = [
     },
     { itemId: 'fiber', basePrice: 3, target: 6, consumption: 1 },
     { itemId: 'herbs', basePrice: 1, target: 12, consumption: 2 },
-    { itemId: 'grain', basePrice: 1, target: 12, consumption: 1 },
+    {
+        itemId: 'grain',
+        basePrice: 1,
+        target: 66,
+        consumption: 0,
+        startingStock: 48,
+    },
     { itemId: 'wheat_seed', basePrice: 1, target: 12, consumption: 0 },
     { itemId: 'food', basePrice: 4, target: 24, consumption: 0 },
     ...BAKERY_MARKET_ITEMS.map((itemId) => ({
@@ -139,7 +144,6 @@ export interface StockEvent {
 export interface CityState {
     inventory: InventoryItemInstance[]
     lastConsumptionAt: Map<MarketItemId, number>
-    lastFoodConsumptionAt: number
     lastDeliveryAt: Map<MarketItemId, number>
     revision: number
     history: StockEvent[]

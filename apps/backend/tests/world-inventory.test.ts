@@ -1,17 +1,53 @@
-import { CHEST_CAPACITY } from '@my-game-ratata/contracts'
+import {
+    CHEST_CAPACITY,
+    MAX_SATIETY,
+    SATIETY_DURATION_MS,
+} from '@my-game-ratata/contracts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { GameCharacter } from '../src/game/character'
+import { satietyPoints } from '../src/game/characterHunger'
 import { createCharacterSnapshot } from '../src/game/characterSnapshot'
 import { advanceEquipmentChange } from '../src/game/equipmentChange'
 import { createItemInstance } from '../src/game/inventory'
 import { NavigationService } from '../src/game/navigation'
+import { RewardReservations } from '../src/game/rewardReservations'
 import { WorldInventory } from '../src/game/worldInventory'
 
 const chestPosition = { x: 104, y: 72 }
 
 afterEach(() => {
     vi.restoreAllMocks()
+})
+
+it('eats food for satiety alone and honors reserved portions', () => {
+    const world = new WorldInventory(fakeNavigation)
+    const player = createPlayerAt(chestPosition)
+    const apples = createItemInstance('food', 2)
+    const bread = createItemInstance('bread')
+    player.inventory.push(apples, bread)
+    player.satietyReserveMs = SATIETY_DURATION_MS / 2
+    const reservation = new RewardReservations()
+    expect(
+        reservation.reserve(
+            'promised-apple',
+            { inventory: player.inventory, wallet: { gold: 0 } },
+            0,
+            [{ instanceId: apples.instanceId, quantity: 1 }]
+        )
+    ).toBe(true)
+    expect(
+        world.applyInventoryAction(player, 'eat', apples.instanceId, 1000)
+    ).toMatchObject([{ kind: 'item_eat', itemId: 'food', amount: 0 }])
+    expect(satietyPoints(player)).toBe(65)
+    expect(
+        world.applyInventoryAction(player, 'eat', apples.instanceId, 1000)
+    ).toEqual([])
+    expect(
+        world.applyInventoryAction(player, 'eat', bread.instanceId, 1000)
+    ).toMatchObject([{ kind: 'item_eat', itemId: 'bread', amount: 0 }])
+    expect(satietyPoints(player)).toBe(MAX_SATIETY)
+    expect(player.inventory).toEqual([apples])
 })
 
 it('restores up to 25 HP from one food item with the Life ration star', () => {

@@ -1,10 +1,12 @@
 import {
     authoredPhrase,
     type GameEventPayload,
+    WATER_SATIETY,
 } from '@my-game-ratata/contracts'
 
 import type { PlayerAdventure } from './adventureState'
 import type { GameCharacter } from './character'
+import { restoreSatiety } from './characterHunger'
 import { resetMartyrStreak } from './martyr'
 import { setNotice } from './notices'
 import { tryPondPoison } from './pondPoison'
@@ -33,11 +35,16 @@ export function drinkWater(
                 ? 30
                 : 40
     const { restored, events } = restoreEnergy(actor, amount, now)
-    if (restored > 0) {
+    const fed = restoreSatiety(actor, WATER_SATIETY)
+    if (restored > 0 || fed) {
         resetMartyrStreak(actor)
     }
     const recovered = authoredPhrase(
-        restored > 0 ? 'world.drinkRestore' : 'world.drinkFull'
+        restored > 0
+            ? 'world.drinkRestore'
+            : fed
+              ? 'world.drinkSatiety'
+              : 'world.drinkFull'
     )
     if (
         source === 'pond' &&

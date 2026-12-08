@@ -2,19 +2,21 @@ import {
     CENTER_LOCATION_ID,
     isEdibleItem,
     type MarketItemId,
+    MAX_SATIETY,
+    SATIETY_DURATION_MS,
 } from '@my-game-ratata/contracts'
 import { expect, it } from 'vitest'
 
 import { createAdventureState } from '../src/game/adventureState'
 import { GameCharacter } from '../src/game/character'
 import { CityEconomyService } from '../src/game/cityEconomy'
-import {
-    CITY_FOOD_CONSUMPTION_PER_10_MINUTES,
-    periodMs,
-} from '../src/game/cityEconomyStock'
+import { periodMs } from '../src/game/cityEconomyStock'
 import { addInventoryItems, createItemInstance } from '../src/game/inventory'
 import { QuestFunding } from '../src/game/questFunding'
+import { RewardReservations } from '../src/game/rewardReservations'
 import { required } from './containerTestHelpers'
+
+const pointMs = SATIETY_DURATION_MS / MAX_SATIETY
 
 function row(economy: CityEconomyService, itemId: MarketItemId, now = 0) {
     return required(
@@ -86,9 +88,11 @@ it('keeps internal material deliveries above the paid purchase limit and lets sh
 it('consumes real warehouse fuel and ore atomically above the city reserves', () => {
     const economy = new CityEconomyService(0)
     const cityId = CENTER_LOCATION_ID
+    const openingWood = row(economy, 'wood').stock
+    const wood = openingWood + 3
     const cargo: Array<ReturnType<typeof createItemInstance>> = []
     for (const [itemId, quantity] of [
-        ['wood', 17 - row(economy, 'wood').stock],
+        ['wood', 3],
         ['brushwood', 7],
         ['iron_ore', 1],
     ] as const) {
@@ -102,15 +106,15 @@ it('consumes real warehouse fuel and ore atomically above the city reserves', ()
     const costs = { wood: 5, brushwood: 1, iron_ore: 1 }
     expect(
         economy.consumeWarehouseMaterials(cityId, costs, 1, {
-            wood: 13,
+            wood: wood - 4,
             brushwood: 12,
         })
     ).toBe(false)
     expect(row(economy, 'iron_ore').stock).toBe(1)
-    expect(row(economy, 'wood').stock).toBe(17)
+    expect(row(economy, 'wood').stock).toBe(wood)
     expect(
         economy.consumeWarehouseMaterials(cityId, costs, 2, {
-            wood: 12,
+            wood: wood - 5,
             brushwood: 12,
         })
     ).toBe(true)
@@ -119,7 +123,7 @@ it('consumes real warehouse fuel and ore atomically above the city reserves', ()
         consumedLast10Minutes: 1,
     })
     expect(row(economy, 'wood')).toMatchObject({
-        stock: 12,
+        stock: wood - 5,
         consumedLast10Minutes: 5,
     })
     expect(row(economy, 'brushwood')).toMatchObject({
@@ -148,11 +152,16 @@ it('uses a single FEFO food queue and tracks warehouse spoilage separately from 
         warehouse.length,
         ...warehouse.filter(({ itemId }) => !isEdibleItem(itemId))
     )
+    const reward = {
+        ...createItemInstance('bitter_bun'),
+        expiresAt: wallNow + 150,
+    }
     const supply = [
         { ...createItemInstance('food'), expiresAt: wallNow + 500 },
         { ...createItemInstance('bread'), expiresAt: wallNow + 200 },
         { ...createItemInstance('rusks'), expiresAt: wallNow + 400 },
         { ...createItemInstance('apple_pie'), expiresAt: wallNow + 100 },
+        reward,
     ]
     for (const item of supply) {
         if (!isEdibleItem(item.itemId)) {
@@ -167,15 +176,30 @@ it('uses a single FEFO food queue and tracks warehouse spoilage separately from 
             )
         ).toBe(true)
     }
-    const interval = periodMs / CITY_FOOD_CONSUMPTION_PER_10_MINUTES
+    const reservations = new RewardReservations()
+    expect(
+        reservations.reserve(
+            'quest-reward',
+            { inventory: warehouse, wallet: { gold: 0 } },
+            0,
+            [{ instanceId: reward.instanceId, quantity: 1 }]
+        )
+    ).toBe(true)
+    const resident = hungryResident('resident', 25)
+    resident.inventory.push(createItemInstance('food', 1, wallNow))
     wallNow += 100
-    economy.update(interval)
-    expect(row(economy, 'apple_pie', interval)).toMatchObject({
+    economy.update(100)
+    economy.feedResidents([resident], 100)
+    expect(resident.inventory).toHaveLength(0)
+    expect(row(economy, 'bread', 100).stock).toBe(1)
+    expect(row(economy, 'apple_pie', 100)).toMatchObject({
         stock: 0,
         spoiledLast10Minutes: 1,
         consumedLast10Minutes: 0,
     })
-    expect(row(economy, 'bread', interval)).toMatchObject({
+    resident.satietyReserveMs = 25 * pointMs
+    economy.feedResidents([resident], 101)
+    expect(row(economy, 'bread', 101)).toMatchObject({
         stock: 0,
         consumedLast10Minutes: 1,
         spoiledLast10Minutes: 0,
@@ -185,9 +209,65 @@ it('uses a single FEFO food queue and tracks warehouse spoilage separately from 
     expect(warehouse.some(({ itemId }) => itemId === 'spoiled_food')).toBe(
         false
     )
-    economy.update(2 * interval)
-    expect(row(economy, 'rusks', 2 * interval).consumedLast10Minutes).toBe(1)
+    resident.satietyReserveMs = 25 * pointMs
+    economy.feedResidents([resident], 102)
+    expect(row(economy, 'rusks', 102).consumedLast10Minutes).toBe(1)
+    expect(row(economy, 'bitter_bun', 102)).toMatchObject({
+        stock: 1,
+        consumedLast10Minutes: 0,
+    })
     expect(row(economy, 'food').stock).toBe(1)
     wallNow += periodMs
-    expect(row(economy, 'apple_pie', 2 * interval).spoiledLast10Minutes).toBe(0)
+    expect(row(economy, 'apple_pie', 102).spoiledLast10Minutes).toBe(0)
 })
+
+it('serves real portions in rounds and resumes when the warehouse is resupplied', () => {
+    const economy = new CityEconomyService(0)
+    const warehouse = required(economy.questInventory(CENTER_LOCATION_ID))
+    for (let index = warehouse.length - 1; index >= 0; index--) {
+        if (isEdibleItem(warehouse[index]?.itemId)) {
+            warehouse.splice(index, 1)
+        }
+    }
+    const first = hungryResident('z', 1)
+    const second = hungryResident('a', 4)
+    expect(economy.feedResidents([second, first], 1)).toEqual([])
+    expect(first.satietyReserveMs).toBe(pointMs)
+    expect(row(economy, 'food', 1).consumedLast10Minutes).toBe(0)
+
+    const shipment = Array.from({ length: 3 }, () => createItemInstance('food'))
+    expect(
+        economy.depositWarehouseMaterials(
+            CENTER_LOCATION_ID,
+            shipment,
+            'food',
+            2
+        )
+    ).toBe(true)
+    const events = economy.feedResidents([second, first], 2)
+    expect(
+        events
+            .filter(({ kind }) => kind === 'item_eat')
+            .map(({ actorId }) => actorId)
+    ).toEqual([first.id, second.id, first.id])
+    expect(second.satietyReserveMs).toBe(19 * pointMs)
+    expect(row(economy, 'food', 2)).toMatchObject({
+        stock: 0,
+        deliveredLast10Minutes: 3,
+        consumedLast10Minutes: 3,
+    })
+})
+
+function hungryResident(id: string, satiety: number): GameCharacter {
+    const actor = new GameCharacter({
+        id,
+        nickname: id,
+        archetype: 'human',
+        controllerKind: 'scripted',
+        faction: 'peaceful',
+        locationId: CENTER_LOCATION_ID,
+        spawnPosition: { x: 24, y: 24 },
+    })
+    actor.satietyReserveMs = satiety * pointMs
+    return actor
+}

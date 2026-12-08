@@ -135,6 +135,7 @@ async function checkAssignment(page: Page) {
     await expect(inventory.locator('.inventory-actions')).toHaveCount(0)
     expect(await inventoryAndPosition(page)).toEqual(before)
     await page.keyboard.press('Enter')
+    await expect(inventory.getByText('+15 к сытости')).toBeVisible()
     const eat = inventory.getByRole('button', { name: 'Съесть', exact: true })
     await expect(eat).toBeFocused()
 
@@ -183,6 +184,7 @@ async function checkAssignment(page: Page) {
     await expect(slots.nth(3)).toHaveAccessibleName(/4: Пусто/)
     await expect(canvas).toBeFocused()
     await expect(slots.nth(1)).toHaveAccessibleName(/2: Яблоко/)
+    await expect(slots.nth(1)).toHaveAccessibleDescription(/\+15 к сытости/u)
     await expect(slots.nth(1).locator('small')).toHaveText('1')
     expect(await inventoryAndPosition(page)).toEqual(before)
 

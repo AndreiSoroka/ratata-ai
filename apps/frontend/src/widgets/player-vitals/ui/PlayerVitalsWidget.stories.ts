@@ -24,6 +24,7 @@ const meta = {
         manaSegments: { control: 'object' },
         manaPercent: percentage,
         energyPercent: percentage,
+        satiety: percentage,
         energySegments: { control: 'object' },
     },
     render(args) {

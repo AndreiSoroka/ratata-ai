@@ -1,3 +1,4 @@
+import { ASTRAL_SATIETY_STAR } from '@my-game-ratata/contracts'
 import { mount } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
 
@@ -81,8 +82,10 @@ it('filters paths and generates a new map when randomUUID is unavailable', async
     const view = mount(ConstellationDebug, { props: { syncUrl: false } })
     await view.get('[data-testid="debug-path"]').setValue('prayer_grave')
     const stars = view.findAll('[data-star-id]').map((node) => node.attributes('data-star-id'))
-    expect(stars).toHaveLength(47)
+    expect(stars).toHaveLength(48)
     expect(stars.every((id) => id?.startsWith('prayer_grave.'))).toBe(true)
+    await view.get(`[data-star-id="${ASTRAL_SATIETY_STAR}"]`).trigger('click')
+    expect(view.get('[data-testid="selected-star-card"] h3').text()).toBe('Астральное насыщение')
     await view.get('[data-testid="debug-regenerate"]').trigger('click')
     expect(getRandomValues).toHaveBeenCalledOnce()
     expect(view.get('[data-testid="debug-seed"]').element).toHaveProperty('value', 'ab'.repeat(16))

@@ -15,7 +15,7 @@ import { recordWorkerActivity } from './workerActivityState'
 import { stop, WorkerFieldRoute } from './workerNavigation'
 import type { FieldSupplyDemand, FieldWorkMaterial } from './workerSupplies'
 
-const timberTripIntervalMs = 600_000
+const timberTripIntervalMs = 180_000
 const restStops = [
     { id: 'plaza', name: 'на площади' },
     { id: 'shop', name: 'у лавки' },

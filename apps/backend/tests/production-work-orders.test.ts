@@ -152,7 +152,6 @@ function fixture() {
     const city: CityState = {
         inventory: [],
         lastConsumptionAt: new Map(),
-        lastFoodConsumptionAt: 0,
         lastDeliveryAt: new Map(),
         revision: 0,
         history: [],

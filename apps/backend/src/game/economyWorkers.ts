@@ -15,7 +15,9 @@ import {
 } from './workerActivityState'
 import { executeWorkerAdventure, workerDecisionMs } from './workerCommands'
 import { farmerDeliveryCount, WorkerFarm } from './workerFarm'
+import { delayGrainDelivery } from './workerFarmActivity'
 import { WorkerFieldSupplier } from './workerFieldSupplier'
+import { WorkerMeals } from './workerMeals'
 import {
     approachCharacter,
     fleeWorker,
@@ -30,6 +32,7 @@ export class EconomyWorkerController implements CharacterController {
     private nextIncidentAt = 0
     private initialized = false
     private readonly farming = new WorkerFarm()
+    private readonly meals = new WorkerMeals()
     private requestIndex = 0
     private readonly supplier: WorkerFieldSupplier | undefined
 
@@ -55,6 +58,14 @@ export class EconomyWorkerController implements CharacterController {
             }
             return
         }
+        if (
+            this.meals.advance(actor, room, now) ||
+            this.meals.waitInTown(actor, room, now, () =>
+                this.deliverBeforeMeal(actor, room, now)
+            )
+        ) {
+            return
+        }
         if (this.supplier !== undefined) {
             this.supplier.update(actor, room, now, (route) =>
                 this.repair(actor, room, now, route)
@@ -70,10 +81,26 @@ export class EconomyWorkerController implements CharacterController {
         this.farming.update(actor, room, now)
     }
 
-    private deliver(
+    private deliverBeforeMeal(
         actor: GameCharacter,
         room: GameRoom,
         now: number
+    ): boolean {
+        if (this.supplier === undefined) {
+            return this.deliver(actor, room, now, true)
+        }
+        if (!this.supplier.hasCargo(actor)) {
+            return false
+        }
+        this.supplier.deliver(actor, room, actor.spawnLocationId, now)
+        return true
+    }
+
+    private deliver(
+        actor: GameCharacter,
+        room: GameRoom,
+        now: number,
+        deliverAvailable = false
     ): boolean {
         const merchant = room.getCharacter('npc_merchant_1')
         const market = room
@@ -83,13 +110,13 @@ export class EconomyWorkerController implements CharacterController {
         const row = market?.rows.find((entry) => entry.itemId === 'grain')
         if (
             row === undefined ||
-            available === 0 ||
-            row.stock >= row.capacity ||
-            this.delayGrainDelivery(
+            delayGrainDelivery(
                 actor,
                 room,
-                row.target - row.stock,
-                available
+                row,
+                available,
+                deliverAvailable,
+                this.farming.resting
             )
         ) {
             return false
@@ -152,25 +179,6 @@ export class EconomyWorkerController implements CharacterController {
                 requestId: this.requestId(actor),
             },
             now
-        )
-    }
-
-    private delayGrainDelivery(
-        actor: GameCharacter,
-        room: GameRoom,
-        shortage: number,
-        available: number
-    ): boolean {
-        if (shortage <= 0) {
-            return this.farming.resting
-        }
-        const work = room
-            .adventureForWorkers()
-            .farmSupply.workSchedule(actor.id)
-        return (
-            available < shortage &&
-            work.remaining > 0 &&
-            work.stop === undefined
         )
     }
 

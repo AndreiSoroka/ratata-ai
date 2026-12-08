@@ -8,6 +8,7 @@ import {
 import type { AbilityContext } from './abilityContext'
 import { AshRites } from './ashRites'
 import type { GameCharacter } from './character'
+import { restoreSatiety } from './characterHunger'
 import { PolicyController } from './companionControllers'
 import type { CompanionService } from './companions'
 import type { CharacterController } from './controllers'
@@ -148,6 +149,7 @@ export class RoomLife {
             return undefined
         }
         inventory.containers.invalidate(id)
+        restoreSatiety(actor, 50)
         resetMartyrStreak(actor)
         for (const item of [...corpse.items]) {
             for (let quantity = itemQuantity(item); quantity > 0; quantity--) {

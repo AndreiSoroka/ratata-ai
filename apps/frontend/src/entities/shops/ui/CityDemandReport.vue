@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { isEdibleItem, type MarketRow, type MarketSnapshot } from '@my-game-ratata/contracts'
+import { computed } from 'vue'
 
 import { itemName, tGame } from '@/shared/lib/i18n'
 import { itemAssetCatalog } from '@/shared/lib/item-assets'
@@ -7,8 +8,12 @@ import { ItemSlot } from '@/shared/ui/common'
 import { FantasyBorder, FantasyDivider } from '@/shared/ui/external'
 import { darkPanelThemeStyle, useDarkPanelTheme } from '@/shared/ui/theme'
 
-defineProps<{ market: MarketSnapshot }>()
+const props = defineProps<{ market: MarketSnapshot }>()
 const theme = useDarkPanelTheme()
+const foodRows = computed(() => props.market.rows.filter((row) => isEdibleItem(row.itemId)))
+const foodSpent = computed(() =>
+    foodRows.value.reduce((sum, row) => sum + row.consumedLast10Minutes, 0)
+)
 
 function stockStatus({ stock, target, capacity }: MarketRow) {
     if (stock === 0) return 'game.trade.outOfStock'
@@ -30,8 +35,8 @@ function stockStatus({ stock, target, capacity }: MarketRow) {
             <h3>{{ tGame('game.trade.cityDemand') }}</h3>
             <span>{{ market.cityName }}</span>
         </header>
-        <p v-if="market.foodDemandPer10Minutes !== undefined" class="city-demand__food">
-            {{ tGame('game.trade.cityFoodDemand', { count: market.foodDemandPer10Minutes }) }}
+        <p v-if="foodRows.length > 0" class="city-demand__food">
+            {{ tGame('game.trade.cityFoodSpent', { count: foodSpent }) }}
         </p>
         <FantasyDivider
             divider="divider-002"
@@ -71,12 +76,7 @@ function stockStatus({ stock, target, capacity }: MarketRow) {
                         </th>
                         <td>{{ row.stock }} / {{ row.target }} / {{ row.capacity }}</td>
                         <td>
-                            {{
-                                market.foodDemandPer10Minutes !== undefined &&
-                                isEdibleItem(row.itemId)
-                                    ? '—'
-                                    : row.consumptionPer10Minutes
-                            }}
+                            {{ isEdibleItem(row.itemId) ? '—' : row.consumptionPer10Minutes }}
                         </td>
                         <td class="city-demand__price">
                             {{ row.sellPrice ?? '—' }} / {{ row.buyPrice ?? '—' }} ◈

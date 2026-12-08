@@ -1,4 +1,8 @@
-import { ARTISAN_STARS, COOKING_STARS } from '@my-game-ratata/contracts'
+import {
+    ARTISAN_STARS,
+    ASTRAL_SATIETY_STAR,
+    COOKING_STARS,
+} from '@my-game-ratata/contracts'
 import { describe, expect, it } from 'vitest'
 
 import { FARMING_STARS } from '../src/game/constellationFarming'
@@ -423,7 +427,11 @@ describe('known prayer school cards', () => {
             fullConstellationCatalog.filter(
                 (node) => node.constellationId === 'prayer_grave'
             )
-        ).toHaveLength(47)
+        ).toHaveLength(48)
+        expect(requiredCard(actor, ASTRAL_SATIETY_STAR)).toMatchObject({
+            unlocked: false,
+            parents: [constellationWireId('prayer_grave.root')],
+        })
     })
 })
 

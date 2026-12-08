@@ -25,6 +25,7 @@ export const lightUiColors = {
         health: { color: 'var(--ui-light-bar-health)', trackColor: 'var(--ui-light-bar-track)' },
         mana: { color: 'var(--ui-light-bar-mana)', trackColor: 'var(--ui-light-bar-track)' },
         energy: { color: 'var(--ui-light-bar-energy)', trackColor: 'var(--ui-light-bar-track)' },
+        satiety: { color: 'var(--ui-light-bar-satiety)', trackColor: 'var(--ui-light-bar-track)' },
     },
     button: {
         text: 'var(--ui-light-button-text)',

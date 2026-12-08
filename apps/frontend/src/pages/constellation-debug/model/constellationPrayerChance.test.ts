@@ -10,8 +10,8 @@ it('describes all prayer nodes with independent readable complete mathematical l
     const prayers = fullConstellationCatalog.filter((node) =>
         node.constellationId.startsWith('prayer')
     )
-    expect(prayers).toHaveLength(94)
-    expect(prayers.filter((node) => node.constellationId === 'prayer_grave')).toHaveLength(47)
+    expect(prayers).toHaveLength(95)
+    expect(prayers.filter((node) => node.constellationId === 'prayer_grave')).toHaveLength(48)
     for (const node of prayers) {
         const result = description(node.id)
         expect(result.summary.length).toBeGreaterThan(0)

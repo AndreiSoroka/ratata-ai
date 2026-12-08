@@ -28,7 +28,7 @@ export const FARMING_RULES = {
     sowMs: 5_000,
     sowEnergy: 20,
     growMs: 30_000,
-    harvestGrain: 4,
+    harvestGrain: 8,
 } as const
 export const FARM_HARVEST_SEED_DROPS = [
     { quantity: 0, weight: 50 },

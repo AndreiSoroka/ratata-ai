@@ -1,13 +1,17 @@
 import {
     ASH_RULES,
+    ASTRAL_SATIETY_STAR,
     CHEST_CAPACITY,
     HERO_REVIVAL_WINDOW_MS,
     masteryTotalExperience,
+    MAX_SATIETY,
+    SATIETY_DURATION_MS,
 } from '@my-game-ratata/contracts'
 import { expect, it, vi } from 'vitest'
 
 import { beginRevive } from '../src/game/characterLife'
 import { chestHasLineOfSight } from '../src/game/chestInteraction'
+import { hasStar } from '../src/game/constellationActivity'
 import { syncAbilityConstellations } from '../src/game/constellations'
 import { createItemInstance } from '../src/game/inventory'
 import { GameRoom } from '../src/game/room'
@@ -42,8 +46,11 @@ it('gives Savva a sealed heart at startup that returns him to his refuge after e
                 )
         )
         expect(savva).toMatchObject({ alive: true, lichHeartBound: true })
+        expect(hasStar(savva, ASTRAL_SATIETY_STAR)).toBe(true)
         const ashLevel = savva.progression.masteries.prayer_grave.level
         room.start()
+        advanceTo(worldTime + SATIETY_DURATION_MS / MAX_SATIETY)
+        expect(savva.snapshot(worldTime).resources.satiety).toBe(MAX_SATIETY)
 
         for (const sequence of [1, 2]) {
             const deathAt = worldTime
@@ -81,6 +88,9 @@ it('gives Savva a sealed heart at startup that returns him to his refuge after e
             })
             expect(savva.progression.masteries.prayer_grave.level).toBe(
                 ashLevel
+            )
+            expect(savva.snapshot(worldTime).resources).not.toHaveProperty(
+                'satiety'
             )
         }
     } finally {

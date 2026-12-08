@@ -196,7 +196,7 @@ export class WorkerFieldSupplier {
         }
     }
 
-    private hasCargo(actor: GameCharacter): boolean {
+    public hasCargo(actor: GameCharacter): boolean {
         return fieldSupplyItems[this.job].some(
             (itemId) => availableItemQuantity(actor.inventory, itemId) > 0
         )
@@ -218,7 +218,7 @@ export class WorkerFieldSupplier {
         return gatherWorkerBrushwood(actor, room, now)
     }
 
-    private deliver(
+    public deliver(
         actor: GameCharacter,
         room: GameRoom,
         cityId: string,

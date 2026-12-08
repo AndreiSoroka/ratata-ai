@@ -11,7 +11,7 @@ import { itemDescription, itemName, tGame } from '@/shared/lib/i18n'
 import { UiButton } from '@/shared/ui/common'
 
 import { itemFreshnessLabel, itemIsFresh, useItemFreshnessClock } from '../model/itemFreshness'
-import { itemStackLabel } from '../model/itemLabels'
+import { itemSatietyLabel, itemStackLabel } from '../model/itemLabels'
 import ItemCondition from './ItemCondition.vue'
 const props = withDefaults(
     defineProps<{
@@ -33,6 +33,9 @@ const definition = computed(() => ITEM_DEFINITIONS[props.item.itemId])
 const providedTime = useItemFreshnessClock()
 const realTime = computed(() => props.realTime ?? providedTime())
 const freshness = computed(() => itemFreshnessLabel(props.item, realTime.value))
+const satiety = computed(() =>
+    itemIsFresh(props.item, realTime.value) ? itemSatietyLabel(props.item.itemId) : undefined
+)
 const edible = computed(() => props.canEat && isEdibleItem(props.item.itemId))
 const spoiled = computed(() => props.item.itemId === 'spoiled_food')
 const eatDisabled = computed(
@@ -53,6 +56,7 @@ function act(action: InventoryActionKind): void {
         <strong>{{ itemStackLabel(item) }}</strong>
         <ItemCondition :item="item" />
         <small v-if="freshness">{{ freshness }}</small>
+        <small v-if="satiety">{{ satiety }}</small>
         <UiButton
             size="small"
             v-if="item.itemId === 'sapling'"

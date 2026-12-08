@@ -5,6 +5,7 @@ import {
     CENTER_LOCATION_ID,
     type CharacterArchetype,
     type ClientMessage,
+    SATIETY_DURATION_MS,
     type ServerMessage,
     type Vector2,
 } from '@my-game-ratata/contracts'
@@ -14,6 +15,7 @@ import { AdventureResources } from '../src/game/adventureResources'
 import { createAdventureState } from '../src/game/adventureState'
 import { GameCharacter } from '../src/game/character'
 import { applyCharacterDamage } from '../src/game/characterDamage'
+import { satietyPoints } from '../src/game/characterHunger'
 import { createItemInstance } from '../src/game/inventory'
 import { parseClientMessage } from '../src/game/messages'
 import { NavigationService } from '../src/game/navigation'
@@ -98,6 +100,8 @@ describe('shared slime feeding', () => {
         const { feeding, resources, navigation } = fixture()
         const first = actor('first')
         const second = actor('second')
+        first.satietyReserveMs = SATIETY_DURATION_MS / 2
+        second.satietyReserveMs = SATIETY_DURATION_MS / 2
         expect(feeding.seek(first, 1_000)).toBe(true)
         expect(feeding.seek(second, 1_000)).toBe(true)
         expect(snapshotSlimeFeeding(first, 1_000)).toEqual({
@@ -106,10 +110,13 @@ describe('shared slime feeding', () => {
         })
         feeding.advance(first, 5_999)
         expect(first.maxHp).toBe(50)
+        expect(satietyPoints(first)).toBe(50)
         feeding.advance(first, 6_000)
         feeding.advance(second, 6_000)
         expect(first.maxHp).toBe(55)
         expect(second.maxHp).toBe(50)
+        expect(satietyPoints(first)).toBe(65)
+        expect(satietyPoints(second)).toBe(50)
         expect(snapshotSlimeFeeding(first, 6_000)).toBeUndefined()
         const readyAt = 6_000 + 20 * 60_000
         expect(

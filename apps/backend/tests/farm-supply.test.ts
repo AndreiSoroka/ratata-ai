@@ -4,6 +4,7 @@ import {
     FARM_PLOTS,
     FARM_SOW_MS,
     FARM_WORK_CYCLE_MS,
+    FARM_WORK_GRAIN,
     FARMING_RULES,
     INVENTORY_CAPACITY,
     quoteMarketTrade,
@@ -283,7 +284,7 @@ describe('municipal farm work quota and identity', () => {
         expect(countInventoryItem(f.actor.inventory, 'wheat_seed')).toBe(1)
     })
 
-    it('only successful sowing clears an advance, allows a different bare plot, and bounds each work cycle to two advances', () => {
+    it('releases an outstanding seed advance only after committed sowing', () => {
         const f = fixture()
         expect(f.service.farmSupply.canSupply('unassigned')).toBe(false)
         expect(f.service.farmSupply.canSupply(f.actor.id)).toBe(true)
@@ -318,19 +319,16 @@ describe('municipal farm work quota and identity', () => {
         expect(f.supply('second').accepted).toBe(true)
         f.advance(800)
         expect(f.sow().accepted).toBe(true)
-        expect(f.service.farmSupply.canSupply(f.actor.id)).toBe(false)
-        expect(f.supply('third', required(FARM_PLOTS[4]).id).accepted).toBe(
-            false
-        )
+        expect(f.service.farmSupply.canSupply(f.actor.id)).toBe(true)
         expect(countInventoryItem(f.actor.inventory, 'wheat_seed')).toBe(0)
     })
 
-    it('counts the real four-grain yield toward the municipal quota', () => {
+    it('charges only the real yield of each harvest against the municipal quota', () => {
         const f = fixture()
         f.actor.progression.constellations.opened.add(FARMING_STARS.fullSheaf)
         for (const [index, remaining] of [
-            [0, 2],
-            [3, 0],
+            [0, FARM_WORK_GRAIN - FARMING_RULES.harvestGrain],
+            [3, FARM_WORK_GRAIN - 2 * FARMING_RULES.harvestGrain],
         ] as const) {
             const plot = required(FARM_PLOTS[index])
             f.actor.locationId = plot.locationId
@@ -351,7 +349,9 @@ describe('municipal farm work quota and identity', () => {
             expect(f.service.farmSupply.remaining(f.actor.id)).toBe(remaining)
             f.advance(FARM_ACTION_COOLDOWN_MS)
         }
-        expect(countInventoryItem(f.actor.inventory, 'grain')).toBe(8)
+        expect(countInventoryItem(f.actor.inventory, 'grain')).toBe(
+            2 * FARMING_RULES.harvestGrain
+        )
     })
 
     it('retires work and receipts with the old living identity', () => {

@@ -10,6 +10,7 @@ import {
 
 import type { CompanionWorld } from './agentDecisions'
 import type { GameCharacter } from './character'
+import { satietyNeedsFood } from './characterHunger'
 import { canWearEquipmentSlot, equipmentChangeFor } from './equipmentChange'
 import { foodRecoveryFor } from './foodRecovery'
 import {
@@ -75,9 +76,10 @@ export function tryUseNpcLoot(
 export function npcLootIntention(
     actor: GameCharacter
 ): InventoryActionClientMessage | undefined {
+    const hungry = satietyNeedsFood(actor)
     const food = actor.inventory.find(
         (item) =>
-            foodRecoveryFor(actor, item.itemId) !== undefined &&
+            foodRecoveryFor(actor, item.itemId, hungry) !== undefined &&
             !isReserved(actor, item)
     )
     if (food !== undefined) {

@@ -1,4 +1,5 @@
 import {
+    ASTRAL_SATIETY_STAR,
     resolveAshParameters,
     resolveResurrectionParameters,
 } from '@my-game-ratata/contracts'
@@ -75,6 +76,7 @@ export function appendAshPrayer(
     for (const id of ['brand', 'heal_walk', 'heal_second', 'dash', 'mana']) {
         appendLearnedEffect(effects, learned, `prayer_grave.${id}`)
     }
+    appendLearnedEffect(effects, learned, ASTRAL_SATIETY_STAR)
 }
 export function appendHealingPrayer(
     effects: EffectRow[],

@@ -97,6 +97,29 @@ export function removeInventoryItem(
     return inventory.splice(index, 1)[0]
 }
 
+export function consumeInventoryPortion(
+    inventory: InventoryItemInstance[],
+    instanceId: string
+): boolean {
+    const index = inventory.findIndex((item) => item.instanceId === instanceId)
+    const item = inventory[index]
+    if (item === undefined) {
+        return false
+    }
+    const remaining = itemQuantity(item) - 1
+    if (remaining < reservedInventoryQuantity(inventory, instanceId)) {
+        return false
+    }
+    if (remaining === 0) {
+        inventory.splice(index, 1)
+    } else if (remaining === 1) {
+        delete item.quantity
+    } else {
+        item.quantity = remaining
+    }
+    return true
+}
+
 export function equipInventoryItem(
     inventory: InventoryItemInstance[],
     equipment: EquipmentState,
