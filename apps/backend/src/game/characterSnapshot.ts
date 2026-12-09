@@ -1,4 +1,5 @@
 import type {
+    CharacterFoodEffectsSnapshot,
     CharacterSnapshot,
     CharacterStatsSnapshot,
 } from '@my-game-ratata/contracts'
@@ -7,12 +8,17 @@ import { snapshotAbilities } from './abilityState'
 import type { GameCharacter } from './character'
 import { displayVisualId } from './characterAppearance'
 import { snapshotControl } from './characterControl'
-import { satietyPoints, usesSatiety } from './characterHunger'
+import {
+    bakedSatietyUntil,
+    satietyPoints,
+    usesSatiety,
+} from './characterHunger'
 import { shouldRetireCharacter } from './characterLife'
 import { constellationModifiers } from './constellationModifiers'
 import { effectiveCharacterStats } from './effectiveParameters'
 import { effectiveMaxEnergy, effectiveMaxMana } from './effectiveResources'
 import { equipmentChangeFor } from './equipmentChange'
+import { canGainBakedSatiety } from './foodRecovery'
 import { snapshotHerbPoison } from './herbPoison'
 import {
     equippedLightSource,
@@ -29,12 +35,6 @@ export function createCharacterSnapshot(
     now: number,
     includePrivate = true
 ): CharacterSnapshot & { stats: CharacterStatsSnapshot } {
-    const herbPoison = includePrivate
-        ? snapshotHerbPoison(character, now)
-        : undefined
-    const pondPoison = includePrivate
-        ? pondPoisonUntil(character, now)
-        : undefined
     const feeding = snapshotSlimeFeeding(character, now)
     return {
         ...(character.trainingTarget === undefined
@@ -57,8 +57,7 @@ export function createCharacterSnapshot(
         facing: character.facing,
         faction: character.faction,
         health: { kind: 'exact', current: character.hp, max: character.maxHp },
-        ...(herbPoison === undefined ? {} : { herbPoison }),
-        ...(pondPoison === undefined ? {} : { pondPoisonUntil: pondPoison }),
+        ...(includePrivate ? snapshotFoodEffects(character, now) : {}),
         ...(feeding === undefined ? {} : { feeding }),
         heroClass: character.heroClass ?? null,
         level: character.level,
@@ -95,6 +94,25 @@ export function createCharacterSnapshot(
         tags: snapshotTags(character, now),
         velocity: character.velocity,
         visualId: displayVisualId(character),
+    }
+}
+
+function snapshotFoodEffects(
+    character: GameCharacter,
+    now: number
+): CharacterFoodEffectsSnapshot {
+    const herbPoison = snapshotHerbPoison(character, now)
+    const pondPoison = pondPoisonUntil(character, now)
+    const bakedSatiety = bakedSatietyUntil(character, now)
+    return {
+        ...(herbPoison === undefined ? {} : { herbPoison }),
+        ...(pondPoison === undefined ? {} : { pondPoisonUntil: pondPoison }),
+        ...(bakedSatiety === undefined
+            ? {}
+            : { bakedSatietyUntil: bakedSatiety }),
+        ...(canGainBakedSatiety(character, now)
+            ? { canGainBakedSatiety: true }
+            : {}),
     }
 }
 

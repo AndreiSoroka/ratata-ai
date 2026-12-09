@@ -1,4 +1,5 @@
 import type { GameCharacter } from '../game/character'
+import { currentCityStatusSpeech } from '../game/citySafetySpeech'
 import type { CompanionService } from '../game/companions'
 import type { GameRoom } from '../game/room'
 import { canHearSpeech } from '../game/socialSpeech'
@@ -55,14 +56,14 @@ export function speakNpcDialogue(
     diagnostics: NpcAiDiagnostics,
     state: NpcAiActorState,
     event: Heard,
-    text: string,
+    draft: string,
     now: number,
     offerHerbalism = false
 ): void {
     const actor = state.actor
     if (
         actor !== undefined &&
-        handledByDialogueTurn(room, actor, event, text, now, offerHerbalism)
+        handledByDialogueTurn(room, actor, event, draft, now, offerHerbalism)
     ) {
         return
     }
@@ -90,6 +91,7 @@ export function speakNpcDialogue(
         return
     }
     const language = event.language ?? room.localeFor(target.id)
+    const text = currentCityStatusSpeech(room, actor, draft, language, now)
     if (event.legacy === true && state.config.mode !== 'dialogue_only') {
         const result = companions.decide(
             actor,

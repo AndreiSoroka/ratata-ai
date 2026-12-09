@@ -22,6 +22,7 @@ export interface GraveSource {
     restoresAt: number | null
     purificationReceipts: Set<string>
     firstMasteryPath?: ConstellationId
+    cityStarvation?: true
 }
 
 export function createGraveSource(

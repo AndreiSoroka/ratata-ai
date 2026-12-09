@@ -7,8 +7,9 @@ import {
 
 import type { AdventureService } from './adventure'
 import { interactAdventureNpc } from './adventureDialogue'
+import { refreshTradeDialogue } from './adventureMarketAccess'
 import type { PlayerAdventure } from './adventureState'
-import { type AdventureTrading, refreshTradeDialogue } from './adventureTrading'
+import type { AdventureTrading } from './adventureTrading'
 import type { GameCharacter } from './character'
 import type { CityWorldState } from './cityWorldState'
 import type { NavigationService } from './navigation'

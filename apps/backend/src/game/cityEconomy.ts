@@ -27,7 +27,11 @@ import {
     spoilCityStock,
     updateCityStock,
 } from './cityMarketStock'
-import { feedCityResidents, isHungryCityResident } from './cityResidentMeals'
+import {
+    feedCityResidents,
+    isHungryCityResident,
+    rescueCityResident,
+} from './cityResidentMeals'
 import { cityWarehouseAccess } from './cityWarehouse'
 import { firstFreshFood } from './foodRecovery'
 import { spoilInventoryInPlace } from './foodSpoilage'
@@ -189,6 +193,17 @@ export class CityEconomyService {
             city !== undefined &&
             firstFreshFood(city.inventory, this.realNow()) !== undefined
         )
+    }
+
+    public feedResidentBeforeStarvation(
+        actor: GameCharacter,
+        now: number
+    ): GameEventPayload[] {
+        const realNow = this.realNow()
+        const city = this.freshCity(actor.locationId, realNow)
+        return city === undefined
+            ? []
+            : rescueCityResident(city, actor, now, realNow)
     }
 
     private freshCity(

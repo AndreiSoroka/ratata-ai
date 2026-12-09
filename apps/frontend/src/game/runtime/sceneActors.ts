@@ -70,7 +70,7 @@ export class SceneActors {
         private readonly prayerAreas: PrayerAreaViews
     ) {
         this.mapView = new SceneMapView(engine, this.characterPosition, magicViews.portalPositions)
-        this.interactionObjects = new InteractionObjectViews(engine, images)
+        this.interactionObjects = new InteractionObjectViews(engine, images, itemImages)
         this.guides = new TrainingGuides(engine)
         const characterVisible = (id: string) => this.isCharacterVisible(id)
         this.combatTarget = new InteractionTargetViews(
@@ -198,7 +198,7 @@ export class SceneActors {
             this.isCharacterVisible(character.id)
         )
         this.statusViews.sync(visibleCharacters)
-        this.autoAction.sync(player, snapshot.adventure?.resourceNodes ?? [])
+        this.autoAction.sync(player, snapshot.adventure?.resourceNodes ?? [], snapshot)
         this.combatEffects.sync(visibleCharacters)
         this.prayerAreas.sync(visibleCharacters, snapshot.serverTime)
         this.corpseViews.update(snapshot.chests, snapshot.characters)

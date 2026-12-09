@@ -1,12 +1,20 @@
 import {
     type GameEventPayload,
+    isBakedItem,
     isEdibleItem,
     ITEM_DEFINITIONS,
     type ItemId,
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
-import { canRestoreSatiety, restoreSatiety } from './characterHunger'
+import {
+    canRefreshBakedSatiety,
+    canRestoreSatiety,
+    refreshBakedSatiety,
+    restoreSatiety,
+    satietyNeedsFood,
+    settleSatietyBeforeMeal,
+} from './characterHunger'
 import { effectiveMaxEnergy, effectiveMaxMana } from './effectiveResources'
 import {
     consumeInventoryPortion,
@@ -17,6 +25,7 @@ import { resetMartyrStreak } from './martyr'
 import { consumeResourceRecovery, restoreEnergy } from './resourcePractice'
 import { reservedInventoryQuantity } from './rewardReservations'
 import { canPerformSkillAction } from './skillProgression'
+import { hasActivePoison } from './slimePoison'
 import { recordVitalityRecovery } from './vitalityPractice'
 import { parkCart } from './worldCart'
 import { healFood } from './worldInventoryHelpers'
@@ -26,6 +35,13 @@ interface FoodRecovery {
     mana: number
     energy: number
     satiety: number
+}
+
+export function canGainBakedSatiety(
+    actor: GameCharacter,
+    now: number
+): boolean {
+    return canRefreshBakedSatiety(actor, now) && !hasActivePoison(actor, now)
 }
 
 export function foodRecoveryFor(
@@ -103,32 +119,67 @@ export function eatFoodFromInventory(
     now: number,
     realNow = now
 ): GameEventPayload[] {
+    return canPerformSkillAction(actor, now)
+        ? consumeFreshMeal(actor, inventory, itemInstanceId, now, realNow)
+        : []
+}
+
+/** Resident ration settlement runs at the missed hunger checkpoint, even during work. */
+export function eatEmergencyRation(
+    actor: GameCharacter,
+    inventory: InventoryItemInstance[],
+    itemInstanceId: string,
+    now: number,
+    realNow = now
+): GameEventPayload[] {
+    return satietyNeedsFood(actor)
+        ? consumeFreshMeal(actor, inventory, itemInstanceId, now, realNow)
+        : []
+}
+
+function consumeFreshMeal(
+    actor: GameCharacter,
+    inventory: InventoryItemInstance[],
+    itemInstanceId: string,
+    now: number,
+    realNow: number
+): GameEventPayload[] {
     const item = inventory.find(
         ({ instanceId }) => instanceId === itemInstanceId
     )
     if (
         item === undefined ||
         !isFreshFood(item, realNow) ||
-        !canPerformSkillAction(actor, now)
+        !settleSatietyBeforeMeal(actor, now)
     ) {
         return []
     }
     const recovery = foodRecoveryFor(actor, item.itemId)
+    const bakedSatiety =
+        isBakedItem(item.itemId) && canGainBakedSatiety(actor, now)
     if (
-        recovery === undefined ||
+        (recovery === undefined && !bakedSatiety) ||
         !consumeInventoryPortion(inventory, itemInstanceId)
     ) {
         return []
     }
     parkCart(actor)
     resetMartyrStreak(actor)
+    if (bakedSatiety) {
+        refreshBakedSatiety(actor, now)
+    }
     return recoverFromFood(actor, item.itemId, recovery, now)
 }
 
 function recoverFromFood(
     actor: GameCharacter,
     itemId: ItemId,
-    { hp, mana, energy, satiety }: FoodRecovery,
+    { hp, mana, energy, satiety }: FoodRecovery = {
+        hp: 0,
+        mana: 0,
+        energy: 0,
+        satiety: 0,
+    },
     now: number
 ): GameEventPayload[] {
     const healing = hp > 0 ? healFood(actor, hp) : { restored: 0, useful: 0 }

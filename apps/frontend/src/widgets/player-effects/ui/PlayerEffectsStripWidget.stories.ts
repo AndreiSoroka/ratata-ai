@@ -1,3 +1,4 @@
+import { BAKED_SATIETY_DURATION_MS } from '@my-game-ratata/contracts'
 import type { Meta, StoryObj } from '@storybook/web-components-vite'
 
 import type { PlayerEffectsSnapshot } from '@/entities/player-effects'
@@ -36,6 +37,12 @@ export default meta
 type Story = StoryObj<Props>
 
 export const Default: Story = {}
+
+export const BakedSatiety: Story = {
+    args: {
+        character: { ...idleCharacter, bakedSatietyUntil: serverTime + BAKED_SATIETY_DURATION_MS },
+    },
+}
 
 export const AllStatuses: Story = {
     args: {

@@ -46,6 +46,12 @@ export interface DungeonDoorCrySnapshot {
     trigger?: { doorId: string; approach: WorldObjectBounds }
 }
 
+export interface ProfessionActionSnapshot {
+    kind: 'sowing' | 'chopping' | 'mining'
+    startedAt: number
+    completesAt: number
+}
+
 export interface WorldSnapshot {
     /** Resolved simulation interval in milliseconds; zero disables motion continuation. */
     stepMs?: number
@@ -73,6 +79,8 @@ export interface WorldSnapshot {
     party?: PartySnapshot
     location?: WorldLocation
     adventure?: AdventureSnapshot
+    /** The local character's current timed field work. */
+    professionAction?: ProfessionActionSnapshot
     chests: WorldChestSnapshot[]
     characters: CharacterSnapshot[]
     items: WorldItemSnapshot[]

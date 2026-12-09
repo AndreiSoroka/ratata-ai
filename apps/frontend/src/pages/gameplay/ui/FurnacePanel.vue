@@ -22,7 +22,6 @@ import AutomationWindow from './AutomationWindow.vue'
 const props = defineProps<{
     object: WorldObjectSnapshot
     inventory: ItemInstanceSnapshot[]
-    serverTime: number
 }>()
 const emit = defineEmits<{ close: []; command: [command: FurnaceClientMessage] }>()
 const ore = 'iron_ore'
@@ -47,11 +46,6 @@ const canStart = computed(
 )
 const canCollect = computed(() =>
     canAcceptInventoryItem(props.inventory, { itemId: 'scrap', instanceId: '' })
-)
-const seconds = computed(() =>
-    props.object.furnace?.status === 'working'
-        ? Math.ceil(Math.max(0, props.object.furnace.readyAt - props.serverTime) / 1000)
-        : 0
 )
 
 function hasFuel(option: FurnaceFuel): boolean {
@@ -85,7 +79,12 @@ function collect(): void {
 </script>
 
 <template>
-    <AutomationWindow :title="tGame('game.world.furnace')" @close="emit('close')">
+    <AutomationWindow
+        v-if="object.furnace?.status !== 'working'"
+        :title="tGame('game.world.furnace')"
+        station
+        @close="emit('close')"
+    >
         <form
             v-if="object.furnace?.status === 'idle'"
             class="automation-form"
@@ -118,9 +117,6 @@ function collect(): void {
                 {{ tGame('game.world.furnaceStart') }}
             </UiButton>
         </form>
-        <p v-else-if="object.furnace?.status === 'working'" class="automation-muted">
-            {{ tGame('game.world.furnaceWorking', { seconds }) }}
-        </p>
         <UiButton
             v-else-if="object.furnace?.status === 'ready'"
             :disabled="!canCollect"

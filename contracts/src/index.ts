@@ -92,6 +92,7 @@ export * from './farming'
 export * from './farms'
 export * from './furnace'
 export * from './graves'
+export { overlaps } from './mapTilePlacement'
 import type { HealthSnapshot } from './health'
 export * from './health'
 import type {
@@ -114,6 +115,7 @@ export * from './npcQuests'
 export * from './npcQuestText'
 export * from './pursuit'
 export * from './resources'
+import type { CharacterFoodEffectsSnapshot } from './satiety'
 export * from './satiety'
 export * from './service'
 export * from './social'
@@ -185,7 +187,8 @@ export interface CharacterStatsSnapshot {
     moveSpeed: number
 }
 
-export interface CharacterSnapshot extends CharacterInventorySnapshot {
+export interface CharacterSnapshot
+    extends CharacterInventorySnapshot, CharacterFoodEffectsSnapshot {
     /** The owner's authoritative equipment progress. */
     equipmentChange?: EquipmentChangeSnapshot
     workerActivity?: import('./workerRequests').WorkerActivitySnapshot
@@ -210,8 +213,6 @@ export interface CharacterSnapshot extends CharacterInventorySnapshot {
         rank: import('./ash').AshExhaustionRank
         expiresAt: number
     }
-    herbPoison?: { expiresAt?: number; burden?: true }
-    pondPoisonUntil?: number
     /** The owner can choose a meal on the proving grounds. */
     canStartSlimeMeal?: true
     feeding?: { kind: 'herb' | 'corpse'; msLeft: number }
@@ -285,8 +286,6 @@ export interface CancelEquipmentClientMessage {
     type: 'cancel_equipment'
 }
 
-export type ChatClientMessage = import('./social').ChatClientMessage
-
 export type ClientMessage =
     | { type: 'snapshot_resync' }
     | import('./motionProbe').MotionPingClientMessage
@@ -313,7 +312,7 @@ export type ClientMessage =
     | { type: 'abandon_life' }
     | AdventureClientMessage
     | AttackClientMessage
-    | ChatClientMessage
+    | import('./social').ChatClientMessage
     | EquipmentActionClientMessage
     | CancelEquipmentClientMessage
     | InventoryActionClientMessage

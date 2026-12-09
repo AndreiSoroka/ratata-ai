@@ -1,10 +1,12 @@
 import {
     FARM_ACTION_COOLDOWN_MS,
     FARM_INTERACTION_RANGE,
+    FARM_SOW_CHARGE_INTERVAL_MS,
     FARM_SOW_SEEDS,
     type FarmClientMessage,
     type FarmPlotSnapshot,
     type GameEventPayload,
+    type ProfessionActionSnapshot,
     type Vector2,
 } from '@my-game-ratata/contracts'
 
@@ -14,20 +16,31 @@ import { recordFarmPractice } from './farmingPractice'
 import {
     farmGrowthDuration,
     farmSowDuration,
-    farmSowEnergy,
+    farmSowEnergyUnits,
+    sowEnergyScale,
 } from './farmParameters'
+import { pauseSowingEnergyRecovery } from './fieldWorkRecovery'
 import { consumeInventoryItems } from './inventory'
 import { canConsumeInventoryItems } from './inventoryStacks'
 import { resetMartyrStreak } from './martyr'
 import { distance } from './math'
 import type { NavigationService } from './navigation'
 import { setAuthoredNotice } from './notices'
-import { recordLifeWorkSpend } from './resourcePractice'
+import {
+    clearProfessionAction,
+    startProfessionAction,
+} from './professionAction'
+import {
+    confirmLifeWorkSpends,
+    recordResourceSpend,
+    type ResourceSpendReceipt,
+} from './resourcePractice'
 import { canPerformSkillAction } from './skillProgression'
 import { parkCart } from './worldCart'
 
 export interface FarmSowReceipt {
     readonly plotId: string
+    readonly startedAt: number
     readonly completesAt: number
     state: 'pending' | 'completed' | 'interrupted'
 }
@@ -38,9 +51,13 @@ interface PendingSow {
     plot: FarmPlotSnapshot
     message: FarmClientMessage
     receipt: FarmSowReceipt
+    professionAction: ProfessionActionSnapshot
     origin: Vector2
-    energy: number
+    energyUnits: number
+    chargedEnergyUnits: number
+    spends: ResourceSpendReceipt[]
     growMs: number
+    resumeRecovery: () => void
     interrupt: () => void
 }
 
@@ -83,35 +100,79 @@ export class FarmSowing {
                 !allowed(sow.actor, sow.message, sow.receipt, now)
             ) {
                 sow.interrupt()
-            } else if (now >= sow.receipt.completesAt) {
+                continue
+            }
+            const complete = now >= sow.receipt.completesAt
+            if (complete && !canPerformSkillAction(sow.actor, now)) {
+                sow.interrupt()
+                continue
+            }
+            if (!canConsumeInventoryItems(sow.actor.inventory, sowCost)) {
+                sow.interrupt()
+                setAuthoredNotice(sow.state, 'farm.seedRequired')
+                continue
+            }
+            if (!this.charge(sow, now, complete)) {
+                sow.interrupt()
+                continue
+            }
+            if (complete) {
                 this.releaseSow(sow)
-                const event = this.complete(sow, now)
-                if (event !== undefined) {
-                    events.push(event)
-                }
+                events.push(...this.complete(sow, now))
             }
         }
         return events
     }
 
+    private charge(sow: PendingSow, now: number, complete: boolean): boolean {
+        const { actor, energyUnits, receipt } = sow
+        const elapsed = now - receipt.startedAt
+        const installments = Math.floor(elapsed / FARM_SOW_CHARGE_INTERVAL_MS)
+        const totalInstallments =
+            (receipt.completesAt - receipt.startedAt) /
+            FARM_SOW_CHARGE_INTERVAL_MS
+        // Cumulative thousandths carry remainders between installments and collect
+        // every elapsed installment once even if a simulation tick arrives late.
+        const due = complete
+            ? energyUnits
+            : Math.floor((energyUnits * installments) / totalInstallments)
+        const amount = (due - sow.chargedEnergyUnits) / sowEnergyScale
+        if (amount <= 0) {
+            return true
+        }
+        if (actor.energy + 1e-8 < amount) {
+            return false
+        }
+        const spend = recordResourceSpend(
+            actor,
+            'energy',
+            actor.drainEnergy(amount)
+        )
+        if (spend !== undefined) {
+            sow.spends.push(spend)
+        }
+        sow.chargedEnergyUnits = due
+        return true
+    }
+
     private complete(
-        { actor, plot, receipt, state, energy, growMs }: PendingSow,
+        {
+            actor,
+            plot,
+            receipt,
+            state,
+            energyUnits,
+            growMs,
+            spends,
+        }: PendingSow,
         now: number
-    ): GameEventPayload | undefined {
-        receipt.state = 'interrupted'
-        if (!canPerformSkillAction(actor, now) || plot.phase !== 'bare') {
-            setAuthoredNotice(state, 'farm.sowingInterrupted')
-            return undefined
-        }
-        if (actor.energy < energy) {
-            setAuthoredNotice(state, 'notice.farmEnergy', { energy })
-            return undefined
-        }
+    ): GameEventPayload[] {
         if (!consumeInventoryItems(actor.inventory, sowCost)) {
+            receipt.state = 'interrupted'
             setAuthoredNotice(state, 'farm.seedRequired')
-            return undefined
+            return []
         }
-        recordLifeWorkSpend(actor, actor.drainEnergy(energy), now)
+        const practice = confirmLifeWorkSpends(actor, spends, now)
         resetMartyrStreak(actor)
         plot.phase = 'growing'
         plot.readyAt = now + growMs
@@ -120,10 +181,13 @@ export class FarmSowing {
         receipt.state = 'completed'
         recordFarmPractice(actor, 'sow')
         setAuthoredNotice(state, 'farm.sown', {
-            energy,
+            energy: energyUnits / sowEnergyScale,
             seconds: growMs / 1000,
         })
-        return { actorId: actor.id, plotId: plot.id, kind: 'farm_sow' }
+        return [
+            { actorId: actor.id, plotId: plot.id, kind: 'farm_sow' },
+            ...practice,
+        ]
     }
 
     public start(
@@ -141,7 +205,8 @@ export class FarmSowing {
             setAuthoredNotice(state, 'farm.sowingBusy')
             return
         }
-        const energy = farmSowEnergy(actor)
+        const energyUnits = farmSowEnergyUnits(actor)
+        const energy = energyUnits / sowEnergyScale
         if (actor.energy < energy) {
             setAuthoredNotice(state, 'notice.farmEnergy', { energy })
             return
@@ -153,40 +218,63 @@ export class FarmSowing {
         const duration = farmSowDuration(actor)
         const receipt: FarmSowReceipt = {
             plotId: plot.id,
+            startedAt: now,
             completesAt: now + duration,
             state: 'pending',
-        }
-        const sow: PendingSow = {
-            actor,
-            state,
-            plot,
-            message,
-            receipt,
-            origin: { ...actor.position },
-            energy,
-            growMs: farmGrowthDuration(actor),
-            interrupt: () => {
-                this.releaseSow(sow)
-                receipt.state = 'interrupted'
-                setAuthoredNotice(state, 'farm.sowingInterrupted')
-            },
         }
         actor.interruptWork?.()
         parkCart(actor)
         actor.clearPath()
         actor.setMoveInput({ x: 0, y: 0 })
         actor.lockAction(now, duration)
+        const sow: PendingSow = {
+            actor,
+            state,
+            plot,
+            message,
+            receipt,
+            professionAction: startProfessionAction(
+                actor,
+                'sowing',
+                now,
+                receipt.completesAt
+            ),
+            origin: { ...actor.position },
+            energyUnits,
+            chargedEnergyUnits: 0,
+            spends: [],
+            growMs: farmGrowthDuration(actor),
+            resumeRecovery: pauseSowingEnergyRecovery(
+                actor,
+                now,
+                receipt.completesAt
+            ),
+            interrupt: () => {
+                this.releaseSow(sow)
+                receipt.state = 'interrupted'
+                setAuthoredNotice(state, 'farm.sowingInterrupted')
+            },
+        }
         actor.interruptWork = sow.interrupt
         this.pending.set(plot.id, sow)
         setAuthoredNotice(state, 'farm.sowing', { seconds: duration / 1000 })
     }
 
-    private releaseSow({ actor, plot, receipt, interrupt }: PendingSow): void {
+    private releaseSow({
+        actor,
+        plot,
+        receipt,
+        professionAction,
+        interrupt,
+        resumeRecovery,
+    }: PendingSow): void {
         this.pending.delete(plot.id)
+        resumeRecovery()
         if (actor.interruptWork === interrupt) {
             actor.interruptWork = undefined
         }
-        if (actor.actionLockUntil === receipt.completesAt) {
+        const cleared = clearProfessionAction(actor, professionAction)
+        if (cleared && actor.actionLockUntil === receipt.completesAt) {
             actor.actionLockUntil = 0
         }
     }
@@ -203,6 +291,7 @@ function canContinue(
         !actor.tags.has('offline') &&
         !actor.tags.has('state.retired') &&
         actor.stunUntil <= now &&
+        plot.phase === 'bare' &&
         distance(actor.position, origin) <= 1e-8 &&
         !actor.hasPath() &&
         input.x === 0 &&

@@ -16,6 +16,7 @@ import {
 } from './abilityState'
 import type { GameCharacter } from './character'
 import { corpseReturnFinalized, defersCorpseRetirement } from './corpseReturns'
+import { currentDeathIsPermanent } from './deathCause'
 import { resolveMiracle } from './deities'
 import { createCharacterConfig } from './heroClasses'
 import { distance } from './math'
@@ -41,7 +42,7 @@ export function shouldRetireCharacter(
         !character.tags.has('state.retired') &&
         !defersCorpseRetirement(character, now) &&
         (corpseReturnFinalized(character, now) ||
-            (character.mortal &&
+            (currentDeathIsPermanent(character) &&
                 (!character.revivable ||
                     (character.reviveUntil > 0 &&
                         now >= character.reviveUntil))))

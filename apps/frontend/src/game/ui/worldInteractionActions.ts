@@ -53,24 +53,29 @@ export function worldInteractionActions(
             ...target,
             bounds: target.wallMounted ? undefined : target.bounds,
         })
-    const objects = (snapshot.adventure?.worldObjects ?? []).filter(
-        (
-            target
-        ): target is WorldObjectSnapshot & {
-            kind: Exclude<WorldObjectSnapshot['kind'], StorageKind>
-        } =>
-            !isStorageKind(target.kind) &&
-            canTargetWorldObject(target, player.position) &&
-            (target.kind !== 'bell' || target.bell?.state === 'prepared') &&
-            (target.kind === 'door'
-                ? target.door !== undefined &&
-                  doorApproachPoints(target.bounds, target.door.state).some(
-                      (point) =>
-                          Math.hypot(point.x - player.position.x, point.y - player.position.y) <=
-                              DOOR_INTERACTION_RANGE && isVisible(point)
-                  )
-                : distance(target) <= WORLD_OBJECT_INTERACTION_RANGE && isVisible(target.position))
-    )
+    const objects = (snapshot.adventure?.worldObjects ?? [])
+        .filter(({ oven, furnace }) => oven?.status !== 'working' && furnace?.status !== 'working')
+        .filter(
+            (
+                target
+            ): target is WorldObjectSnapshot & {
+                kind: Exclude<WorldObjectSnapshot['kind'], StorageKind>
+            } =>
+                !isStorageKind(target.kind) &&
+                canTargetWorldObject(target, player.position) &&
+                (target.kind !== 'bell' || target.bell?.state === 'prepared') &&
+                (target.kind === 'door'
+                    ? target.door !== undefined &&
+                      doorApproachPoints(target.bounds, target.door.state).some(
+                          (point) =>
+                              Math.hypot(
+                                  point.x - player.position.x,
+                                  point.y - player.position.y
+                              ) <= DOOR_INTERACTION_RANGE && isVisible(point)
+                      )
+                    : distance(target) <= WORLD_OBJECT_INTERACTION_RANGE &&
+                      isVisible(target.position))
+        )
     const labels = {
         sign: tGame('game.world.read'),
         water: tGame('game.world.drink'),

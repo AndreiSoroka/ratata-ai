@@ -1,4 +1,5 @@
 import {
+    BAKED_SATIETY_DURATION_MS,
     CENTER_LOCATION_ID,
     healthPercent,
     ITEM_DEFINITIONS,
@@ -52,12 +53,15 @@ test('bakes two portions, collects the successful loaf, and eats it after an inj
 
     await walkTo(page, frontOfOven, 3)
     const panel = page.getByRole('dialog', { name: 'Пекарская печь' })
-    await openOvenWithKeyboard(page)
-    await expect(panel).toBeVisible()
     // The municipal baker can finish a stock batch while the Bell is silent.
     await expect.poll(() => oven(page), { timeout: 60_000 }).toMatchObject({ status: 'idle' })
+    await openOvenWithKeyboard(page)
+    await expect(panel).toBeVisible()
     await expect(panel).toContainText(/50\s*%/u)
-    await panel.getByLabel('Порций за закладку').selectOption('2')
+    const portions = panel.getByRole('slider', { name: 'Порций за закладку' })
+    await expect(portions).toHaveValue('3')
+    await portions.press('ArrowLeft')
+    await expect(portions).toHaveValue('2')
     await expect(panel).toContainText('Зерно × 6 · Топливо: Древесина × 2')
     await panel.getByRole('button', { name: 'Поставить в печь · Хлеб' }).click()
     await expect
@@ -65,7 +69,6 @@ test('bakes two portions, collects the successful loaf, and eats it after an inj
         .toMatchObject({ status: 'working', recipeId: 'bread', quantity: 2 })
     await expect.poll(() => materialCount(page, 'grain')).toBe(3)
     await expect.poll(() => materialCount(page, 'wood')).toBe(0)
-    await page.keyboard.press('Escape')
     await expect(panel).toBeHidden()
     await equipDebugMerchantGear(page, 'chainmail', 'body')
     await walkTo(page, { x: 400, y: 184 }, 3)
@@ -116,7 +119,16 @@ test('bakes two portions, collects the successful loaf, and eats it after an inj
         )
         .toBe(true)
     await expect.poll(hp).toBeGreaterThan(injured + 10)
-    await expect.poll(satiety).toBeGreaterThanOrEqual(MAX_SATIETY - 1)
+    await expect.poll(satiety).toBe(MAX_SATIETY)
+    await expect
+        .poll(() =>
+            page.evaluate(() => {
+                const { player, snapshot } = window.__ratataTest!.getState()
+                return (player?.bakedSatietyUntil ?? 0) - (snapshot?.serverTime ?? 0)
+            })
+        )
+        .toBeGreaterThan(BAKED_SATIETY_DURATION_MS - 5000)
+    await expect(page.getByRole('button', { name: /^Сытость · (2:5\d|3:00)$/u })).toBeVisible()
 })
 
 function oven(page: Page) {

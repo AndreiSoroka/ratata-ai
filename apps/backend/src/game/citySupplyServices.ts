@@ -3,6 +3,7 @@ import {
     type MarketClientMessage,
 } from '@my-game-ratata/contracts'
 
+import { isFoodOnlyShop, npcMarketItemAllowed } from './adventureMarketAccess'
 import type { GameCharacter } from './character'
 import { assignedFarmCity, CITY_FARM_SUPPLIERS } from './cityFarmSupplyData'
 import { cityTradeRefusal } from './crimeRules'
@@ -15,7 +16,16 @@ export function marketServiceRefusal(
 ): string | undefined {
     if (
         bellRefusal === authoredRussian('trade.bellSilent') &&
-        isMunicipalSupplyService(actor, message)
+        (isMunicipalSupplyService(actor, message) ||
+            (actor.controllerKind === 'network_player' &&
+                message.type === 'market_trade' &&
+                isFoodOnlyShop(actor.locationId, message.npcId, bellRefusal) &&
+                npcMarketItemAllowed(
+                    message.npcId,
+                    message.itemId,
+                    message.side,
+                    true
+                )))
     ) {
         return cityTradeRefusal(actor)
     }

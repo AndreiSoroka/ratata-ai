@@ -214,6 +214,7 @@ export class OvenService {
             baker: actor,
             recipeId,
             quantity,
+            startedAt: now,
             readyAt: now + durationMs,
             successChance,
             shelfLifeMultiplier,

@@ -8,6 +8,7 @@ import type { NpcAiCoordinator } from '../ai/coordinator'
 import type { AdventureService } from './adventure'
 import { conversationalNpcService, resolveAdventureNpc } from './adventureNpc'
 import type { GameCharacter } from './character'
+import { replyToCitySafety } from './citySafetySpeech'
 import { type NpcServiceOffer, recruitableNpc } from './npcRoster'
 import type { GameRoom } from './room'
 import {
@@ -87,6 +88,9 @@ export class RoomNpcContacts {
             return
         }
         const ai = this.ai()
+        if (replyToCitySafety(this.room, ai, actor, npc, event, source)) {
+            return
+        }
         const model = ai?.configured(npc.id) === true
         const heard = this.observeAddressedSpeech(
             actor,
@@ -271,17 +275,12 @@ export class RoomNpcContacts {
         npc: GameCharacter | undefined,
         now: number
     ): npc is GameCharacter {
+        const navigation = this.room.navigationFor(actor)
         return (
             npc?.soul.canSpeak === true &&
             (npc.faction === 'peaceful' ||
                 this.ai()?.configured(npc.id) === true) &&
-            canConverseWithNpc(
-                npc,
-                actor,
-                this.room.navigationFor(actor),
-                now,
-                48
-            )
+            canConverseWithNpc(npc, actor, navigation, now, 48)
         )
     }
 

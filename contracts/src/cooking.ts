@@ -19,6 +19,10 @@ export const BAKED_ITEM_IDS = [
 ] as const
 export type BakedItemId = (typeof BAKED_ITEM_IDS)[number]
 
+export function isBakedItem(value: unknown): value is BakedItemId {
+    return BAKED_ITEM_IDS.some((id) => id === value)
+}
+
 export const BAKED_ITEM_DEFINITIONS = {
     bread: {
         id: 'bread',

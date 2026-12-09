@@ -163,6 +163,31 @@ it('uses the same discounted sowing cost for the private hint and actual payment
     expect(countInventoryItem(actor.inventory, 'wheat_seed')).toBe(0)
 })
 
+it('carries thousandths across installments and catches up on a late tick exactly once', () => {
+    const f = fixture()
+    const { actor, bare, service } = f
+    actor.config.resources = { ...actor.config.resources, maxEnergy: 61 }
+    actor.energy = 61
+    actor.progression.constellations.opened.add('life.work')
+    actor.inventory.push(createItemInstance('wheat_seed'))
+    expect(resourceChecks(actor).sowEnergyCost).toBe(37.881)
+    expect(act(service, actor, bare, 'sow')).toEqual([])
+
+    expect(advance(f, 1_000)).toEqual([])
+    expect(actor.energy).toBeCloseTo(61 - 2.525, 10)
+    expect(advance(f, 6_020)).toEqual([])
+    expect(actor.energy).toBeCloseTo(61 - 17.677, 10)
+    expect(advance(f, 979)).toEqual([])
+    expect(actor.energy).toBeCloseTo(61 - 17.677, 10)
+    expect(advance(f, 1)).toEqual([])
+    expect(actor.energy).toBeCloseTo(61 - 20.203, 10)
+    expect(advance(f, 7_320)).toMatchObject([{ kind: 'farm_sow' }])
+    expect(actor.energy).toBeCloseTo(61 - 37.881, 10)
+    expect(advance(f, 1_000)).toEqual([])
+    expect(actor.energy).toBeCloseTo(61 - 37.881, 10)
+    expect(countInventoryItem(actor.inventory, 'wheat_seed')).toBe(0)
+})
+
 describe('timed farm work and whole harvests', () => {
     it.each([
         'displacement',

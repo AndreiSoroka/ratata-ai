@@ -35,7 +35,7 @@ export class FarmViews {
             const tile = plot.phase === 'ripe' ? 68 : remaining <= FARM_GROW_MS / 2 ? 66 : 65
             view.actor.graphics.use(this.sheet.getSprite(tile % 12, Math.floor(tile / 12)))
             view.actor.graphics.isVisible = plot.phase !== 'bare'
-            view.label.text = farmLabel(plot, serverTime, remaining)
+            view.label.text = farmLabel(plot, remaining)
             view.label.color = Color.fromHex(plot.phase === 'ripe' ? '#ffe19a' : '#d2dec4')
         }
     }
@@ -59,11 +59,8 @@ export class FarmViews {
     }
 }
 
-function farmLabel(plot: FarmPlotSnapshot, serverTime: number, growthRemaining: number): string {
-    if (plot.sowingUntil !== undefined)
-        return tGame('game.world.wheatSowing', {
-            seconds: Math.max(0, Math.ceil((plot.sowingUntil - serverTime) / 1000)),
-        })
+function farmLabel(plot: FarmPlotSnapshot, growthRemaining: number): string {
+    if (plot.sowingUntil !== undefined) return ''
     if (plot.phase === 'bare') return tGame('game.canvas.barePlot')
     if (plot.phase === 'ripe') return tGame('game.canvas.ripeWheat')
     return tGame('game.canvas.growingWheat', { seconds: Math.ceil(growthRemaining / 1000) })

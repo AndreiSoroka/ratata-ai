@@ -8,6 +8,11 @@ import { rememberDeathVisual } from './characterAppearance'
 import { notifyCharacterDeath } from './characterDeathObservers'
 import { clearCombatTransient } from './combatState'
 import { rememberCorpseAllegiance } from './corpseReturnTrophy'
+import {
+    currentDeathIsPermanent,
+    type FatalContext,
+    recordDeath,
+} from './deathCause'
 import { interruptEquipmentChange } from './equipmentChange'
 import { resetMartyrStreak } from './martyr'
 import { zeroVector } from './math'
@@ -19,7 +24,8 @@ export function applyCharacterDamage(
     character: GameCharacter,
     amount: number,
     now: number,
-    kind: 'hit' | 'periodic' = 'hit'
+    kind: 'hit' | 'periodic' = 'hit',
+    fatalContext?: FatalContext
 ): void {
     if (!character.alive || character.trainingTarget !== undefined) {
         return
@@ -48,13 +54,14 @@ export function applyCharacterDamage(
         rememberDeathVisual(character)
         character.deathSequence += 1
         character.alive = false
+        recordDeath(character, fatalContext)
+        character.reviveUntil = character.revivable
+            ? now + HERO_REVIVAL_WINDOW_MS
+            : 0
         clearAshExhaustion(character)
         clearCombatTransient(character, now)
         character.combat.stunImmuneUntil = 0
         notifyCharacterDeath(character)
-        character.reviveUntil = character.revivable
-            ? now + HERO_REVIVAL_WINDOW_MS
-            : 0
         character.actionLockUntil = 0
         character.setAnimation('death', now)
         character.clearPath()
@@ -73,6 +80,23 @@ export function resolveRespawnDelayMs(target: GameCharacter): number {
     return target.controllerKind === 'network_player' ? 5000 : 15000
 }
 
+export function applyHitDamage(
+    target: GameCharacter,
+    amount: number,
+    now: number,
+    hostileAttacker?: GameCharacter
+): void {
+    applyCharacterDamage(
+        target,
+        amount,
+        now,
+        'hit',
+        hostileAttacker === undefined
+            ? undefined
+            : { kind: 'hostile', attacker: hostileAttacker }
+    )
+}
+
 export function queueCharacterRespawn(
     actor: GameCharacter,
     now: number,
@@ -81,6 +105,8 @@ export function queueCharacterRespawn(
     if (actor.respawnAt === 0) {
         const delay =
             actor.dungeonSpringHome === undefined ? delayMs : 10 * 60_000
-        actor.respawnAt = actor.mortal ? actor.reviveUntil : now + delay
+        actor.respawnAt = currentDeathIsPermanent(actor)
+            ? actor.reviveUntil
+            : now + delay
     }
 }

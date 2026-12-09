@@ -13,6 +13,8 @@ export const worldActionMessages = {
     explainHerbs: ['Объяснить травы', 'Explain herbs'],
     herbPoison: ['Отравление', 'Poisoned'],
     herbBurden: ['Ядовитые травы в сумке', 'Poisonous herbs in bag'],
+    bakedSatiety: ['Сытость', 'Satiety'],
+    bakedSatietyDetail: ['Запас сытости не расходуется.', 'Your satiety reserve does not drain.'],
     furnace: ['Печь', 'Furnace'],
     furnaceOpen: ['Открыть', 'Open'],
     furnaceInput: ['Сырьё', 'Material'],
@@ -22,7 +24,6 @@ export const worldActionMessages = {
     furnaceBrokenItem: ['{name} · сломан', '{name} · broken'],
     furnaceYield: ['1 железо за 30 секунд', '1 iron in 30 seconds'],
     furnaceStart: ['Начать плавку', 'Start smelting'],
-    furnaceWorking: ['Идёт плавка · {seconds} с', 'Smelting · {seconds} s'],
     furnaceCollect: ['Забрать железо', 'Collect iron'],
     oven: ['Пекарская печь', 'Baking oven'],
     ovenOpen: ['Открыть', 'Open'],
@@ -32,16 +33,11 @@ export const worldActionMessages = {
     ],
     ovenPortions: ['Порций за закладку', 'Portions per batch'],
     ovenFuel: ['Топливо: {item} × {quantity}', 'Fuel: {item} × {quantity}'],
-    ovenMissingStars: ['Нужны звёзды: {stars}', 'Required stars: {stars}'],
     ovenMissingIngredients: [
         'Не хватает свежих ингредиентов или дров',
         'Not enough fresh ingredients or firewood',
     ],
     ovenStart: ['Поставить в печь', 'Start baking'],
-    ovenWorking: [
-        'В печи: {item} × {quantity} · {seconds} с',
-        'Baking {item} × {quantity} · {seconds} s',
-    ],
     ovenReady: ['Готово: {item} × {quantity}', 'Ready: {item} × {quantity}'],
     ovenReserved: [
         'Повар может забрать выпечку первым ещё {seconds} с',

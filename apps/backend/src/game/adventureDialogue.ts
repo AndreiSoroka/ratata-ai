@@ -9,16 +9,14 @@ import {
 } from '@my-game-ratata/contracts'
 
 import { adventureDialogue, adventureNpcRoles } from './adventureContent'
+import { refreshTradeDialogue } from './adventureMarketAccess'
 import { conversationalNpcService, resolveAdventureNpc } from './adventureNpc'
 import {
     type AdventureChoiceContext,
     applyAdventureChoice,
     type PlayerAdventure,
 } from './adventureState'
-import {
-    type AdventureActionResult,
-    refreshTradeDialogue,
-} from './adventureTrading'
+import type { AdventureActionResult } from './adventureTrading'
 import type { GameCharacter } from './character'
 import { CONVERSATION_REACH } from './conversationSessions'
 import { openHerbalismLesson } from './herbalismDialogue'

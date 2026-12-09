@@ -1,6 +1,10 @@
 import { expect, type Page, test } from '@playwright/test'
 
-for (const mobile of [false, true]) {
+const cases = [
+    { mobile: false, prepareNewLife: () => undefined },
+    { mobile: true, prepareNewLife: waitForFinalDeath },
+]
+for (const { mobile, prepareNewLife } of cases) {
     test(`starts a fresh background after choosing final death (${mobile ? 'mobile' : 'desktop'})`, async ({
         page,
     }, info) => {
@@ -26,6 +30,7 @@ for (const mobile of [false, true]) {
         expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual(mobile ? 390 : 1280)
         await page.keyboard.press('Tab')
         await expect(button).toBeFocused()
+        await prepareNewLife(page)
         await page.keyboard.press('Enter')
         await expect(page.getByRole('group', { name: 'Прошлое героя' })).toBeVisible()
         await expect(page.getByRole('radio', { name: 'Клирик', exact: true })).toBeFocused()
@@ -59,6 +64,19 @@ for (const mobile of [false, true]) {
         await expect(dialog).toHaveCount(0)
     })
 }
+
+async function waitForFinalDeath(page: Page): Promise<void> {
+    // The server can confirm the end of a life with the downed dialog still open.
+    await page.evaluate(() => window.__ratataTest!.send({ type: 'abandon_life' }))
+    const ended = page.getByRole('alertdialog', { name: 'Ваш герой погиб' })
+    const newLife = ended.getByRole('button', { name: 'Начать новую жизнь' })
+    await expect(newLife).toBeVisible()
+    await expect(ended.locator('.death-overlay__card')).toBeFocused()
+    await expect(page.getByText('Сначала войди в игру.', { exact: true })).toHaveCount(0)
+    await page.keyboard.press('Tab')
+    await expect(newLife).toBeFocused()
+}
+
 async function fallInWilderness(page: Page): Promise<void> {
     const traveled = await page.evaluate(() =>
         window.__ratataTest!.travel('north', { timeoutMs: 30000 })

@@ -9,6 +9,7 @@ export type PlayerEffectKind =
     | PrayerAuraEffectId
     | 'stun'
     | 'barrier'
+    | 'baked-satiety'
     | 'chains'
     | 'ash-exhaustion'
     | 'herb_poison'
@@ -32,7 +33,13 @@ export interface PlayerEffect {
 
 export interface PlayerEffectsSnapshot extends Pick<
     CharacterSnapshot,
-    'alive' | 'ashExhaustion' | 'combat' | 'herbPoison' | 'pondPoisonUntil' | 'prayerAuraEffects'
+    | 'alive'
+    | 'ashExhaustion'
+    | 'bakedSatietyUntil'
+    | 'combat'
+    | 'herbPoison'
+    | 'pondPoisonUntil'
+    | 'prayerAuraEffects'
 > {
     abilities?: Pick<NonNullable<CharacterSnapshot['abilities']>, 'barrier' | 'rootedUntil'>
     cooldowns: Pick<CharacterSnapshot['cooldowns'], 'stunMsLeft'>
@@ -65,6 +72,7 @@ function livingEffects(
     const {
         abilities,
         ashExhaustion,
+        bakedSatietyUntil,
         combat,
         cooldowns,
         herbPoison,
@@ -77,6 +85,7 @@ function livingEffects(
     appendTimed(effects, 'barrier', remainingUntil(abilities?.barrier?.expiresAt, serverTime))
     appendTimed(effects, 'chains', remainingUntil(abilities?.rootedUntil, serverTime))
     appendPoisonEffects(effects, herbPoison, pondPoisonUntil, serverTime)
+    appendTimed(effects, 'baked-satiety', remainingUntil(bakedSatietyUntil, serverTime))
     const exhaustionRemaining = remainingUntil(ashExhaustion?.expiresAt, serverTime)
     if (ashExhaustion && exhaustionRemaining > 0) {
         effects.push({

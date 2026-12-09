@@ -42,6 +42,13 @@ const presentation: Record<
         path: 'M1 2h10v5h-1v2H8v1H7v1H5v-1H4V9H2V7H1z M2 3v4h1v1h2v1h2V8h2V7h1V3z M5 4h2v3H5z',
         tone: 'positive',
     },
+    'baked-satiety': {
+        get label() {
+            return tGame('game.world.bakedSatiety')
+        },
+        path: 'M6 2h3v1h2v4h-1v1H9v1H7v1H2V9H1V6h1V5h1V4h2V3h1z M7 4v1H6v1h1V5h1V4z M5 6v1H4v1h1V7h1V6z M9 5v1H8v1h1V6h1V5z',
+        tone: 'positive',
+    },
     chains: {
         get label() {
             return tGame('game.world.chains')
@@ -178,14 +185,20 @@ function presentPlayerEffect(effect: PlayerEffect) {
                   percent: (ASH_RULES.exhaustion.reductions[effect.rank - 1] ?? 0) * 100,
               })
             : undefined
-    const detail = [rank, stacks].filter(Boolean).join(' · ')
-    const text = [label, detail, timer].filter(Boolean).join(' · ')
+    const summary = [rank, stacks].filter(Boolean).join(' · ')
+    const detail =
+        effect.kind === 'baked-satiety' ? tGame('game.world.bakedSatietyDetail') : summary
+    const text = [label, summary, timer].filter(Boolean).join(' · ')
     return { kind: effect.kind, path, tone, stacks, timer, title: label, detail, text }
 }
 
 function effectTimer({ kind, remainingMs }: PlayerEffect): string | undefined {
     if (remainingMs === undefined) return undefined
-    if (kind === 'ash-exhaustion' || (kind === 'herb_poison' && remainingMs >= 60_000)) {
+    if (
+        kind === 'baked-satiety' ||
+        kind === 'ash-exhaustion' ||
+        (kind === 'herb_poison' && remainingMs >= 60_000)
+    ) {
         const seconds = Math.ceil(remainingMs / 1000)
         return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
     }

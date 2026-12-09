@@ -274,7 +274,9 @@ export class RoomLife {
                 if (reason === 'eaten') {
                     actor.reviveUntil = 0
                     actor.respawnAt = 0
-                    return undefined
+                    return () => {
+                        this.deathSpawns.scheduleStarvation(actor, at)
+                    }
                 }
                 const inheritedMasteryLevel = captureSkeletonInheritance(actor)
                 const inheritedMasteryPath =

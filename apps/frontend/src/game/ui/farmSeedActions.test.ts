@@ -18,7 +18,7 @@ describe('wheat sowing requirements', () => {
     it('shows the seed cost and explains why an empty backpack cannot sow', () => {
         const action = farmAction(plot, characterFixture('hero'), 0)
         expect(action.disabled).toBe(true)
-        expect(action.label).toContain('1 семя · 35 EN · 15 сек.')
+        expect(action.label).toContain('1 семя · 69 EN · 15 сек.')
         expect(action.label).toContain('в рюкзаке: 0 · нет семян')
     })
 

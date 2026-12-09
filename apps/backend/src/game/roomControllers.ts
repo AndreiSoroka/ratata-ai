@@ -67,7 +67,7 @@ export function advanceControllers(
             pauseWorkerActivity(character, 'control', now)
             continue
         }
-        if (advanceIdleController(character, room, now)) {
+        if (advanceCivilianController(character, room, now)) {
             continue
         }
         room.scenarios.advancePolicy(character, controller, room, now)
@@ -82,6 +82,17 @@ function prepareSafetyOrMeal(
 ): boolean {
     const eating = slimeFeedingFor(room)?.hold(actor, now) === true
     return companions.prepareSafety(actor, room, now) || eating
+}
+
+function advanceCivilianController(
+    actor: GameCharacter,
+    room: GameRoom,
+    now: number
+): boolean {
+    if (room.social.citySafety.guard.advance(actor, now)) {
+        return true
+    }
+    return advanceIdleController(actor, room, now)
 }
 
 function advanceIdleController(

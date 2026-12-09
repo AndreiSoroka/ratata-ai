@@ -1,4 +1,4 @@
-import type { WorldSnapshot } from '@my-game-ratata/contracts'
+import type { WorldObjectSnapshot, WorldSnapshot } from '@my-game-ratata/contracts'
 import { computed, nextTick, type Ref, ref, watch } from 'vue'
 
 import type { RatataGame } from '../../../game/runtime/ratataGame'
@@ -22,14 +22,10 @@ export function useStationWindow(options: StationWindowOptions, closeAutomation:
         if (!target || !snapshot || options.status.value !== 'Connected') return
         const player = snapshot.characters.find(({ id }) => id === options.characterId?.())
         if (!player?.alive) return
-        const object = snapshot.adventure?.worldObjects?.find(
-            ({ id, kind }) => id === target.id && kind === target.kind
-        )
-        if (
-            object?.[target.kind] &&
-            options.game.value?.isInteractionVisible(object.position, object.bounds)
-        )
+        const object = snapshot.adventure?.worldObjects?.find((object) => canOpen(object, target))
+        if (object && options.game.value?.isInteractionVisible(object.position, object.bounds)) {
             return object
+        }
     })
     watch(station, (object) => {
         if (object === undefined) closeStation()
@@ -50,4 +46,14 @@ export function useStationWindow(options: StationWindowOptions, closeAutomation:
         closeAutomation()
     }
     return { station, openStation, closeStation }
+}
+
+function canOpen(object: WorldObjectSnapshot, target: { id: string; kind: StationKind }): boolean {
+    const status = object[target.kind]?.status
+    return (
+        object.id === target.id &&
+        object.kind === target.kind &&
+        status !== undefined &&
+        status !== 'working'
+    )
 }

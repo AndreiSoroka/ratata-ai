@@ -15,6 +15,7 @@ import { CorpseReturns } from './corpseReturns'
 import { corpseReturnTrophy } from './corpseReturnTrophy'
 import { type CorpseWallet, transferCorpseGold } from './corpseWallet'
 import { isCurrentDeathEvent } from './damageEvents'
+import { currentDeathIsPermanent } from './deathCause'
 import {
     corpseId,
     corpsePossessions,
@@ -65,7 +66,7 @@ export class WorldDeathLoot {
                 this.resolved.has(id)
             )
             const returnTrophy = corpseReturnTrophy(target)
-            return target.mortal && returnTrophy === undefined
+            return currentDeathIsPermanent(target) && returnTrophy === undefined
                 ? []
                 : this.transfer(
                       target,

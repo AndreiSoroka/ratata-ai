@@ -6,12 +6,10 @@ import {
     workshopFor,
 } from '@my-game-ratata/contracts'
 
+import { tradeRefusalMessage } from './adventureMarketAccess'
 import { resolveAdventureNpc } from './adventureNpc'
 import type { PlayerAdventure } from './adventureState'
-import {
-    type AdventureActionResult,
-    tradeRefusalMessage,
-} from './adventureTrading'
+import { type AdventureActionResult } from './adventureTrading'
 import type { GameCharacter } from './character'
 import { reject } from './craftOrderState'
 import { cityTradeRefusal } from './crimeRules'

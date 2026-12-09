@@ -22,9 +22,11 @@ export function createMarketTradeStore(
         getMarket().rows.map((row) => ({
             row,
             inventory: getInventory()?.[row.itemId] ?? { owned: 0, sellable: 0 },
-            quote: quantityValid.value
-                ? quoteMarketTradeBreakdown(row, side.value, quantity.value)
-                : null,
+            quote:
+                quantityValid.value &&
+                (side.value === 'buy' ? row.buyPrice : row.sellPrice) !== null
+                    ? quoteMarketTradeBreakdown(row, side.value, quantity.value)
+                    : null,
         }))
     )
 

@@ -45,6 +45,8 @@ export function supportCompanionLeader(
     )
 }
 
+export const STATIONARY_COMPANION_SIGHT_RADIUS = 64
+
 export function sightForCompanion(
     character: GameCharacter,
     state: CompanionRuntime,
@@ -63,7 +65,7 @@ export function sightForCompanion(
             ).range
         )
     }
-    return state.profile.stationary ? 64 : 112
+    return state.profile.stationary ? STATIONARY_COMPANION_SIGHT_RADIUS : 112
 }
 
 export function tryCompanionShot(

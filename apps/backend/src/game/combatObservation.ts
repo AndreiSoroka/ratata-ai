@@ -74,6 +74,8 @@ export function observeCharacterCombat(
 }
 
 function stripPrivateCombat(description: CharacterSnapshot): void {
+    delete description.bakedSatietyUntil
+    delete description.canGainBakedSatiety
     if (description.combat !== undefined) {
         description.combat = { ...description.combat }
         delete description.combat.combo

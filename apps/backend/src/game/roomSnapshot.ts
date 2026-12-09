@@ -14,6 +14,7 @@ import { knowsHerbalism } from './herbalism'
 import { observeHerbItem } from './herbObservation'
 import type { NavigationService } from './navigation'
 import type { PartyService } from './parties'
+import { snapshotProfessionAction } from './professionAction'
 import { createSnapshot } from './queries'
 import type { GameRoom } from './room'
 import type { RoomLife } from './roomLife'
@@ -56,6 +57,10 @@ export function createRoomSnapshotter(
         if (observer !== undefined) {
             snapshot.automation = room.scenarios.snapshot(observer, now)
             if (observer.locationId === locationId) {
+                const work = snapshotProfessionAction(observer, now)
+                if (work !== undefined) {
+                    snapshot.professionAction = work
+                }
                 const footsteps = heardFootsteps(room, observer, now)
                 if (footsteps.length > 0) {
                     snapshot.heardFootsteps = footsteps

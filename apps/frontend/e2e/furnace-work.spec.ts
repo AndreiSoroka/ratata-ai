@@ -61,6 +61,7 @@ test('smelts a usable sword with logs and brushwood without crypto.randomUUID', 
     await approachFurnace(page)
     await startSmelt(page, sword!.instanceId)
     await expect.poll(async () => (await furnace(page))?.furnace?.status).toBe('working')
+    await expect(page.getByRole('dialog', { name: 'Печь' })).toBeHidden()
     await expect.poll(() => materialCount(page, 'simple_sword')).toBe(0)
     await expect.poll(() => materialCount(page, 'wood')).toBe(0)
     await expect.poll(() => materialCount(page, 'brushwood')).toBe(brushwood - 1)
@@ -480,13 +481,13 @@ async function approachFurnace(page: Page): Promise<void> {
 }
 
 async function startSmelt(page: Page, swordInstanceId?: string): Promise<void> {
+    const status = async () => (await furnace(page))?.furnace?.status
+    await expect.poll(status, { timeout: 95_000 }).toBe('idle')
     await selectByKey(page, `world:${furnaceId}`, swordInstanceId !== undefined)
     if (swordInstanceId !== undefined) await expectFurnaceLabel(page)
     await page.keyboard.press('KeyF')
     const panel = page.getByRole('dialog', { name: 'Печь' })
-    await expect(panel).toBeVisible()
     const material = panel.getByRole('combobox', { name: 'Сырьё' })
-    await expect(material).toBeVisible({ timeout: 95_000 })
     if (swordInstanceId !== undefined) {
         await material.selectOption(swordInstanceId)
         await panel.getByRole('combobox', { name: 'Топливо' }).selectOption('wood')

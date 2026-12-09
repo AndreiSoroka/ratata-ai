@@ -7,14 +7,17 @@ import {
     GRAVE_RESTORE_MS,
     GRAVE_SPAWN_INTERVAL_MS,
     type GraveSourceDefinition,
-    type Vector2,
-    type WorldObjectBounds,
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import { hasPendingCorpseReturn } from './corpseReturns'
+import { rememberFamineSource } from './deathCause'
 import { GraveGuardians } from './graveGuardians'
-import { finalGravePosition } from './gravePlacement'
+import {
+    finalGravePosition,
+    type GraveGround,
+    safeSkeletonSpawn,
+} from './gravePlacement'
 import type { GraveCombatTarget, GraveDamageResult } from './graveRules'
 import {
     createGraveSource,
@@ -22,15 +25,12 @@ import {
     restoreSource,
     snapshotSource,
 } from './graveSourceState'
-import { distance } from './math'
 import type { NavigationService } from './navigation'
 import { createSkeleton, type SpawnedCharacter } from './spawns'
+import { StarvationGraves } from './starvationGraves'
 import { rememberInheritedPath } from './undeadSurvivalState'
 
-interface SpawnContext {
-    characters: ReadonlyMap<string, GameCharacter>
-    navigation: (locationId: string) => NavigationService
-    occupants: (locationId: string) => readonly WorldObjectBounds[]
+interface SpawnContext extends GraveGround {
     add: (spawn: SpawnedCharacter, inheritedMasteryLevel: number) => void
     remove: (id: string) => void
 }
@@ -39,6 +39,8 @@ interface SpawnContext {
 export class GraveSpawns {
     private readonly sources = new Map<string, GraveSource>()
     private readonly guardians = new GraveGuardians()
+    private readonly starvationGraves = new StarvationGraves(this.sources)
+    public readonly scheduleStarvation = this.starvationGraves.schedule
 
     public snapshot(locationId: string): GraveCombatTarget[] {
         return [...this.sources.values()]
@@ -149,12 +151,23 @@ export class GraveSpawns {
         inheritedMasteryLevel = 0,
         firstMasteryPath?: ConstellationId
     ): void {
+        if (!character.tags.has('state.retired') || character.alive) {
+            return
+        }
+        if (
+            this.scheduleStarvation(
+                character,
+                now,
+                inheritedMasteryLevel,
+                firstMasteryPath
+            )
+        ) {
+            return
+        }
         const id = `final:${character.id}`
         if (
             character.controllerKind !== 'network_player' ||
             !character.mortal ||
-            !character.tags.has('state.retired') ||
-            character.alive ||
             this.sources.has(id)
         ) {
             return
@@ -182,6 +195,7 @@ export class GraveSpawns {
     }
 
     public update(now: number, context: SpawnContext): void {
+        this.starvationGraves.place(now, context)
         for (const source of this.sources.values()) {
             const living = this.livingChildren(source, context, now)
             restoreSource(source, now)
@@ -204,7 +218,12 @@ export class GraveSpawns {
             }
             const entry = source.definition
             const navigation = context.navigation(entry.locationId)
-            const position = safePosition(entry, navigation, context)
+            const position = safeSkeletonSpawn(
+                entry,
+                navigation,
+                context,
+                source.cityStarvation
+            )
             if (position === undefined) {
                 source.retryAt = now + 1_000
                 continue
@@ -219,6 +238,13 @@ export class GraveSpawns {
             )
             // The factory receives the actual location grid and a checked tile.
             spawn.character.locationId = entry.locationId
+            if (source.cityStarvation) {
+                rememberFamineSource(
+                    spawn.character,
+                    entry.id,
+                    entry.locationId
+                )
+            }
             source.children.add(spawn.character.id)
             source.nextSpawnAt = now + GRAVE_SPAWN_INTERVAL_MS
             if (birth === 1 && source.firstMasteryPath !== undefined) {
@@ -272,47 +298,4 @@ export class GraveSpawns {
         }
         return living
     }
-}
-
-function safePosition(
-    entry: GraveSourceDefinition,
-    navigation: NavigationService,
-    context: SpawnContext
-): Vector2 | undefined {
-    const occupied = [
-        ...context.occupants(entry.locationId),
-        ...[...context.characters.values()]
-            .filter((actor) => actor.locationId === entry.locationId)
-            .map((actor) => ({
-                x: actor.position.x - 8,
-                y: actor.position.y - 8,
-                width: 16,
-                height: 16,
-            })),
-    ]
-    const origin = navigation.worldToTile(entry.position)
-    const candidates: Vector2[] = []
-    for (let dy = -3; dy <= 3; dy++) {
-        for (let dx = -3; dx <= 3; dx++) {
-            const tile = { x: origin.x + dx, y: origin.y + dy }
-            if (!navigation.isSolidTile(tile)) {
-                candidates.push(navigation.tileToWorld(tile))
-            }
-        }
-    }
-    candidates.sort(
-        (a, b) => distance(a, entry.position) - distance(b, entry.position)
-    )
-    return candidates.find((point) =>
-        occupied.every((bounds) => !overlapsSpawn(point, bounds))
-    )
-}
-
-function overlapsSpawn(point: Vector2, bounds: WorldObjectBounds): boolean {
-    return (
-        point.x + 8 > bounds.x &&
-        point.x - 8 < bounds.x + bounds.width &&
-        point.y + 8 > bounds.y &&
-        point.y - 8 < bounds.y + bounds.height
-    )
 }

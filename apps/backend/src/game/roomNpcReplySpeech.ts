@@ -5,6 +5,7 @@ import {
 
 import type { AdventureService } from './adventure'
 import type { GameCharacter } from './character'
+import { currentCityStatusSpeech } from './citySafetySpeech'
 import { herbalismOffer } from './herbalismDialogue'
 import type { NpcConversationSource, PendingNpcReply } from './npcReplyQueue'
 import type { GameRoom } from './room'
@@ -77,13 +78,16 @@ export function createNpcReplyPublisher({
         now: number,
         language?: GameLocale
     ): boolean => {
-        const line = text.trim().slice(0, 400)
+        const locale = language ?? room.localeFor(recipient.id)
+        const line = currentCityStatusSpeech(room, npc, text, locale, now)
+            .trim()
+            .slice(0, 400)
         if (line === '') {
             return false
         }
         if (source === 'whisper' && line !== NPC_HUM) {
             const sent = whispers.send(npc, recipient, line, now, {
-                language: language ?? room.localeFor(recipient.id),
+                language: locale,
                 keepOriginalForRecipient: true,
             })
             room.social.merchantVisits.offered(npc, recipient, line, now, sent)

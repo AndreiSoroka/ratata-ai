@@ -874,7 +874,7 @@
             ],
             "facts": {
                 "farming.growthMs": 45000,
-                "farming.sow.energy": 35,
+                "farming.sow.energy": 69,
                 "farming.sow.seeds": 1,
                 "farming.harvest.grain": 3,
                 "farming.wheatSeed.stackLimit": 15,

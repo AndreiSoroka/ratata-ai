@@ -6,6 +6,7 @@ import {
 
 import type { NpcAiCoordinator } from '../ai/coordinator'
 import type { GameCharacter } from './character'
+import { replyToCitySafety } from './citySafetySpeech'
 import type { NavigationService } from './navigation'
 import { afterNpcSpokenName, afterPlayerSpokenName } from './npcSpeechNames'
 import type { GameRoom } from './room'
@@ -168,6 +169,12 @@ function deliverNearby(
     listeners: GameCharacter[]
 ): void {
     const contacts = room.social.npcSpeech
+    if (
+        recipient !== undefined &&
+        replyToCitySafety(room, ai, actor, recipient, speech, 'say')
+    ) {
+        return
+    }
     const heard =
         recipient === undefined
             ? speech

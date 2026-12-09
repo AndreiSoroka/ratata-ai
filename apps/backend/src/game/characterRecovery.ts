@@ -13,6 +13,7 @@ import { restoreLifeSatiety } from './characterHunger'
 import { regen } from './characterState'
 import { refreshCombatState } from './combatState'
 import { constellationModifiers } from './constellationModifiers'
+import { clearDeath, currentDeathIsPermanent } from './deathCause'
 import { effectiveMaxEnergy, effectiveMaxMana } from './effectiveResources'
 import { fatZombieBonuses } from './fatZombieModifiers'
 import { fieldWorkEnergyRate } from './fieldWorkRecovery'
@@ -55,7 +56,7 @@ export function tickCharacterTimedState(
         character.attackZoneUntil = 0
     }
     if (
-        !character.mortal &&
+        !currentDeathIsPermanent(character) &&
         character.respawnPolicy === 'automatic' &&
         !character.alive &&
         character.respawnAt > 0 &&
@@ -81,6 +82,7 @@ export function restoreCharacter(
     resetMartyrStreak(character)
     clearResourcePractice(character)
     clearPursuit(character)
+    clearDeath(character)
     character.alive = true
     character.lifeStartedAt = now
     restoreLifeSatiety(character, atSpawn)

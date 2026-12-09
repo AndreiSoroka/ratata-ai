@@ -26,16 +26,13 @@ const inventory: ItemInstanceSnapshot[] = [
 ]
 const meta = {
     title: 'Pages/gameplay/FurnacePanel',
-    args: { object, inventory, serverTime: 5_000 },
+    args: { object, inventory },
     render: (args) => renderVueStory(FurnacePanel, args),
 } satisfies Meta<Props>
 export default meta
 type Story = StoryObj<Props>
 
 export const Default: Story = {}
-export const Working: Story = {
-    args: { object: { ...object, furnace: { status: 'working', readyAt: 28_000 } } },
-}
 export const Ready: Story = {
     args: { object: { ...object, furnace: { status: 'ready' } } },
 }

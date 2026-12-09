@@ -21,7 +21,8 @@ export interface FarmClientMessage {
 
 export const FARM_GROW_MS = 45_000
 export const FARM_SOW_MS = 15_000
-export const FARM_SOW_ENERGY = 35
+export const FARM_SOW_ENERGY = 69
+export const FARM_SOW_CHARGE_INTERVAL_MS = 1_000
 export const FARM_SOW_SEEDS = 1
 export const FARM_HARVEST_GRAIN = 3
 export const FARMING_RULES = {

@@ -179,3 +179,26 @@ it('allows food when satiety alone is below full', async () => {
         wrapper.unmount()
     }
 })
+
+it('allows a fresh loaf at full reserves when the server offers Satiety', async () => {
+    const player = characterFixture('full', {
+        inventory: [{ instanceId: 'loaf', itemId: 'bread' }],
+        health: { kind: 'exact', current: 30, max: 30 },
+    })
+    const wrapper = mount(ActionHotbar, {
+        props: { player, characters: [player], blocked: false },
+    })
+    try {
+        wrapper.vm.assignItem(1, 'bread')
+        await wrapper.vm.$nextTick()
+        wrapper.vm.activate(1)
+        expect(wrapper.emitted('command')).toBeUndefined()
+        await wrapper.setProps({ player: { ...player, canGainBakedSatiety: true } })
+        wrapper.vm.activate(1)
+        expect(wrapper.emitted('command')).toEqual([
+            [{ type: 'inventory_action', action: 'eat', itemInstanceId: 'loaf' }],
+        ])
+    } finally {
+        wrapper.unmount()
+    }
+})

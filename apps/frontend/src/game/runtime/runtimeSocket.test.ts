@@ -199,6 +199,64 @@ it('ignores late messages from a retired client runtime after starting another l
     runtime.close()
 })
 
+it('retires only the local socket before defeat handlers can send commands', () => {
+    vi.useFakeTimers()
+    const sockets: EventTarget[] = []
+    const send = vi.fn<(data: string) => void>()
+    class TestSocket extends EventTarget {
+        public static readonly OPEN = 1
+        public readonly readyState = TestSocket.OPEN
+        public readonly send = send
+        public close(): void {}
+        public constructor() {
+            super()
+            sockets.push(this)
+        }
+    }
+    vi.stubGlobal('WebSocket', TestSocket)
+    const onError = vi.fn<(message: string, code?: string) => void>()
+    const runtime = new RuntimeSocket({
+        isStopped: () => false,
+        onError,
+        onEvent: () => runtime.send({ type: 'release_input' }),
+        onSnapshot: vi.fn<() => void>(),
+        onStatus: vi.fn<() => void>(),
+        onWorldInit: vi.fn<() => void>(),
+    })
+    const receive = (socket: EventTarget, data: unknown) =>
+        socket.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(data) }))
+    runtime.connect('Hero')
+    const old = sockets[0]!
+    receive(old, {
+        type: 'world_init',
+        streamId: 1,
+        seq: 0,
+        protocolVersion: CONTRACT_PROTOCOL_VERSION,
+        playerId: 'old',
+        snapshot: worldFixture([]),
+    })
+    send.mockClear()
+    receive(old, { type: 'event', event: { kind: 'permadeath', actorId: 'someone-else' } })
+    expect(send).toHaveBeenCalledExactlyOnceWith(JSON.stringify({ type: 'release_input' }))
+    send.mockClear()
+    receive(old, { type: 'event', event: { kind: 'permadeath', actorId: 'old' } })
+    receive(old, { type: 'error', code: 'not_joined' })
+    vi.advanceTimersByTime(6000)
+    expect(onError).not.toHaveBeenCalled()
+    expect(send).not.toHaveBeenCalled()
+
+    runtime.connect('New hero')
+    const fresh = sockets[1]!
+    fresh.dispatchEvent(new Event('open'))
+    receive(old, { type: 'error', code: 'not_joined' })
+    expect(send).toHaveBeenCalledOnce()
+    expect(JSON.parse(send.mock.calls[0]![0])).toMatchObject({ type: 'join', nickname: 'New hero' })
+    expect(onError).not.toHaveBeenCalled()
+    receive(fresh, { type: 'error', code: 'not_joined' })
+    expect(onError).toHaveBeenCalledExactlyOnceWith(expect.any(String), 'not_joined')
+    runtime.close()
+})
+
 it('does not create a stopped connection or send a join when an old socket opens late', () => {
     const sockets: EventTarget[] = []
     const send = vi.fn<(data: string) => void>()

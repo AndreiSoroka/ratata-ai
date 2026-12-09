@@ -1,8 +1,9 @@
-import { CENTER_LOCATION_ID } from '@my-game-ratata/contracts'
+import { CENTER_LOCATION_ID, isEdibleItem } from '@my-game-ratata/contracts'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { memoryForCharacter } from '../src/ai/characterMinds'
 import { npcCityStoryInstructions } from '../src/ai/npcCityStoryContext'
+import { createItemInstance } from '../src/game/inventory'
 import {
     actor,
     authoredDecision,
@@ -26,6 +27,93 @@ afterEach(async () => {
     await stopCityBellAiFixtures()
     vi.useRealTimers()
     vi.unstubAllGlobals()
+})
+
+it('tells Mira about a recorded city starvation without treating it as a new crime', async () => {
+    const f = setup(miraId, 'city_coordinator')
+    const mira = actor(f, miraId)
+    const resident = actor(f, 'npc_baker_1')
+    resident.applyDamage(resident.hp, Date.now())
+    const cities = f.room.adventureForWorkers().cities
+    const receipt = `death:${resident.id}:${String(resident.deathSequence)}`
+    cities.recordResidentStarvation(resident, receipt, Date.now())
+    cities.recordResidentStarvation(resident, receipt, Date.now())
+    placeForConversation(f, mira)
+    f.talk('Что случилось в городе?')
+    await f.advance()
+    const city = required(f.provider.turns[0]?.context.cityStory)
+    expect(city.recentStarvations).toEqual([
+        { name: resident.nickname, at: 1000 },
+    ])
+    expect(city.current.bellState).toBe('silent')
+    expect(resident.tags.has('city.blacklisted')).toBe(false)
+})
+
+it('asks for a safe landmark in an addressed skeleton report rather than starting a model errand', async () => {
+    const f = setup(miraId, 'city_coordinator')
+    const mira = actor(f, miraId)
+    placeForConversation(f, mira)
+    f.talk('Я видел скелета рядом.')
+    await f.advance()
+    expect(f.speech().at(-1)?.text).toContain('Где именно')
+    f.talk('там где печник был')
+    await f.advance()
+    expect(f.speech().at(-1)?.text).toContain('Назови здание')
+    expect(f.provider.turns).toHaveLength(0)
+    expect(f.room.social.citySafety.guard.reporting(mira)).toBe(false)
+
+    f.talk('У дома пекаря')
+    await f.advance()
+    expect(
+        f
+            .speech()
+            .some(
+                ({ text }) => text?.includes('передам предупреждение') === true
+            )
+    ).toBe(true)
+    expect(f.provider.turns).toHaveLength(0)
+})
+
+it('offers a verified shortage to an already known nearby player once per episode', () => {
+    const f = setup(miraId, 'city_coordinator')
+    const mira = actor(f, miraId)
+    const resident = actor(f, 'npc_baker_1')
+    const { economy } = f.room.adventureForWorkers()
+    const stock = required(economy.questInventory(CENTER_LOCATION_ID))
+    stock.splice(
+        0,
+        stock.length,
+        ...stock.filter(({ itemId }) => !isEdibleItem(itemId))
+    )
+    resident.satietyReserveMs = 1000
+    placeForConversation(f, mira)
+    f.room.rememberNpcMeeting(f.player.actor, mira)
+    const safety = f.room.social.citySafety
+    const step = (now: number) =>
+        safety.update(now, [mira, resident, f.player.actor])
+    const invitations = () =>
+        f
+            .speech()
+            .filter(
+                ({ text }) =>
+                    text?.includes('Хочешь помочь с припасами?') === true
+            )
+    step(Date.now())
+    const initial = required(safety.issue(mira, Date.now()))
+    expect(initial.kind).toBe('food')
+    expect(invitations()).toHaveLength(1)
+    step(Date.now() + 15_000)
+    expect(invitations()).toHaveLength(1)
+    stock.push(createItemInstance('food'))
+    step(Date.now() + 16_000)
+    expect(safety.issue(mira, Date.now() + 16_000)).toBeUndefined()
+    stock.pop()
+    step(Date.now() + 17_000)
+    expect(safety.issue(mira, Date.now() + 17_000)?.id).not.toBe(initial.id)
+    expect(invitations()).toHaveLength(2)
+    expect(
+        f.room.social.quests.snapshot(f.player.actor.id, Date.now()).questOffer
+    ).toBeNull()
 })
 
 it('supplies the fixed order to Mira and canonicalizes model-provided terms before showing conditions', async () => {

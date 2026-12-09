@@ -169,6 +169,29 @@ export function recordLifeWorkSpend(
     confirmLifeSpend(actor, receipt, 'work', now)
 }
 
+/** Confirm the installments of one completed work action as one Life spend. */
+export function confirmLifeWorkSpends(
+    actor: GameCharacter,
+    receipts: readonly ResourceSpendReceipt[],
+    now: number
+) {
+    let paid = 0
+    let recovered = 0
+    for (const receipt of receipts) {
+        if (receipt.paid <= 0 || receipt.lifeSource !== undefined) {
+            continue
+        }
+        confirmResourceSpend(receipt)
+        receipt.lifeSource = 'work'
+        paid += receipt.paid
+        recovered += receipt.recoveredBeforeConfirmation
+    }
+    if (paid > 0) {
+        recordLifeEnergySpend(actor, paid, now)
+    }
+    return recordLifeEnergyRecovery(actor, recovered, 0, now)
+}
+
 export function recordUsefulResourceSpend(
     actor: GameCharacter,
     resource: PracticeResource,

@@ -1,10 +1,11 @@
 import type {
     CharacterSnapshot,
     GameEventPayload,
+    ItemId,
     Vector2,
     WorldSnapshot,
 } from '@my-game-ratata/contracts'
-import type { Engine } from 'excalibur'
+import type { Engine, ImageSource } from 'excalibur'
 
 import { type BellImages, BellViews } from './bellViews'
 import { DoorViews } from './doorViews'
@@ -14,6 +15,7 @@ import type { MapVisibility } from './mapVisibility'
 import { MasteryStoneViews } from './masteryStoneViews'
 import { type OvenImages, OvenViews } from './ovenViews'
 import { SignReadingViews } from './signReadingViews'
+import { StationWorkViews } from './stationWorkViews'
 
 export interface InteractionObjectImages {
     bellImages: BellImages
@@ -28,14 +30,20 @@ export class InteractionObjectViews {
     private readonly masteryStones: MasteryStoneViews
     private readonly ovens: OvenViews
     private readonly signs: SignReadingViews
+    private readonly stationWork: StationWorkViews
 
-    public constructor(engine: Engine, { bellImages, ovenImages }: InteractionObjectImages) {
+    public constructor(
+        engine: Engine,
+        { bellImages, ovenImages }: InteractionObjectImages,
+        itemImages: ReadonlyMap<ItemId, ImageSource>
+    ) {
         this.bells = new BellViews(engine, bellImages)
         this.doors = new DoorViews(engine)
         this.furnaces = new FurnaceViews(engine)
         this.masteryStones = new MasteryStoneViews(engine)
         this.ovens = new OvenViews(engine, ovenImages)
         this.signs = new SignReadingViews(engine)
+        this.stationWork = new StationWorkViews(engine, itemImages)
     }
 
     public setMap(
@@ -48,6 +56,7 @@ export class InteractionObjectViews {
         this.furnaces.clear()
         this.masteryStones.clear()
         this.ovens.clear()
+        this.stationWork.clear()
         this.signs.setMap(map)
     }
 
@@ -63,6 +72,7 @@ export class InteractionObjectViews {
         this.furnaces.update(objects)
         this.masteryStones.update(objects, visible)
         this.ovens.update(objects, visible)
+        this.stationWork.update(objects, snapshot.serverTime, this.stationAnchor, visible)
         this.signs.update(objects, player, visible)
     }
 
@@ -71,8 +81,12 @@ export class InteractionObjectViews {
     }
 
     public nameAnchor(id: string): Vector2 | undefined {
-        return this.furnaces.nameAnchor(id) ?? this.ovens.nameAnchor(id)
+        const anchor = this.stationAnchor(id)
+        return anchor && this.stationWork.nameAnchor(id, anchor)
     }
+
+    private readonly stationAnchor = (id: string): Vector2 | undefined =>
+        this.furnaces.nameAnchor(id) ?? this.ovens.nameAnchor(id)
 
     public dispose(): void {
         this.bells.clear()
@@ -80,6 +94,7 @@ export class InteractionObjectViews {
         this.furnaces.clear()
         this.masteryStones.clear()
         this.ovens.clear()
+        this.stationWork.clear()
         this.signs.dispose()
     }
 }

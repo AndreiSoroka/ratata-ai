@@ -2,7 +2,7 @@ import type { GameEventPayload } from '@my-game-ratata/contracts'
 
 import type { CharacterDamageInput } from './abilityDamage'
 import type { GameCharacter } from './character'
-import { resolveRespawnDelayMs } from './characterDamage'
+import { applyCharacterDamage, resolveRespawnDelayMs } from './characterDamage'
 import { markDamageRetaliation } from './crimeRelations'
 import { withWorldSound } from './worldSound'
 
@@ -33,10 +33,28 @@ export function environmentalDeathEvent(
     actor: GameCharacter,
     now: number
 ): GameEventPayload {
+    queueDeath(actor, now, resolveRespawnDelayMs(actor))
+    return combatDeathEvent(actor, actor, false)
+}
+
+export function queueDeath(
+    actor: GameCharacter,
+    now: number,
+    delay: number
+): void {
     actor.abilities.barrier = null
     actor.abilities.casting = null
-    actor.queueRespawn(now, resolveRespawnDelayMs(actor))
-    return combatDeathEvent(actor, actor, false)
+    actor.queueRespawn(now, delay)
+}
+
+export function starveCharacter(
+    actor: GameCharacter,
+    now: number
+): GameEventPayload {
+    applyCharacterDamage(actor, actor.hp, now, 'periodic', {
+        kind: 'starvation',
+    })
+    return environmentalDeathEvent(actor, now)
 }
 
 function deathReceipt(target: GameCharacter): string {

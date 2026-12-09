@@ -6,15 +6,11 @@ import {
     authoredMessage,
     authoredRussian,
     type AuthoredTextKey,
-    BAKER_NPC_ID,
     BASE_STOCK_MERCHANT_IDS,
     type CityBellState,
     DEBUG_MERCHANT_ID,
     HERBALIST_MERCHANT_ID,
-    isBakeryMarketItem,
     type LocalizedMessage,
-    type MarketCatalogItemId,
-    type MarketSide,
     PORTABLE_LIGHT_ITEMS,
     WORKSHOP_DEFINITIONS,
     workshopFor,
@@ -73,30 +69,6 @@ export const adventureNpcRoles: Record<
             },
         ])
     ),
-}
-
-export function npcMarketItemAllowed(
-    npcId: string | undefined,
-    itemId: MarketCatalogItemId,
-    side?: MarketSide
-): boolean {
-    if (itemId === 'spoiled_food') {
-        return false
-    }
-    if (isBakeryMarketItem(itemId)) {
-        return npcId === BAKER_NPC_ID
-    }
-    if (npcId === BAKER_NPC_ID) {
-        return false
-    }
-    if (npcId === DEBUG_MERCHANT_ID) {
-        return side !== 'sell'
-    }
-    if (npcId === HERBALIST_MERCHANT_ID) {
-        return itemId === 'herbs' && side !== 'buy'
-    }
-    const workshop = npcId === undefined ? undefined : workshopFor(npcId)
-    return workshop === undefined || workshop.items.includes(itemId)
 }
 
 export interface AdventureProgress {

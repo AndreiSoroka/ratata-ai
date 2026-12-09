@@ -4,15 +4,24 @@ import type {
     CharacterControlSnapshot,
     CharacterSnapshot,
     ItemId,
+    ProfessionActionSnapshot,
     Vector2,
+    WorldSnapshot,
 } from '@my-game-ratata/contracts'
-import { Actor, Canvas, type Engine, GraphicsGroup, type ImageSource, vec } from 'excalibur'
+import {
+    Actor,
+    type Canvas,
+    type Engine,
+    type GraphicsGroup,
+    type ImageSource,
+    vec,
+} from 'excalibur'
 
 import { hotbarGlyphs } from '@/entities/quick-actions'
 
 import { characterOverhead } from './characterPresentationGeometry'
+import { WorkBadgeGraphics, type WorkBadgeIcon, workProgress } from './workBadgeGraphics'
 
-type Icon = { itemId: ItemId } | { glyph: string }
 const gatherGlyph = hotbarGlyphs.pommel_strike
 const controlGlyphs: Partial<Record<CharacterControlSnapshot['mode'], string>> = {
     attack: '⚔',
@@ -23,10 +32,9 @@ const controlGlyphs: Partial<Record<CharacterControlSnapshot['mode'], string>> =
 function actionIcon(
     player: CharacterSnapshot,
     nodes: readonly AdventureResourceNode[]
-): Icon | undefined {
+): WorkBadgeIcon | undefined {
     const control = player.control
     if (!control) return undefined
-    if (control.furnace) return { glyph: hotbarGlyphs.spark }
     const glyph = controlGlyphs[control.mode]
     if (glyph) return { glyph }
     const action = control.action
@@ -49,7 +57,7 @@ function actionIcon(
 function gatheringIcon(
     action: Extract<CharacterAutoAction, { kind: 'gather' }>,
     nodes: readonly AdventureResourceNode[]
-): Icon {
+): WorkBadgeIcon {
     const kind = nodes.find(({ id }) => id === action.nodeId)?.kind
     if (kind === 'wood' || (action.operation !== undefined && action.operation !== 'harvest'))
         return { itemId: 'axe' }
@@ -60,26 +68,33 @@ function gatheringIcon(
 
 /** One scene-owned indicator, bound only to the locally controlled character. */
 export class AutoActionView {
-    private readonly graphics = new Map<string, Canvas | GraphicsGroup>()
+    private readonly graphics: WorkBadgeGraphics
     private actor: Actor | undefined
     private player: CharacterSnapshot | undefined
-    private graphicKey: string | undefined
+    private graphic: Canvas | GraphicsGroup | undefined
 
     public constructor(
         private readonly engine: Engine,
-        private readonly itemImages: ReadonlyMap<ItemId, ImageSource>,
+        itemImages: ReadonlyMap<ItemId, ImageSource>,
         private readonly characterPosition: (id: string) => Vector2 | undefined
-    ) {}
+    ) {
+        this.graphics = new WorkBadgeGraphics(itemImages)
+    }
 
     public sync(
         player: CharacterSnapshot | undefined,
-        nodes: readonly AdventureResourceNode[]
+        nodes: readonly AdventureResourceNode[],
+        { professionAction, serverTime }: Pick<WorldSnapshot, 'professionAction' | 'serverTime'> = {
+            serverTime: 0,
+        }
     ): void {
-        const icon =
-            player?.connected && player.alive && !player.tags.includes('offline')
-                ? actionIcon(player, nodes)
-                : undefined
-        if (!player || !icon) {
+        if (!player?.connected || !player.alive || player.tags.includes('offline')) {
+            this.clear()
+            return
+        }
+        const work = currentWork(professionAction, serverTime)
+        const icon = work ? { itemId: workIcons[work.kind] } : actionIcon(player, nodes)
+        if (!icon) {
             this.clear()
             return
         }
@@ -88,15 +103,11 @@ export class AutoActionView {
             this.engine.add(this.actor)
         }
         this.player = player
-        const key = 'itemId' in icon ? icon.itemId : icon.glyph
-        if (key !== this.graphicKey) {
-            let graphic = this.graphics.get(key)
-            if (!graphic) {
-                graphic = this.createGraphic(icon)
-                this.graphics.set(key, graphic)
-            }
+        const progress = work && workProgress(work.startedAt, work.completesAt, serverTime)
+        const graphic = this.graphics.get(icon, progress)
+        if (graphic !== this.graphic) {
             this.actor.graphics.use(graphic)
-            this.graphicKey = key
+            this.graphic = graphic
         }
         this.actor.graphics.isVisible = true
         this.reposition()
@@ -118,46 +129,19 @@ export class AutoActionView {
         this.clear()
         this.actor?.kill()
         this.actor = undefined
-        this.graphicKey = undefined
-        this.graphics.clear()
-    }
-
-    private createGraphic(icon: Icon): Canvas | GraphicsGroup {
-        if ('glyph' in icon) return badgePlate(icon.glyph)
-        const image = this.itemImages.get(icon.itemId)
-        if (!image) return badgePlate(gatherGlyph)
-        return new GraphicsGroup({
-            members: [
-                { offset: vec(0, 0), graphic: badgePlate() },
-                {
-                    offset: vec(3, 3),
-                    graphic: image.toSprite({ destSize: { width: 12, height: 12 } }),
-                },
-            ],
-        })
+        this.graphic = undefined
     }
 }
 
-function badgePlate(glyph?: string): Canvas {
-    return new Canvas({
-        width: 18,
-        height: 18,
-        cache: true,
-        smoothing: false,
-        draw(context) {
-            context.beginPath()
-            context.arc(9, 9, 8, 0, 2 * Math.PI)
-            context.fillStyle = '#253230'
-            context.fill()
-            context.strokeStyle = '#e5cc97'
-            context.stroke()
-            if (glyph) {
-                context.fillStyle = '#fff2cf'
-                context.font = '12px system-ui, sans-serif'
-                context.textAlign = 'center'
-                context.textBaseline = 'middle'
-                context.fillText(glyph, 9, 9)
-            }
-        },
-    })
+function currentWork(
+    work: ProfessionActionSnapshot | undefined,
+    serverTime: number
+): ProfessionActionSnapshot | undefined {
+    return work && serverTime < work.completesAt ? work : undefined
+}
+
+const workIcons: Record<ProfessionActionSnapshot['kind'], ItemId> = {
+    sowing: 'grain',
+    chopping: 'axe',
+    mining: 'pickaxe',
 }

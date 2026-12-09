@@ -8,10 +8,11 @@ import { itemStatBonuses, MASTERY_REWARDS } from '@my-game-ratata/contracts'
 
 import { activeBarrier } from './abilityState'
 import type { GameCharacter } from './character'
+import { applyHitDamage } from './characterDamage'
 import { constellationModifiers } from './constellationModifiers'
 import { defersDefeatCredit } from './corpseReturnTrophy'
 import { grantRetaliation, hasRetaliationRight } from './crimeRelations'
-import { combatDeathEvent, damageEvent } from './damageEvents'
+import { combatDeathEvent, damageEvent, queueDeath } from './damageEvents'
 import { isPveOpponent } from './factions'
 import { fatZombieBonuses } from './fatZombieModifiers'
 import { wearHitEquipment } from './itemDurability'
@@ -181,7 +182,7 @@ function applyHpDamage(
         target.abilities.untrainableHpDamage,
         Math.max(0, target.maxHp - target.hp)
     )
-    target.applyDamage(result.hpDamage, now)
+    applyHitDamage(target, result.hpDamage, now, hostile ? actor : undefined)
     slimeCombat.recordSlimeCombatDamage(actor, now)
     result.events.push(...cancelMagicChannel(target, now))
     wearHitEquipment(target)
@@ -295,9 +296,7 @@ function finishDamageDeath(
     if (target.alive) {
         return
     }
-    target.abilities.barrier = null
-    target.abilities.casting = null
-    target.queueRespawn(now, input.respawnDelayMs)
+    queueDeath(target, now, input.respawnDelayMs)
     events.push(combatDeathEvent(actor, target, hostile))
     if (hostile && !defersDefeatCredit(target)) {
         events.push(

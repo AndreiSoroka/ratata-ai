@@ -1,5 +1,4 @@
 import {
-    type AdventureDialogue,
     type AdventureTradeItemId,
     authoredMessage,
     authoredRussian,
@@ -15,8 +14,12 @@ import {
     type MarketSnapshot,
 } from '@my-game-ratata/contracts'
 
-import { adventureNpcRoles, npcMarketItemAllowed } from './adventureContent'
+import { adventureNpcRoles } from './adventureContent'
 import { debugMarketRows, takeDebugItem } from './adventureDebugMerchant'
+import {
+    npcMarketItemAllowed,
+    tradeRefusalMessage,
+} from './adventureMarketAccess'
 import { resolveAdventureNpc } from './adventureNpc'
 import { repairAdventureItems } from './adventureRepairs'
 import type { PlayerAdventure } from './adventureState'
@@ -24,7 +27,6 @@ import type { GameCharacter } from './character'
 import type { CityEconomyService } from './cityEconomy'
 import { rejected as marketRejection } from './cityMarketRules'
 import { marketServiceRefusal } from './citySupplyServices'
-import { cityTradeRefusal } from './crimeRules'
 import type { NavigationService } from './navigation'
 import { setAuthoredNotice, setNotice } from './notices'
 import { parkCart } from './worldCart'
@@ -57,39 +59,6 @@ function marketItemRefusal(
             return 'trade.bakeryRestriction'
         }
         return marketRestriction[npcId] ?? 'trade.smithRestriction'
-    }
-    return undefined
-}
-export function refreshTradeDialogue(
-    actor: GameCharacter,
-    dialogue: AdventureDialogue | null,
-    cityReason?: string
-): void {
-    if (dialogue === null) {
-        return
-    }
-    const reason = dialogue.canTrade
-        ? (cityReason ?? cityTradeRefusal(actor))
-        : undefined
-    if (reason === undefined) {
-        delete dialogue.tradeBlockedReason
-        delete dialogue.tradeBlockedReasonMessage
-    } else {
-        dialogue.tradeBlockedReason = reason
-        const translation = tradeRefusalMessage(reason)
-        if (translation === undefined) {
-            delete dialogue.tradeBlockedReasonMessage
-        } else {
-            dialogue.tradeBlockedReasonMessage = translation
-        }
-    }
-}
-
-export function tradeRefusalMessage(text: string) {
-    for (const key of ['trade.bellSilent', 'trade.blacklisted'] as const) {
-        if (authoredRussian(key) === text) {
-            return authoredMessage(key)
-        }
     }
     return undefined
 }

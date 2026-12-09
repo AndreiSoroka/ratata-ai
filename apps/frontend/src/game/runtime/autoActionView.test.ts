@@ -57,7 +57,7 @@ const gathering = {
 function fixture() {
     const actors: Badge[] = []
     const images = new Map<ItemId, ImageSource>()
-    for (const id of ['axe', 'pickaxe', 'sapling'] as const)
+    for (const id of ['axe', 'grain', 'pickaxe', 'sapling'] as const)
         images.set(id, { toSprite: () => id } as unknown as ImageSource)
     const engine = { add: (actor: Badge) => actors.push(actor) } as unknown as Engine
     const position = { x: 100, y: 100 }
@@ -112,6 +112,23 @@ it('uses the tool for mining and the sapling graphic for planting', () => {
     )
     expect(badge.graphics.use.mock.lastCall?.[0].members?.[1]?.graphic).toBe('sapling')
     expect(actors).toHaveLength(1)
+})
+
+it('shows a grain badge with a separate bar during sowing and clears it at the deadline', () => {
+    const { actors, view } = fixture()
+    const owner = characterFixture('owner')
+    const sow = { kind: 'sowing', startedAt: 1_000, completesAt: 16_000 } as const
+    view.sync(owner, [], { professionAction: sow, serverTime: 1_000 })
+    const badge = actors[0]!
+    const graphic = badge.graphics.use.mock.lastCall?.[0]
+    expect(graphic?.members?.[0]?.graphic).toMatchObject({
+        members: [expect.anything(), { graphic: 'grain' }],
+    })
+    expect(graphic?.members?.[1]?.graphic).toMatchObject({ draw: expect.any(Function) })
+    view.sync(owner, [], { professionAction: sow, serverTime: 2_500 })
+    expect(badge.graphics.use).toHaveBeenCalledTimes(2)
+    view.sync(owner, [], { professionAction: sow, serverTime: 16_000 })
+    expect(badge.graphics.isVisible).toBe(false)
 })
 
 it.each<[CharacterControlSnapshot, string]>([

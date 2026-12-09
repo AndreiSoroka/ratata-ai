@@ -19,6 +19,7 @@ import { npcDialogueMode } from './npcRoster'
 import type { PartyService } from './parties'
 import { handleExchange } from './playerExchangeFeedback'
 import type { GameRoom } from './room'
+import { RoomCitySafety } from './roomCitySafety'
 import { RoomCommunication } from './roomCommunication'
 import { RoomMerchantVisits } from './roomMerchantVisits'
 import { RoomNpcContacts } from './roomNpcContacts'
@@ -36,6 +37,7 @@ import { workerActivity } from './workerActivity'
 
 export class RoomSocial {
     public readonly society: RoomSociety
+    public readonly citySafety: RoomCitySafety
     public readonly whispers: WhisperService
     public readonly exchanges: ExchangeService
     public readonly exchangeAcceptanceProblem: ReturnType<
@@ -56,9 +58,10 @@ export class RoomSocial {
         private readonly adventure: AdventureService,
         parties: PartyService,
         private readonly ai: () => NpcAiCoordinator | undefined,
-        actors: () => Iterable<GameCharacter>
+        private readonly actors: () => Iterable<GameCharacter>
     ) {
         this.society = new RoomSociety(room, actors)
+        this.citySafety = new RoomCitySafety(room, adventure)
         this.communication = new RoomCommunication(room, ai)
         this.exchange = createRoomExchange(room, adventure, ai)
         this.exchanges = this.exchange.service
@@ -270,6 +273,7 @@ export class RoomSocial {
     }
 
     public update(now: number, actors: Iterable<GameCharacter>): void {
+        this.citySafety.update(now, [...this.actors()])
         this.exchange.update(actors, now)
         this.merchantVisits.reconcile(now)
         this.quests.update(now)

@@ -3,6 +3,7 @@ import {
     BAKED_ITEM_DEFINITIONS,
     BAKED_ITEM_IDS,
     type BakedItemId,
+    isBakedItem,
 } from './cooking'
 import type { CharacterArchetype } from './creatures'
 import { HERB_ITEM_DEFINITIONS } from './herbs'
@@ -319,5 +320,5 @@ export function itemRepairPrice(item: ItemCondition): number {
 export type EdibleItemId = 'food' | BakedItemId
 
 export function isEdibleItem(value: unknown): value is EdibleItemId {
-    return value === 'food' || BAKED_ITEM_IDS.some((id) => id === value)
+    return value === 'food' || isBakedItem(value)
 }

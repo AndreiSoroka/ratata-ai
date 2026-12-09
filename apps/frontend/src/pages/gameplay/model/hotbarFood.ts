@@ -2,6 +2,7 @@ import {
     type CharacterSnapshot,
     type EdibleItemId,
     healthNeedsRestoration,
+    isBakedItem,
     isEdibleItem,
     ITEM_DEFINITIONS,
     type ItemInstanceSnapshot,
@@ -51,6 +52,7 @@ export function useHotbarFood(props: HotbarProps) {
 function wouldRestoreResource(player: CharacterSnapshot, id: EdibleItemId): boolean {
     const { healHp = 0, restoreMana = 0, restoreEnergy = 0 } = ITEM_DEFINITIONS[id]
     return (
+        (isBakedItem(id) && player.canGainBakedSatiety === true) ||
         wouldRestoreSatiety(player, id) ||
         (healHp > 0 && healthNeedsRestoration(player.health)) ||
         (restoreMana > 0 && resourceNeedsRestoration(player.resources.mana)) ||

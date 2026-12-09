@@ -43,6 +43,7 @@ import { recordFieldWorkSwing } from './fieldWorkRecovery'
 import { wearItem } from './itemDurability'
 import type { NavigationService } from './navigation'
 import { setAuthoredNotice, setNotice } from './notices'
+import { startProfessionAction } from './professionAction'
 import { resourceApproach, resourceReachable } from './resourcePlacement'
 import { recordLifeWorkSpend } from './resourcePractice'
 import { canPerformSkillAction } from './skillProgression'
@@ -211,6 +212,12 @@ export function resolveGather(
     let strike: GameEventPayload | undefined
     if (fieldStrike) {
         recordFieldWorkSwing(actor, now, work.duration)
+        startProfessionAction(
+            actor,
+            fieldProfession[node.source],
+            now,
+            now + work.duration
+        )
         strike = fieldStrikeEvent(actor, node, complete, outputs.length > 0)
     }
     if (complete) {
@@ -242,6 +249,8 @@ export function resolveGather(
     }
     return events
 }
+
+const fieldProfession = { tree: 'chopping', stone: 'mining' } as const
 
 function recordGatherRefusal(
     state: PlayerAdventure,

@@ -107,6 +107,21 @@ test('PlayerEffectsStrip separates the herb poisoning timer from carrying poison
     await expect(strip).toHaveScreenshot('player-effects-strip-herb-poisoning.png')
 })
 
+test('PlayerEffectsStrip shows the three-minute Satiety effect at 320px', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.goto(uiStoryUrl(`${widget}--baked-satiety`))
+    const strip = page.locator(stripSelector)
+    const satiety = strip.getByRole('button', { name: 'Сытость · 3:00' })
+    await expect(satiety).toBeVisible()
+    await satiety.press('Enter')
+    const details = strip.getByRole('region', { name: 'Сытость' })
+    await expect(details.getByText('Запас сытости не расходуется.')).toBeVisible()
+    await expect(details.getByText('3:00')).toBeVisible()
+    await readyUiStory(page)
+    await expectUiFits(strip, 320)
+    await expect(strip).toHaveScreenshot('player-effects-strip-baked-satiety.png')
+})
+
 test('PlayerEffectDetails frames an untimed status without an empty timer at 320px', async ({
     page,
 }) => {

@@ -91,24 +91,31 @@ for (const mobile of [false, true]) {
                 action,
                 before,
                 plot: state.snapshot!.adventure!.farmPlots.find((plot) => plot.id === plotId),
+                work: state.snapshot!.professionAction,
                 notice: state.notice,
                 pendingAction: api
                     .observe()
                     .targets.find((target) => target.key === `farm:${plotId}`)?.actions[0],
             }
         }, bare.id)
-        expect(sow.action?.label).toContain('1 семя · 35 EN · 15 сек. · в рюкзаке: 1')
+        expect(sow.action?.label).toContain('1 семя · 69 EN · 15 сек. · в рюкзаке: 1')
         expect(sow.plot?.phase, sow.notice ?? 'No sowing result').toBe('bare')
         expect(sow.plot?.sowingUntil).toBeGreaterThanOrEqual(sow.before + FARM_SOW_MS)
+        expect(sow.work).toMatchObject({
+            kind: 'sowing',
+            startedAt: sow.plot!.sowingUntil! - FARM_SOW_MS,
+            completesAt: sow.plot!.sowingUntil,
+        })
         expect(sow.pendingAction).toMatchObject({ disabled: true })
         expect(sow.pendingAction?.label).toContain('Посев пшеницы')
         expect(await seedCount(page)).toBe(1)
         await page.waitForFunction(
             (plotId) => {
-                const plot = window
-                    .__ratataTest!.getState()
-                    .snapshot!.adventure!.farmPlots.find((candidate) => candidate.id === plotId)
-                return plot?.phase === 'growing' && plot.sowingUntil === undefined
+                const { snapshot } = window.__ratataTest!.getState()
+                const plot = snapshot!.adventure!.farmPlots.find(
+                    (candidate) => candidate.id === plotId
+                )
+                return plot?.phase === 'growing' && snapshot!.professionAction === undefined
             },
             bare.id,
             { timeout: FARM_SOW_MS + 5_000 }

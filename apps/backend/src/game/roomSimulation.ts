@@ -12,6 +12,7 @@ import { resolvePendingAttackHit } from './combat'
 import { takeProjectileInterruptions } from './combatInterruption'
 import type { CompanionService } from './companions'
 import type { CharacterController } from './controllers'
+import { cityStarvationDeath, isCityResident } from './deathCause'
 import { resolveDungeonFloorMovement } from './dungeonFloorMovement'
 import { advanceEquipmentChange } from './equipmentChange'
 import { spoilWorldFood } from './foodSpoilage'
@@ -154,9 +155,20 @@ function advanceRoomHunger({
     world,
 }: SimulationContext): void {
     spoilWorldFood(characters.values(), world, room.realNow())
+    const { cities, economy } = room.adventureForWorkers()
     for (const character of characters.values()) {
-        const events = advanceCharacterSatiety(character, now, room)
+        const events = advanceCharacterSatiety(character, now, room, (mealAt) =>
+            economy.feedResidentBeforeStarvation(character, mealAt)
+        )
         if (events.length > 0) {
+            const death = events.find((event) => event.kind === 'death')
+            if (
+                death?.eventId !== undefined &&
+                cityStarvationDeath(character) !== undefined &&
+                isCityResident(character)
+            ) {
+                cities.recordResidentStarvation(character, death.eventId, now)
+            }
             onEvents(events)
         }
     }

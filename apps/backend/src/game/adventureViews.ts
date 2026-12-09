@@ -1,20 +1,14 @@
 import {
     type AdventureClientMessage,
-    type AdventureDialogue,
     type AdventureSnapshot,
     authoredMessage,
     type FurnaceSnapshot,
-    HERBALIST_MERCHANT_ID,
-    type MarketSnapshot,
     type OvenSnapshot,
 } from '@my-game-ratata/contracts'
 
 import type { AdventureService } from './adventure'
-import {
-    adventureQuest,
-    adventureShop,
-    npcMarketItemAllowed,
-} from './adventureContent'
+import { adventureQuest, adventureShop } from './adventureContent'
+import { adventureMarketView } from './adventureMarketView'
 import { adventureRecipes, type AdventureResources } from './adventureResources'
 import type { PlayerAdventure } from './adventureState'
 import {
@@ -24,11 +18,9 @@ import {
 } from './adventureTrading'
 import type { GameCharacter } from './character'
 import type { CityEconomyService } from './cityEconomy'
-import { marketSellableQuantity } from './cityFoodStock'
 import type { CityWorldState } from './cityWorldState'
 import { knowsHerbalism } from './herbalism'
 import { observeHerbResource } from './herbObservation'
-import { countInventoryItem } from './inventory'
 import { materialSnapshot } from './materialInventory'
 import type { NavigationService } from './navigation'
 import { trophyDialogue, trophyProgress } from './trophyQuest'
@@ -59,7 +51,6 @@ export function adventureSnapshot(
         locationId,
         actor,
         economy,
-        trading,
         resources,
         cities,
         now,
@@ -77,20 +68,18 @@ export function adventureSnapshot(
                   now
               )
     const cityState = cities.snapshot(locationId)
-    const market = trading.snapshot(locationId, state.dialogue?.npcId, now)
+    const market = adventureMarketView(
+        context,
+        trophyDialogue(state.dialogue, progress),
+        player,
+        identified
+    )
     return structuredClone({
         ...(cityState === undefined ? {} : { cityState }),
         craftOrders: economy.customerOrders.snapshot(playerId),
         ...(workshop === undefined ? {} : { workshop }),
-        ...marketView(
-            market,
-            state.dialogue,
-            player,
-            identified,
-            context.realNow
-        ),
+        ...market,
         ...(actor === undefined ? {} : { repairs: repairSnapshot(actor) }),
-        dialogue: trophyDialogue(state.dialogue, progress),
         worldObjects: worldObjectView(context, player),
         farmPlots: resources.snapshotFarms(locationId, now),
         gold: state.gold,
@@ -107,7 +96,7 @@ export function adventureSnapshot(
         shop: adventureShop.map((offer) => ({
             ...offer,
             price:
-                market?.rows.find((row) => row.itemId === offer.itemId)
+                market.market?.rows.find((row) => row.itemId === offer.itemId)
                     ?.buyPrice ?? offer.price,
         })),
         trophies: progress.trophies,
@@ -154,56 +143,6 @@ function resourceView(
             .snapshot(locationId)
             .filter((node) => node.herbKind === undefined || node.remaining > 0)
             .map((node) => observeHerbResource(node, identified)),
-    }
-}
-
-function marketView(
-    snapshot: MarketSnapshot | undefined,
-    dialogue: AdventureDialogue | null,
-    player: GameCharacter | undefined,
-    identified: boolean,
-    realNow: number
-): Pick<AdventureSnapshot, 'market' | 'marketInventory' | 'cityDemand'> {
-    if (snapshot === undefined || snapshot.source === 'debug') {
-        return snapshot === undefined ? {} : { market: snapshot }
-    }
-    const merchantId = dialogue?.npcId
-    const visibleRows = snapshot.rows.filter(
-        ({ itemId }) => identified || itemId !== 'herbs'
-    )
-    const rows = visibleRows.filter(({ itemId }) =>
-        npcMarketItemAllowed(merchantId, itemId)
-    )
-    const demandView =
-        dialogue?.choices.some(({ id }) => id === 'city_report') === true
-            ? { cityDemand: { ...snapshot, rows: visibleRows } }
-            : {}
-    const market = {
-        ...snapshot,
-        rows:
-            merchantId === HERBALIST_MERCHANT_ID
-                ? rows.map((row) => ({ ...row, buyPrice: null }))
-                : rows,
-    }
-    if (player === undefined || dialogue?.canTrade !== true) {
-        return { market, ...demandView }
-    }
-    return {
-        market,
-        ...demandView,
-        marketInventory: Object.fromEntries(
-            rows.map(({ itemId }) => [
-                itemId,
-                {
-                    owned: countInventoryItem(player.inventory, itemId),
-                    sellable: marketSellableQuantity(
-                        player.inventory,
-                        itemId,
-                        realNow
-                    ),
-                },
-            ])
-        ),
     }
 }
 

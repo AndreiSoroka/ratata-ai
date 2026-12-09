@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CharacterSnapshot } from '@my-game-ratata/contracts'
-import { computed, onMounted, ref, useId } from 'vue'
+import { computed, onMounted, ref, useId, watch } from 'vue'
 
 import { tGame } from '@/shared/lib/i18n'
 import { UiButton, UiFrame } from '@/shared/ui/common'
@@ -42,6 +42,13 @@ const heartSeconds = computed(() =>
         : Math.ceil(props.character.life.lichReturnMsLeft / 1000)
 )
 onMounted(() => panel.value?.focus())
+watch(
+    () => props.defeated,
+    (defeated) => {
+        if (defeated) panel.value?.focus()
+    },
+    { flush: 'post' }
+)
 function key(event: KeyboardEvent): void {
     if (event.code === 'Tab') {
         event.preventDefault()

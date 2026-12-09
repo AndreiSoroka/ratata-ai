@@ -1,6 +1,7 @@
 import type { GameEventPayload } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
+import { clearBakedSatietyForPoison } from './characterHunger'
 import {
     applyEnvironmentalPoisonDamage,
     canSufferPoison,
@@ -36,6 +37,7 @@ export function tryPondPoison(
         nextDamageAt: now + damageIntervalMs,
         deathSequence: actor.deathSequence,
     })
+    clearBakedSatietyForPoison(actor, now)
     return true
 }
 

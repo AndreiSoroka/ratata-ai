@@ -2,11 +2,10 @@
 import './automationControls.css'
 
 import {
+    authoredMessage,
     canAcceptInventoryItem,
     COOKING_RECIPES,
-    COOKING_STAR_TEXT,
     type CookingRecipeId,
-    type CookingRequirement,
     type ItemId,
     type ItemInstanceSnapshot,
     OVEN_QUANTITIES,
@@ -18,10 +17,10 @@ import {
 import { computed, ref } from 'vue'
 
 import { itemIsFresh } from '@/entities/items'
-import { formatGameNumber, gameLocale, itemName, tGame } from '@/shared/lib/i18n'
+import { formatGameNumber, itemName, tGame, tLocalized } from '@/shared/lib/i18n'
 import { itemAssetCatalog } from '@/shared/lib/item-assets'
 import { createRandomId } from '@/shared/lib/random-id'
-import { ItemSlot, UiButton, UiSelect } from '@/shared/ui/common'
+import { ItemSlot, UiButton, UiInput } from '@/shared/ui/common'
 
 import AutomationWindow from './AutomationWindow.vue'
 
@@ -34,7 +33,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ close: []; command: [command: OvenClientMessage] }>()
 const panel = ref<InstanceType<typeof AutomationWindow>>()
-const portions = ref<OvenQuantity>(1)
+const portions = ref<OvenQuantity>(OVEN_QUANTITIES[2])
 
 const ingredients = computed(() => {
     const counts = new Map<ItemId, number>()
@@ -61,9 +60,7 @@ const recipes = computed(() =>
                 quantity: wood,
             })}`,
             reason: missingStars.length
-                ? tGame('game.world.ovenMissingStars', {
-                      stars: missingStars.map(starName).join(', '),
-                  })
+                ? tLocalized(authoredMessage('oven.recipeLocked'))
                 : (ingredients.value.get('wood') ?? 0) < wood ||
                     entries.some(([id, quantity]) => (ingredients.value.get(id) ?? 0) < quantity)
                   ? tGame('game.world.ovenMissingIngredients')
@@ -84,9 +81,6 @@ const canCollect = computed(() => {
     )
 })
 
-function starName(id: CookingRequirement): string {
-    return COOKING_STAR_TEXT[id][gameLocale.value === 'ru' ? 0 : 1]
-}
 function secondsUntil(deadline: number): number {
     return Math.max(0, Math.ceil((deadline - props.serverTime) / 1000))
 }
@@ -117,18 +111,15 @@ function collect(): void {
 </script>
 
 <template>
-    <AutomationWindow ref="panel" :title="tGame('game.world.oven')" @close="emit('close')">
+    <AutomationWindow
+        v-if="oven.status !== 'working'"
+        ref="panel"
+        :title="tGame('game.world.oven')"
+        station
+        @close="emit('close')"
+    >
         <div class="automation-list oven-list">
-            <p v-if="oven.status === 'working'" class="automation-muted" role="status">
-                {{
-                    tGame('game.world.ovenWorking', {
-                        item: itemName(COOKING_RECIPES[oven.recipeId].output),
-                        quantity: oven.quantity,
-                        seconds: secondsUntil(oven.readyAt),
-                    })
-                }}
-            </p>
-            <template v-else-if="oven.status === 'ready'">
+            <template v-if="oven.status === 'ready'">
                 <p class="automation-muted" role="status">
                     {{
                         tGame('game.world.ovenReady', {
@@ -167,18 +158,28 @@ function collect(): void {
                 </p>
                 <label class="automation-row oven-portions">
                     {{ tGame('game.world.ovenPortions') }}
-                    <UiSelect v-model="portions" :border-width="4">
-                        <option
-                            v-for="quantity in OVEN_QUANTITIES"
-                            :key="quantity"
-                            :value="quantity"
-                        >
-                            {{ quantity }}
-                        </option>
-                    </UiSelect>
+                    <UiInput
+                        v-model.number="portions"
+                        type="range"
+                        :min="OVEN_QUANTITIES[0]"
+                        :max="OVEN_QUANTITIES[2]"
+                        :step="1"
+                        :aria-label="tGame('game.world.ovenPortions')"
+                    />
+                    <span aria-hidden="true">{{ portions }}</span>
                 </label>
-                <article v-for="recipe in recipes" :key="recipe.recipeId" class="oven-recipe">
-                    <ItemSlot size="compact" :src="itemAssetCatalog[recipe.output].src" alt="" />
+                <article
+                    v-for="recipe in recipes"
+                    :key="recipe.recipeId"
+                    class="oven-recipe"
+                    :class="{ 'oven-recipe--locked': recipe.locked }"
+                >
+                    <ItemSlot
+                        class="oven-recipe__icon"
+                        size="compact"
+                        :src="itemAssetCatalog[recipe.output].src"
+                        alt=""
+                    />
                     <div class="oven-recipe__details">
                         <strong>{{ itemName(recipe.output) }}</strong>
                         <small class="automation-muted">{{ recipe.cost }}</small>
@@ -211,6 +212,11 @@ function collect(): void {
     color: var(--ui-dark-panel-text);
     font-size: 13px;
 }
+.oven-portions .ui-input {
+    min-width: 80px;
+    flex: 1;
+    accent-color: var(--ui-themed-panel-accent, var(--game-ui-brass));
+}
 .oven-recipe {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -228,6 +234,12 @@ function collect(): void {
     font:
         600 14px/1.35 system-ui,
         sans-serif;
+}
+.oven-recipe--locked .oven-recipe__icon {
+    filter: grayscale(1);
+}
+.oven-recipe--locked .oven-recipe__details strong {
+    color: var(--ui-dark-panel-muted);
 }
 @media (max-width: 430px) {
     .oven-recipe {

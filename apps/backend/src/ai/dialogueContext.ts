@@ -109,7 +109,7 @@ function conversationalContext(
         ...feedback,
         ...(socialOpportunity === undefined ? {} : { socialOpportunity }),
         ...personalContext(actor, state),
-        ...npcCityStoryContext(room, actor, currentPerson(state)),
+        ...npcCityStoryContext(room, actor, currentPerson(state), now),
         task: taskContext ? state.task : null,
         taskConsent: npcTaskConsent(room, state),
         ...(commandCapabilities === undefined ? {} : { commandCapabilities }),

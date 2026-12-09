@@ -4,6 +4,7 @@ import {
     FARM_SOW_ENERGY,
     FARM_SOW_MS,
     FARMING_RULES,
+    HUMAN_BASE_RESOURCES,
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
@@ -11,13 +12,22 @@ import { hasStar } from './constellationActivity'
 import { FARMING_STARS } from './constellationFarming'
 import { effectiveWorkEnergy } from './effectiveParameters'
 
+export const sowEnergyScale = 1_000
+
 export function farmSowEnergy(actor: GameCharacter): number {
-    return effectiveWorkEnergy(
-        actor,
-        hasStar(actor, FARMING_STARS.thriftySowing)
-            ? FARMING_RULES.sowEnergy
-            : FARM_SOW_ENERGY
+    return farmSowEnergyUnits(actor) / sowEnergyScale
+}
+
+export function farmSowEnergyUnits(actor: GameCharacter): number {
+    const standardCost = Math.min(
+        FARM_SOW_ENERGY,
+        (actor.config.resources.maxEnergy / HUMAN_BASE_RESOURCES.energy) *
+            FARM_SOW_ENERGY
     )
+    const cost = hasStar(actor, FARMING_STARS.thriftySowing)
+        ? FARMING_RULES.sowEnergy
+        : standardCost
+    return Math.round(effectiveWorkEnergy(actor, cost) * sowEnergyScale)
 }
 
 export function farmSowDuration(actor: GameCharacter): number {

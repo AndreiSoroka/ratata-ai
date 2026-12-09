@@ -13,7 +13,7 @@ import { CONTRACT_PROTOCOL_VERSION } from '@my-game-ratata/contracts'
 import { watch, type WatchHandle } from 'vue'
 
 import { resolveBackendHttpUrl, resolveBackendWebSocketUrl } from '@/shared/api'
-import { tGame, tLocalized } from '@/shared/lib/i18n'
+import { tGame } from '@/shared/lib/i18n'
 
 import { MotionReceiptProbes } from './motionReceiptProbes'
 import {
@@ -21,6 +21,11 @@ import {
     type SnapshotReceipt,
     type SnapshotReference,
 } from './runtimeSnapshotStream'
+import {
+    parseSocketMessage,
+    type SocketErrorMessage,
+    socketErrorText,
+} from './runtimeSocketMessages'
 
 interface RuntimeSocketHandlers {
     isStopped: () => boolean
@@ -49,6 +54,8 @@ export class RuntimeSocket {
     private readonly handlers: RuntimeSocketHandlers
     private socket: WebSocket | undefined
     private initialized = false
+    private playerId: string | undefined
+    private retired = false
     private sentLocale: GameLocale | undefined
     private stopLocaleWatch: WatchHandle | undefined
     private readonly snapshots = new RuntimeSnapshotStream(import.meta.env.DEV || testMode())
@@ -80,6 +87,8 @@ export class RuntimeSocket {
         this.handlers.onStatus('Connecting')
         const socket = new WebSocket(resolveBackendWebSocketUrl())
         this.initialized = false
+        this.playerId = undefined
+        this.retired = false
         this.socket = socket
         if (this.handlers.getLocale)
             this.stopLocaleWatch = watch(this.handlers.getLocale, () => this.updateLocale(), {
@@ -140,32 +149,41 @@ export class RuntimeSocket {
 
     private updateLocale(): void {
         const locale = this.handlers.getLocale?.()
-        if (!this.initialized || locale === undefined || locale === this.sentLocale) return
+        if (this.retired || !this.initialized || locale === undefined || locale === this.sentLocale)
+            return
         this.sentLocale = locale
         this.send({ type: 'set_locale', locale })
     }
 
     public send(message: ClientMessage): void {
-        if (!this.handlers.isStopped() && this.socket?.readyState === WebSocket.OPEN) {
+        if (
+            !this.retired &&
+            !this.handlers.isStopped() &&
+            this.socket?.readyState === WebSocket.OPEN
+        ) {
             this.socket.send(JSON.stringify(message))
         }
     }
 
     private handleSocketMessage(event: MessageEvent<string>): void {
         if (this.handlers.isStopped()) return
-        const message = parseMessage(event.data)
+        const message = parseSocketMessage(event.data)
         if (!message) {
-            if (this.initialized) this.deliverSnapshot(this.snapshots.invalidate())
+            if (this.initialized && !this.retired) this.deliverSnapshot(this.snapshots.invalidate())
             return
         }
 
+        if (message.type === 'error') return this.handleServerError(message)
+        if (this.retired) return
         if (message.type === 'world_init') return this.initialize(message)
-        if (message.type === 'error') {
-            if (message.code === 'resume_busy' && this.retryResumeJoin()) return
-            return this.handlers.onError(errorText(message), message.code)
-        }
         if (!this.initialized) return
         this.handleInitializedMessage(message)
+    }
+
+    private handleServerError(message: SocketErrorMessage): void {
+        if (this.retired && message.code === 'not_joined') return
+        if (message.code === 'resume_busy' && this.retryResumeJoin()) return
+        this.handlers.onError(socketErrorText(message), message.code)
     }
 
     private retryResumeJoin(): boolean {
@@ -197,6 +215,17 @@ export class RuntimeSocket {
             case 'plant_tree_preview':
                 return this.handlers.onPlantingPreview?.(message)
             case 'event':
+                if (
+                    message.event.kind === 'permadeath' &&
+                    message.event.actorId === this.playerId
+                ) {
+                    // The server detaches this life as soon as it publishes the event.
+                    // UI cleanup still runs, but it can no longer send gameplay commands.
+                    this.retired = true
+                    this.clearJoin()
+                    this.clearResync()
+                    this.motionProbes.stop()
+                }
                 return this.handlers.onEvent(message.event, message.serverTime)
             case 'speech_translation':
                 return this.deliverTranslation(message)
@@ -262,6 +291,7 @@ export class RuntimeSocket {
         this.motionProbes.stop()
         this.handlers.onStreamReset?.()
         this.initialized = true
+        this.playerId = message.playerId
         this.updateLocale()
         this.handlers.onWorldInit(
             message.playerId,
@@ -277,6 +307,7 @@ export class RuntimeSocket {
     private startMotionProbes(): void {
         if (
             this.initialized &&
+            !this.retired &&
             this.socket?.readyState === WebSocket.OPEN &&
             !this.handlers.isStopped()
         ) {
@@ -290,32 +321,6 @@ function testMode(): boolean {
         typeof window !== 'undefined' &&
         new URLSearchParams(window.location.search).get('test') === '1'
     )
-}
-
-function parseMessage(data: string): ServerMessage | undefined {
-    try {
-        const message = JSON.parse(data) as ServerMessage
-        return message !== null && typeof message === 'object' ? message : undefined
-    } catch {
-        return undefined
-    }
-}
-
-function errorText(message: Extract<ServerMessage, { type: 'error' }>): string {
-    if (message.textMessage !== undefined) return tLocalized(message.textMessage)
-    switch (message.code) {
-        case 'name_taken':
-            return tGame('game.canvas.nameTaken')
-        case 'resume_busy':
-            return tGame('game.canvas.resumeBusy')
-        case 'resume_invalid':
-            return tGame('game.canvas.resumeInvalid')
-        case 'not_joined':
-            return tGame('game.canvas.notJoined')
-        default:
-            console.warn('Game server command failed', message.code, message.message)
-            return tGame('game.canvas.commandFailed')
-    }
 }
 
 /** Dynamic map JSON is served by the game server; tilesets stay on the frontend. */

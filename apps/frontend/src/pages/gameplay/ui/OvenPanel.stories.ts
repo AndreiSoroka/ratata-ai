@@ -44,18 +44,6 @@ export default meta
 type Story = StoryObj<Props>
 
 export const Default: Story = {}
-export const Working: Story = {
-    args: {
-        oven: {
-            status: 'working',
-            batchId: 'batch-1',
-            recipeId: 'bread',
-            quantity: 3,
-            readyAt: 73_000,
-            cooking,
-        },
-    },
-}
 export const Ready: Story = {
     args: {
         oven: {

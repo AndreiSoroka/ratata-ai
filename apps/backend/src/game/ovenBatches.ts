@@ -25,6 +25,7 @@ export interface WorkingBatch {
     baker: GameCharacter
     recipeId: CookingRecipeId
     quantity: OvenQuantity
+    startedAt: number
     readyAt: number
     successChance: number
     shelfLifeMultiplier: number
@@ -85,6 +86,7 @@ export function projectOvenBatch(
                 cooking,
                 status: batch.status,
                 batchId: batch.batchId,
+                startedAt: batch.startedAt,
                 readyAt: batch.readyAt,
                 recipeId: batch.recipeId,
                 quantity: batch.quantity,

@@ -1,3 +1,4 @@
+import { currentCityStatusSpeech } from '../game/citySafetySpeech'
 import type { GameRoom } from '../game/room'
 import { createSpeechEvent } from '../game/speechReceipts'
 import { replySpeech } from './dialogueResult'
@@ -26,11 +27,13 @@ export function completeNpcGreeting(
         text !== null &&
         npcGreetingStillAvailable(room, state, targetId, now)
     ) {
+        const language = replySpeechLanguage(room, state, reply, now)
+        const line = currentCityStatusSpeech(room, actor, text, language, now)
         room.publishEvents([
             attributeNpcSpeech(
                 {
-                    ...createSpeechEvent(actor, text.slice(0, 400)),
-                    language: replySpeechLanguage(room, state, reply, now),
+                    ...createSpeechEvent(actor, line.slice(0, 400)),
+                    language,
                 },
                 targetId
             ),

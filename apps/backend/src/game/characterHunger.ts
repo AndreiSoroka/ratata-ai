@@ -1,15 +1,15 @@
 import {
     ASTRAL_SATIETY_STAR,
     authoredPhrase,
+    BAKED_SATIETY_DURATION_MS,
     type GameEventPayload,
     MAX_SATIETY,
     SATIETY_DURATION_MS,
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
-import { applyCharacterDamage } from './characterDamage'
 import { hasStar } from './constellationActivity'
-import { environmentalDeathEvent } from './damageEvents'
+import { starveCharacter } from './damageEvents'
 import { distance } from './math'
 import { privateNoticeEvent } from './notices'
 import type { GameRoom } from './room'
@@ -19,7 +19,22 @@ const astralRangeTiles = 5
 const revivalFloor = 30
 
 type HungerWorld = Pick<GameRoom, 'charactersFor' | 'navigationFor'>
-const clocks = new WeakMap<GameCharacter, { at: number; protected: boolean }>()
+type RescueMeal = (at: number) => GameEventPayload[]
+interface HungerClock {
+    at: number
+    protected: boolean
+}
+interface ProtectionPeriod {
+    from: number
+    until: number
+}
+interface BakedSatiety {
+    periods: ProtectionPeriod[]
+    poisonTimes: number[]
+}
+
+const clocks = new WeakMap<GameCharacter, HungerClock>()
+const bakedSatiety = new WeakMap<GameCharacter, BakedSatiety>()
 
 export function usesSatiety(actor: GameCharacter): boolean {
     return actor.creatureType !== 'undead' && actor.trainingTarget === undefined
@@ -35,11 +50,13 @@ export function satietyNeedsFood(
     actor: GameCharacter,
     threshold = 25
 ): boolean {
+    const clock = clocks.get(actor)
     return (
         canHunger(actor) &&
         actor.satietyReserveMs > 0 &&
         actor.satietyReserveMs <= threshold * pointMs &&
-        clocks.get(actor)?.protected !== true
+        clock?.protected !== true &&
+        bakedSatietyUntil(actor, clock?.at ?? actor.lifeStartedAt) === undefined
     )
 }
 
@@ -62,6 +79,27 @@ export function restoreSatiety(actor: GameCharacter, points: number): boolean {
     return true
 }
 
+export function settleSatietyBeforeMeal(
+    actor: GameCharacter,
+    now: number
+): boolean {
+    const clock = clocks.get(actor)
+    if (!canHunger(actor) || clock === undefined || now <= clock.at) {
+        return true
+    }
+    if (!clock.protected) {
+        const reserve = actor.satietyReserveMs
+        advanceUnprotectedSatiety(actor, { ...clock }, now, undefined)
+        if (actor.satietyReserveMs === 0) {
+            // The simulation still needs to check whether a real meal could have saved this life.
+            actor.satietyReserveMs = reserve
+            return false
+        }
+    }
+    clock.at = now
+    return true
+}
+
 export function restoreLifeSatiety(
     actor: GameCharacter,
     atSpawn: boolean
@@ -70,13 +108,85 @@ export function restoreLifeSatiety(
         ? SATIETY_DURATION_MS
         : Math.max(actor.satietyReserveMs, revivalFloor * pointMs)
     clocks.delete(actor)
+    bakedSatiety.delete(actor)
 }
 
-/** Charges the full logical interval using the protection sampled at its start. */
+export function bakedSatietyUntil(
+    actor: GameCharacter,
+    now: number
+): number | undefined {
+    if (!canHunger(actor)) {
+        return undefined
+    }
+    return bakedSatiety
+        .get(actor)
+        ?.periods.find(({ from, until }) => from <= now && now < until)?.until
+}
+
+export function canRefreshBakedSatiety(
+    actor: GameCharacter,
+    now: number
+): boolean {
+    return (
+        canHunger(actor) &&
+        bakedSatiety.get(actor)?.poisonTimes.includes(now) !== true &&
+        (bakedSatietyUntil(actor, now) ?? now) < now + BAKED_SATIETY_DURATION_MS
+    )
+}
+
+export function refreshBakedSatiety(actor: GameCharacter, now: number): void {
+    const state = bakedSatietyFor(actor)
+    const nextPoison = state.poisonTimes.find((at) => at >= now)
+    const until = Math.min(
+        now + BAKED_SATIETY_DURATION_MS,
+        nextPoison ?? Infinity
+    )
+    if (until <= now) {
+        return
+    }
+    const merged = { from: now, until }
+    state.periods = state.periods.filter((period) => {
+        if (period.until < merged.from || period.from > merged.until) {
+            return true
+        }
+        merged.from = Math.min(merged.from, period.from)
+        merged.until = Math.max(merged.until, period.until)
+        return false
+    })
+    state.periods.push(merged)
+    state.periods.sort((a, b) => a.from - b.from)
+}
+
+export function clearBakedSatietyForPoison(
+    actor: GameCharacter,
+    now: number
+): void {
+    const state = bakedSatietyFor(actor)
+    if (state.poisonTimes.at(-1) !== now) {
+        state.poisonTimes.push(now)
+    }
+    for (const period of state.periods) {
+        if (period.from <= now && period.until > now) {
+            period.until = now
+        }
+    }
+}
+
+function bakedSatietyFor(actor: GameCharacter): BakedSatiety {
+    const existing = bakedSatiety.get(actor)
+    if (existing !== undefined) {
+        return existing
+    }
+    const state = { periods: [], poisonTimes: [] }
+    bakedSatiety.set(actor, state)
+    return state
+}
+
 export function advanceCharacterSatiety(
     actor: GameCharacter,
     now: number,
-    world: HungerWorld
+    world: HungerWorld,
+    rescue?: RescueMeal
 ): GameEventPayload[] {
     const previous = clocks.get(actor)
     const at = Math.max(now, previous?.at ?? Math.min(now, actor.lifeStartedAt))
@@ -90,21 +200,59 @@ export function advanceCharacterSatiety(
         at: Math.min(now, actor.lifeStartedAt),
         protected: hasAstralProtection(actor, world),
     }
-    if (!clock.protected) {
-        actor.satietyReserveMs = Math.max(
-            0,
-            actor.satietyReserveMs - (at - clock.at)
-        )
-    }
-    clock.at = at
     clocks.set(actor, clock)
-    if (actor.satietyReserveMs > 0) {
-        return []
+    const events = clock.protected
+        ? []
+        : advanceUnprotectedSatiety(actor, clock, at, rescue)
+    clock.at = at
+    const state = bakedSatiety.get(actor)
+    if (state !== undefined) {
+        state.periods = state.periods.filter(({ until }) => until > at)
+        state.poisonTimes = state.poisonTimes.filter((time) => time >= at)
     }
-    applyCharacterDamage(actor, actor.hp, now, 'periodic')
-    const death = environmentalDeathEvent(actor, now)
+    if (actor.satietyReserveMs > 0) {
+        return events
+    }
+    const death = starveCharacter(actor, now)
     const { text, textMessage } = authoredPhrase('combat.starved')
-    return [death, privateNoticeEvent(actor.id, text, textMessage)]
+    return [...events, death, privateNoticeEvent(actor.id, text, textMessage)]
+}
+
+function advanceUnprotectedSatiety(
+    actor: GameCharacter,
+    clock: HungerClock,
+    until: number,
+    rescue: RescueMeal | undefined
+): GameEventPayload[] {
+    const events: GameEventPayload[] = []
+    while (clock.at < until && actor.satietyReserveMs > 0) {
+        const period = bakedSatiety
+            .get(actor)
+            ?.periods.find((period) => period.until > clock.at)
+        if (period !== undefined && period.from <= clock.at) {
+            clock.at = Math.min(until, period.until)
+            continue
+        }
+        const gapEnd = Math.min(until, period?.from ?? Infinity)
+        const elapsed = gapEnd - clock.at
+        const reserve = actor.satietyReserveMs
+        if (reserve > elapsed) {
+            actor.satietyReserveMs -= elapsed
+            clock.at = gapEnd
+            continue
+        }
+        if (rescue !== undefined) {
+            const remaining = Math.min(pointMs, reserve)
+            clock.at += reserve - remaining
+            actor.satietyReserveMs = remaining
+            events.push(...rescue(clock.at))
+            if (actor.satietyReserveMs > remaining) {
+                continue
+            }
+        }
+        actor.satietyReserveMs = 0
+    }
+    return events
 }
 
 export function refreshAstralSatiety(

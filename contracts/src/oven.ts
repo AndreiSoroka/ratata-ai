@@ -59,6 +59,7 @@ export type OvenSnapshot = { cooking: OvenCookingSnapshot } & (
     | {
           status: 'working'
           batchId: string
+          startedAt: number
           readyAt: number
           recipeId: CookingRecipeId
           quantity: OvenQuantity

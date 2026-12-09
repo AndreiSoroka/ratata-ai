@@ -11,7 +11,7 @@ import {
 import { describe, expect, it, vi } from 'vitest'
 
 import { AdventureService } from '../src/game/adventure'
-import type { GameCharacter } from '../src/game/character'
+import { GameCharacter } from '../src/game/character'
 import { retireCharacter } from '../src/game/characterLife'
 import { FARMING_STARS } from '../src/game/constellationFarming'
 import { hasStar } from '../src/game/constellations'
@@ -22,6 +22,7 @@ import {
     inventoryCapacity,
 } from '../src/game/inventory'
 import { parseClientMessage } from '../src/game/messages'
+import { snapshotProfessionAction } from '../src/game/professionAction'
 import { act, advance, farmer, fixture, plotAt, state } from './farmingFixture'
 
 describe('shared communal farms', () => {
@@ -80,7 +81,9 @@ describe('shared communal farms', () => {
         expect(act(service, latecomer, ripe, 'harvest')).toEqual([])
         expect(ripe.initiallyRipe).toBe(true)
     })
+})
 
+describe('timed farm sowing', () => {
     it.each(['network_player', 'scripted'] as const)(
         'requires a timed sow before the same 45-second growth for %s controllers',
         (controllerKind) => {
@@ -90,7 +93,19 @@ describe('shared communal farms', () => {
             actor.inventory.push(createItemInstance('wheat_seed', 2))
             const energy = actor.energy
             expect(act(service, actor, bare, 'sow')).toEqual([])
-            expect(advance(f, FARM_SOW_MS - 1)).toEqual([])
+            expect(snapshotProfessionAction(actor, clock.now)).toEqual({
+                kind: 'sowing',
+                startedAt: clock.now,
+                completesAt: clock.now + FARM_SOW_MS,
+            })
+            expect(advance(f, 999)).toEqual([])
+            expect(actor.energy).toBe(energy)
+            expect(advance(f, 1)).toEqual([])
+            expect(actor.energy).toBeCloseTo(energy - 4.6)
+            actor.applyRegen(1_000, false, true, clock.now + 1_000)
+            expect(actor.energy).toBeCloseTo(energy - 4.6)
+            expect(advance(f, FARM_SOW_MS - 1_001)).toEqual([])
+            expect(actor.energy).toBeCloseTo(energy - 64.4)
             expect(actor.progression.farmPractice).toBeUndefined()
             expect(advance(f, 1)).toEqual([
                 {
@@ -100,17 +115,18 @@ describe('shared communal farms', () => {
                 },
             ])
             const readyAt = clock.now + FARM_GROW_MS
+            expect(snapshotProfessionAction(actor, clock.now)).toBeUndefined()
             expect(state(service, actor).farmPlots[1]).toMatchObject({
                 phase: 'growing',
                 readyAt,
             })
-            expect(actor.energy).toBe(energy - FARM_SOW_ENERGY)
+            expect(actor.energy).toBeCloseTo(energy - FARM_SOW_ENERGY)
             expect(countInventoryItem(actor.inventory, 'wheat_seed')).toBe(1)
             act(service, actor, bare, 'sow')
             clock.now += FARM_ACTION_COOLDOWN_MS
             act(service, actor, bare, 'sow')
             act(service, actor, bare, 'harvest')
-            expect(actor.energy).toBe(energy - FARM_SOW_ENERGY)
+            expect(actor.energy).toBeCloseTo(energy - FARM_SOW_ENERGY)
             expect(state(service, actor).materials.grain).toBe(0)
             clock.now = readyAt - 1
             expect(state(service, actor).farmPlots[1]?.phase).toBe('growing')
@@ -134,7 +150,7 @@ describe('shared communal farms', () => {
             clock.now += FARM_ACTION_COOLDOWN_MS
             act(service, actor, bare, 'sow')
             expect(advance(f, FARM_SOW_MS)).toHaveLength(1)
-            expect(actor.energy).toBe(
+            expect(actor.energy).toBeCloseTo(
                 energy - FARM_SOW_ENERGY - FARMING_RULES.sowEnergy
             )
             expect(countInventoryItem(actor.inventory, 'wheat_seed')).toBe(0)
@@ -143,6 +159,42 @@ describe('shared communal farms', () => {
             )
         }
     )
+
+    it('keeps elapsed costs when sowing is interrupted and gives no life practice', () => {
+        const f = fixture()
+        const { bare, clock, service } = f
+        const actor = new GameCharacter({
+            id: 'human',
+            nickname: 'human',
+            archetype: 'human',
+            heroClass: 'arcanist',
+            controllerKind: 'network_player',
+            spawnPosition: bare.position,
+            locationId: bare.locationId,
+        })
+        actor.inventory.push(createItemInstance('wheat_seed'))
+        actor.progression.constellations.opened.add('life.rest')
+        const completesAt = clock.now + FARM_SOW_MS
+        expect(act(service, actor, bare, 'sow')).toEqual([])
+        expect(advance(f, 3_000)).toEqual([])
+        const paidEnergy = 3 * 4.6
+        expect(actor.energy).toBeCloseTo(100 - paidEnergy)
+        actor.interruptWork?.()
+        expect(actor.actionLockUntil).toBe(0)
+        actor.lockAction(clock.now, completesAt - clock.now)
+        expect(actor.actionLockUntil).toBe(completesAt)
+        expect(snapshotProfessionAction(actor, clock.now)).toBeUndefined()
+        expect(advance(f, FARM_SOW_MS)).toEqual([])
+        expect(actor.energy).toBeCloseTo(100 - paidEnergy)
+        expect(countInventoryItem(actor.inventory, 'wheat_seed')).toBe(1)
+        expect(state(service, actor).farmPlots[1]?.phase).toBe('bare')
+        expect(
+            actor.progression.constellations.lifeEnergy.recentSpends
+        ).toEqual([])
+        actor.applyRegen(3_000, false, true, clock.now + 3_000)
+        expect(actor.energy).toBe(100)
+        expect(actor.progression.farmPractice).toBeUndefined()
+    })
 })
 
 describe('farm work validation', () => {

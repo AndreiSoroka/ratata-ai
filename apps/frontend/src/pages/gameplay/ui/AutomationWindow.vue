@@ -6,7 +6,7 @@ import { DarkWindowFrame } from '@/shared/ui/common'
 import { activateFocusedButton, navigatePanelFocus } from '../model/uiKeyboard'
 import { useDialogEscape } from '../model/useDialogEscape'
 
-defineProps<{ title: string }>()
+defineProps<{ title: string; station?: boolean }>()
 defineSlots<{ default?: () => unknown }>()
 const emit = defineEmits<{ close: [] }>()
 const panel = ref<HTMLElement>()
@@ -36,6 +36,7 @@ defineExpose({ focus: () => panel.value?.focus() })
     <section
         ref="panel"
         class="automation-window"
+        :class="{ 'automation-window--station': station }"
         role="dialog"
         :aria-label="title"
         tabindex="-1"
@@ -68,6 +69,23 @@ defineExpose({ focus: () => panel.value?.focus() })
         --dark-window-max-block-size: calc(100dvh - 110px);
         inset: 48px 8px auto;
         width: calc(100% - 16px);
+    }
+}
+.automation-window--station {
+    --station-window-top: max(56px, var(--ratata-player-status-bottom, 0px));
+    top: var(--station-window-top);
+    --dark-window-max-block-size: max(
+        0px,
+        calc(100dvh - var(--station-window-top) - var(--game-hotbar-top, 84px))
+    );
+}
+@media (max-width: 600px) {
+    .automation-window--station {
+        --station-window-top: max(48px, var(--ratata-player-status-bottom, 0px));
+        --dark-window-max-block-size: max(
+            0px,
+            calc(100dvh - var(--station-window-top) - var(--game-hotbar-top, 62px))
+        );
     }
 }
 </style>

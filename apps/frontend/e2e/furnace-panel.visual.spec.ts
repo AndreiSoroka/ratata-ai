@@ -4,7 +4,6 @@ import { expectUiFits, readyUiStory, uiStoryUrl } from './ui-story-ready'
 
 for (const [story, expected] of [
     ['default', 'Начать плавку'],
-    ['working', 'Идёт плавка · 23 с'],
     ['ready', 'Забрать железо'],
 ] as const) {
     test(`shows the ${story} furnace on a narrow screen`, async ({ page }) => {

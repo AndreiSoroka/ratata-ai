@@ -3,7 +3,12 @@ import { type GameEventPayload, isEdibleItem } from '@my-game-ratata/contracts'
 import type { GameCharacter } from './character'
 import { satietyNeedsFood } from './characterHunger'
 import type { CityState } from './cityEconomyStock'
-import { eatFoodFromInventory, firstFreshFood } from './foodRecovery'
+import { isCityResident } from './deathCause'
+import {
+    eatEmergencyRation,
+    eatFoodFromInventory,
+    firstFreshFood,
+} from './foodRecovery'
 import { canPerformSkillAction } from './skillProgression'
 
 export function isHungryCityResident(
@@ -11,13 +16,21 @@ export function isHungryCityResident(
     now: number
 ): boolean {
     return (
-        actor.locationId === actor.spawnLocationId &&
-        actor.controllerKind !== 'network_player' &&
-        actor.soul.controlSource !== 'human' &&
-        actor.faction === 'peaceful' &&
+        isCityResident(actor) &&
         satietyNeedsFood(actor) &&
         canPerformSkillAction(actor, now)
     )
+}
+
+export function rescueCityResident(
+    city: CityState,
+    actor: GameCharacter,
+    now: number,
+    realNow: number
+): GameEventPayload[] {
+    return isCityResident(actor) && satietyNeedsFood(actor)
+        ? eatResidentPortion(actor, city, now, realNow, eatEmergencyRation)
+        : []
 }
 
 export function feedCityResidents(
@@ -52,29 +65,18 @@ function eatResidentPortion(
     actor: GameCharacter,
     city: CityState,
     now: number,
-    realNow: number
+    realNow: number,
+    eat = eatFoodFromInventory
 ): GameEventPayload[] {
     const ownFood = firstFreshFood(actor.inventory, realNow)
     if (ownFood !== undefined) {
-        return eatFoodFromInventory(
-            actor,
-            actor.inventory,
-            ownFood.instanceId,
-            now,
-            realNow
-        )
+        return eat(actor, actor.inventory, ownFood.instanceId, now, realNow)
     }
     const food = firstFreshFood(city.inventory, realNow)
     if (food === undefined || !isEdibleItem(food.itemId)) {
         return []
     }
-    const meal = eatFoodFromInventory(
-        actor,
-        city.inventory,
-        food.instanceId,
-        now,
-        realNow
-    )
+    const meal = eat(actor, city.inventory, food.instanceId, now, realNow)
     if (meal.length > 0) {
         city.revision += 1
         city.history.push({

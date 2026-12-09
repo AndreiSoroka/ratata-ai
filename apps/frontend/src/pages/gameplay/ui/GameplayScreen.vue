@@ -218,7 +218,6 @@ function interact(command: ClientMessage): void {
                     v-if="windows.station.value?.furnace && localCharacter && snapshot"
                     :object="windows.station.value"
                     :inventory="localCharacter.inventory"
-                    :server-time="snapshot.serverTime"
                     @close="windows.closeStation"
                     @command="game?.sendCommand($event)"
                 />
@@ -238,6 +237,7 @@ function interact(command: ClientMessage): void {
                     @draft="game?.updateChatDraft($event)"
                 />
                 <MapLoadError
+                    v-if="!defeated"
                     :message="errorMessage"
                     :status="status"
                     :graphics="graphicsRecovery"

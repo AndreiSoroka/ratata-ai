@@ -36,14 +36,17 @@ describe('oven panel', () => {
         try {
             expect(view.text()).toMatch(/75\s*% · 40 с/)
             expect(view.text()).toContain('Партия сгорела')
-            expect(view.text()).toContain('Горькая сдоба, Лечебная пара')
+            expect(view.text()).toContain('Не достаточно знаний и умения')
+            expect(view.text()).not.toContain('Лечебная пара')
+            expect(view.get('.oven-recipe--locked').text()).toContain('Горькая булочка')
             expect(view.text()).toContain('Не хватает свежих ингредиентов')
             expect(view.get('button[aria-label$="Сухари"]').attributes('disabled')).toBeDefined()
             expect(view.find('button[aria-label$="Горькая булочка"]').exists()).toBe(false)
-            await view.get('select').setValue('3')
+            const slider = view.get<HTMLInputElement>('input[type=range]')
+            expect(slider.element.value).toBe('3')
             expect(view.text()).toContain('Зерно × 9 · Топливо: Древесина × 2')
             expect(view.get('button[aria-label$="Хлеб"]').attributes('disabled')).toBeDefined()
-            await view.get('select').setValue('2')
+            await slider.setValue('2')
             expect(view.text()).toContain('Зерно × 6 · Топливо: Древесина × 2')
             await view.get('button[aria-label$="Хлеб"]').trigger('click')
             expect(view.emitted('command')).toEqual([
@@ -71,6 +74,7 @@ describe('oven panel', () => {
                     batchId: 'current',
                     recipeId: 'bread',
                     quantity: 3,
+                    startedAt: 500,
                     readyAt: 2_500,
                     cooking,
                 },
@@ -80,7 +84,7 @@ describe('oven panel', () => {
             },
         })
         try {
-            expect(view.get('[role="status"]').text()).toBe('В печи: Хлеб × 3 · 2 с')
+            expect(view.find('dialog').exists()).toBe(false)
             const ready = {
                 status: 'ready',
                 batchId: 'current',

@@ -3,8 +3,9 @@ import type { GameEventPayload } from '@my-game-ratata/contracts'
 import { resolveCharacterDamage } from './abilityDamage'
 import type { GameCharacter } from './character'
 import { resolveRespawnDelayMs } from './characterDamage'
-import { advanceHerbPoison } from './herbPoison'
-import { advancePondPoison } from './pondPoison'
+import { clearBakedSatietyForPoison } from './characterHunger'
+import { advanceHerbPoison, snapshotHerbPoison } from './herbPoison'
+import { advancePondPoison, pondPoisonUntil } from './pondPoison'
 import { applySlimeStickyHit } from './slimeCombat'
 import { slimeBonuses } from './slimeProgression'
 
@@ -20,6 +21,15 @@ interface PoisonDose {
 }
 
 const doses = new WeakMap<GameCharacter, PoisonDose>()
+
+export function hasActivePoison(actor: GameCharacter, now: number): boolean {
+    const venom = doses.get(actor)
+    return (
+        (venom !== undefined && activeDose(actor, venom)) ||
+        snapshotHerbPoison(actor, now)?.expiresAt !== undefined ||
+        pondPoisonUntil(actor, now) !== undefined
+    )
+}
 
 export function advanceCharacterPoison(
     actor: GameCharacter,
@@ -57,6 +67,7 @@ export function applySlimeMeleeEffects(
         ticksRemaining: tickCount,
         nextTickAt: now + tickMs,
     })
+    clearBakedSatietyForPoison(target, now)
 }
 
 export function advanceSlimePoison(
@@ -71,14 +82,17 @@ export function advanceSlimePoison(
     while (dose.nextTickAt <= now && activeDose(target, dose)) {
         dose.ticksRemaining -= 1
         dose.nextTickAt += tickMs
-        const tickEvents = resolveCharacterDamage({
+        const { events: tickEvents, hpDamage } = resolveCharacterDamage({
             actor: dose.source,
             target,
             amount: dose.damage,
             now,
             damageKind: 'poison',
             respawnDelayMs: resolveRespawnDelayMs(target),
-        }).events
+        })
+        if (hpDamage > 0) {
+            clearBakedSatietyForPoison(target, now)
+        }
         for (const event of tickEvents) {
             if (event.targetId === target.id) {
                 event.locationId = target.locationId

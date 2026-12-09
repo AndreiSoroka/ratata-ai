@@ -16,8 +16,8 @@ export const ovenNoticeLines = {
         'The batch is still reserved for the baker.',
     ],
     'oven.recipeLocked': [
-        'Для этого рецепта нужны дополнительные звёзды.',
-        'This recipe requires more stars.',
+        'Не достаточно знаний и умения',
+        'Not enough knowledge and skill',
     ],
     'oven.missingIngredients': [
         'Не хватает свежих ингредиентов или дров.',

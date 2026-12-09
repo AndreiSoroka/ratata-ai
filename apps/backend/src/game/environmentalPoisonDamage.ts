@@ -2,6 +2,7 @@ import type { GameEventPayload } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import { applyCharacterDamage } from './characterDamage'
+import { clearBakedSatietyForPoison } from './characterHunger'
 import { environmentalDeathEvent } from './damageEvents'
 
 export function canSufferPoison(actor: GameCharacter): boolean {
@@ -21,6 +22,7 @@ export function applyEnvironmentalPoisonDamage(
     if (amount <= 0 || !canSufferPoison(actor)) {
         return []
     }
+    clearBakedSatietyForPoison(actor, now)
     const previousHp = actor.hp
     const existingTaint = Math.min(
         actor.maxHp - previousHp,

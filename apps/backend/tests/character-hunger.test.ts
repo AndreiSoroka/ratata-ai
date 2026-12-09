@@ -1,6 +1,9 @@
 import {
     ASTRAL_SATIETY_STAR,
+    BAKED_ITEM_IDS,
+    BAKED_SATIETY_DURATION_MS,
     CENTER_LOCATION_ID,
+    ITEM_DEFINITIONS,
     MAX_SATIETY,
     SATIETY_DURATION_MS,
 } from '@my-game-ratata/contracts'
@@ -9,13 +12,20 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { GameCharacter } from '../src/game/character'
 import {
     advanceCharacterSatiety,
+    bakedSatietyUntil,
     refreshAstralSatiety,
     satietyPoints,
 } from '../src/game/characterHunger'
 import { restoreCharacter } from '../src/game/characterRecovery'
 import { canAwardDefeatTrophy } from '../src/game/damageEvents'
+import { applyEnvironmentalPoisonDamage } from '../src/game/environmentalPoisonDamage'
+import { eatInventoryItem } from '../src/game/foodRecovery'
+import { herbContact } from '../src/game/herbPoison'
 import { createItemInstance } from '../src/game/inventory'
 import { npcLootIntention } from '../src/game/npcLootPolicy'
+import { tryPondPoison } from '../src/game/pondPoison'
+import { applySlimeMeleeEffects } from '../src/game/slimePoison'
+import { creditSlimeHerb } from '../src/game/slimeProgression'
 import { abilityContext } from './abilityTestHelpers'
 import { createCityTestRoom } from './cityRoomFixture'
 import { joinScenarioRoom } from './scenarioRoomHelpers'
@@ -174,6 +184,158 @@ it('lets an autonomous actor conserve food until hunger alone justifies eating',
     expect(npcLootIntention(actor)).toBeUndefined()
     advanceCharacterSatiety(actor, pointMs * 75, world)
     expect(npcLootIntention(actor)).toMatchObject({ action: 'eat' })
+})
+
+it.each(BAKED_ITEM_IDS)(
+    'grants owner-only Satiety from fresh %s at full reserves',
+    (itemId) => {
+        const actor = character('full-resident')
+        const at = 100
+        const pastry = createItemInstance(itemId)
+        actor.inventory.push(pastry)
+        expect(satietyPoints(actor)).toBe(MAX_SATIETY)
+        expect(eatInventoryItem(actor, pastry.instanceId, at)).toContainEqual(
+            expect.objectContaining({ kind: 'item_eat', itemId, amount: 0 })
+        )
+        expect(actor.inventory).toHaveLength(0)
+        expect(actor.snapshot(at)).toHaveProperty(
+            'bakedSatietyUntil',
+            at + BAKED_SATIETY_DURATION_MS
+        )
+        expect(actor.snapshot(at, false)).not.toHaveProperty(
+            'bakedSatietyUntil'
+        )
+        expect(actor.snapshot(at, false)).not.toHaveProperty(
+            'canGainBakedSatiety'
+        )
+    }
+)
+
+it('preserves elapsed protection through refresh and resumes charging at its exact deadline', () => {
+    const actor = character('refreshed-resident')
+    const world = hungerWorld(actor)
+    const bread = createItemInstance('bread')
+    const rusks = createItemInstance('rusks')
+    actor.inventory.push(bread, rusks)
+    advanceCharacterSatiety(actor, 1000, world)
+    eatInventoryItem(actor, bread.instanceId, 1000)
+    eatInventoryItem(actor, rusks.instanceId, 100_000)
+    const expiresAt = 100_000 + BAKED_SATIETY_DURATION_MS
+    expect(bakedSatietyUntil(actor, expiresAt - 1)).toBe(expiresAt)
+    expect(bakedSatietyUntil(actor, expiresAt)).toBeUndefined()
+    expect(advanceCharacterSatiety(actor, expiresAt + 500, world)).toEqual([])
+    expect(actor.satietyReserveMs).toBe(SATIETY_DURATION_MS - 500)
+})
+
+it('charges elapsed hunger before restoring the reserve from a meal between ticks', () => {
+    const actor = character('between-ticks')
+    const world = hungerWorld(actor)
+    const bread = createItemInstance('bread')
+    actor.inventory.push(bread)
+
+    advanceCharacterSatiety(actor, 100, world)
+    eatInventoryItem(actor, bread.instanceId, 120)
+    advanceCharacterSatiety(actor, 150, world)
+
+    expect(actor.satietyReserveMs).toBe(SATIETY_DURATION_MS)
+})
+
+it('does not grant pastry protection from apples, spoiled or expired items', () => {
+    const actor = character('fresh-food-only')
+    const apple = createItemInstance('food')
+    const spoiled = createItemInstance('spoiled_food')
+    const expired = { ...createItemInstance('bread'), expiresAt: 10 }
+    actor.hp -= 10
+    actor.inventory.push(apple, spoiled, expired)
+    expect(eatInventoryItem(actor, apple.instanceId, 10)).not.toHaveLength(0)
+    expect(eatInventoryItem(actor, spoiled.instanceId, 10)).toHaveLength(0)
+    expect(eatInventoryItem(actor, expired.instanceId, 10)).toHaveLength(0)
+    expect(bakedSatietyUntil(actor, 10)).toBeUndefined()
+})
+
+it.each(['pond', 'herb', 'slime'] as const)(
+    'ends protection on confirmed %s poison',
+    (source) => {
+        const actor = character('poisoned-resident')
+        const world = hungerWorld(actor)
+        const at = 100
+        const poisonAt = 1000
+        const pastry = createItemInstance('bread')
+        actor.inventory.push(pastry)
+        eatInventoryItem(actor, pastry.instanceId, at)
+        if (source === 'pond') {
+            expect(tryPondPoison(actor, true, poisonAt, () => 1)).toBe(false)
+            expect(bakedSatietyUntil(actor, poisonAt)).toBe(
+                at + BAKED_SATIETY_DURATION_MS
+            )
+            expect(tryPondPoison(actor, true, poisonAt, () => 0)).toBe(true)
+        } else if (source === 'herb') {
+            herbContact(actor, poisonAt, 0)
+        } else {
+            const slime = character('venom', 'slime')
+            creditSlimeHerb(slime, 'poisonous', 'herb', 0)
+            applySlimeMeleeEffects(slime, actor, poisonAt)
+        }
+        expect(bakedSatietyUntil(actor, poisonAt)).toBeUndefined()
+        expect(actor.snapshot(poisonAt)).not.toHaveProperty(
+            'canGainBakedSatiety'
+        )
+        advanceCharacterSatiety(actor, poisonAt + 500, world)
+        expect(actor.satietyReserveMs).toBe(SATIETY_DURATION_MS - at - 500)
+    }
+)
+
+it.each([true, false])(
+    'lets poison win at the same instant (meal first: %s)',
+    (foodFirst) => {
+        const actor = character('poisoned-at-meal')
+        const pastry = createItemInstance('bread')
+        actor.inventory.push(pastry)
+        const eat = () => eatInventoryItem(actor, pastry.instanceId, 50)
+        const poison = () => applyEnvironmentalPoisonDamage(actor, 1, 50, 'hit')
+        if (foodFirst) {
+            eat()
+            poison()
+        } else {
+            poison()
+            eat()
+        }
+        expect(bakedSatietyUntil(actor, 50)).toBeUndefined()
+        expect(actor.inventory).toHaveLength(0)
+        const next = createItemInstance('bread')
+        actor.inventory.push(next)
+        eatInventoryItem(actor, next.instanceId, 51)
+        expect(bakedSatietyUntil(actor, 51)).toBe(
+            51 + BAKED_SATIETY_DURATION_MS
+        )
+    }
+)
+
+it('charges the rest of a delayed hunger tick after consuming a real emergency meal', () => {
+    const actor = character('hungry-resident')
+    const world = hungerWorld(actor)
+    const apple = createItemInstance('food')
+    actor.satietyReserveMs = pointMs * 2
+    actor.inventory.push(apple)
+    const restored = (ITEM_DEFINITIONS.food.restoreSatiety ?? 0) * pointMs
+    const rescue = vi.fn((at: number) =>
+        eatInventoryItem(actor, apple.instanceId, at)
+    )
+
+    const events = advanceCharacterSatiety(
+        actor,
+        restored + 2 * pointMs,
+        world,
+        rescue
+    )
+    expect(rescue.mock.calls).toEqual([[pointMs], [restored + pointMs]])
+    expect(events.map(({ kind }) => kind)).toEqual([
+        'item_eat',
+        'death',
+        'notice',
+    ])
+    expect(actor.inventory).toHaveLength(0)
+    expect(actor.satietyReserveMs).toBe(0)
 })
 
 function character(

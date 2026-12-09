@@ -10,16 +10,26 @@ import {
     type WorldObjectBounds,
 } from '@my-game-ratata/contracts'
 
+import type { GameCharacter } from './character'
 import {
     type CityStoryDefinition,
     cityStoryDefinitions,
 } from './cityStoryDefinitions'
 import { withWorldSound } from './worldSound'
 
+const recentDeathMs = 20 * 60_000
+const recentDeathLimit = 12
+
+interface ResidentStarvation {
+    name: string
+    at: number
+}
+
 interface CityState {
     definition: CityStoryDefinition
     bellState: CityBellState
     activationId?: string
+    starvationDeaths: Map<string, ResidentStarvation>
 }
 
 /** Session-owned facts shared by every controller and player. Configured once per world. */
@@ -37,6 +47,7 @@ export class CityWorldState {
         for (const definition of cityStoryDefinitions) {
             this.cities.set(definition.cityId, {
                 definition,
+                starvationDeaths: new Map(),
                 bellState:
                     initialBellState ??
                     (choice(seed, 'bell-start', definition.cityId)
@@ -61,6 +72,41 @@ export class CityWorldState {
 
     public definition(cityId: string): CityStoryDefinition | undefined {
         return this.cities.get(cityId)?.definition
+    }
+
+    public recordResidentStarvation(
+        actor: GameCharacter,
+        deathReceiptId: string,
+        now: number
+    ): void {
+        const deaths = this.cities.get(actor.locationId)?.starvationDeaths
+        if (
+            deaths === undefined ||
+            actor.alive ||
+            actor.controllerKind === 'network_player' ||
+            actor.trainingTarget !== undefined ||
+            actor.faction !== 'peaceful' ||
+            deaths.has(deathReceiptId)
+        ) {
+            return
+        }
+        deaths.set(deathReceiptId, { name: actor.nickname, at: now })
+        if (deaths.size > recentDeathLimit) {
+            const oldest = deaths.keys().next()
+            if (oldest.done === false) {
+                deaths.delete(oldest.value)
+            }
+        }
+    }
+
+    public recentResidentStarvations(
+        cityId: string,
+        now: number
+    ): ResidentStarvation[] {
+        const deaths = this.cities.get(cityId)?.starvationDeaths
+        return [...(deaths?.values() ?? [])]
+            .filter(({ at }) => at <= now && now - at < recentDeathMs)
+            .map((death) => ({ ...death }))
     }
 
     public byQuest(questId: string): CityStoryDefinition | undefined {

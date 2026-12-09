@@ -317,7 +317,8 @@ describe('municipal farm work quota and identity', () => {
         f.actor.position = { ...f.merchant.position }
         expect(f.service.farmSupply.canSupply(f.actor.id)).toBe(true)
         expect(f.supply('second').accepted).toBe(true)
-        f.advance(800)
+        f.advance(8_000)
+        f.actor.applyRegen(8_000, false, true, f.now())
         expect(f.sow().accepted).toBe(true)
         expect(f.service.farmSupply.canSupply(f.actor.id)).toBe(true)
         expect(countInventoryItem(f.actor.inventory, 'wheat_seed')).toBe(0)

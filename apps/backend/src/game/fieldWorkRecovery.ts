@@ -21,6 +21,21 @@ interface FieldWorkRecovery {
 }
 
 const states = new WeakMap<GameCharacter, FieldWorkRecovery>()
+const sowing = new WeakMap<GameCharacter, WorkInterval>()
+
+export function pauseSowingEnergyRecovery(
+    actor: GameCharacter,
+    from: number,
+    until: number
+): () => void {
+    const interval = { from, until }
+    sowing.set(actor, interval)
+    return () => {
+        if (sowing.get(actor) === interval) {
+            sowing.delete(actor)
+        }
+    }
+}
 
 function current(actor: GameCharacter): FieldWorkRecovery | undefined {
     const state = states.get(actor)
@@ -118,6 +133,31 @@ export function stopFieldWorkEnergyWait(
 
 /** Keep the existing recovery rates and attribute each part of the tick to its actual activity. */
 export function fieldWorkEnergyRate(
+    actor: GameCharacter,
+    normal: EnergyRecoveryRate,
+    laborRate: () => EnergyRecoveryRate,
+    since: number
+): EnergyRecoveryRate {
+    const rate = laborAdjustedRate(actor, normal, laborRate, since)
+    const pause = sowing.get(actor)
+    if (pause === undefined) {
+        return rate
+    }
+    // Both natural recovery and the Road Song use this same rate. Score only the
+    // parts of a tick before and after the authoritative sowing interval.
+    return (now, deltaMs) =>
+        deltaMs > 0
+            ? (spanRecovery(rate, now - deltaMs, Math.min(now, pause.from)) +
+                  spanRecovery(
+                      rate,
+                      Math.max(now - deltaMs, pause.until),
+                      now
+                  )) /
+              deltaMs
+            : 0
+}
+
+function laborAdjustedRate(
     actor: GameCharacter,
     normal: EnergyRecoveryRate,
     laborRate: () => EnergyRecoveryRate,

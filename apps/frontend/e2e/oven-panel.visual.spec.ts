@@ -3,8 +3,7 @@ import { expect, test } from '@playwright/test'
 import { expectUiFits, readyUiStory, uiStoryUrl } from './ui-story-ready'
 
 for (const [story, expected] of [
-    ['default', 'Лечебная пара'],
-    ['working', 'В печи: Хлеб × 3 · 23 с'],
+    ['default', 'Не достаточно знаний и умения'],
     ['ready', 'Готово: Хлеб × 2'],
     ['reserved', 'Повар может забрать выпечку первым ещё 30 с'],
     ['burnt', 'Партия сгорела'],
@@ -13,7 +12,7 @@ for (const [story, expected] of [
         await page.setViewportSize({ width: 390, height: 700 })
         await page.goto(uiStoryUrl(`pages-gameplay-ovenpanel--${story}`))
         const panel = page.getByRole('dialog', { name: 'Пекарская печь' })
-        await expect(panel.getByText(expected)).toBeVisible()
+        await expect(panel.getByText(expected).first()).toBeVisible()
         await readyUiStory(page)
         await expectUiFits(panel, 390)
         await expect(panel).toHaveScreenshot(`oven-${story}-390.png`)
