@@ -29,9 +29,29 @@ bun run dev:backend
 ```
 
 The backend verifies actual structured model replies before starting the world.
-It checks Codex first and checks the full configuration on Claude if Codex
-fails. Set `GAME_AI_PROVIDER=codex` or `GAME_AI_PROVIDER=claude`
-to pick a CLI explicitly. During startup the entrance screen shows the check in
+It checks Codex and Claude together. Without a saved choice it uses Codex when
+Codex passes and Claude otherwise. Set `GAME_AI_PROVIDER=codex` or
+`GAME_AI_PROVIDER=claude` to check only one CLI.
+
+### Choosing providers, models and reasoning
+
+The backend serves an NPC AI settings page at <http://127.0.0.1:3002/>. The
+entrance screen links to it under **Дополнительные настройки** when the game is
+opened on localhost. The page lists both CLIs with their check status. Each one
+can be switched on, given a model and a reasoning effort. **Как в конфигурации
+NPC** keeps each NPC's authored effort, such as the necromancer's fast `low`.
+With several providers on, NPCs are split between them in roster order, so one
+character always talks through the same model. A change applies to the next NPC
+turns before or after the world starts, triggers a new check of the changed CLI,
+and is saved to `.cache/ratata-npc-ai/selection.json`
+(`GAME_AI_SELECTION_FILE` overrides the path). A provider whose check fails gets
+no NPCs while another enabled provider works.
+
+The page binds to `127.0.0.1` and refuses foreign `Host` headers and cross-site
+writes. `GAME_AI_SETTINGS_PORT` changes the port. To serve it on another
+interface, set `GAME_AI_SETTINGS_HOST`, for example `0.0.0.0`; it has no login,
+so anyone who reaches that address can change the models. When the port differs,
+set `VITE_NPC_AI_SETTINGS_URL` for the entrance-screen link. During startup the entrance screen shows the check in
 progress or **ИИ недоступен**. The backend retries a failed check after 30 seconds
 and allows players to join when the checks succeed.
 

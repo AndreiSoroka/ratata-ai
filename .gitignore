@@ -17,3 +17,6 @@ apps/backend/logs/
 
 # Local derived knowledge vectors
 .cache/ratata-knowledge/
+
+# Local NPC AI provider choice
+.cache/ratata-npc-ai/

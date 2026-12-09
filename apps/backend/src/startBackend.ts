@@ -6,11 +6,13 @@ import {
 } from '@my-game-ratata/contracts'
 
 import { knowledgeCorpus } from './ai/knowledgeCorpus'
+import type { NpcAiProviderControl } from './ai/providerControl'
 import type { ReadyNpcAi } from './ai/startupProbe'
 import { LocalSpeechTranslator } from './game/localSpeechTranslator'
 import { GameRoom } from './game/room'
 import { type WorldMapOptions, WorldMaps } from './game/worldMaps'
 import { GameStartup } from './gameStartup'
+import { openNpcAiSettings } from './npcAiSettingsServer'
 import { createFetchHandler, createWebSocketHandlers } from './server'
 import { ipv4Address, WorldAdmin } from './worldAdmin'
 import { openAdminTerminal } from './worldAdminTerminal'
@@ -21,7 +23,8 @@ type WorldProfile = NonNullable<WorldMapOptions['profile']>
 export async function startBackend(
     prepare: ((signal: AbortSignal) => Promise<ReadyNpcAi>) | undefined,
     env: Environment = Bun.env,
-    profile: WorldProfile = 'standard'
+    profile: WorldProfile = 'standard',
+    npcAi?: NpcAiProviderControl
 ): Promise<void> {
     const port = readPort(env, 'PORT', 3000)
     const localPort = readPort(env, 'GAME_LOCAL_ADMIN_PORT', 3001)
@@ -59,17 +62,31 @@ export async function startBackend(
         void server.stop(true)
     })
     let closeTerminal: () => void
+    let settings: ReturnType<typeof openNpcAiSettings> | undefined
     try {
+        settings =
+            npcAi === undefined ? undefined : openNpcAiSettings(npcAi, env)
         closeTerminal = await openAdminTerminal(() => admin.issueCode())
     } catch (error) {
+        settings?.stop()
         await Promise.all([server.stop(true), local.stop(true)])
         throw error
     }
 
     console.info(`Backend listening on ${server.url.origin}`)
     console.info(`Host Admin listening on ${local.url.origin}`)
+    if (settings !== undefined) {
+        console.info(`NPC AI settings on ${settings.url.origin}`)
+        if (settings.shared) {
+            console.warn(
+                'NPC AI settings are reachable beyond localhost (GAME_AI_SETTINGS_HOST)'
+            )
+        }
+    }
     const stop = () => {
         startup.stop()
+        npcAi?.stop()
+        settings?.stop()
         closeTerminal()
         void server.stop(true)
         void local.stop(true)

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { CharacterArchetype, HeroClass } from '@my-game-ratata/contracts'
 
+import { npcAiSettingsUrl } from '../api/startGameApi'
 import type { StartGameStatus } from '../model/useStartGameReadiness'
 import { useWorldAdministration } from '../model/useWorldAdministration'
 import JoinGamePanel from './JoinGamePanel.vue'
@@ -20,6 +21,7 @@ const emit = defineEmits<{ join: []; 'nickname-edited': []; 'regenerate-name': [
 const { access, busy, error, mode, open, enterCode, openPanel, saveMode } = useWorldAdministration(
     () => props.readiness !== 'connection_error'
 )
+const aiSettingsUrl = npcAiSettingsUrl()
 </script>
 
 <template>
@@ -37,6 +39,7 @@ const { access, busy, error, mode, open, enterCode, openPanel, saveMode } = useW
         <template #settings>
             <StartGameSettings
                 :access="access"
+                :ai-settings-url="aiSettingsUrl"
                 :busy="busy"
                 :error="error"
                 :mode="mode"

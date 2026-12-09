@@ -14,6 +14,7 @@ const props = defineProps<{
     error: string
     open: boolean
     mode?: WorldEmptyMode
+    aiSettingsUrl?: string
 }>()
 const emit = defineEmits<{
     code: [code: string]
@@ -49,6 +50,12 @@ watchEffect(
             @code="emit('code', $event)"
             @open="emit('open')"
         />
+        <p v-if="aiSettingsUrl" class="start-game-settings__ai">
+            <a :href="aiSettingsUrl" target="_blank" rel="noopener noreferrer">{{
+                tGame('game.worldSettings.npcAi')
+            }}</a>
+            <span>{{ tGame('game.worldSettings.npcAiHint') }}</span>
+        </p>
     </details>
     <dialog
         ref="dialog"
@@ -86,6 +93,20 @@ watchEffect(
 .start-game-settings summary:focus-visible {
     outline: 2px solid currentColor;
     outline-offset: 4px;
+}
+.start-game-settings__ai {
+    display: grid;
+    gap: 2px;
+    margin: 12px 0 0;
+    color: #c9d6cc;
+}
+.start-game-settings__ai a {
+    color: #e3cd9d;
+    font-weight: 600;
+}
+.start-game-settings__ai a:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
 }
 .world-mode-modal {
     box-sizing: border-box;

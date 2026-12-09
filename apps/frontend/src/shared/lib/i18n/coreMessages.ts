@@ -75,6 +75,11 @@ export const worldSettingsMessages = {
     ],
     advanced: ['Дополнительные настройки', 'Advanced settings'],
     admin: ['Admin', 'Admin'],
+    npcAi: ['Настройки ИИ для NPC', 'NPC AI settings'],
+    npcAiHint: [
+        'Выбор моделей Codex и Claude. Открывается только на этом компьютере.',
+        'Choose Codex and Claude models. Opens only on this computer.',
+    ],
     title: ['Настройки мира', 'World settings'],
     close: ['Закрыть настройки мира', 'Close world settings'],
     localChecking: [
