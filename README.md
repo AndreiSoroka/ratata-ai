@@ -8,33 +8,34 @@ Ratata AI is a top-down multiplayer fantasy RPG with pixel art that runs in your
 
 ### Requirements
 
-- Node.js 24.12 or newer
-- Bun 1.4.4
-- Codex CLI or Claude Code, signed in on the machine running the backend
-- A browser with WebGL 2 support
+- `Node.js` 24.12 or newer
+- `Bun` 1.4.4
+- `Codex CLI` or `Claude Code`, signed in on the machine running the backend
+- A browser with `WebGL 2` support
 
-Install dependencies and start the backend from the repository root.
+Run the commands from the repository root.
 
 ```sh
+# Install dependencies
 bun install --frozen-lockfile
+
+# Start the backend
 bun run dev:backend
-```
 
-Start the frontend in a second terminal from the same directory.
-
-```sh
+# Start the frontend in a second terminal
 bun run dev:frontend
 ```
 
-Open [127.0.0.1:5173](http://127.0.0.1:5173/). See the [playable world guide](docs/playable-world.md) for controls and gameplay.
+For Wi-Fi co-op, stop both dev servers and run `bun run dev:lan`.
 
-For Wi-Fi co-op, stop both dev servers and run `bun run dev:lan`. Open [127.0.0.1:4173](http://127.0.0.1:4173/) on the host or `http://<computer-ip>:4173` from another device on the same network.
+- Local game: [http://127.0.0.1:5173](http://127.0.0.1:5173/)
+- Wi-Fi game on the host: [http://127.0.0.1:4173](http://127.0.0.1:4173/)
+- Wi-Fi game from another device: `http://<computer-ip>:4173`
+- Controls and gameplay: [Playable world guide](docs/playable-world.md)
 
-## Admin and NPC AI settings
+## Advanced settings
 
-On the machine running the backend, open **Advanced settings → Admin** on the sign-in screen to set what happens when the world is empty. To use Admin from port 4173, start with `GAME_LOCAL_ADMIN_ORIGIN=http://127.0.0.1:4173 bun run dev:lan`.
-
-Use **Advanced settings → NPC AI settings** to choose providers, models, and reasoning effort. You can also open [127.0.0.1:3002](http://127.0.0.1:3002/) directly. See the [NPC AI setup guide](docs/npc-ai.md).
+On the machine running the backend, open **Advanced settings** on the sign-in screen or go directly to [http://127.0.0.1:3002](http://127.0.0.1:3002/). Use **Настройки мира** to set what happens when the world is empty and **ИИ для NPC** to choose providers, models, and reasoning effort. See the [NPC AI setup guide](docs/npc-ai.md).
 
 ## Launch options
 
