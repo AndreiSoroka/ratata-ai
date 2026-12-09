@@ -1,4 +1,4 @@
-import type { GameReadiness } from '@my-game-ratata/contracts'
+import { DEFAULT_WORLD_EMPTY_MODE, type GameReadiness } from '@my-game-ratata/contracts'
 import { expect, test } from '@playwright/test'
 
 test('keeps the join button disabled until the AI availability check passes', async ({ page }) => {
@@ -29,40 +29,73 @@ test('keeps the join button disabled until the AI availability check passes', as
     await expect(join).toBeEnabled()
 })
 
-for (const mobile of [false, true]) {
-    test(`opens local Admin before joining and changes the server mode (${mobile ? 'mobile' : 'desktop'})`, async ({
-        page,
-    }) => {
-        await page.setViewportSize(
-            mobile ? { width: 390, height: 844 } : { width: 1280, height: 800 }
-        )
+const viewports = [
+    { name: 'desktop', width: 1280, height: 800, selectionKey: 'ArrowDown', nextMode: 'always' },
+    {
+        name: 'mobile',
+        width: 390,
+        height: 844,
+        selectionKey: 'ArrowUp',
+        nextMode: 'paused_when_empty',
+    },
+]
+
+for (const { name, width, height, selectionKey, nextMode } of viewports) {
+    test(`opens advanced settings and saves the world mode (${name})`, async ({ page }, info) => {
+        const settingsUrl = String(info.config.metadata['settingsUrl'])
+
+        await page.setViewportSize({ width, height })
         await page.goto('/')
-        await page.getByText('Дополнительные настройки', { exact: true }).click()
-        const admin = page.getByRole('button', { name: 'Admin', exact: true })
-        await admin.focus()
-        await page.keyboard.press('Enter')
+        const link = page.getByRole('link', { name: 'Дополнительные настройки', exact: true })
+        await expect(link).toHaveAttribute('href', settingsUrl)
+        await expect(page.getByRole('button', { name: 'Admin', exact: true })).toHaveCount(0)
+        await expect(page.locator('dialog[aria-label="Настройки мира"]')).toHaveCount(0)
+        await link.press('Enter')
+        await expect(page).toHaveURL(settingsUrl)
+        await expect(
+            page.getByRole('heading', { name: 'Дополнительные настройки', level: 1 })
+        ).toBeVisible()
 
-        const panel = page.getByRole('dialog', { name: 'Настройки мира' })
-        const onlineAi = panel.getByRole('radio', { name: /^ИИ ждёт игрока/ })
-        const always = panel.getByRole('radio', { name: /^Мир живёт без игроков/ })
-        await expect(onlineAi).toBeChecked()
-        await onlineAi.focus()
-        await page.keyboard.press('ArrowDown')
-        await expect(always).toBeChecked()
-        await panel.getByRole('button', { name: 'Сохранить', exact: true }).click()
-        await expect(panel).toBeHidden()
-        await expect(admin).toBeFocused()
+        const settings = page.getByRole('region', { name: 'Настройки мира' })
+        const modes = settings.getByRole('group', { name: 'Когда в мире нет игроков' })
+        const selected = modes.getByRole('radio', { checked: true })
+        const save = settings.getByRole('button', { name: 'Сохранить', exact: true })
+        const modeUrl = new URL('/api/world-mode', settingsUrl).href
+        const initial = await page.request.get(modeUrl)
+        await expect(initial).toBeOK()
+        expect(await initial.json()).toEqual({ mode: DEFAULT_WORLD_EMPTY_MODE })
 
-        await admin.click()
-        await expect(always).toBeChecked()
-        await page.keyboard.press('Escape')
-        await expect(panel).toBeHidden()
-        await expect(admin).toBeFocused()
+        try {
+            await expect(
+                modes.getByRole('radio', { name: 'ИИ ждёт игрока', exact: true })
+            ).toBeVisible()
+            await expect(
+                modes.getByRole('radio', { name: 'Мир живёт без игроков', exact: true })
+            ).toBeVisible()
+            await expect(
+                modes.getByRole('radio', { name: 'Мир на паузе без игроков', exact: true })
+            ).toBeVisible()
+            expect(
+                await page.evaluate(() => document.documentElement.scrollWidth)
+            ).toBeLessThanOrEqual(width)
+            await expect(selected).toHaveValue(DEFAULT_WORLD_EMPTY_MODE)
+            await expect(save).toBeDisabled()
+            await settings.screenshot({ path: info.outputPath(`world-mode-${name}.png`) })
 
-        await admin.click()
-        await onlineAi.check()
-        await panel.getByRole('button', { name: 'Сохранить', exact: true }).click()
-        await expect(panel).toBeHidden()
-        await expect(page.getByRole('button', { name: 'Войти', exact: true })).toBeEnabled()
+            await selected.press(selectionKey)
+            await expect(save).toBeEnabled()
+            await expect(selected).toHaveValue(nextMode)
+            await save.press('Enter')
+            await expect(settings.getByRole('status')).toHaveText('Сохранено')
+
+            await page.reload()
+            await expect(selected).toHaveValue(nextMode)
+            await expect(save).toBeDisabled()
+        } finally {
+            const restored = await page.request.put(modeUrl, {
+                data: { mode: DEFAULT_WORLD_EMPTY_MODE },
+            })
+            await expect(restored).toBeOK()
+        }
     })
 }

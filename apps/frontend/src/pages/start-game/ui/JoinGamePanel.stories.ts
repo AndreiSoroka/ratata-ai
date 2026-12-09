@@ -46,7 +46,7 @@ const meta = {
         nickname: { control: 'text' },
         canJoin: { control: 'boolean' },
         errorMessage: { control: 'text' },
-        settings: storySlotControl('Настройки мира'),
+        settings: storySlotControl('Дополнительные настройки'),
         readiness: storySlotControl('Готовность мира'),
         heroClass: {
             name: 'Прошлое героя',
@@ -79,13 +79,8 @@ const meta = {
                                 'onUpdate:nickname': (value) => (nickname.value = value),
                             },
                             {
-                                settings: storySlot(settings, 'Настройки мира', () =>
-                                    h(StartGameSettings, {
-                                        access: 'code',
-                                        busy: false,
-                                        error: '',
-                                        open: false,
-                                    })
+                                settings: storySlot(settings, 'Дополнительные настройки', () =>
+                                    h(StartGameSettings, { href: 'http://127.0.0.1:3002/' })
                                 ),
                                 readiness: storySlot(readiness, 'Мир готов', () =>
                                     h(StartGameReadiness, { status: 'ready' })

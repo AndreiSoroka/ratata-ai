@@ -35,9 +35,9 @@ Codex passes and Claude otherwise. Set `GAME_AI_PROVIDER=codex` or
 
 ### Choosing providers, models and reasoning
 
-The backend serves an NPC AI settings page at <http://127.0.0.1:3002/>. The
-entrance screen links to it under **Дополнительные настройки** when the game is
-opened on localhost. The page lists both CLIs with their check status. Each one
+The backend serves **Дополнительные настройки** at <http://127.0.0.1:3002/>.
+The entrance screen links directly to the page when the game is opened on
+localhost. The **ИИ для NPC** section lists both CLIs with their check status. Each one
 can be switched on, given a model and a reasoning effort. **Как в конфигурации
 NPC** keeps each NPC's authored effort, such as the necromancer's fast `low`.
 With several providers on, NPCs are split between them in roster order, so one
@@ -51,9 +51,10 @@ The page binds to `127.0.0.1` and refuses foreign `Host` headers and cross-site
 writes. `GAME_AI_SETTINGS_PORT` changes the port. To serve it on another
 interface, set `GAME_AI_SETTINGS_HOST`, for example `0.0.0.0`; it has no login,
 so anyone who reaches that address can change the models. When the port differs,
-set `VITE_NPC_AI_SETTINGS_URL` for the entrance-screen link. During startup the entrance screen shows the check in
-progress or **ИИ недоступен**. The backend retries a failed check after 30 seconds
-and allows players to join when the checks succeed.
+set `VITE_NPC_AI_SETTINGS_URL` for the entrance-screen link. During startup the
+entrance screen shows the check in progress or **ИИ недоступен**. The backend
+retries a failed check after 30 seconds and allows players to join when the checks
+succeed.
 
 The CLI signs in through its own authentication flow on the backend machine.
 For hosted use of Claude Code, Anthropic requires players to authenticate with
@@ -91,15 +92,27 @@ override an active exclusive NPC controller lease. [External agent MCP bridge](p
 
 ## World mode and Admin access
 
-On the machine running the backend, open the local frontend and expand
-**Дополнительные настройки**. **Admin** uses the backend's dedicated loopback
-listener, `http://127.0.0.1:3001` by default. The default frontend origins are
-`http://127.0.0.1:5173` and `http://localhost:5173`. For a different local port, set
-`GAME_LOCAL_ADMIN_ORIGIN` to the exact frontend origin. If you change
-`GAME_LOCAL_ADMIN_PORT`, set `VITE_LOCAL_ADMIN_URL` to the matching local URL.
+On the machine running the backend, follow **Дополнительные настройки** from the
+entrance screen and open **Настройки мира**. Select whether new autonomous calls
+wait for a connected player, the whole world continues while empty, or the whole
+world pauses while empty. The default waits for players before starting
+autonomous model calls. A full pause preserves remaining gameplay durations for
+the next successful join. The setting lasts until the server process restarts.
 
-For remote access, configure `GAME_ADMIN_ORIGIN` with the exact HTTPS frontend
-origin. Serve the backend using `GAME_SERVER_TLS_CERT` and `GAME_SERVER_TLS_KEY`,
+The browser editor uses direct loopback access on the settings port. Local
+processes can read and change the mode there without a terminal code. Keep the
+settings listener out of proxies and tunnels.
+
+Existing API clients can use the dedicated loopback Admin listener,
+`http://127.0.0.1:3001` by default. It issues sessions at `POST /admin/session`
+for `http://127.0.0.1:5173` and `http://localhost:5173`. Set
+`GAME_LOCAL_ADMIN_ORIGIN` to allow a different local client origin and
+`GAME_LOCAL_ADMIN_PORT` to change the listener port.
+
+For remote API access, configure `GAME_ADMIN_ORIGIN` with the exact HTTPS client
+origin and get a session through `POST /admin/code`. Both kinds of session use a
+bearer token with `GET` and `PUT /admin/world-mode`. Serve the backend using
+`GAME_SERVER_TLS_CERT` and `GAME_SERVER_TLS_KEY`,
 or terminate TLS at a trusted proxy. In the latter case, bind `GAME_SERVER_HOST`
 to a private backend interface and set `GAME_ADMIN_TLS_PROXY_IP` to the proxy's
 actual private peer address. Configure the proxy to overwrite
@@ -112,13 +125,7 @@ in that terminal to generate another. For background processes, run
 `bun run admin:code` with the control socket path printed at startup, using the
 backend's OS account. For the built backend, use `bun dist/backend/adminCode.js`
 with the same path. The code lasts two minutes, works once and expires after
-five failed entries. The Admin session lasts 30 minutes in the current browser page.
-
-Select whether new autonomous calls wait for a connected player, the whole world
-continues while empty, or the whole world pauses while empty. The default waits
-for players before starting autonomous model calls. A full pause preserves
-remaining gameplay durations for the next successful join. The setting lasts
-until the server process restarts.
+five failed entries. The Admin session lasts 30 minutes.
 
 ## Configuration
 

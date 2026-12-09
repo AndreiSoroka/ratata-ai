@@ -11,6 +11,8 @@ export function createAppPlaywrightConfig(
     const backendPort = readPortEnv('E2E_BACKEND_PORT', 3500, offset)
     const adminPort = readPortEnv('E2E_ADMIN_PORT', 4500, offset)
     const frontendPort = readPortEnv('E2E_FRONTEND_PORT', 5500, offset)
+    const settingsPort = readPortEnv('E2E_SETTINGS_PORT', 6500, offset)
+    const settingsUrl = `http://127.0.0.1:${String(settingsPort)}/`
     const phase = graveOnly
         ? `graves${options.graveViewport === undefined ? '' : `-${options.graveViewport}`}`
         : appPhase()
@@ -49,6 +51,7 @@ export function createAppPlaywrightConfig(
         retries: process.env.CI ? 2 : 0,
         // Sequential WebGL pages avoid competing software renderers during cold startup.
         workers: 1,
+        metadata: { settingsUrl },
         outputDir: `test-results/${phase}`,
         reporter: [['html', { outputFolder: `playwright-report/${phase}`, open: 'never' }]],
         use: {
@@ -68,13 +71,14 @@ export function createAppPlaywrightConfig(
                     PORT: String(backendPort),
                     GAME_LOCAL_ADMIN_PORT: String(adminPort),
                     GAME_LOCAL_ADMIN_ORIGIN: `http://127.0.0.1:${String(frontendPort)}`,
+                    GAME_AI_SETTINGS_PORT: String(settingsPort),
                 },
                 port: backendPort,
                 reuseExistingServer: false,
             },
             {
                 command: `VITE_GAME_AUDIO_MUTED=1 VITE_BACKEND_WS_URL=ws://127.0.0.1:${String(backendPort)}/ws bun run dev -- --port ${String(frontendPort)}`,
-                env: { VITE_LOCAL_ADMIN_URL: `http://127.0.0.1:${String(adminPort)}` },
+                env: { VITE_NPC_AI_SETTINGS_URL: settingsUrl },
                 port: frontendPort,
                 reuseExistingServer: false,
             },

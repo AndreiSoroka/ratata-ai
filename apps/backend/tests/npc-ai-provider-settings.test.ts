@@ -65,7 +65,7 @@ function fixture(
                 return Promise.resolve({
                     choice: 0,
                     note: '',
-                    bark: 'none',
+                    bark: 'steady',
                     speech: null,
                 })
             },
@@ -266,7 +266,16 @@ describe('NPC AI settings page', () => {
     it('rejects foreign hosts and cross-site writes and accepts its own page', async () => {
         const { control } = fixture()
         await control.verify(signal)
-        const handle = createNpcAiSettingsHandler(control, { shared: false })
+        const handle = createNpcAiSettingsHandler(
+            {
+                worldMode: {
+                    readMode: () => 'online_ai',
+                    writeMode: () => undefined,
+                },
+                npcAi: control,
+            },
+            npcAiSettingsAddress({})
+        )
         const page = await handle(
             new Request('http://127.0.0.1:3002/', {
                 headers: { host: '127.0.0.1:3002' },

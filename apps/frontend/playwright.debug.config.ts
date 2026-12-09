@@ -18,7 +18,10 @@ export default defineConfig({
     },
     webServer: {
         command: 'bun run --cwd ../.. debug:start',
-        env: { GAME_DEBUG_LOOT_SEED: debugTestSeed },
+        env: {
+            GAME_DEBUG_LOOT_SEED: debugTestSeed,
+            GAME_AI_SETTINGS_PORT: process.env.GAME_AI_SETTINGS_PORT ?? '6502',
+        },
         url: 'http://127.0.0.1:4173',
         reuseExistingServer: false,
     },

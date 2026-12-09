@@ -36,13 +36,16 @@ export async function startBackend(
     const startup = new GameStartup(prepare, (ready, mode) =>
         createGameRoom(env, profile, mode, ready)
     )
+    const worldMode = {
+        readMode: () => startup.worldMode,
+        writeMode: (mode: WorldEmptyMode) => startup.setWorldMode(mode),
+    }
     const admin = new WorldAdmin({
         localHost,
         localOrigins,
         ...(publicOrigin === undefined ? {} : { publicOrigin }),
         ...(proxyPeer === undefined ? {} : { proxyPeer }),
-        readMode: () => startup.worldMode,
-        writeMode: (mode) => startup.setWorldMode(mode),
+        ...worldMode,
     })
     const room = () => startup.room
     const server = Bun.serve({
@@ -64,8 +67,7 @@ export async function startBackend(
     let closeTerminal: () => void
     let settings: ReturnType<typeof openNpcAiSettings> | undefined
     try {
-        settings =
-            npcAi === undefined ? undefined : openNpcAiSettings(npcAi, env)
+        settings = openNpcAiSettings({ worldMode, npcAi }, env)
         closeTerminal = await openAdminTerminal(() => admin.issueCode())
     } catch (error) {
         settings?.stop()
@@ -75,18 +77,17 @@ export async function startBackend(
 
     console.info(`Backend listening on ${server.url.origin}`)
     console.info(`Host Admin listening on ${local.url.origin}`)
-    if (settings !== undefined) {
-        console.info(`NPC AI settings on ${settings.url.origin}`)
-        if (settings.shared) {
-            console.warn(
-                'NPC AI settings are reachable beyond localhost (GAME_AI_SETTINGS_HOST)'
-            )
-        }
+    console.info(`Advanced settings on ${settings.url.origin}`)
+    if (settings.shared && npcAi !== undefined) {
+        console.warn(
+            'NPC AI settings are reachable beyond localhost (GAME_AI_SETTINGS_HOST)'
+        )
     }
+    const closeSettings = settings.stop
     const stop = () => {
         startup.stop()
         npcAi?.stop()
-        settings?.stop()
+        closeSettings()
         closeTerminal()
         void server.stop(true)
         void local.stop(true)

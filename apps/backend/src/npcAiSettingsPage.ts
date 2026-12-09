@@ -1,17 +1,38 @@
+import { worldModeSection } from './worldModeSettingsPage'
+
 // Self-contained local page; served with a strict CSP, so no inline script or style.
 
-export const npcAiSettingsHtml = `<!doctype html>
+export function advancedSettingsHtml({
+    worldMode,
+    npcAi,
+}: {
+    worldMode: boolean
+    npcAi: boolean
+}): string {
+    return `<!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ratata · ИИ для NPC</title>
+<title>Ratata · Дополнительные настройки</title>
 <link rel="stylesheet" href="/settings.css">
-<script type="module" src="/settings.js"></script>
+${worldMode ? '<script type="module" src="/world-mode.js"></script>' : ''}
+${npcAi ? '<script type="module" src="/settings.js"></script>' : ''}
 </head>
 <body>
 <main>
-    <h1>ИИ для NPC</h1>
+    <h1>Дополнительные настройки</h1>
+    ${worldMode ? worldModeSection : ''}
+    ${npcAi ? npcAiSection : ''}
+</main>
+</body>
+</html>
+`
+}
+
+const npcAiSection = `
+<section aria-labelledby="npc-ai-title">
+    <h2 id="npc-ai-title">ИИ для NPC</h2>
     <p class="lead">Выберите, какие модели ведут диалоги и решения NPC. Изменения применяются к следующим ходам NPC сразу, и до старта мира, и во время игры.</p>
     <p id="world" class="world" role="status"></p>
     <form id="form">
@@ -22,25 +43,28 @@ export const npcAiSettingsHtml = `<!doctype html>
             <span id="message" role="status"></span>
         </div>
     </form>
-    <section>
-        <h2>Кто кем управляется</h2>
-        <table>
-            <thead><tr><th>NPC</th><th>Роль</th><th>ИИ</th></tr></thead>
-            <tbody id="assignments"></tbody>
-        </table>
-    </section>
-</main>
-</body>
-</html>
+    <h3>Кто кем управляется</h3>
+    <table>
+        <thead><tr><th scope="col">NPC</th><th scope="col">Роль</th><th scope="col">ИИ</th></tr></thead>
+        <tbody id="assignments"></tbody>
+    </table>
+</section>
 `
 
-export const npcAiSettingsStyle = `
+export const advancedSettingsStyle = `
 :root { color-scheme: dark; font: 15px/1.5 system-ui, sans-serif; background: #0f1a17; color: #eef7ee; }
 main { max-width: 760px; margin: 0 auto; padding: 32px 20px 48px; }
 h1 { margin: 0 0 8px; color: #e3cd9d; font-size: 1.8rem; }
 h2 { margin: 32px 0 8px; font-size: 1.1rem; color: #e3cd9d; }
+h3 { margin: 24px 0 8px; font-size: 1rem; color: #e3cd9d; }
 .lead, .hint { color: #b8c9bd; margin: 0 0 16px; }
 .world { padding: 8px 12px; border-radius: 4px; background: #1b2b26; }
+.world-modes { min-inline-size: 0; display: grid; gap: 12px; margin: 0 0 12px; padding: 12px 16px; border: 1px solid #3a5148; border-radius: 6px; background: #15241f; }
+.world-modes legend { padding-inline: 4px; }
+.world-mode-option { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 2px 8px; }
+.world-mode-option input { margin: 4px 0 0; accent-color: #e3cd9d; }
+.world-mode-option .hint { grid-column: 2; margin: 0; }
+.world-mode-option label { cursor: pointer; }
 .providers { display: grid; gap: 12px; margin-block: 16px; }
 .provider { border: 1px solid #3a5148; border-radius: 6px; padding: 14px 16px; background: #15241f; display: grid; gap: 10px; }
 .provider[data-active="true"] { border-color: #e3cd9d; }
@@ -57,8 +81,8 @@ button:disabled { opacity: 0.5; cursor: default; }
 .status[data-state="ready"] { background: #23472f; }
 .status[data-state="failed"], .status[data-state="missing"] { background: #4a2620; color: #ffb2a6; }
 .reason { margin: 0; font-size: 0.875rem; color: #ffb2a6; }
-.actions { display: flex; align-items: center; gap: 12px; }
-#message[data-error="true"] { color: #ffb2a6; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.actions [data-error="true"] { color: #ffb2a6; }
 table { inline-size: 100%; border-collapse: collapse; font-size: 0.9rem; }
 th, td { text-align: start; padding: 4px 8px; border-block-end: 1px solid #24332e; }
 td:first-child { font-family: ui-monospace, monospace; }

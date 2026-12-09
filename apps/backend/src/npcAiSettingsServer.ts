@@ -1,16 +1,37 @@
+import { isIP } from 'node:net'
+
+import {
+    isWorldEmptyMode,
+    type WorldEmptyMode,
+} from '@my-game-ratata/contracts'
+
 import type { NpcAiProviderControl } from './ai/providerControl'
 import { isNpcAiProviderName } from './ai/providerSelection'
 import {
-    npcAiSettingsHtml,
+    advancedSettingsHtml,
+    advancedSettingsStyle,
     npcAiSettingsScript,
-    npcAiSettingsStyle,
 } from './npcAiSettingsPage'
+import { ipv4Address } from './worldAdmin'
+import { readAdminPayload } from './worldAdminPayload'
+import { worldModeSettingsScript } from './worldModeSettingsPage'
 
 type Environment = Record<string, string | undefined>
-type SettingsControl = Pick<NpcAiProviderControl, 'view' | 'update' | 'recheck'>
+type ProviderControl = Pick<NpcAiProviderControl, 'view' | 'update' | 'recheck'>
+
+interface WorldModeControl {
+    readMode(): WorldEmptyMode
+    writeMode(mode: WorldEmptyMode): void
+}
+
+interface SettingsControls {
+    worldMode: WorldModeControl
+    npcAi?: ProviderControl | undefined
+}
 
 const loopbackHostnames = new Set(['localhost', '127.0.0.1', '[::1]', '::1'])
 const maxBodyBytes = 4 * 1024
+const scriptType = 'text/javascript; charset=utf-8'
 
 export interface NpcAiSettingsAddress {
     hostname: string
@@ -32,14 +53,20 @@ export function npcAiSettingsAddress(env: Environment): NpcAiSettingsAddress {
 }
 
 /**
- * The NPC AI settings page. On the default loopback binding it also rejects
- * foreign Host headers (DNS rebinding) and cross-site writes.
+ * World mode requires direct loopback access even when NPC AI settings are shared.
  */
 export function createNpcAiSettingsHandler(
-    control: SettingsControl,
-    address: Pick<NpcAiSettingsAddress, 'shared'>
-): (request: Request) => Promise<Response> {
-    return async (request) => {
+    controls: SettingsControls,
+    address: Pick<NpcAiSettingsAddress, 'port' | 'shared'>
+): (request: Request, peer?: string) => Promise<Response> {
+    const worldAuthorities = new Set(
+        ['localhost', '127.0.0.1', '[::1]'].flatMap((hostname) =>
+            address.port === 80
+                ? [hostname, `${hostname}:80`]
+                : [`${hostname}:${String(address.port)}`]
+        )
+    )
+    return async (request, peer) => {
         const host = request.headers.get('host') ?? ''
         if (!address.shared && !loopbackHostnames.has(hostnameOf(host))) {
             return json(
@@ -47,38 +74,71 @@ export function createNpcAiSettingsHandler(
                 403
             )
         }
-        const route = `${request.method} ${new URL(request.url).pathname}`
-        const page = pages.get(route)
-        if (page !== undefined) {
-            return asset(page.body, page.type)
+        const url = new URL(request.url)
+        const worldAccess = () =>
+            worldAuthorities.has(host) &&
+            url.origin === new URL(`http://${host}`).origin &&
+            directLoopback(request.headers, peer)
+        if (url.pathname === '/api/world-mode') {
+            return worldAccess() && sameRequestOrigin(request, url.origin)
+                ? handleWorldMode(controls.worldMode, request)
+                : json(
+                      {
+                          error: 'World settings are available only on localhost',
+                      },
+                      403
+                  )
         }
-        if (route === 'GET /api/state') {
-            return json(control.view())
+
+        const route = `${request.method} ${url.pathname}`
+        switch (route) {
+            case 'GET /':
+                return asset(
+                    advancedSettingsHtml({
+                        worldMode: worldAccess(),
+                        npcAi: controls.npcAi !== undefined,
+                    }),
+                    'text/html; charset=utf-8'
+                )
+            case 'GET /settings.css':
+                return asset(advancedSettingsStyle, 'text/css; charset=utf-8')
+            case 'GET /world-mode.js':
+                return worldAccess()
+                    ? asset(worldModeSettingsScript, scriptType)
+                    : json({ error: 'Not found' }, 404)
+            default:
+                return handleProvider(controls.npcAi, route, request, host)
         }
-        if (route !== 'PUT /api/selection' && route !== 'POST /api/check') {
-            return json({ error: 'Not found' }, 404)
-        }
-        if (!sameOrigin(request, host)) {
-            return json({ error: 'Cross-site request rejected' }, 403)
-        }
-        return write(control, route, request)
     }
 }
 
-const pages = new Map([
-    ['GET /', { body: npcAiSettingsHtml, type: 'text/html; charset=utf-8' }],
-    [
-        'GET /settings.js',
-        { body: npcAiSettingsScript, type: 'text/javascript; charset=utf-8' },
-    ],
-    [
-        'GET /settings.css',
-        { body: npcAiSettingsStyle, type: 'text/css; charset=utf-8' },
-    ],
-])
+async function handleWorldMode(
+    control: WorldModeControl,
+    request: Request
+): Promise<Response> {
+    if (request.method !== 'GET' && request.method !== 'PUT') {
+        return json({ error: 'Method not allowed' }, 405, { Allow: 'GET, PUT' })
+    }
+    try {
+        if (request.method === 'PUT') {
+            const body = await readAdminPayload(request)
+            if (
+                body === undefined ||
+                Object.keys(body).length !== 1 ||
+                !isWorldEmptyMode(body['mode'])
+            ) {
+                return json({ error: 'Invalid world mode' }, 400)
+            }
+            control.writeMode(body['mode'])
+        }
+        return json({ mode: control.readMode() })
+    } catch {
+        return json({ error: 'World settings unavailable' }, 500)
+    }
+}
 
-async function write(
-    control: SettingsControl,
+async function writeProvider(
+    control: ProviderControl,
     route: string,
     request: Request
 ): Promise<Response> {
@@ -103,16 +163,46 @@ async function write(
     }
 }
 
+function handleProvider(
+    control: ProviderControl | undefined,
+    route: string,
+    request: Request,
+    host: string
+): Response | Promise<Response> {
+    if (control === undefined) {
+        return json({ error: 'Not found' }, 404)
+    }
+    switch (route) {
+        case 'GET /settings.js':
+            return asset(npcAiSettingsScript, scriptType)
+        case 'GET /api/state':
+            return json(control.view())
+        case 'PUT /api/selection':
+        case 'POST /api/check':
+            if (
+                request.headers.get('content-type')?.split(';')[0] !==
+                    'application/json' ||
+                !sameRequestOrigin(request, `http://${host}`)
+            ) {
+                return json({ error: 'Cross-site request rejected' }, 403)
+            }
+            return writeProvider(control, route, request)
+        default:
+            return json({ error: 'Not found' }, 404)
+    }
+}
+
 export function openNpcAiSettings(
-    control: SettingsControl,
+    controls: SettingsControls,
     env: Environment
 ): { url: URL; stop: () => void; shared: boolean } {
     const address = npcAiSettingsAddress(env)
-    const handler = createNpcAiSettingsHandler(control, address)
+    const handler = createNpcAiSettingsHandler(controls, address)
     const server = Bun.serve({
         hostname: address.hostname,
         port: address.port,
-        fetch: handler,
+        fetch: (request, server) =>
+            handler(request, server.requestIP(request)?.address),
     })
     return {
         url: server.url,
@@ -121,19 +211,31 @@ export function openNpcAiSettings(
     }
 }
 
-function sameOrigin(request: Request, host: string): boolean {
+function directLoopback(headers: Headers, peer: string | undefined): boolean {
+    const address = ipv4Address(peer)
     if (
-        request.headers.get('content-type')?.split(';')[0] !==
-        'application/json'
+        address !== '::1' &&
+        (address === undefined ||
+            isIP(address) !== 4 ||
+            !address.startsWith('127.'))
     ) {
         return false
     }
+    for (const header of headers.keys()) {
+        if (header === 'forwarded' || header.startsWith('x-forwarded-')) {
+            return false
+        }
+    }
+    return true
+}
+
+function sameRequestOrigin(request: Request, expectedOrigin: string): boolean {
     const site = request.headers.get('sec-fetch-site')
     if (site !== null && site !== 'same-origin') {
         return false
     }
     const origin = request.headers.get('origin')
-    return origin === null || origin === `http://${host}`
+    return origin === null || origin === expectedOrigin
 }
 
 async function readJson(request: Request): Promise<Record<string, unknown>> {
@@ -169,6 +271,13 @@ function asset(body: string, type: string): Response {
     })
 }
 
-function json(value: unknown, status = 200): Response {
-    return Response.json(value, { status, headers: securityHeaders })
+function json(
+    value: unknown,
+    status = 200,
+    headers: Record<string, string> = {}
+): Response {
+    return Response.json(value, {
+        status,
+        headers: { ...securityHeaders, ...headers },
+    })
 }
