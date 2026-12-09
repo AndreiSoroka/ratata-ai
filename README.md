@@ -1,52 +1,49 @@
+![Ratata AI Game, with adventurers by a campfire and a ruined bell tower](docs/images/ratata-ai-game.jpg)
+
 # Ratata AI
 
-Ratata AI is a browser-based multiplayer RPG prototype set in the Lands of Novogorod. Explore 25 locations, gather and craft supplies, trade with townsfolk, and take on quests alone or with a party.
+Ratata AI is a top-down multiplayer fantasy RPG with pixel art that runs in your browser. Play as an adventurer on your own or in co-op over Wi-Fi. Characters can be controlled by players, AI, or scripts. Explore, gather and craft supplies, and use AI chat to talk to NPCs about quests and trades.
 
 ## Run locally
 
-Install Bun 1.4.4 and Node.js 24.12 or newer. Install and sign in to either Codex CLI or Claude Code on the machine running the backend. The game checks the configured model before letting players join. [NPC AI setup](docs/npc-ai.md).
+### Requirements
 
-Choose **Русский** or **English** at sign-in or in the game menu. To enable automatic
-speech translation, run `bun run translation:prepare` once before starting the
-backend. It downloads the pinned RU↔EN models into `.cache/ratata-translation`.
-The backend warms them in a local Node process and displays the original speech
-while the translation is pending. The translator works independently of the AI
-NPC provider. Run `bun run translation:smoke` to check both models and measure warm
-latency. Set `GAME_SPEECH_TRANSLATION=0` to disable translation, or
-`GAME_TRANSLATION_MODELS` to use a different model cache.
+- Node.js 24.12 or newer
+- Bun 1.4.4
+- Codex CLI or Claude Code, signed in on the machine running the backend
+- A browser with WebGL 2 support
 
-Keep authored player text in the paired Russian and English catalogs described in
-the [localization guide](docs/localization.md). Run `bun run check:i18n` to check
-text references and literal text in presentation code.
-
-Run the following commands from the repository root.
+Install dependencies and start the backend from the repository root.
 
 ```sh
 bun install --frozen-lockfile
 bun run dev:backend
 ```
 
-In a second terminal, run `bun run dev:frontend` and open [the local game](http://127.0.0.1:5173).
+Start the frontend in a second terminal from the same directory.
 
-For Wi-Fi play, stop previous launches and run `bun run dev:lan` from the repository
-root. It starts the backend on port 3000 and the frontend on port 4173, both on
-`0.0.0.0`. Other devices on the same network open `http://<computer-ip>:4173`;
-`Ctrl+C` stops both processes. Restarting the backend resets the in-memory world.
-The LAN backend runs without a file watcher, so source edits do not restart a
-shared game session; restart it explicitly to apply server changes.
+```sh
+bun run dev:frontend
+```
 
-Game updates use negotiated WebSocket compression and only include world objects
-inside each camera's view plus 15% on every side. Inventory, quests, party and
-dialogue data remain available independently of the camera. Slow connections skip
-obsolete snapshots while their send queue drains; action results remain reliable.
-Snapshots send only changed fields and periodically refreshes the full state.
-Characters continue confirmed movement for at most 200 ms during delivery gaps.
-See [network synchronization](docs/network-synchronization.md) for recovery,
-measurements and the `GAME_SNAPSHOT_DELTAS=0` rollback flag.
-The map itself is still loaded once per location. HTTPS is not required for these
-optimizations.
+Open [127.0.0.1:5173](http://127.0.0.1:5173/). See the [playable world guide](docs/playable-world.md) for controls and gameplay.
 
-See the [playable world guide](docs/playable-world.md) for controls and gameplay. Run `bun run check` to verify the project.
+For Wi-Fi co-op, stop both dev servers and run `bun run dev:lan`. Open [127.0.0.1:4173](http://127.0.0.1:4173/) on the host or `http://<computer-ip>:4173` from another device on the same network.
+
+## Admin and NPC AI settings
+
+On the machine running the backend, open **Advanced settings → Admin** on the sign-in screen to set what happens when the world is empty. To use Admin from port 4173, start with `GAME_LOCAL_ADMIN_ORIGIN=http://127.0.0.1:4173 bun run dev:lan`.
+
+Use **Advanced settings → NPC AI settings** to choose providers, models, and reasoning effort. You can also open [127.0.0.1:3002](http://127.0.0.1:3002/) directly. See the [NPC AI setup guide](docs/npc-ai.md).
+
+## Launch options
+
+Set these variables before the backend command, for example `GAME_WORLD_SEED=123 bun run dev:backend`.
+
+| Variable                                              | Effect                              |
+| ----------------------------------------------------- | ----------------------------------- |
+| `GAME_WORLD_SEED=123`                                 | Generate the world with seed `123`. |
+| `GAME_AI_PROVIDER=codex` or `GAME_AI_PROVIDER=claude` | Limit the game to one AI provider.  |
 
 ## License
 
