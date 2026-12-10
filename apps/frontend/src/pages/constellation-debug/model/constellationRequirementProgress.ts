@@ -7,8 +7,7 @@ import {
     MASTERY_NAMES,
 } from '@my-game-ratata/contracts'
 
-import { fullConstellationCatalog } from '../../../../../backend/src/game/constellationNodes'
-import { minimumConstellationLevel } from '../../../../../backend/src/game/constellationRequirements'
+import { fullConstellationCatalog, minimumConstellationLevel } from '../api/constellationRules'
 import {
     artisanBuildRank,
     constellationBuildLevels,

@@ -124,6 +124,26 @@ export default defineConfigWithVueTs(
     vueTsConfigs.recommended,
 
     {
+        name: 'frontend/constellation-debug-api',
+        files: ['src/pages/constellation-debug/**/*.{ts,vue}'],
+        ignores: ['src/pages/constellation-debug/api/**'],
+        rules: {
+            'no-restricted-imports': [
+                'error',
+                {
+                    patterns: [
+                        {
+                            group: ['**/backend/src/game/**'],
+                            message:
+                                'Import server calculations through the constellation-debug page API.',
+                        },
+                    ],
+                },
+            ],
+        },
+    },
+
+    {
         name: 'frontend/parser-root',
         files: ['**/*.{vue,ts,mts,tsx}'],
         languageOptions: {

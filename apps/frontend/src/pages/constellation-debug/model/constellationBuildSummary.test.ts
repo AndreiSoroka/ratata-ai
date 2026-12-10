@@ -1,7 +1,7 @@
 import { bladeAbilityIds } from '@my-game-ratata/contracts'
 import { describe, expect, it } from 'vitest'
 
-import { fullConstellationCatalog } from '../../../../../backend/src/game/constellationNodes'
+import { fullConstellationCatalog } from '../api/constellationRules'
 import { enableAllConstellationStars } from './constellationBuild'
 import { describeConstellationBuild } from './constellationBuildSummary'
 

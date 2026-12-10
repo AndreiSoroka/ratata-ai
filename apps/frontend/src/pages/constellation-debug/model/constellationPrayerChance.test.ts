@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-import { fullConstellationCatalog } from '../../../../../backend/src/game/constellationNodes'
+import { fullConstellationCatalog } from '../api/constellationRules'
 import { describePrayerEffectChance } from './constellationPrayerChance'
 
 const description = (id: string) =>

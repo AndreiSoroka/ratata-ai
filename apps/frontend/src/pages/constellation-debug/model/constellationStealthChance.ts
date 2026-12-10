@@ -5,7 +5,7 @@ import {
     THEFT_RULES,
 } from '@my-game-ratata/contracts'
 
-import type { ConstellationStar } from '../../../../../backend/src/game/constellationCatalog'
+import type { ConstellationStar } from '../api/constellationRules'
 import { chanceFormula, withChanceFormulas } from './constellationChanceFormula'
 import { chancePercent } from './constellationChanceMath'
 import type { ConstellationEffectChance } from './constellationChanceTypes'

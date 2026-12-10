@@ -15,10 +15,12 @@ import {
 
 import { itemName, tGame } from '@/shared/lib/i18n'
 
-import { resolveConstellationBonuses } from '../../../../../backend/src/game/constellationBonuses'
-import type { ConstellationStar } from '../../../../../backend/src/game/constellationCatalog'
-import { FARMING_STARS } from '../../../../../backend/src/game/constellationFarming'
-import { herbalismStars } from '../../../../../backend/src/game/constellationHerbalism'
+import {
+    type ConstellationStar,
+    FARMING_STARS,
+    herbalismStars,
+    resolveConstellationBonuses,
+} from '../api/constellationRules'
 import type { ConstellationBuildSummary } from './constellationBuildSummary'
 
 const number = (value: number) =>

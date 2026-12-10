@@ -2,10 +2,12 @@ import { HUMAN_MELEE_RULES, isBladeAbility, resolveBladeDefense } from '@my-game
 
 import { formatGameNumber, gameLocale, tGame } from '@/shared/lib/i18n'
 
-import { bladeTechniqueCardResults } from '../../../../../backend/src/game/constellationBladeEffects'
-import { resolveConstellationBonuses } from '../../../../../backend/src/game/constellationBonuses'
-import type { ConstellationStar } from '../../../../../backend/src/game/constellationCatalog'
-import { authoredEffectRow } from '../../../../../backend/src/game/constellationEffectText'
+import {
+    authoredEffectRow,
+    bladeTechniqueCardResults,
+    type ConstellationStar,
+    resolveConstellationBonuses,
+} from '../api/constellationRules'
 import { chanceFormula, withChanceFormulas } from './constellationChanceFormula'
 import type { ConstellationEffectChance } from './constellationChanceTypes'
 

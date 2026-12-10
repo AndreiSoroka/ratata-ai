@@ -9,11 +9,11 @@ import {
     masteryTotalExperience,
 } from '@my-game-ratata/contracts'
 
-import { fullConstellationCatalog } from '../../../../../backend/src/game/constellationNodes'
 import {
     costsConstellationOpening,
+    fullConstellationCatalog,
     minimumConstellationLevel,
-} from '../../../../../backend/src/game/constellationRequirements'
+} from '../api/constellationRules'
 
 const nodes = new Map(fullConstellationCatalog.map((node) => [node.id, node]))
 

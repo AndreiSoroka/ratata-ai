@@ -12,7 +12,7 @@ defineProps<{ href: string }>()
 
 <style scoped>
 .start-game-settings {
-    color: #e3cd9d;
+    color: var(--ui-start-accent);
     font:
         0.875rem/1.5 system-ui,
         sans-serif;

@@ -7,13 +7,13 @@ import {
     RESURRECTION_SUCCESS_CAP,
 } from '@my-game-ratata/contracts'
 
-import { fullConstellationCatalog } from '../../../../../backend/src/game/constellationNodes'
 import {
+    fullConstellationCatalog,
     prayerAnswerChance,
     prayerHarmChance,
     prayerMoodQuality,
     prayerPurificationChance,
-} from '../../../../../backend/src/game/prayerProbability'
+} from '../api/constellationRules'
 import { ashSkeletonHealingMetrics } from './constellationAshSkeletonHealing'
 import { chancePercent, successWithAdvantage } from './constellationChanceMath'
 import { calculatePrayerBuild, type PrayerBuildResult } from './constellationPrayerBuild'

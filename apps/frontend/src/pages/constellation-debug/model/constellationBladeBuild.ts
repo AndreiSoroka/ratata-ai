@@ -7,7 +7,7 @@ import {
 
 import { formatGameNumber, tGame } from '@/shared/lib/i18n'
 
-import type { resolveConstellationBonuses } from '../../../../../backend/src/game/constellationBonuses'
+import type { resolveConstellationBonuses } from '../api/constellationRules'
 import type { ConstellationBuildSummary } from './constellationBuildSummary'
 
 type Bonuses = ReturnType<typeof resolveConstellationBonuses>

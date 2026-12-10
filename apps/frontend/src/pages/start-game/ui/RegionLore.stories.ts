@@ -6,7 +6,7 @@ import { defaultRegionLore, type RegionLoreContent } from '../model/regionLore'
 import RegionLore from './RegionLore.vue'
 
 const meta = {
-    title: 'Entities/region-lore/RegionLore',
+    title: 'Pages/start-game/RegionLore',
     args: defaultRegionLore(),
     argTypes: {
         regionName: { control: 'text', name: 'Название региона' },
@@ -31,7 +31,7 @@ export const WithBackdrop: Story = {
             { ...args },
             {
                 background:
-                    "linear-gradient(90deg, #080e0dd9 0%, #080e0d55 55%, #080e0d99 100%), url('/game/assets/ash-border.png') center / cover",
+                    "linear-gradient(90deg, var(--ui-start-shade-left) 0%, var(--ui-start-shade-center) 55%, var(--ui-start-shade-right) 100%), url('/game/assets/ash-border.png') center / cover",
             }
         ),
 }

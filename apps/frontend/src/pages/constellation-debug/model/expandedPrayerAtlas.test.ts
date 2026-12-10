@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-import { fullConstellationCatalog } from '../../../../../backend/src/game/constellationNodes'
+import { fullConstellationCatalog } from '../api/constellationRules'
 import { calculatePrayerScenario } from './constellationPrayerScenario'
 
 const full = new Set(fullConstellationCatalog.map((node) => node.id))

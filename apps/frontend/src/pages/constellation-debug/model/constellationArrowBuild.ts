@@ -1,7 +1,6 @@
 import { type ArrowAbilityId, QUICK_SHOT_RULES } from '@my-game-ratata/contracts'
 
-import type { resolveConstellationBonuses } from '../../../../../backend/src/game/constellationBonuses'
-import { resolveArrowParameters } from '../../../../../backend/src/game/effectiveArrowParameters'
+import { resolveArrowParameters, type resolveConstellationBonuses } from '../api/constellationRules'
 import type {
     ConstellationBuildOptions,
     ConstellationBuildSummary,

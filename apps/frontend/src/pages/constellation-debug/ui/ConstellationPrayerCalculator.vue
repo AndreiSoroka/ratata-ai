@@ -10,7 +10,7 @@ import { computed, reactive } from 'vue'
 import { masteryName, tGame } from '@/shared/lib/i18n'
 import { UiButton, UiFrame, UiInput } from '@/shared/ui/common'
 
-import { fullConstellationCatalog } from '../../../../../backend/src/game/constellationNodes'
+import { fullConstellationCatalog } from '../api/constellationRules'
 import { debugStarName } from '../model/constellationDebugData'
 import {
     calculatePrayerScenario,

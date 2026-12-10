@@ -27,11 +27,11 @@ const defaults = computed(defaultRegionLore)
 <style scoped>
 .region-lore {
     max-width: 620px;
-    text-shadow: 0 2px 20px #000c;
+    text-shadow: 0 2px 20px var(--ui-start-lore-shadow);
 }
 .region-lore__eyebrow {
     margin: 0 0 24px;
-    color: #d5ba7d;
+    color: var(--ui-start-lore-accent);
     font:
         11px/1.6 system-ui,
         sans-serif;
@@ -39,14 +39,14 @@ const defaults = computed(defaultRegionLore)
 }
 .region-lore__heading {
     margin: 0 0 24px;
-    color: #fff1cf;
+    color: var(--ui-start-lore-heading);
     font-size: clamp(36px, 4.5vw, 68px);
     font-weight: 600;
     line-height: 1.15;
 }
 .region-lore__description {
     max-width: 470px;
-    color: #efe6d1;
+    color: var(--ui-start-lore-text);
     font:
         17px/1.7 system-ui,
         sans-serif;
@@ -54,7 +54,7 @@ const defaults = computed(defaultRegionLore)
 .region-lore__invitation {
     max-width: 440px;
     margin-top: 20px;
-    color: #b8c5b5;
+    color: var(--ui-start-lore-muted);
     font:
         14px/1.7 system-ui,
         sans-serif;

@@ -5,7 +5,7 @@ import { renderVueStory } from '@/shared/lib/storybook'
 import JoinAssetCredits from './JoinAssetCredits.vue'
 
 const meta = {
-    title: 'Entities/asset-credits/JoinAssetCredits',
+    title: 'Pages/start-game/JoinAssetCredits',
     render() {
         const host = renderVueStory(
             JoinAssetCredits,

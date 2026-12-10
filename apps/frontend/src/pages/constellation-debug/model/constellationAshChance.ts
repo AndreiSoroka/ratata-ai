@@ -8,8 +8,7 @@ import {
     RESURRECTION_SUCCESS_CAP,
 } from '@my-game-ratata/contracts'
 
-import type { ConstellationStar } from '../../../../../backend/src/game/constellationCatalog'
-import { prayerAnswerChance } from '../../../../../backend/src/game/prayerProbability'
+import { type ConstellationStar, prayerAnswerChance } from '../api/constellationRules'
 import { ashSkeletonHealingFormulas } from './constellationAshSkeletonHealing'
 import { chanceFormula, withChanceFormulas } from './constellationChanceFormula'
 import { chancePercent } from './constellationChanceMath'

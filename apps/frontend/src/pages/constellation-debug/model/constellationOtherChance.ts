@@ -1,7 +1,6 @@
 import { ABILITY_DEFINITIONS } from '@my-game-ratata/contracts'
 
-import type { ConstellationStar } from '../../../../../backend/src/game/constellationCatalog'
-import { UNDEAD_ARROW_CATCH_CHANCE } from '../../../../../backend/src/game/constellationUndeadTacticsStars'
+import { type ConstellationStar, UNDEAD_ARROW_CATCH_CHANCE } from '../api/constellationRules'
 import { describeBladeEffectChance } from './constellationBladeChance'
 import { chanceFormula, withChanceFormulas } from './constellationChanceFormula'
 import { chancePercent, criticalChance } from './constellationChanceMath'

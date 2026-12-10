@@ -11,24 +11,52 @@
 }
 
 .join-screen {
+    display: grid;
+    place-items: center;
     grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
     grid-template-rows: minmax(min-content, 1fr) auto;
     gap: 24px clamp(32px, 8vw, 140px);
     padding: clamp(24px, 6vw, 96px);
     padding-block-end: max(16px, env(safe-area-inset-bottom, 0px));
+    min-height: 100vh;
     min-height: 100dvh;
     box-sizing: border-box;
     background:
-        linear-gradient(90deg, #080e0dd9 0%, #080e0d55 55%, #080e0d99 100%),
+        linear-gradient(
+            90deg,
+            var(--ui-start-shade-left) 0%,
+            var(--ui-start-shade-center) 55%,
+            var(--ui-start-shade-right) 100%
+        ),
         url('/game/assets/ash-border.png') center / cover;
 }
 .join-panel {
     width: 100%;
+    padding: 24px;
     box-sizing: border-box;
     backdrop-filter: blur(8px);
     transition:
         --join-panel-surface var(--join-panel-duration) ease-out,
         --join-panel-accent var(--join-panel-duration) ease-out;
+}
+.join-panel h1 {
+    margin-bottom: 18px;
+    color: var(--ui-start-title);
+    font-size: 42px;
+    font-weight: 800;
+}
+.join-panel label {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--ui-start-label);
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+.join-error {
+    margin-top: 14px;
+    color: var(--ui-start-error);
+    font-weight: 700;
 }
 .join-heading {
     display: flex;
@@ -42,7 +70,9 @@
     margin-bottom: 12px;
 }
 .join-row {
+    display: grid;
     grid-template-columns: minmax(0, 1fr) 44px auto;
+    gap: 10px;
 }
 .join-regenerate {
     --ui-button-panel-padding: 2px;
@@ -103,7 +133,7 @@
 }
 .class-choices legend {
     margin-bottom: 10px;
-    color: #e3cd9d;
+    color: var(--ui-start-accent);
 }
 .class-grid {
     display: grid;
@@ -125,7 +155,11 @@
     cursor: pointer;
 }
 .class-card__content {
-    --class-card-fill: color-mix(in srgb, var(--ui-themed-panel-surface) 92%, #080e0d);
+    --class-card-fill: color-mix(
+        in srgb,
+        var(--ui-themed-panel-surface) 92%,
+        var(--ui-start-shade)
+    );
     position: relative;
     isolation: isolate;
     display: flex;
@@ -190,14 +224,14 @@
 }
 .class-description {
     margin: 10px 0;
-    color: #e3cd9d;
+    color: var(--ui-start-accent);
     font:
         14px/1.5 system-ui,
         sans-serif;
 }
 .class-hint {
     margin: 18px 0 0;
-    color: #9faa9c;
+    color: var(--ui-start-hint);
     font:
         12px/1.5 system-ui,
         sans-serif;

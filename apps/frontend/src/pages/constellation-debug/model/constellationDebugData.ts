@@ -9,13 +9,15 @@ import {
 
 import { tLocalized } from '@/shared/lib/i18n'
 
-import { resolveConstellationCardEffectRows } from '../../../../../backend/src/game/constellationCardEffects'
-import { constellationPaths } from '../../../../../backend/src/game/constellationCatalog'
-import type { EffectRow } from '../../../../../backend/src/game/constellationEffectText'
-import { constellationEnglishText } from '../../../../../backend/src/game/constellationEnglishText'
-import { generateConstellationLayout } from '../../../../../backend/src/game/constellationLayout'
-import { fullConstellationCatalog } from '../../../../../backend/src/game/constellationNodes'
-import { observedConstellationCardEffectRows } from '../../../../../backend/src/game/constellationResultDisclosure'
+import {
+    constellationEnglishText,
+    constellationPaths,
+    type EffectRow,
+    fullConstellationCatalog,
+    generateConstellationLayout,
+    observedConstellationCardEffectRows,
+    resolveConstellationCardEffectRows,
+} from '../api/constellationRules'
 
 interface ConstellationDebugOptions {
     heroClass: HeroClass

@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 
 import { ConstellationStarCard } from '@/entities/constellations'
 
-import { fullConstellationCatalog } from '../../../../../backend/src/game/constellationNodes'
+import { fullConstellationCatalog } from '../api/constellationRules'
 import { describeConstellationEffectChance } from '../model/constellationEffectChance'
 import ConstellationDebugChance from './ConstellationDebugChance.vue'
 

@@ -15,18 +15,16 @@ import {
 
 import { tGame } from '@/shared/lib/i18n'
 
-import { cookPracticeThresholds } from '../../../../../backend/src/game/constellationCooking'
-import { farmPracticeThresholds } from '../../../../../backend/src/game/constellationFarming'
-import { magicLevelAbilities } from '../../../../../backend/src/game/constellationMagicStars'
-import { fullConstellationCatalog } from '../../../../../backend/src/game/constellationNodes'
 import {
+    cookPracticeThresholds,
     costsConstellationOpening,
+    farmPracticeThresholds,
+    fullConstellationCatalog,
+    magicLevelAbilities,
     minimumConstellationLevel,
-} from '../../../../../backend/src/game/constellationRequirements'
-import {
     slimeCombatStars,
     slimeHerbStars,
-} from '../../../../../backend/src/game/constellationSlime'
+} from '../api/constellationRules'
 import { debugStarName } from './constellationDebugData'
 import { constellationBuildParents } from './constellationMasteryPlan'
 

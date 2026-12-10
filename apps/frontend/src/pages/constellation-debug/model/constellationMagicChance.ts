@@ -3,10 +3,7 @@ import { computed } from 'vue'
 
 import { tGame } from '@/shared/lib/i18n'
 
-import {
-    manaRestMultipliers,
-    spellManaMultipliers,
-} from '../../../../../backend/src/game/constellationMagicStars'
+import { manaRestMultipliers, spellManaMultipliers } from '../api/constellationRules'
 import { chanceFormula } from './constellationChanceFormula'
 import type { DeterministicEffect } from './constellationOtherChanceDetails'
 

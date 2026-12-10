@@ -1,4 +1,4 @@
-import { fullConstellationCatalog } from '../../../../../backend/src/game/constellationNodes'
+import { fullConstellationCatalog } from '../api/constellationRules'
 import type { ConstellationEffectChance } from './constellationChanceTypes'
 import { describeOtherEffectChance } from './constellationOtherChance'
 import { describePrayerEffectChance } from './constellationPrayerChance'

@@ -1,11 +1,17 @@
 import type {
     CharacterSnapshot,
     ExchangeClientMessage,
-    ExchangeItemQuantity,
     ExchangeSnapshot,
 } from '@my-game-ratata/contracts'
 import { computed, ref, watch } from 'vue'
 
+import {
+    exchangeDraftAvailability,
+    exchangeDraftTerms,
+    hasPublishedExchangeOffer,
+    isExchangeDraftValid,
+    publishedExchangeTerms,
+} from '@/entities/exchanges'
 import { tLocalized } from '@/shared/lib/i18n'
 import { createRandomId } from '@/shared/lib/random-id'
 
@@ -16,7 +22,7 @@ interface PendingProposal {
 }
 interface DraftProps {
     exchange: ExchangeSnapshot
-    player: CharacterSnapshot
+    player: Pick<CharacterSnapshot, 'inventory'>
     gold: number
 }
 type DraftCommand = Extract<
@@ -25,10 +31,6 @@ type DraftCommand = Extract<
 >
 type Command = (message: DraftCommand) => void
 type DraftState = ReturnType<typeof createDraftState>
-const normalizedItems = (items: ExchangeItemQuantity[]) =>
-    [...items].sort((left, right) => left.instanceId.localeCompare(right.instanceId))
-const fingerprint = (items: ExchangeItemQuantity[], gold: number) =>
-    JSON.stringify([normalizedItems(items), gold])
 
 function createDraftState(props: DraftProps) {
     const quantities = ref<Record<string, number>>({})
@@ -38,38 +40,18 @@ function createDraftState(props: DraftProps) {
         errorSource = ref<ExchangeSnapshot['own']>()
     const confirming = ref<Pick<ExchangeSnapshot, 'id' | 'revision'>>()
     const withdrawing = ref<string>()
-    const availableGold = computed(() => props.exchange.ownAvailability?.gold ?? props.gold)
-    const available = computed(() => {
-        const source = props.exchange.ownAvailability?.items ?? props.player.inventory
-        return new Map(source.map((item) => [item.instanceId, item.quantity ?? 1]))
-    })
-    const items = computed(() =>
-        Object.entries(quantities.value)
-            .filter(([, quantity]) => quantity > 0)
-            .map(([instanceId, quantity]) => ({ instanceId, quantity }))
-    )
-    const local = computed(() => fingerprint(items.value, gold.value))
-    const server = computed(() =>
-        fingerprint(
-            props.exchange.own.items.map((item) => ({
-                instanceId: item.instanceId,
-                quantity: item.quantity ?? 1,
-            })),
-            props.exchange.own.gold
+    const availability = computed(() =>
+        exchangeDraftAvailability(
+            props.exchange.ownAvailability,
+            props.player.inventory,
+            props.gold
         )
     )
-    const dirty = computed(() => local.value !== server.value)
-    const valid = computed(
-        () =>
-            Number.isSafeInteger(gold.value) &&
-            gold.value >= 0 &&
-            gold.value <= availableGold.value &&
-            items.value.every(
-                (item) =>
-                    Number.isSafeInteger(item.quantity) &&
-                    item.quantity <= (available.value.get(item.instanceId) ?? 0)
-            )
-    )
+    const terms = computed(() => exchangeDraftTerms(quantities.value, gold.value))
+    const local = computed(() => terms.value.fingerprint)
+    const server = computed(() => publishedExchangeTerms(props.exchange.own))
+    const dirty = computed(() => local.value !== server.value.fingerprint)
+    const valid = computed(() => isExchangeDraftValid(terms.value, availability.value))
     return {
         quantities,
         mode,
@@ -79,9 +61,8 @@ function createDraftState(props: DraftProps) {
         error: computed(() =>
             tLocalized(errorSource.value?.requestErrorMessage, errorSource.value?.requestError)
         ),
-        availableGold,
-        available,
-        items,
+        availability,
+        terms,
         local,
         server,
         dirty,
@@ -129,19 +110,12 @@ function installConsentSync(props: DraftProps, state: DraftState): void {
         }
     )
 }
-function hasPublishedOffer(own: ExchangeSnapshot['own']): boolean {
-    return (
-        own.accepted ||
-        own.items.length > 0 ||
-        own.gold > 0 ||
-        (own.lastRequestId !== undefined && !own.requestError)
-    )
-}
-function reset(props: DraftProps, state: DraftState): void {
+function reset(state: DraftState): void {
+    const { items, gold } = state.server.value
     state.quantities.value = Object.fromEntries(
-        props.exchange.own.items.map((item) => [item.instanceId, item.quantity ?? 1])
+        items.map((item) => [item.instanceId, item.quantity])
     )
-    state.gold.value = props.exchange.own.gold
+    state.gold.value = gold
 }
 function installDraftSync(props: DraftProps, state: DraftState): void {
     let previousId: string | undefined
@@ -158,25 +132,25 @@ function installDraftSync(props: DraftProps, state: DraftState): void {
             const own = props.exchange.own
             const pending = state.pending.value
             if (changedExchange) {
-                state.mode.value = hasPublishedOffer(own) ? 'review' : 'editing'
-                reset(props, state)
+                state.mode.value = hasPublishedExchangeOffer(own) ? 'review' : 'editing'
+                reset(state)
                 state.pending.value = undefined
                 state.errorSource.value = own
             } else if (pending && own.lastRequestId === pending.id) {
                 if (
                     !pending.edited &&
                     !own.requestError &&
-                    state.server.value === pending.fingerprint
+                    state.server.value.fingerprint === pending.fingerprint
                 ) {
                     state.mode.value = 'review'
                 }
                 state.pending.value = undefined
                 state.errorSource.value = own
             } else if (!pending && !wasDirty) {
-                reset(props, state)
+                reset(state)
             }
             previousId = props.exchange.id
-            previousServer = state.server.value
+            previousServer = state.server.value.fingerprint
         },
         { immediate: true }
     )
@@ -207,8 +181,8 @@ function sendProposal(
         exchangeId: props.exchange.id,
         revision: props.exchange.own.revision ?? 0,
         requestId,
-        items: normalizedItems(state.items.value),
-        gold: state.gold.value,
+        items: state.terms.value.items,
+        gold: state.terms.value.gold,
     })
 }
 function requestChanges(props: DraftProps, state: DraftState, command: Command): void {
@@ -230,7 +204,7 @@ function createDraftActions(props: DraftProps, state: DraftState, command: Comma
         () =>
             editable(props, state) &&
             !state.dirty.value &&
-            (state.mode.value === 'reopened' || hasPublishedOffer(props.exchange.own))
+            (state.mode.value === 'reopened' || hasPublishedExchangeOffer(props.exchange.own))
     )
     const empty = computed(
         () =>
@@ -264,7 +238,7 @@ function createDraftActions(props: DraftProps, state: DraftState, command: Comma
             state.quantities.value = Object.fromEntries(
                 props.player.inventory.map((item) => [
                     item.instanceId,
-                    state.available.value.get(item.instanceId) ?? 0,
+                    state.availability.value.items.get(item.instanceId) ?? 0,
                 ])
             )
         },
@@ -293,7 +267,7 @@ function createDraftActions(props: DraftProps, state: DraftState, command: Comma
         },
     }
 }
-export function useExchangeDraftStore(props: DraftProps, command: Command) {
+export function useExchangeDraft(props: DraftProps, command: Command) {
     const state = createDraftState(props)
     installDraftSync(props, state)
     installConsentSync(props, state)

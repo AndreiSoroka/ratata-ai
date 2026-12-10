@@ -11,9 +11,9 @@ import {
     type ExchangeDraftPresentation,
     ExchangeWindow as ExchangeWindowView,
 } from '@/entities/exchanges'
-import { useExchangeDraftStore } from '@/entities/exchanges'
 import { characterName, tGame } from '@/shared/lib/i18n'
 
+import { useExchangeDraft } from '../model/useExchangeDraft'
 import PrivateConversation from './PrivateConversation.vue'
 import SocialWindow from './SocialWindow.vue'
 
@@ -24,7 +24,7 @@ const props = defineProps<{
     conversation?: WhisperSnapshot | null
 }>()
 const emit = defineEmits<{ close: []; command: [message: ClientMessage] }>()
-const draft = useExchangeDraftStore(props, (message) => emit('command', message))
+const draft = useExchangeDraft(props, (message) => emit('command', message))
 const displayExchange = computed(() => ({
     ...props.exchange,
     partnerName: characterName(props.exchange.partnerId, props.exchange.partnerName),
@@ -32,10 +32,10 @@ const displayExchange = computed(() => ({
 const draftPresentation = computed<ExchangeDraftPresentation>(() => ({
     items: props.player.inventory.map((item) => ({
         item,
-        available: draft.available.value.get(item.instanceId) ?? 0,
+        available: draft.availability.value.items.get(item.instanceId) ?? 0,
         selected: draft.quantities.value[item.instanceId] ?? 0,
     })),
-    gold: { available: draft.availableGold.value, selected: draft.gold.value },
+    gold: { available: draft.availability.value.gold, selected: draft.gold.value },
     editing: draft.editing.value,
     withdrawing: Boolean(draft.withdrawing.value),
     confirming: Boolean(draft.confirming.value),

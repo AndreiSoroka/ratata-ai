@@ -1,8 +1,7 @@
 import { constellationIds, type HeroClass } from '@my-game-ratata/contracts'
 import { describe, expect, it } from 'vitest'
 
-import { generateConstellationLayout } from '../../../../../backend/src/game/constellationLayout'
-import { fullConstellationCatalog } from '../../../../../backend/src/game/constellationNodes'
+import { fullConstellationCatalog, generateConstellationLayout } from '../api/constellationRules'
 import { buildConstellationDebugSnapshot } from './constellationDebugData'
 
 const options = { heroClass: 'cleric' as HeroClass, seed: 'debug-preview-test' }

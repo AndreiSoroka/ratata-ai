@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { fullConstellationCatalog } from '../../../../../backend/src/game/constellationNodes'
+import { fullConstellationCatalog } from '../api/constellationRules'
 import { buildConstellationDebugSnapshot } from './constellationDebugData'
 import { describeConstellationEffectChance } from './constellationEffectChance'
 

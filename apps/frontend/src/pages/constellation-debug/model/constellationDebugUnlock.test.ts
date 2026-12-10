@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 
 import { gameLocale, setGameLocale } from '@/shared/lib/i18n'
 
-import { fullConstellationCatalog } from '../../../../../backend/src/game/constellationNodes'
+import { fullConstellationCatalog } from '../api/constellationRules'
 import { describeConstellationUnlock } from './constellationDebugUnlock'
 
 it('covers every star and separates mandatory eligibility from random weights', () => {

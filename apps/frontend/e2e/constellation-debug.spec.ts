@@ -513,7 +513,9 @@ test('debug atlas never joins a player or sends gameplay requests', async ({ pag
     await setBuildPanelsOpen(page, true)
     await page.getByTestId('debug-prayer-mood').getByRole('button', { name: 'Гнев' }).click()
     expect(sockets.filter((url) => /\/ws\b/.test(url))).toEqual([])
-    expect(requests.filter((url) => /\/ws\b|\/api\/|:3000/.test(url))).toEqual([])
+    // Vite serves local source modules under /src/pages/constellation-debug/api/.
+    const gameplayEndpoint = /\/ws\b|^https?:\/\/[^/]+\/api\/|:3000/
+    expect(requests.filter((url) => gameplayEndpoint.test(url))).toEqual([])
 })
 
 test('ordinary entry remains the player sign-in page', async ({ page }) => {

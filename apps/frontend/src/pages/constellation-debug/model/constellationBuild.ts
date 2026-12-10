@@ -2,8 +2,7 @@ import type { HeroClass } from '@my-game-ratata/contracts'
 
 import { tGame } from '@/shared/lib/i18n'
 
-import { fullConstellationCatalog } from '../../../../../backend/src/game/constellationNodes'
-import { starterConstellationStars } from '../../../../../backend/src/game/constellationRequirements'
+import { fullConstellationCatalog, starterConstellationStars } from '../api/constellationRules'
 import { constellationBuildParents } from './constellationMasteryPlan'
 
 export interface ConstellationBuildChange {

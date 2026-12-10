@@ -1,4 +1,10 @@
-export { useExchangeDraftStore } from './model/exchangeDraftStore'
+export {
+    exchangeDraftAvailability,
+    exchangeDraftTerms,
+    hasPublishedExchangeOffer,
+    isExchangeDraftValid,
+    publishedExchangeTerms,
+} from './model/exchangeDraft'
 export {
     type ExchangeInvitationDirection,
     type ExchangeInvitationSnapshot,

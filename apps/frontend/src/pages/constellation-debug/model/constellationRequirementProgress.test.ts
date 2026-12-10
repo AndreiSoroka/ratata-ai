@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { expect, it } from 'vitest'
 
-import { fullConstellationCatalog } from '../../../../../backend/src/game/constellationNodes'
+import { fullConstellationCatalog } from '../api/constellationRules'
 import ConstellationDebugUnlock from '../ui/ConstellationDebugUnlock.vue'
 import { constellationRequirementProgress } from './constellationRequirementProgress'
 

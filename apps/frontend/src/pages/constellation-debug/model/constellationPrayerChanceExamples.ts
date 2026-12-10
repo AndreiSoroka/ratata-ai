@@ -4,7 +4,7 @@ import {
     prayerAnswerChance,
     prayerHarmChance,
     prayerPurificationChance,
-} from '../../../../../backend/src/game/prayerProbability'
+} from '../api/constellationRules'
 import { chancePercent } from './constellationChanceMath'
 import type { ConstellationEffectChance } from './constellationChanceTypes'
 

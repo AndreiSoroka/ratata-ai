@@ -5,9 +5,42 @@ import { expectUiFits, readyUiStory } from './ui-story-ready'
 
 test.use({ reducedMotion: 'reduce' })
 
-const regionStory = 'entities-region-lore-regionlore'
+const regionStory = 'pages-start-game-regionlore'
 const regionHeading = /Новогород\s*и дальние земли/
 const regionDescription = /Почему твоя Искра пробудилась/
+
+for (const width of [320, 390, 800, 1280]) {
+    test(`the start screen owns its layout on a fresh Storybook load at ${width}px`, async ({
+        page,
+    }) => {
+        // Each viewport opens the screen directly, before any other story can load global CSS.
+        await page.setViewportSize({ width, height: 844 })
+        await page.goto('/iframe.html?id=pages-start-game-joingamescreen--default&viewMode=story')
+        const screen = page.locator('.join-screen')
+        const form = screen.locator('.join-panel')
+        const credits = screen.getByRole('navigation', { name: 'Ссылки проекта' })
+        await expect(screen).toHaveCSS('display', 'grid')
+        await expect(form).toHaveCSS('padding', '24px')
+        await expect(form.locator('.join-row')).toHaveCSS('display', 'grid')
+        await expect(form.getByRole('textbox', { name: 'Имя героя' })).toHaveValue('Мира')
+        await expect(form.getByRole('button', { name: 'Войти', exact: true })).toBeEnabled()
+        await expect(credits.getByRole('link')).toHaveCount(4)
+        await readyUiStory(page)
+        await expectUiFits(form, width)
+
+        const [bounds, lore, panel, badges] = await Promise.all([
+            screen.boundingBox(),
+            screen.locator('.join-screen__lore').boundingBox(),
+            form.boundingBox(),
+            credits.boundingBox(),
+        ])
+        expect(bounds).toMatchObject({ x: 0, y: 0, width })
+        expect(panel!.width).toBe(width > 820 ? 420 : Math.min(width - 40, 440))
+        expect(panel!.y >= lore!.y + lore!.height).toBe(width <= 820)
+        expect(panel!.x >= lore!.x + lore!.width).toBe(width > 820)
+        expect(badges!.y).toBeGreaterThanOrEqual(panel!.y + panel!.height)
+    })
+}
 
 test('region lore renders the authored copy and supports Storybook controls', async ({ page }) => {
     await page.goto(`/iframe.html?id=${regionStory}--default&viewMode=story`)
@@ -36,7 +69,7 @@ test('region lore adapts to a narrow viewport on the game backdrop', async ({ pa
 })
 
 test('credit badges appear together in the composed start screen', async ({ page }) => {
-    await page.goto('/iframe.html?id=game-joingamepanel--ready&viewMode=story')
+    await page.goto('/iframe.html?id=pages-start-game-joingamepanel--ready&viewMode=story')
     const credits = page.getByRole('navigation', { name: 'Ссылки проекта' })
     await expect(credits.getByRole('link')).toHaveCount(4)
     await readyUiStory(page)
@@ -46,7 +79,9 @@ test('credit badges appear together in the composed start screen', async ({ page
 for (const width of [1280, 390]) {
     test(`proving grounds character selection at ${width}px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 844 })
-        await page.goto('/iframe.html?id=game-joingamepanel--proving-grounds&viewMode=story')
+        await page.goto(
+            '/iframe.html?id=pages-start-game-joingamepanel--proving-grounds&viewMode=story'
+        )
         const form = page.locator('.join-panel')
         const archetype = form.getByRole('combobox', { name: 'Вид персонажа' })
 
@@ -72,7 +107,7 @@ for (const width of [1280, 390, 320]) {
 
     test(`hero background selection and focus at ${width}px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 844 })
-        await page.goto('/iframe.html?id=game-joingamepanel--ready&viewMode=story')
+        await page.goto('/iframe.html?id=pages-start-game-joingamepanel--ready&viewMode=story')
         const form = page.locator('.join-panel')
         await expect(form.getByRole('button', { name: 'Войти', exact: true })).toBeEnabled()
         await expect(form).toHaveCSS('border-top-width', '0px')

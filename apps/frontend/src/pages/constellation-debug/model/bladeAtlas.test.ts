@@ -7,8 +7,7 @@ import {
 import { mount } from '@vue/test-utils'
 import { expect, it } from 'vitest'
 
-import { resolveConstellationBonuses } from '../../../../../backend/src/game/constellationBonuses'
-import { fullConstellationCatalog } from '../../../../../backend/src/game/constellationNodes'
+import { fullConstellationCatalog, resolveConstellationBonuses } from '../api/constellationRules'
 import ConstellationDebug from '../ui/ConstellationDebug.vue'
 import { enableAllConstellationStars } from './constellationBuild'
 import { describeConstellationBuild } from './constellationBuildSummary'

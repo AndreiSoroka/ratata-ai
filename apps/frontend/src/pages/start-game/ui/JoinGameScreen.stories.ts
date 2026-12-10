@@ -25,7 +25,7 @@ const meta = {
         },
         errorMessage: { control: 'text' },
     },
-    render: (args) => renderVueStory(JoinGameScreen, { ...args }),
+    render: (args) => renderVueStory(JoinGameScreen, { ...args }, { padding: '0' }),
 } satisfies Meta<StoryArgs>
 export default meta
 

@@ -1,5 +1,3 @@
-import '../../../assets/app.css'
-
 import {
     type CharacterArchetype,
     characterArchetypes,
@@ -29,7 +27,7 @@ interface StoryArgs {
 }
 
 const meta = {
-    title: 'Game/JoinGamePanel',
+    title: 'Pages/start-game/JoinGamePanel',
     args: {
         archetype: 'human',
         debugCharacterSelection: false,

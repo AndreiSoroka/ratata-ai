@@ -5,7 +5,9 @@ for (const width of [390, 1280]) {
         page,
     }, info) => {
         await page.setViewportSize({ width, height: 844 })
-        await page.goto('/iframe.html?id=pages-startgame-startgamesettings--default&viewMode=story')
+        await page.goto(
+            '/iframe.html?id=pages-start-game-startgamesettings--default&viewMode=story'
+        )
         const link = page.getByRole('link', { name: 'Дополнительные настройки', exact: true })
         await expect(link).toBeVisible()
         await expect(link).toHaveAttribute('href', 'http://127.0.0.1:3002/')
@@ -17,7 +19,7 @@ for (const width of [390, 1280]) {
 
 test('shows a browser-ready error, mumble and merchant service stories', async ({ page }, info) => {
     await page.goto(
-        '/iframe.html?id=pages-startgame-startgamereadiness--ai-unavailable&viewMode=story'
+        '/iframe.html?id=pages-start-game-startgamereadiness--ai-unavailable&viewMode=story'
     )
     await expect(page.getByRole('status')).toHaveText('ИИ недоступен. Повторяем проверку.')
     await page.screenshot({ path: info.outputPath('ai-unavailable.png') })

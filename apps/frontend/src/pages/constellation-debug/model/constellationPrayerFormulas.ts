@@ -5,7 +5,7 @@ import {
     ROAD_PRAYER_RULES,
 } from '@my-game-ratata/contracts'
 
-import { prayerChanceCap } from '../../../../../backend/src/game/prayerProbability'
+import { prayerChanceCap } from '../api/constellationRules'
 import { chanceFormula } from './constellationChanceFormula'
 import { chancePercent } from './constellationChanceMath'
 import { prayerSchoolInfo } from './constellationPrayerScenario'

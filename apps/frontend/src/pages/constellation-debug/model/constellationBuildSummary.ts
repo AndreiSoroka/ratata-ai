@@ -10,9 +10,11 @@ import {
 
 import { formatGameNumber, tGame } from '@/shared/lib/i18n'
 
-import { resolveConstellationBonuses } from '../../../../../backend/src/game/constellationBonuses'
-import { resolveConstellationCardEffects } from '../../../../../backend/src/game/constellationCardEffects'
-import { fullConstellationCatalog } from '../../../../../backend/src/game/constellationNodes'
+import {
+    fullConstellationCatalog,
+    resolveConstellationBonuses,
+    resolveConstellationCardEffects,
+} from '../api/constellationRules'
 import { describeArrowActionBuild } from './constellationArrowBuild'
 import { describeBladeActionBuild } from './constellationBladeBuild'
 import { constellationDistance } from './constellationDistance'

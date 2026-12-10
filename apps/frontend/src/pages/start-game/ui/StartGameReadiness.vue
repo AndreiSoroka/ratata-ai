@@ -20,7 +20,7 @@ const messages = {
 <style scoped>
 .start-game-readiness {
     margin: 10px 0 0;
-    color: #e3cd9d;
+    color: var(--ui-start-accent);
     font-size: 0.875rem;
 }
 .start-game-readiness:empty {
@@ -28,6 +28,6 @@ const messages = {
 }
 .start-game-readiness[data-state='connection_error'],
 .start-game-readiness[data-state='ai_unavailable'] {
-    color: #ffb2a6;
+    color: var(--ui-start-warning);
 }
 </style>

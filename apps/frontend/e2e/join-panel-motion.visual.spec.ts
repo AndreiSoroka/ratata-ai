@@ -4,7 +4,7 @@ import { readyUiStory } from './ui-story-ready'
 
 async function openJoinPanel(page: Page): Promise<Locator> {
     await page.setViewportSize({ width: 320, height: 844 })
-    await page.goto('/iframe.html?id=game-joingamepanel--ready&viewMode=story')
+    await page.goto('/iframe.html?id=pages-start-game-joingamepanel--ready&viewMode=story')
     const panel = page.locator('.join-panel')
     await expect(panel.getByRole('radio', { name: 'Авангард' })).toBeChecked()
     await readyUiStory(page)

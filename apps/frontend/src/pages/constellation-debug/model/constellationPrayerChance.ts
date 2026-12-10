@@ -4,7 +4,7 @@ import {
     type PrayerAbilityId,
 } from '@my-game-ratata/contracts'
 
-import type { ConstellationStar } from '../../../../../backend/src/game/constellationCatalog'
+import type { ConstellationStar } from '../api/constellationRules'
 import { describeAshEffectChance } from './constellationAshChance'
 import { chanceFormula, withChanceFormulas } from './constellationChanceFormula'
 import type {

@@ -52,7 +52,7 @@ test('the hero class toolbar themes the game surfaces across stories', async ({ 
 })
 
 test('the hero class toolbar previews the selected class on the join form', async ({ page }) => {
-    await page.goto('/?path=/story/game-joingamepanel--ready')
+    await page.goto('/?path=/story/pages-start-game-joingamepanel--ready')
     const preview = page.frameLocator('#storybook-preview-iframe')
     const form = preview.locator('.join-panel')
     const frame = form.locator(':scope > .game-frame .game-frame__theme-border')

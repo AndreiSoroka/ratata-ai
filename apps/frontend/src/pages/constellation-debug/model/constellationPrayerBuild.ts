@@ -10,10 +10,12 @@ import {
     ROAD_PRAYER_RULES,
 } from '@my-game-ratata/contracts'
 
-import { resolveConstellationBonuses } from '../../../../../backend/src/game/constellationBonuses'
-import { resolveConstellationCardEffects } from '../../../../../backend/src/game/constellationCardEffects'
-import { fullConstellationCatalog } from '../../../../../backend/src/game/constellationNodes'
-import { prayerMoodQuality } from '../../../../../backend/src/game/prayerProbability'
+import {
+    fullConstellationCatalog,
+    prayerMoodQuality,
+    resolveConstellationBonuses,
+    resolveConstellationCardEffects,
+} from '../api/constellationRules'
 import { chancePercent, successWithAdvantage } from './constellationChanceMath'
 import { constellationDistance } from './constellationDistance'
 import { describePrayerPassive } from './constellationPrayerPassive'

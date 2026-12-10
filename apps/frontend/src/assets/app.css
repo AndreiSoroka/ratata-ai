@@ -4,54 +4,6 @@
     color: #eef7ee;
 }
 
-.join-screen,
-.game-screen {
-    min-height: 100vh;
-}
-
-.join-screen {
-    display: grid;
-    place-items: center;
-    padding: 24px;
-}
-
-.join-panel {
-    width: min(420px, 100%);
-    padding: 24px;
-}
-
-.join-panel h1 {
-    margin-bottom: 18px;
-    color: #f8f1d5;
-    font-size: 42px;
-    font-weight: 800;
-}
-
-.join-panel label {
-    display: block;
-    margin-bottom: 8px;
-    color: #b7cbb9;
-    font-size: 13px;
-    font-weight: 700;
-    text-transform: uppercase;
-}
-
-.join-row {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 10px;
-}
-
-.join-error,
-.game-error {
-    color: #ff8c7a;
-    font-weight: 700;
-}
-
-.join-error {
-    margin-top: 14px;
-}
-
 .game-screen {
     --game-hud-top: max(14px, env(safe-area-inset-top, 0px));
     --game-party-panel-width: 220px;
@@ -67,6 +19,7 @@
         var(--game-hotbar-bottom) + var(--ratata-hotbar-height, 0px) + var(--game-footer-gap)
     );
     position: relative;
+    min-height: 100vh;
     height: 100vh;
     display: grid;
     grid-template-rows: minmax(0, 1fr);
@@ -105,6 +58,8 @@
 }
 
 .game-error {
+    color: #ff8c7a;
+    font-weight: 700;
     position: fixed;
     right: 14px;
     bottom: 14px;

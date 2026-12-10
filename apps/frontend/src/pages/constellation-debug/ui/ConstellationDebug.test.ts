@@ -2,7 +2,7 @@ import { ASTRAL_SATIETY_STAR } from '@my-game-ratata/contracts'
 import { mount } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { fullConstellationCatalog } from '../../../../../backend/src/game/constellationNodes'
+import { fullConstellationCatalog } from '../api/constellationRules'
 import ConstellationDebug from './ConstellationDebug.vue'
 
 afterEach(() => {

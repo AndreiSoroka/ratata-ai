@@ -6,7 +6,7 @@ import type { StartGameStatus } from '../model/useStartGameReadiness'
 import StartGameReadiness from './StartGameReadiness.vue'
 
 const meta = {
-    title: 'Pages/StartGame/StartGameReadiness',
+    title: 'Pages/start-game/StartGameReadiness',
     args: { status: 'checking' },
     argTypes: {
         status: {

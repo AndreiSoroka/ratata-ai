@@ -8,9 +8,7 @@ import {
 } from '@my-game-ratata/contracts'
 import { computed, nextTick, onBeforeUnmount, useTemplateRef, watch } from 'vue'
 
-import { JoinAssetCredits } from '@/entities/asset-credits'
 import { HeroBackgroundSummary, HeroClassIcon, heroClassTheme } from '@/entities/character-window'
-import { RegionLore } from '@/entities/region-lore'
 import {
     backgroundDescription,
     backgroundName,
@@ -23,6 +21,9 @@ import {
 import { RefreshIcon, UiButton, UiFieldFrame, UiFrame, UiInput, UiSelect } from '@/shared/ui/common'
 import { FantasyBorder } from '@/shared/ui/external'
 import { darkPanelThemeStyle, provideDarkPanelTheme } from '@/shared/ui/theme'
+
+import JoinAssetCredits from './JoinAssetCredits.vue'
+import RegionLore from './RegionLore.vue'
 
 const nickname = defineModel<string>('nickname', { required: true })
 const heroClass = defineModel<HeroClass>('heroClass', { required: true })

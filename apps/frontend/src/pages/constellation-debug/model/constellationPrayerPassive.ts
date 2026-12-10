@@ -5,9 +5,11 @@ import {
     REVIVE_CAST_MS,
 } from '@my-game-ratata/contracts'
 
-import { resolveConstellationBonuses } from '../../../../../backend/src/game/constellationBonuses'
-import { fullConstellationCatalog } from '../../../../../backend/src/game/constellationNodes'
-import { prayerMoodQuality } from '../../../../../backend/src/game/prayerProbability'
+import {
+    fullConstellationCatalog,
+    prayerMoodQuality,
+    resolveConstellationBonuses,
+} from '../api/constellationRules'
 import { chancePercent, successWithAdvantage } from './constellationChanceMath'
 import type { PrayerBuildContext, PrayerBuildResult } from './constellationPrayerBuild'
 

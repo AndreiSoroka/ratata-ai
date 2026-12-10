@@ -6,7 +6,7 @@ import {
     resolveResurrectionParameters,
 } from '@my-game-ratata/contracts'
 
-import { resolveConstellationBonuses } from '../../../../../backend/src/game/constellationBonuses'
+import { resolveConstellationBonuses } from '../api/constellationRules'
 import type { PrayerBuildContext, PrayerBuildResult } from './constellationPrayerBuild'
 
 const percent = (fraction: number) =>
