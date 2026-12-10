@@ -9,7 +9,6 @@
         "build-storybook": "storybook build",
         "build": "run-p type-check \"build-only {@}\" --",
         "preview": "vite preview --host 127.0.0.1 --port 4173",
-        "preview:debug": "vite preview --host 0.0.0.0 --port 4173 --strictPort",
         "test:unit": "vitest run",
         "test:unit:watch": "vitest",
         "test:e2e": "bun run test:e2e:app",

@@ -19,18 +19,14 @@ Run the commands from the repository root.
 # Install dependencies
 bun install --frozen-lockfile
 
-# Start the backend
-bun run dev:backend
-
-# Start the frontend in a second terminal
-bun run dev:frontend
+# Start the game
+bun run start
 ```
 
-For Wi-Fi co-op, stop both dev servers and run `bun run dev:lan`.
+The frontend listens on port `4173` and the backend on port `3000`. Both bind to `0.0.0.0` by default for local network access. Press Ctrl+C to stop the game.
 
-- Local game: [http://127.0.0.1:5173](http://127.0.0.1:5173/)
-- Wi-Fi game on the host: [http://127.0.0.1:4173](http://127.0.0.1:4173/)
-- Wi-Fi game from another device: `http://<computer-ip>:4173`
+- On the host: [http://127.0.0.1:4173](http://127.0.0.1:4173/)
+- On another device: `http://<computer-ip>:4173`
 - Controls and gameplay: [Playable world guide](docs/playable-world.md)
 
 ## Advanced settings
@@ -39,12 +35,22 @@ On the machine running the backend, open **Advanced settings** on the sign-in sc
 
 ## Launch options
 
-Set these variables before the backend command, for example `GAME_WORLD_SEED=123 bun run dev:backend`.
+Combine flags as needed, for example `bun run start --debug --local-only`. Choose either `--host` or `--local-only` when setting the bind address.
 
-| Variable                                              | Effect                              |
-| ----------------------------------------------------- | ----------------------------------- |
-| `GAME_WORLD_SEED=123`                                 | Generate the world with seed `123`. |
-| `GAME_AI_PROVIDER=codex` or `GAME_AI_PROVIDER=claude` | Limit the game to one AI provider.  |
+| Command                                                  | Effect                                                                          |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `bun run start`                                          | Start the regular game with Wi-Fi access.                                       |
+| `bun run start --local-only`                             | Allow connections only from this computer, including to Advanced settings.      |
+| `bun run start --host 192.168.1.10`                      | Bind the frontend and backend to the specified address.                         |
+| `bun run start --backend-port 3100 --frontend-port 4200` | Set the backend and frontend ports.                                             |
+| `bun run start --debug`                                  | Start the proving ground with scripted NPCs and a choice of playable creatures. |
+| `bun run start --help`                                   | List the available flags.                                                       |
+| `bun run dev:backend`                                    | Run the backend alone and restart it on source changes.                         |
+| `bun run dev:frontend`                                   | Run the frontend alone with hot reload.                                         |
+| `GAME_WORLD_SEED=123 bun run start`                      | Generate the regular world with seed `123`.                                     |
+| `GAME_AI_PROVIDER=codex bun run start`                   | Use one NPC AI provider. Set `GAME_AI_PROVIDER=claude` to use Claude Code.      |
+
+When running the dev commands in separate terminals with a custom backend port, pass the same `--backend-port` to both.
 
 ## License
 

@@ -3,6 +3,8 @@ import { defineConfig, devices } from '@playwright/test'
 import { debugTestSeed } from './e2e/debug-world-seed'
 
 const host = process.env.RATATA_DEBUG_TEST_HOST ?? '127.0.0.1'
+const frontendPort = 4173
+const binding = host === '127.0.0.1' || host === 'localhost' ? '--local-only' : '--host 0.0.0.0'
 const corpsesOnly = process.env.RATATA_DEBUG_CORPSES_ONLY === '1'
 
 export default defineConfig({
@@ -13,16 +15,16 @@ export default defineConfig({
     outputDir: corpsesOnly ? 'test-results/debug-corpses' : 'test-results/debug-world',
     use: {
         ...devices['Desktop Chrome'],
-        baseURL: `http://${host}:4173`,
+        baseURL: `http://${host}:${frontendPort}`,
         headless: true,
     },
     webServer: {
-        command: 'bun run --cwd ../.. debug:start',
+        command: `bun run --cwd ../.. start --debug ${binding} --backend-port 3000 --frontend-port ${frontendPort}`,
         env: {
             GAME_DEBUG_LOOT_SEED: debugTestSeed,
             GAME_AI_SETTINGS_PORT: process.env.GAME_AI_SETTINGS_PORT ?? '6502',
         },
-        url: 'http://127.0.0.1:4173',
+        url: `http://127.0.0.1:${frontendPort}`,
         reuseExistingServer: false,
     },
 })

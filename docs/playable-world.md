@@ -528,32 +528,43 @@ From dialogue choices, **PageUp/PageDown** focuses and scrolls the speech text. 
 
 ```sh
 bun install --frozen-lockfile
+bun run start
+```
+
+Open [http://127.0.0.1:4173](http://127.0.0.1:4173/) on the host or
+`http://<host-ip>:4173` on another device on the same network. The frontend
+uses port `4173` and the backend uses port `3000`. Run `bun run start --local-only`
+for access from this computer only. See [launch options](../README.md#launch-options)
+to choose a different address or ports.
+
+Use `bun run dev:backend` and `bun run dev:frontend` in separate terminals for
+development. To preview a build, use the backend bundle and frontend preview.
+
+```sh
 bun run build
 GAME_MAP_ROOT="$PWD/apps/frontend/public/game/map" bun dist/backend/index.js
-# Add GAME_WORLD_SEED=novogorod-example to reproduce a city layout.
-# in another terminal:
+# In a second terminal
 bun run --cwd apps/frontend preview
 ```
 
-The built client runs at http://localhost:4173 and connects to the backend on port 3000. Alternatively use `bun run dev:backend` and `bun run dev:frontend`. Set
-`GAME_WORLD_SEED` on the backend to reproduce a city; otherwise startup chooses a
-random seed. Maps are served from `/world/maps/:serverEpoch/:locationId.json`.
+The built client uses the same default ports. Set `GAME_WORLD_SEED` before
+launching the backend to reproduce a city layout. Without a seed, startup chooses
+one at random. Maps are served from `/world/maps/:serverEpoch/:locationId.json`.
 The client receives `world_init` before loading the current map; a new epoch
 reloads it even at the same location. Static tilesets and images remain under
 `/game/map`. If loading fails, use **Повторить загрузку карты**. World state,
 contracts, Bell state and characters remain in memory and reset on restart.
 
-## Debug world on the local network
+## Proving ground
 
 ```sh
-bun run debug:build
-bun run debug:start
+bun run start --debug
 ```
 
-Open `http://localhost:4173` on the host or `http://<host-ip>:4173` from a
-device on the same network. The browser uses port 4173 and the game server uses
-port 3000. The debug server runs with scripted NPCs and resets the shared world
-on restart. The standard build and startup commands select the regular world.
+Open [http://127.0.0.1:4173](http://127.0.0.1:4173/) on the host or
+`http://<host-ip>:4173` from a device on the same network. Add `--local-only` to
+keep the proving ground on this computer. The proving ground runs with scripted
+NPCs and resets on restart.
 
 On the debug entry screen, choose a human, slime, skeleton or fat zombie.
 Humans can pick a background. Skeletons start with an old sword. Slimes and
@@ -589,10 +600,10 @@ wall to open the secret and find its guarded chest. The Generated Cave to the ri
 Combat Cave has five procedural floors with the maximum room count for each floor's size.
 The one-room cave also has a sign beside a concealed spike plate for testing.
 
-Set `GAME_DEBUG_LOOT_SEED` on `bun run debug:start` to reproduce the Generated Cave
+Set `GAME_DEBUG_LOOT_SEED` before `bun run start --debug` to reproduce the Generated Cave
 and the additional chest items in the fixed caves. The same seed also reproduces the debug oven's sequence of baking rolls. The default is `ratata-debug`.
-After building, run `bun run debug:test` for headless Chromium playthroughs.
-Run `RATATA_DEBUG_CORPSES_ONLY=1 bun run debug:test` separately to verify that the
+Run `bun run test:e2e:debug` for headless Chromium playthroughs.
+Run `RATATA_DEBUG_CORPSES_ONLY=1 bun run test:e2e:debug` separately to verify that the
 Fat Zombie's corpse survives travel and that the zombie returns after a minute
 when its heart is left in the corpse.
 Set `RATATA_DEBUG_TEST_HOST` to the host's LAN IP to exercise that address.

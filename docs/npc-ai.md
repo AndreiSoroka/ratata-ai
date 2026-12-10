@@ -22,10 +22,10 @@ Install and authenticate one CLI under the user account that runs the backend.
 - **Codex CLI** uses `codex` on `PATH`. Sign in with `codex login`. [Codex CLI setup](https://learn.chatgpt.com/docs/codex/cli).
 - **Claude Code** uses `claude` on `PATH`. Sign in with `claude auth login`. [Claude Code setup](https://code.claude.com/docs/en/quickstart).
 
-Start the backend as usual.
+Start the game from the repository root.
 
 ```sh
-bun run dev:backend
+bun run start
 ```
 
 The backend verifies actual structured model replies before starting the world.
@@ -60,8 +60,7 @@ The CLI signs in through its own authentication flow on the backend machine.
 For hosted use of Claude Code, Anthropic requires players to authenticate with
 their own eligible credentials. [Anthropic's terms for running Claude Code in a product](https://code.claude.com/docs/en/legal-and-compliance#can-customers-offer-claude-code-in-their-products).
 
-Start the frontend as described in [Playable world](playable-world.md). Speak
-within 80 world units and line of sight. Selection addresses one character, and
+Speak within 80 world units and line of sight. Selection addresses one character, and
 a name without selection addresses everyone nearby with that name. Use the fuller
 names **Торговец Савва** and **Некромант Савва** to distinguish them. Unaddressed
 speech reaches nearby listeners. A speaking NPC can take a model lease for the

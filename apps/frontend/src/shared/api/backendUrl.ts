@@ -3,7 +3,8 @@ export function resolveBackendWebSocketUrl(): string {
     if (configured) return configured
 
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-    return `${protocol}//${window.location.hostname}:3000/ws`
+    const port = import.meta.env.VITE_BACKEND_PORT || '3000'
+    return `${protocol}//${window.location.hostname}:${port}/ws`
 }
 
 export function resolveBackendHttpUrl(path: string): URL {
