@@ -1,0 +1,260 @@
+import type {
+    CartographyCommand,
+    CartographyFloor,
+    CartographyRoom,
+} from '@my-game-ratata/contracts'
+
+import { emptyCartographyMap, type MapDocument } from './cartographyDocument'
+import { requiredViews } from './cartographyPractice'
+import { findCartographyItem } from './cartographySheets'
+import {
+    cartographyRoomAt,
+    type CartographySurveyPoint,
+} from './cartographyWorld'
+import type { GameCharacter } from './character'
+import type { InventoryItemInstance } from './inventory'
+import { distance } from './math'
+import type { LocationState } from './worldLocationState'
+import type { WorldMaps } from './worldMaps'
+export type FieldAction = Extract<
+    CartographyCommand,
+    { action: 'survey' | 'sketch' }
+>
+export type LocationFor = (id: string) => LocationState
+export type CartographyNotice = (
+    actor: GameCharacter,
+    ru: string,
+    en: string
+) => void
+export interface FinishedSheet {
+    map: MapDocument
+    item?: InventoryItemInstance
+    discovery?: { kind: 'area' | 'room'; id: string }
+}
+export class CartographySurvey {
+    public constructor(
+        private readonly maps: WorldMaps | undefined,
+        private readonly location: LocationFor,
+        private readonly notice: CartographyNotice
+    ) {}
+
+    private find(actor: GameCharacter, id: string) {
+        return findCartographyItem(actor, id, this.maps?.epoch)
+    }
+
+    public prepare(
+        actor: GameCharacter,
+        message: FieldAction
+    ): FinishedSheet | undefined {
+        const maps = this.maps
+        if (maps === undefined) {
+            return
+        }
+        const location = this.location(actor.locationId)
+        const dungeonId = location.description.dungeonId
+        if ((message.action === 'sketch') !== (dungeonId !== undefined)) {
+            return
+        }
+        const key = dungeonId ?? 'surface'
+        const item =
+            message.mapId === undefined
+                ? undefined
+                : this.find(actor, message.mapId)
+        const existing = item?.mapDocument
+        if (message.mapId !== undefined && existing?.key !== key) {
+            this.notice(
+                actor,
+                'Для этой местности нужен другой лист.',
+                'Choose a sheet for this location.'
+            )
+            return
+        }
+        const map = editSheet(existing, maps, location, actor.nickname)
+        const discovery =
+            message.action === 'survey'
+                ? this.survey(actor, location, map, message.pointId)
+                : this.sketch(actor, location, map)
+        return finishDraft(map, item, discovery)
+    }
+
+    private survey(
+        actor: GameCharacter,
+        location: LocationState,
+        map: MapDocument,
+        pointId: string
+    ): FinishedSheet['discovery'] | false {
+        const { id, name, column, row } = location.description
+        const surface = this.maps?.cartographySurface(id)
+        const point = surface?.points.find(
+            (candidate) => candidate.id === pointId
+        )
+        if (
+            surface === undefined ||
+            point === undefined ||
+            !pointInReach(actor, location, point, 2)
+        ) {
+            this.notice(
+                actor,
+                'Подойди ближе к видимому ориентиру.',
+                'Approach a visible viewpoint.'
+            )
+            return false
+        }
+        const points = map.surveys[id] ?? []
+        if (
+            points.includes(pointId) ||
+            map.areas.some((area) => area.id === id)
+        ) {
+            this.notice(
+                actor,
+                'Этот обзор уже нанесён на лист.',
+                'This viewpoint is already on the sheet.'
+            )
+            return false
+        }
+        map.surveys[id] = [...points, pointId]
+        if (points.length + 1 < requiredViews(actor)) {
+            return undefined
+        }
+        map.areas.push({ id, name, column, row, drawing: surface.drawing })
+        return { kind: 'area', id }
+    }
+
+    private sketch(
+        actor: GameCharacter,
+        location: LocationState,
+        map: MapDocument
+    ): FinishedSheet['discovery'] | false {
+        const room = cartographyRoomAt(location, actor.position)
+        if (room === undefined) {
+            this.notice(
+                actor,
+                'Для наброска зайди в комнату.',
+                'Enter a room to sketch it.'
+            )
+            return false
+        }
+        const floor = map.floors.find(
+            ({ id }) => id === location.description.id
+        )
+        if (floor?.rooms.some(({ id }) => id === room.id) === true) {
+            this.notice(
+                actor,
+                'Эта комната уже нанесена на лист.',
+                'This room is already on the sheet.'
+            )
+            return false
+        }
+        if (floor === undefined) {
+            map.floors.push(firstRoom(location, room))
+        } else {
+            floor.rooms.push(room)
+            if (room.secret === true) {
+                floor.roomCount += 1
+            }
+        }
+        map.floors.sort((a, b) => a.floor - b.floor)
+        return { kind: 'room', id: room.id }
+    }
+
+    public visiblePoints(
+        actor: GameCharacter,
+        location: LocationState
+    ): CartographySurveyPoint[] {
+        return (
+            this.maps
+                ?.cartographySurface(location.description.id)
+                ?.points.filter((point) =>
+                    pointInReach(actor, location, point, 8)
+                ) ?? []
+        )
+    }
+}
+
+function editSheet(
+    existing: MapDocument | undefined,
+    maps: WorldMaps,
+    location: LocationState,
+    author: string
+): MapDocument {
+    const key = location.description.dungeonId
+    const map =
+        existing !== undefined
+            ? editableCopy(existing)
+            : emptyCartographyMap(
+                  maps.epoch,
+                  key ?? 'surface',
+                  key === undefined ? 'surface' : 'dungeon',
+                  key === undefined
+                      ? maps.regionName
+                      : (maps.dungeons.find(
+                            ({ dungeonId }) => dungeonId === key
+                        )?.name ?? maps.regionName),
+                  author
+              )
+    map.revision += 1
+    return map
+}
+function firstRoom(
+    location: LocationState,
+    room: CartographyRoom
+): CartographyFloor {
+    const { grid } = location.navigation
+    const ordinary =
+        location.cartographyRooms?.filter(({ secret }) => secret !== true)
+            .length ?? 0
+    return {
+        id: location.description.id,
+        floor: location.description.floor ?? 1,
+        width: grid.width,
+        height: grid.height,
+        roomCount: ordinary + Number(room.secret === true),
+        rooms: [room],
+        corridors: [],
+    }
+}
+
+function pointInReach(
+    actor: GameCharacter,
+    location: LocationState,
+    point: CartographySurveyPoint,
+    tiles: number
+): boolean {
+    const { navigation } = location
+    return (
+        distance(actor.position, point.position) <=
+            tiles * navigation.grid.tileWidth &&
+        navigation.hasLineOfSight(actor.position, point.position)
+    )
+}
+
+export function editableCopy(map: MapDocument): MapDocument {
+    return {
+        ...map,
+        surveys: { ...map.surveys },
+        areas: [...map.areas],
+        floors: map.floors.map((floor) => ({
+            ...floor,
+            rooms: [...floor.rooms],
+        })),
+        stairs: [...map.stairs],
+    }
+}
+
+function finishDraft(
+    map: MapDocument,
+    item: InventoryItemInstance | undefined,
+    discovery: FinishedSheet['discovery'] | false
+): FinishedSheet | undefined {
+    if (discovery === false) {
+        return undefined
+    }
+    if (discovery !== undefined) {
+        map.coverage += 1
+    }
+    return {
+        map,
+        ...(item === undefined ? {} : { item }),
+        ...(discovery === undefined ? {} : { discovery }),
+    }
+}

@@ -23,13 +23,13 @@ export const itemAssetCatalog: Record<ItemId, ItemAssetDefinition> = {
     chainmail: itemAsset('chainmail', 'Item__58.png'),
     scout_jacket: itemAsset('scout_jacket', 'Item__56.png'),
     food: itemAsset('food', 'Item__64.png'),
-    bread: bakeryItemAsset('bread'),
-    rusks: bakeryItemAsset('rusks'),
-    apple_pie: bakeryItemAsset('apple_pie'),
-    bitter_bun: bakeryItemAsset('bitter_bun'),
-    charm_bun: bakeryItemAsset('charm_bun'),
-    road_flatbread: bakeryItemAsset('road_flatbread'),
-    spoiled_food: bakeryItemAsset('spoiled_food'),
+    bread: pngItemAsset('bread'),
+    rusks: pngItemAsset('rusks'),
+    apple_pie: pngItemAsset('apple_pie'),
+    bitter_bun: pngItemAsset('bitter_bun'),
+    charm_bun: pngItemAsset('charm_bun'),
+    road_flatbread: pngItemAsset('road_flatbread'),
+    spoiled_food: pngItemAsset('spoiled_food'),
     fiber: nativeItemAsset('fiber'),
     grain: nativeItemAsset('grain'),
     wheat_seed: nativeItemAsset('wheat_seed'),
@@ -53,6 +53,10 @@ export const itemAssetCatalog: Record<ItemId, ItemAssetDefinition> = {
         src: '/game/assets/items/slime-heart.svg',
     },
     zombie_heart: nativeItemAsset('zombie_heart'),
+    map_paper: pngItemAsset('map_paper'),
+    quill: pngItemAsset('quill'),
+    map_ink: pngItemAsset('map_ink'),
+    cartographic_map: pngItemAsset('cartographic_map'),
 }
 
 export const itemAssetList = Object.values(itemAssetCatalog)
@@ -69,6 +73,6 @@ function nativeItemAsset(id: ItemId): ItemAssetDefinition {
     return { id, label: ITEM_DEFINITIONS[id].name, src: `/game/assets/items/${id}.svg` }
 }
 
-function bakeryItemAsset(id: ItemId): ItemAssetDefinition {
+function pngItemAsset(id: ItemId): ItemAssetDefinition {
     return { id, label: ITEM_DEFINITIONS[id].name, src: `/game/assets/items/${id}.png` }
 }

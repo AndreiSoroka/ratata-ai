@@ -127,7 +127,7 @@ it('keeps recipes and crafting commands in the modal character tab', async () =>
         },
     })
     try {
-        await view.get('[role="tab"]').trigger('keydown', { code: 'End' })
+        await view.get('#character-crafting-tab').trigger('click')
         expect(view.emitted('update:tab')).toEqual([['crafting']])
         await view.setProps({ tab: 'crafting' })
         expect(view.get('[role="dialog"]').attributes('aria-modal')).toBe('true')
@@ -135,6 +135,30 @@ it('keeps recipes and crafting commands in the modal character tab', async () =>
         expect(crafting.text()).toContain('Волокно: 3')
         await crafting.get('article button').trigger('click')
         expect(view.emitted('command')).toEqual([[{ type: 'craft', recipeId: 'boots' }]])
+    } finally {
+        view.unmount()
+    }
+})
+
+it('opens the map tab with physical M and closes it only on a fresh press', async () => {
+    const view = mount(CharacterWindow, {
+        props: { player: developmentCharacterFixture(), characters: [] },
+        attachTo: document.body,
+    })
+    try {
+        const press = (repeat = false) =>
+            window.dispatchEvent(
+                new KeyboardEvent('keydown', { code: 'KeyM', key: 'ь', repeat, cancelable: true })
+            )
+        press()
+        expect(view.emitted('update:tab')?.at(-1)).toEqual(['map'])
+        await view.setProps({ tab: 'map' })
+        await flushPromises()
+        expect(view.get('[role="tab"][aria-selected="true"]').text()).toBe('Карта')
+        press(true)
+        expect(view.emitted('close')).toBeUndefined()
+        press()
+        expect(view.emitted('close')).toHaveLength(1)
     } finally {
         view.unmount()
     }

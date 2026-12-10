@@ -13,7 +13,13 @@ defineProps<{ nickname: string }>()
 const tab = defineModel<CharacterTab>('tab', { default: 'stats' })
 const emit = defineEmits<{ close: [] }>()
 const panel = ref<HTMLElement>()
-defineExpose({ panel })
+defineExpose({
+    panel,
+    focusSelectedTab: async () => {
+        await nextTick()
+        focusSelectedTab()
+    },
+})
 
 const closeButtonAttrs = {
     class: 'character-close',

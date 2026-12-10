@@ -9,6 +9,7 @@ import {
 
 import type { DungeonFloorPointReport } from '../../../../scripts/generate-dungeon-features.mjs'
 import { seededRoll } from '../../../../scripts/generate-dungeons.mjs'
+import type { CartographyRoomDefinition } from './cartographyWorld'
 import type { CorpseWallet } from './corpseWallet'
 import { debugChests } from './debugWorldData'
 import { DungeonCollapse } from './dungeonCollapse'
@@ -30,6 +31,7 @@ export interface LocationState {
         unassignedBonusPoints: number
     }
     cryDoorId?: string
+    cartographyRooms?: readonly CartographyRoomDefinition[]
 }
 
 type LocationDefinition = WorldLocationDefinition &
@@ -112,16 +114,23 @@ function createDungeonState(
     maps: WorldMaps | undefined,
     id: string,
     navigation: NavigationService
-): Pick<LocationState, 'collapses' | 'spikes' | 'dungeonPointReport'> {
-    const collapses = maps?.collapseDefinitions(id) ?? []
-    const spikes = maps?.spikeDefinitions(id) ?? []
-    const encounters = maps?.dungeonEncounters
-    const hazardCells = encounters?.hazardCells(id)
+): Pick<
+    LocationState,
+    'collapses' | 'spikes' | 'dungeonPointReport' | 'cartographyRooms'
+> {
+    if (maps === undefined) {
+        return {}
+    }
+    const collapses = maps.collapseDefinitions(id)
+    const spikes = maps.spikeDefinitions(id)
+    const { dungeonEncounters } = maps
+    const hazardCells = dungeonEncounters.hazardCells(id)
     if (hazardCells !== undefined) {
         navigation.grid.dungeonHazardCells = hazardCells
     }
-    const points = encounters?.pointReport(id)
+    const points = dungeonEncounters.pointReport(id)
     return {
+        cartographyRooms: maps.cartographyRooms(id),
         ...(points === undefined
             ? {}
             : {

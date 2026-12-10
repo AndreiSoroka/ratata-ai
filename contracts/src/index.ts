@@ -89,6 +89,7 @@ import type { UsePortalCommand } from './magic'
 export * from './magic'
 import type { AdventureClientMessage } from './adventure'
 export * from './adventure'
+export * from './cartography'
 export * from './cooking'
 export * from './environment'
 export * from './farming'
@@ -309,6 +310,7 @@ export type ClientMessage =
     | { type: 'revive'; targetId: string }
     | { type: 'abandon_life' }
     | AdventureClientMessage
+    | import('./cartography').CartographyCommand
     | AttackClientMessage
     | import('./social').ChatClientMessage
     | EquipmentActionClientMessage

@@ -1,5 +1,14 @@
-import type { ItemId, MarketItemId } from '@my-game-ratata/contracts'
+import {
+    CARTOGRAPHY_SUPPLY_IDS,
+    type ItemId,
+    type MarketItemId,
+} from '@my-game-ratata/contracts'
 
+import {
+    type CartographySupplyCost,
+    isNewCartographySupply,
+    planCartographySupplies,
+} from './cartographySupplies'
 import {
     CITY_COMMODITIES,
     type CityState,
@@ -30,6 +39,11 @@ export function cityWarehouseAccess(
 
     return {
         hasMaterials,
+        consumeCartographyMaterials: (
+            cityId: string,
+            costs: CartographySupplyCost,
+            now: number
+        ) => consumeCartographyMaterials(cityFor(cityId), costs, now),
         stoneSpace: (cityId: string) => stoneSpace(cityFor(cityId)),
         depositStone: (
             cityId: string,
@@ -88,6 +102,38 @@ export function cityWarehouseAccess(
             }
         },
     }
+}
+
+function consumeCartographyMaterials(
+    city: CityState | undefined,
+    costs: CartographySupplyCost,
+    now: number
+): boolean {
+    if (city === undefined) {
+        return false
+    }
+    const plan = planCartographySupplies(city.inventory, costs)
+    if (plan === undefined) {
+        return false
+    }
+    const before = city.inventory.filter(isNewCartographySupply)
+    const after = plan.filter(isNewCartographySupply)
+    city.inventory.splice(0, city.inventory.length, ...plan)
+    city.revision += 1
+    for (const itemId of CARTOGRAPHY_SUPPLY_IDS) {
+        const quantity =
+            countInventoryItem(before, itemId) -
+            countInventoryItem(after, itemId)
+        if (quantity > 0) {
+            city.history.push({
+                at: now,
+                itemId,
+                quantity,
+                kind: 'consumption',
+            })
+        }
+    }
+    return true
 }
 
 export function warehouseHasMaterials(

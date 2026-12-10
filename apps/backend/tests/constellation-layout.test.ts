@@ -29,6 +29,7 @@ it('extends the Artisan component without renumbering existing wire IDs', () => 
     expect(constellationWireId(FARMING_STARS.thriftySowing)).toBe('node-345')
     expect(constellationWireId(COOKING_STARS.root)).toBe('node-349')
     expect(constellationWireId(ASTRAL_SATIETY_STAR)).toBe('node-358')
+    expect(constellationWireId('cartography.root')).toBe('node-359')
     const artisan = skyComponents(expandedConstellationCatalog).find(
         ({ ids }) => ids.includes('artisan.root')
     )
@@ -48,12 +49,12 @@ describe('personal planar skies', () => {
         ).toHaveLength(261)
         expect(skyComponents(historicalCatalogue)).toHaveLength(11)
 
-        expect(expandedConstellationCatalog).toHaveLength(359)
+        expect(expandedConstellationCatalog).toHaveLength(368)
         expect(
             expandedConstellationCatalog.flatMap((node) => node.parents)
-        ).toHaveLength(376)
+        ).toHaveLength(384)
         const components = skyComponents(expandedConstellationCatalog)
-        expect(components).toHaveLength(14)
+        expect(components).toHaveLength(15)
         const zombieIds = expandedConstellationCatalog
             .filter((node) => node.constellationId === 'fat_zombie')
             .map(({ id }) => id)

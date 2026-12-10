@@ -1,5 +1,6 @@
 import {
     BAKERY_MARKET_ITEMS,
+    CARTOGRAPHY_SUPPLY_IDS,
     CLOTHING_ITEMS,
     clothingItemIds,
     isEdibleItem,
@@ -9,6 +10,10 @@ import {
 } from '@my-game-ratata/contracts'
 
 import { planAssetSettlement } from './assetSettlement'
+import {
+    cartographySupplies,
+    cartographySupplyPrice,
+} from './cartographySupplies'
 import {
     countInventoryItem,
     createItemInstance,
@@ -126,6 +131,13 @@ export const CITY_COMMODITIES: readonly CityCommodityDefinition[] = [
         replenishment: 1,
         fixedPrice: true,
     },
+    ...CARTOGRAPHY_SUPPLY_IDS.map((itemId) => ({
+        itemId,
+        basePrice: cartographySupplyPrice(itemId),
+        consumption: 0,
+        fixedPrice: true,
+        ...cartographySupplies[itemId],
+    })),
 ]
 
 export const CITY_FOOD_STOCK_TARGET = CITY_COMMODITIES.reduce(

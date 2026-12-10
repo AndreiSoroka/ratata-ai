@@ -21,6 +21,9 @@ export const marketItemIds = [
     'pickaxe',
     'torch',
     'lantern',
+    'map_paper',
+    'quill',
+    'map_ink',
 ] as const
 export type MarketItemId = (typeof marketItemIds)[number]
 export type MarketCatalogItemId = (typeof itemIds)[number]

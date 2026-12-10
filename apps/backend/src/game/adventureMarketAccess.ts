@@ -3,6 +3,7 @@ import {
     authoredMessage,
     authoredRussian,
     BAKER_NPC_ID,
+    CARTOGRAPHER_ID,
     DEBUG_MERCHANT_ID,
     HERBALIST_MERCHANT_ID,
     isBakeryMarketItem,
@@ -11,6 +12,7 @@ import {
     workshopFor,
 } from '@my-game-ratata/contracts'
 
+import { isCartographySupply } from './cartographySupplies'
 import type { GameCharacter } from './character'
 import { cityStoryDefinitions } from './cityStoryDefinitions'
 import { cityTradeRefusal } from './crimeRules'
@@ -24,6 +26,12 @@ export function npcMarketItemAllowed(
     if (foodOnly) {
         return (
             side === 'buy' && (itemId === 'food' || isBakeryMarketItem(itemId))
+        )
+    }
+    if (isCartographySupply(itemId)) {
+        return (
+            (npcId === CARTOGRAPHER_ID || npcId === DEBUG_MERCHANT_ID) &&
+            side === 'buy'
         )
     }
     return ordinaryMarketItemAllowed(npcId, itemId, side)

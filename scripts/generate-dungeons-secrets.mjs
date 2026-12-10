@@ -33,7 +33,6 @@ export function createSecretLayerObjects(options) {
             : fixedSecret(grid, layout)
     if (secret === undefined) return []
     const { split, rooms } = secret
-    const roomCount = rooms.length
     const base = { solid: grid.solid, floor, walls, surfaces }
     const newFloors = secret.opened.map((blocked, index) =>
         grid.solid[index] && !blocked
@@ -74,7 +73,7 @@ export function createSecretLayerObjects(options) {
                 secret.entry,
                 stageProperties(
                     primaryId,
-                    roomCount,
+                    rooms,
                     tilePatch(base, opened),
                     prop,
                     reward
@@ -87,12 +86,17 @@ export function createSecretLayerObjects(options) {
         object(
             0,
             secret.entry,
-            stageProperties(primaryId, split, tilePatch(base, prefix), prop)
+            stageProperties(
+                primaryId,
+                rooms.slice(0, split),
+                tilePatch(base, prefix),
+                prop
+            )
         ),
         object(1, secret.nested.entry, [
             ...stageProperties(
                 `${id}:secret-nested`,
-                roomCount - split,
+                rooms.slice(split),
                 tilePatch(prefix, opened),
                 prop,
                 reward
@@ -130,10 +134,22 @@ function fixedSecret(grid, { entry, rooms, pillars = [] }) {
     return { entry, rooms, opened, split: 0 }
 }
 
-function stageProperties(id, roomCount, patch, prop, reward) {
+function stageProperties(id, rooms, patch, prop, reward) {
     return [
         prop('id', 'string', id),
-        prop('roomCount', 'int', roomCount),
+        prop('roomCount', 'int', rooms.length),
+        prop(
+            'cartographyRooms',
+            'string',
+            JSON.stringify(
+                rooms.map(({ x, y, width, height }) => ({
+                    x,
+                    y,
+                    width,
+                    height,
+                }))
+            )
+        ),
         prop('tiles', 'string', JSON.stringify(patch)),
         ...(reward === undefined
             ? []

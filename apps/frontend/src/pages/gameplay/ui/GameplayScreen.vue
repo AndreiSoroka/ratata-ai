@@ -5,9 +5,11 @@ import { provide, ref } from 'vue'
 import { provideItemFreshnessClock } from '@/entities/items'
 import { tGame } from '@/shared/lib/i18n'
 
+import { useCartographyShortcut } from '../model/cartographyView'
 import { marketWindowContext } from '../model/marketWindowContext'
 import { useGameplaySession } from '../model/useGameplaySession'
 import AutomationPanels from './AutomationPanels.vue'
+import CartographyOverlay from './CartographyOverlay.vue'
 import ChestContainer from './ChestContainer.vue'
 import FurnacePanel from './FurnacePanel.vue'
 import GameChat from './GameChat.vue'
@@ -95,6 +97,10 @@ const {
 )
 provideItemFreshnessClock(() => snapshot.value?.realTime)
 
+useCartographyShortcut(windows.openMap, () =>
+    Boolean(localCharacter.value?.alive && !windows.characterOpen.value && !worldInputBlocked.value)
+)
+
 function interact(command: ClientMessage): void {
     if (command.type === 'world_interact') {
         const object = snapshot.value?.adventure?.worldObjects?.find(
@@ -149,6 +155,14 @@ function interact(command: ClientMessage): void {
                         <div ref="gameHost" class="game-host" data-testid="game-host"></div>
                     </template>
                 </InventoryHud>
+                <CartographyOverlay
+                    v-if="snapshot && localCharacter?.alive"
+                    :blocked="worldInputBlocked"
+                    :snapshot="snapshot"
+                    :game="game"
+                    @open="windows.openMap"
+                    @command="game?.sendCommand($event)"
+                />
                 <TreePlanting
                     v-if="planting && game && localCharacter && status === 'Connected'"
                     :game="game"

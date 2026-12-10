@@ -20,6 +20,7 @@ import { characterName, portalName, tGame, tLocalized } from '@/shared/lib/i18n'
 
 import type { TargetHighlight } from '../runtime/interactionTargetViews'
 import { ashCharacterActions } from './ashActions'
+import { nearbyCartographyTargets } from './cartographyActions'
 import { chestTargets } from './chestActions'
 import { relation } from './combatTargeting'
 import { graveTargets } from './graveInteractions'
@@ -70,6 +71,7 @@ export function nearbyInteractionTarget(
     if (!player.alive || player.tags.includes('offline')) return undefined
     const candidates = [
         ...characterTargets(snapshot, player, characters, targetKey),
+        ...nearbyCartographyTargets(snapshot, player),
         ...portalTargets(snapshot, player),
         ...graveTargets(snapshot, player),
         ...worldInteractionTargets(snapshot, player),

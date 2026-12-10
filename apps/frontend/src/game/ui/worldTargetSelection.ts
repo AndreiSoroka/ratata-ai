@@ -25,12 +25,13 @@ import {
 } from '@/shared/lib/i18n'
 
 import { herbItemForNode } from '../assets/herbAppearance'
+import { availableCartographySurveys } from './cartographyActions'
 import { attackAbilityRange, relation } from './combatTargeting'
 import { targetInteractionDistance } from './interactionTargets'
 import { canTargetWorldObject } from './worldInteractionActions'
 
 export type WorldSelectionTargetKind =
-    'character' | 'world' | 'resource' | 'farm' | 'chest' | 'item' | 'grave' | 'portal'
+    'character' | 'world' | 'resource' | 'farm' | 'chest' | 'item' | 'grave' | 'portal' | 'survey'
 
 export interface WorldSelectionTarget {
     key: string
@@ -94,6 +95,7 @@ export function worldTargetCandidates(
     return [
         ...characterCandidates(characters, player),
         ...portalTargets(snapshot, onLocation),
+        ...cartographyTargets(snapshot),
         ...graves.map((grave): WorldSelectionTarget => ({
             key: `grave:${grave.id}`,
             id: grave.id,
@@ -219,6 +221,16 @@ function containerCandidates(
             position: chest.position,
             bounds: chest.bounds ?? containerBounds(chest.position),
         }))
+}
+
+function cartographyTargets(snapshot: WorldSnapshot): WorldSelectionTarget[] {
+    return availableCartographySurveys(snapshot).map(({ id, position }) => ({
+        key: `survey:${id}`,
+        id,
+        kind: 'survey',
+        position,
+        name: tGame('game.cartography.vantage'),
+    }))
 }
 
 export function isWorldTargetEligible(

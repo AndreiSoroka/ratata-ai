@@ -13,6 +13,7 @@ export const constellationIds = [
     'fat_zombie',
     'artisan',
     'slime',
+    'cartography',
 ] as const
 export type ConstellationId = (typeof constellationIds)[number]
 

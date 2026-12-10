@@ -39,11 +39,8 @@ export function advanceWorldCharacter(
     const intent = characterMovementIntent(character, now, deltaMs)
     const before = { ...character.position }
     const location = world.get(character.locationId)
-    const { collapses, navigation, spikes } = location
-    const travelSteps = stairMovementSteps(navigation)
-    const hazardSteps: MovementLeg[] | undefined =
-        collapses === undefined && spikes === undefined ? undefined : []
-    let involuntary = false
+    const { navigation } = location
+    const traces = traceMovement(location)
     const idleDestination = yielding.has(character.id)
         ? idleSideStep(
               character,
@@ -59,14 +56,8 @@ export function advanceWorldCharacter(
         now,
         ...(idleDestination === undefined ? {} : { idleDestination }),
         ...(onMotionResolved === undefined ? {} : { onMotionResolved }),
-        travelSteps,
-        onHazardMovement:
-            hazardSteps === undefined
-                ? undefined
-                : (leg, forced) => {
-                      hazardSteps.push(leg)
-                      involuntary ||= forced
-                  },
+        travelSteps: traces.travel,
+        onHazardMovement: traces.recordHazard,
         navigation,
         ...(onEnergyRegen === undefined ? {} : { onEnergyRegen }),
     })
@@ -79,49 +70,86 @@ export function advanceWorldCharacter(
             now
         )
     )
-    if (hazardSteps === undefined) {
-        finishTravel(character, context, intent, travelSteps ?? before)
-        return
-    }
-    finishMovementTravel(character, context, location, {
-        before,
-        intent,
-        hazardSteps,
-        travelSteps,
-        involuntary,
-    })
+    finishMovementTravel(character, context, location, before, intent, traces)
 }
 
-interface ResolvedMovementTravel {
-    before: Vector2
-    intent: Vector2
-    hazardSteps: readonly MovementLeg[]
-    travelSteps: readonly MovementLeg[] | undefined
-    involuntary: boolean
+function traceMovement({
+    navigation,
+    description,
+    collapses,
+    spikes,
+}: LocationState) {
+    // The travel trace records only collision-resolved voluntary movement.
+    const travel =
+        description.dungeonId === undefined
+            ? stairMovementSteps(navigation)
+            : []
+    const hazard =
+        collapses === undefined && spikes === undefined
+            ? undefined
+            : { steps: [] as MovementLeg[], involuntary: false }
+    return {
+        travel,
+        hazard,
+        recordHazard:
+            hazard === undefined
+                ? undefined
+                : (leg: MovementLeg, forced: boolean) => {
+                      hazard.steps.push(leg)
+                      hazard.involuntary ||= forced
+                  },
+    }
 }
 
 function finishMovementTravel(
     character: GameCharacter,
     context: SimulationContext,
     location: LocationState,
-    {
-        before,
-        intent,
-        hazardSteps,
-        travelSteps,
-        involuntary,
-    }: ResolvedMovementTravel
+    before: Vector2,
+    intent: Vector2,
+    { travel: travelSteps, hazard }: ReturnType<typeof traceMovement>
 ): void {
     const travel = () =>
         finishTravel(character, context, intent, travelSteps ?? before)
+    if (hazard === undefined) {
+        travel()
+    } else {
+        resolveFloorTravel(
+            character,
+            context,
+            location,
+            intent,
+            hazard,
+            travelSteps,
+            travel
+        )
+    }
+    context.room.cartography.field.routes.travelTrail(
+        character,
+        location,
+        travelSteps ?? []
+    )
+}
+
+function resolveFloorTravel(
+    character: GameCharacter,
+    context: SimulationContext,
+    location: LocationState,
+    intent: Vector2,
+    {
+        steps,
+        involuntary,
+    }: NonNullable<ReturnType<typeof traceMovement>['hazard']>,
+    travelSteps: readonly MovementLeg[] | undefined,
+    travel: () => void
+): void {
     const crossing = dungeonPassageCrossing(
         location.navigation,
         travelSteps,
         character.position,
         intent
     )
-    const legIndex =
-        crossing === undefined ? -1 : hazardSteps.indexOf(crossing.step)
+    const legIndex = crossing === undefined ? -1 : steps.indexOf(crossing.step)
     const passage =
         crossing === undefined || legIndex < 0
             ? undefined
@@ -130,7 +158,7 @@ function finishMovementTravel(
     const fell = resolveDungeonFloorMovement(
         location,
         character,
-        hazardSteps,
+        steps,
         involuntary,
         context,
         passage
@@ -157,7 +185,14 @@ function finishTravel(
         context.world,
         context.characters,
         context.now,
-        movement
+        movement,
+        (passage, _, destination) =>
+            context.room.cartography.field.routes.cross(
+                character,
+                passage,
+                context.world.get(character.locationId),
+                context.world.get(destination.id)
+            )
     )
     if (notice !== undefined) {
         sendTravelNotice(character, notice, context)

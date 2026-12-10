@@ -91,9 +91,9 @@ export async function expectCharacterWindowAppearance(
     await expect(title).toHaveCSS('font-family', /Pixelify Sans/)
     await expect(title).toHaveCSS('font-size', viewport <= 600 ? '19px' : '22px')
     const tabs = window.getByRole('tablist', { name: 'Разделы персонажа' }).getByRole('tab')
-    await expect(tabs).toHaveCount(4)
+    await expect(tabs).toHaveCount(5)
     const rows = await tabs.evaluateAll(
         (items) => new Set(items.map((item) => item.getBoundingClientRect().top)).size
     )
-    expect(rows).toBe(viewport <= 520 ? 2 : 1)
+    expect(rows).toBe(viewport <= 520 ? 3 : viewport <= 800 ? 2 : 1)
 }

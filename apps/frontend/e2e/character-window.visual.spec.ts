@@ -52,15 +52,17 @@ test('character tab labels have room at narrow widths', async ({ page }) => {
     await page.goto('/iframe.html?id=pages-gameplay-characterwindow--statistics&viewMode=story')
     await readyUiStory(page)
     const tabs = page.getByRole('tablist', { name: 'Разделы персонажа' }).getByRole('tab')
-    await expect(tabs).toHaveCount(4)
+    await expect(tabs).toHaveCount(5)
     const viewports = [
-        { width: 320, rows: 2, inset: 12 },
-        { width: 420, rows: 2, inset: 12 },
-        { width: 421, rows: 2, inset: 12 },
-        { width: 520, rows: 2, inset: 12 },
-        { width: 521, rows: 1, inset: 12 },
-        { width: 601, rows: 1, inset: 12 },
-        { width: 651, rows: 1, inset: 22 },
+        { width: 320, rows: 3, inset: 12 },
+        { width: 420, rows: 3, inset: 12 },
+        { width: 421, rows: 3, inset: 12 },
+        { width: 520, rows: 3, inset: 12 },
+        { width: 521, rows: 2, inset: 12 },
+        { width: 601, rows: 2, inset: 12 },
+        { width: 651, rows: 2, inset: 22 },
+        { width: 721, rows: 2, inset: 22 },
+        { width: 801, rows: 1, inset: 22 },
     ]
     for (const { width, rows, inset } of viewports) {
         await page.setViewportSize({ width, height: 844 })
@@ -89,7 +91,7 @@ test('character tab labels have room at narrow widths', async ({ page }) => {
 
 async function readCharacterControls(window: Locator) {
     const controls = window.locator('.character-header .ui-button, .character-tabs .ui-button')
-    await expect(controls).toHaveCount(5)
+    await expect(controls).toHaveCount(6)
     return controls.evaluateAll((buttons) =>
         buttons.map((button) => ({
             label: button.getAttribute('aria-label') ?? button.textContent?.trim(),

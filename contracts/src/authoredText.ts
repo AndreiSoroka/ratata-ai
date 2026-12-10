@@ -35,6 +35,14 @@ const lines = {
     ...partyNoticeLines,
     ...scenarioNoticeLines,
     ...tradeNoticeLines,
+    'cartography.noNewKnowledge': [
+        'Нестор уже знает всё, что нанесено на этот лист.',
+        'Nestor already knows everything on this sheet.',
+    ],
+    'cartography.mapMissing': [
+        'Этот лист больше недоступен.',
+        'That sheet is no longer available.',
+    ],
     'error.nameTaken': [
         'Это имя уже занято. Сгенерируйте другое или введите своё',
         'This name is taken. Generate another one or enter your own.',

@@ -6,10 +6,11 @@ import type {
     WorldObjectBounds,
     WorldSnapshot,
 } from '@my-game-ratata/contracts'
-import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, watch, watchEffect } from 'vue'
 
 import type { DialogueNeighbors } from '@/entities/dialogues'
 import { GraveDetails } from '@/entities/graves'
+import { sketchCartographyCommand } from '@/game/ui/cartographyActions'
 import { tGame } from '@/shared/lib/i18n'
 
 import type { TargetHighlight } from '../../../game/runtime/interactionTargetViews'
@@ -128,9 +129,15 @@ function stopMovement(player: CharacterSnapshot): void {
     emit('command', { type: 'move_input', axis: { x: 0, y: 0 } })
 }
 const readyToOpen = computed(() => !opened.value && !props.blocked && Boolean(props.player?.alive))
+const quickSketch = computed(() =>
+    readyToOpen.value && !target.value && !selectionKey.value && props.snapshot && props.player
+        ? sketchCartographyCommand(props.snapshot, props.player)
+        : undefined
+)
 const canOpen = computed(() => readyToOpen.value && target.value !== undefined)
 const prompt = computed(() => {
     const selected = target.value
+    if (quickSketch.value) return `F ${tGame('game.cartography.sketch')}`
     if (!canOpen.value || !selected) return undefined
     const targetLabel = `F ${selected.name}`
     if (grave.value && selected.actions.length === 0) return targetLabel
@@ -169,9 +176,10 @@ function directActionForMenu(forceMenu: boolean, forcedCharacter: boolean) {
 }
 function openMenu(expectedKey?: string, forceMenu = false): void {
     const player = props.player
+    if (!player) return
     const forcedCharacter = forceMenu && expectedKey !== undefined
     const selected = resolveMenuTarget(expectedKey, forcedCharacter)
-    if (!player || !selected) return
+    if (!selected) return openWithoutTarget(player, expectedKey)
     const explicit = selected.key === selectionKey.value
     const direct = directActionForMenu(forceMenu, forcedCharacter)
     if (selected.actions.some(({ command }) => matchesGatherCommand(activeGather.value, command))) {
@@ -180,13 +188,18 @@ function openMenu(expectedKey?: string, forceMenu = false): void {
     }
     if (!direct && !selectMenuTarget(selected, explicit)) return
     stopMovement(player)
-    if (direct) {
-        emit('command', direct.command)
-        focusWorldInput()
-        return
-    }
+    if (direct) return performDirect(direct.command)
     pinTarget(selected, player.id, explicit || forcedCharacter)
     playUiSound?.('uiOpen')
+}
+function openWithoutTarget(player: CharacterSnapshot, expectedKey?: string): void {
+    if (expectedKey !== undefined || !quickSketch.value) return
+    stopMovement(player)
+    performDirect(quickSketch.value)
+}
+function performDirect(command: ClientMessage): void {
+    emit('command', command)
+    focusWorldInput()
 }
 function selectMenuTarget(target: InteractionTarget, explicit: boolean): boolean {
     return explicit || target.kind !== 'character' || props.selectTarget?.(target.key) !== false
@@ -261,25 +274,8 @@ watch(selectionKey, (key) => {
     const openedKey = opened.value?.key
     if (openedKey?.startsWith('character:') && openedKey !== key) closeMenu()
 })
-watch(
-    [target, () => props.blocked, () => props.selectedKey],
-    () => {
-        const selected = !props.blocked && !props.selectedKey ? target.value : undefined
-        emit(
-            'targetChange',
-            selected
-                ? {
-                      key: selected.key,
-                      kind: selected.kind,
-                      relationship: selected.relationship,
-                      position: selected.position,
-                      bounds: selected.bounds,
-                      interactionAreas: selected.interactionAreas,
-                  }
-                : undefined
-        )
-    },
-    { immediate: true }
+watchEffect(() =>
+    emit('targetChange', !props.blocked && !props.selectedKey ? target.value : undefined)
 )
 onBeforeUnmount(() => emit('targetChange', undefined))
 defineExpose({ canOpenFor, openMenu, prompt })

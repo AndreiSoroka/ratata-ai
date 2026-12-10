@@ -127,6 +127,27 @@
             "facts": {}
         },
         {
+            "id": "city.nestor",
+            "file": "settlements/novogorod/nestor.md",
+            "audiences": ["resident:map-2-2"],
+            "aliases": [
+                "Нестор",
+                "картограф",
+                "научиться картографии",
+                "бумага и чернила",
+                "продать карту",
+                "заказать карту",
+                "карта подземелья"
+            ],
+            "sources": [
+                "apps/backend/src/game/cartographyArchive.ts",
+                "apps/backend/src/game/cartographySupplies.ts",
+                "contracts/src/cartography.ts"
+            ],
+            "checks": ["apps/backend/tests/cartography-archive.test.ts"],
+            "facts": {}
+        },
+        {
             "id": "city.necromancer.rumor",
             "file": "settlements/novogorod/necromancer-rumor.md",
             "audiences": ["resident:map-2-2"],

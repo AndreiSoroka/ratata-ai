@@ -7,7 +7,7 @@ import {
 } from '@my-game-ratata/contracts'
 import { computed } from 'vue'
 
-import { itemDescription, itemName, tGame } from '@/shared/lib/i18n'
+import { cartographyName, itemDescription, itemName, tGame } from '@/shared/lib/i18n'
 import { UiButton } from '@/shared/ui/common'
 
 import { itemFreshnessLabel, itemIsFresh, useItemFreshnessClock } from '../model/itemFreshness'
@@ -53,7 +53,15 @@ function act(action: InventoryActionKind): void {
 </script>
 <template>
     <div class="inventory-actions">
-        <strong>{{ itemStackLabel(item) }}</strong>
+        <strong>{{
+            item.cartography ? cartographyName(item.cartography) : itemStackLabel(item)
+        }}</strong>
+        <template v-if="item.cartography">
+            <small>{{ tGame('game.cartography.author', { name: item.cartography.author }) }}</small>
+            <small>{{
+                tGame('game.cartography.entries', { count: item.cartography.coverage })
+            }}</small>
+        </template>
         <ItemCondition :item="item" />
         <small v-if="freshness">{{ freshness }}</small>
         <small v-if="satiety">{{ satiety }}</small>

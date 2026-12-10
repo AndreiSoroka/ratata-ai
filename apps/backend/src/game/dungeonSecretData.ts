@@ -5,6 +5,7 @@ import {
     ITEM_DEFINITIONS,
     type ItemId,
     type Vector2,
+    type WorldObjectBounds,
 } from '@my-game-ratata/contracts'
 
 import type { EncounterMapObject } from './encounterData'
@@ -25,6 +26,7 @@ export interface DungeonSecretReward {
 export interface DungeonSecretDefinition extends DungeonRevealSnapshot {
     position: Vector2
     reward?: DungeonSecretReward
+    cartographyRooms?: readonly WorldObjectBounds[]
 }
 
 export function readDungeonSecrets(
@@ -83,9 +85,51 @@ function readSecret(
     if (Boolean(reward) !== isFinal) {
         throw new Error('Only the last hidden wall opens the treasure room')
     }
-    return { id, cells, position, ...(reward === undefined ? {} : { reward }) }
+    const cartographyRooms = readSecretRooms(object, map)
+    return {
+        id,
+        cells,
+        position,
+        ...(reward === undefined ? {} : { reward }),
+        ...(cartographyRooms === undefined ? {} : { cartographyRooms }),
+    }
 }
 
+function readSecretRooms(
+    object: EncounterMapObject,
+    map: TiledMap
+): readonly WorldObjectBounds[] | undefined {
+    const rooms = jsonProperty(object, 'cartographyRooms')
+    if (rooms === undefined) {
+        return undefined
+    }
+    if (
+        !Array.isArray(rooms) ||
+        rooms.length === 0 ||
+        rooms.length !== property(object, 'roomCount') ||
+        !rooms.every((room) => isRoomBounds(room, map))
+    ) {
+        throw new Error('Invalid hidden room boundaries')
+    }
+    return rooms
+}
+
+function isRoomBounds(room: unknown, map: TiledMap): room is WorldObjectBounds {
+    if (!isRecord(room)) {
+        return false
+    }
+    const { x, y, width, height } = room
+    return (
+        isNonnegativeInteger(x) &&
+        isNonnegativeInteger(y) &&
+        isNonnegativeInteger(width) &&
+        isNonnegativeInteger(height) &&
+        width > 0 &&
+        height > 0 &&
+        x + width <= map.width &&
+        y + height <= map.height
+    )
+}
 function readReward(
     object: EncounterMapObject,
     map: TiledMap

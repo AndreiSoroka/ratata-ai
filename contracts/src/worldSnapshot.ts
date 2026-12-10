@@ -1,4 +1,5 @@
 import type { AdventureSnapshot } from './adventure'
+import type { CartographySnapshot } from './cartography'
 import type { ChestContainerSnapshot } from './chests'
 import type { WorldObjectBounds } from './environment'
 import type { WorldGraveSnapshot } from './graves'
@@ -47,7 +48,7 @@ export interface DungeonDoorCrySnapshot {
 }
 
 export interface ProfessionActionSnapshot {
-    kind: 'sowing' | 'chopping' | 'mining'
+    kind: 'sowing' | 'chopping' | 'mining' | 'cartography'
     startedAt: number
     completesAt: number
 }
@@ -81,6 +82,7 @@ export interface WorldSnapshot {
     adventure?: AdventureSnapshot
     /** The local character's current timed field work. */
     professionAction?: ProfessionActionSnapshot
+    cartography?: CartographySnapshot
     chests: WorldChestSnapshot[]
     characters: CharacterSnapshot[]
     items: WorldItemSnapshot[]

@@ -94,6 +94,7 @@ export const masteryMessages = withAuthoredRussian(
         undead: 'Undead',
         fat_zombie: 'Heavy Flesh',
         artisan: 'Artisan',
+        cartography: 'Cartographer',
         slime: 'Slime',
     } satisfies Record<ConstellationId, string>,
     (id) => MASTERY_NAMES[id]
@@ -146,6 +147,10 @@ export const itemMessages = withAuthoredRussian(
         simple_sword: 'Simple Sword',
         torch: 'Torch',
         lantern: 'Lantern',
+        map_paper: 'Map paper',
+        quill: 'Quill',
+        map_ink: 'Map ink',
+        cartographic_map: 'Paper map',
         zombie_heart: 'Zombie heart',
     } satisfies Record<ItemId, string>,
     (id) => russianItemNames[id] ?? ITEM_DEFINITIONS[id].name
@@ -159,6 +164,10 @@ const herbDescriptions = {
 } as const
 export const itemDescriptions = withAuthoredRussian(
     {
+        map_paper: 'A sheet for a new map or copy.',
+        quill: 'A pen for sketching maps. It wears with use.',
+        map_ink: 'Ink used to draw or copy map entries.',
+        cartographic_map: 'A drawn map. Read it in the Map tab.',
         lich_heart: 'A heart sealed in ash. The bond lasts as long as it remains in its own chest.',
         bone: 'Take the bone from the body within a minute to keep the skeleton down. It can serve as proof for a worker’s request.',
         axe: 'Chops trees with little wear. Can be used in combat.',

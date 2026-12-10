@@ -16,7 +16,8 @@ export const debugMarketRows: MarketRow[] = itemIds
     .filter(
         (itemId) =>
             ITEM_DEFINITIONS[itemId].shelfLifeMs === undefined &&
-            itemId !== 'spoiled_food'
+            itemId !== 'spoiled_food' &&
+            itemId !== 'cartographic_map'
     )
     .map((itemId) => ({
         itemId,

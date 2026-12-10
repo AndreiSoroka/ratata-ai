@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { type ExchangeOfferSnapshot, ITEM_DEFINITIONS } from '@my-game-ratata/contracts'
 
-import { itemName, tGame, tLocalized } from '@/shared/lib/i18n'
+import { cartographyEntries, cartographyName, itemName, tGame, tLocalized } from '@/shared/lib/i18n'
 import { itemAssetCatalog } from '@/shared/lib/item-assets'
 import { ItemSlot } from '@/shared/ui/common'
 import { FantasyBorder } from '@/shared/ui/external'
@@ -48,7 +48,22 @@ defineSlots<{ default?: () => unknown; gold?: () => unknown; actions?: () => unk
                 <li v-for="item in offer.items" :key="item.instanceId" class="exchange-offer__item">
                     <ItemSlot :src="itemAssetCatalog[item.itemId].src" :quantity="item.quantity" />
                     <div>
-                        <strong>{{ itemName(item.itemId) }}</strong>
+                        <strong>{{
+                            item.cartography
+                                ? cartographyName(item.cartography)
+                                : itemName(item.itemId)
+                        }}</strong>
+                        <template v-if="item.cartography">
+                            <small>{{
+                                tGame('game.cartography.author', { name: item.cartography.author })
+                            }}</small>
+                            <small>{{
+                                tGame('game.cartography.entries', {
+                                    count: item.cartography.coverage,
+                                })
+                            }}</small>
+                            <small>{{ cartographyEntries(item.cartography).join(', ') }}</small>
+                        </template>
                         <small>{{
                             (item.quantity ?? 1) > 1
                                 ? `× ${item.quantity}`

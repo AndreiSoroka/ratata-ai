@@ -179,3 +179,9 @@ export const COOKING_RECIPES: Readonly<Record<CookingRecipeId, CookingRecipe>> =
 export function isCookingRecipeId(value: unknown): value is CookingRecipeId {
     return COOKING_RECIPE_IDS.some((id) => id === value)
 }
+
+export type EdibleItemId = 'food' | BakedItemId
+
+export function isEdibleItem(value: unknown): value is EdibleItemId {
+    return value === 'food' || isBakedItem(value)
+}

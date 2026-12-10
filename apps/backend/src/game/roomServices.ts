@@ -7,6 +7,7 @@ import type { CompanionService } from './companions'
 import { createRoomScavenger } from './mobScavenging'
 import { NpcConflict } from './npcConflict'
 import type { GameRoom } from './room'
+import { RoomCartography } from './roomCartography'
 import { RoomEventPipeline } from './roomEventPipeline'
 import type { RoomLife } from './roomLife'
 import type { RoomSocket } from './roomMessaging'
@@ -38,6 +39,8 @@ interface Options {
 
 export interface RoomServices {
     adventure: AdventureService
+    cartography: RoomCartography
+    closeConversations: (actorId: string) => void
     scenarios: ReturnType<typeof createRoomScenarioService>
     parties: ReturnType<typeof createRoomParties>
     social: RoomSocial
@@ -49,17 +52,8 @@ export interface RoomServices {
 }
 
 export function createRoomServices(options: Options): RoomServices {
-    const {
-        room,
-        characters,
-        connections,
-        companions,
-        life,
-        theft,
-        ai,
-        world,
-        tick,
-    } = options
+    const { room, characters, companions, life, theft, ai, world, tick } =
+        options
     const debugWorld = room.profile === 'debug'
     const adventure = createRoomAdventure(options, debugWorld)
     const scenarios = createRoomScenarioService(
@@ -72,25 +66,21 @@ export function createRoomServices(options: Options): RoomServices {
     const social = new RoomSocial(room, adventure, parties, ai, () =>
         characters.values()
     )
-    const observeCombat = createCombatObserver(options, social)
-    const events = new RoomEventPipeline(
-        characters,
-        connections,
+    const events = createRoomEventPipeline(options, adventure, parties, social)
+    const cartography = new RoomCartography(
+        options.worldMaps,
         adventure,
-        parties,
-        social,
-        {
-            archivePerson: (id, now) => ai()?.archivePerson(id, now),
-            hasModelLease: (actor, now) =>
-                companions.hasActiveLease(actor, now, room),
-            observeCombat,
-            world,
-            now: room.gameplayNow,
-            speechTranslations: () => room.speechTranslations,
-        }
+        world,
+        characters
     )
     return {
         adventure,
+        cartography,
+        closeConversations: closeRoomConversations(
+            adventure,
+            cartography,
+            social
+        ),
         scenarios,
         parties,
         social,
@@ -120,6 +110,45 @@ export function createRoomServices(options: Options): RoomServices {
             }),
             room
         ),
+    }
+}
+
+function createRoomEventPipeline(
+    options: Options,
+    adventure: AdventureService,
+    parties: RoomServices['parties'],
+    social: RoomSocial
+): RoomEventPipeline {
+    const { room, characters, connections, companions, ai, world } = options
+    const observeCombat = createCombatObserver(options, social)
+    return new RoomEventPipeline(
+        characters,
+        connections,
+        adventure,
+        parties,
+        social,
+        {
+            archivePerson: (id, now) => ai()?.archivePerson(id, now),
+            hasModelLease: (actor, now) =>
+                companions.hasActiveLease(actor, now, room),
+            observeCombat,
+            world,
+            now: room.gameplayNow,
+            speechTranslations: () => room.speechTranslations,
+        }
+    )
+}
+
+function closeRoomConversations(
+    adventure: AdventureService,
+    cartography: RoomCartography,
+    social: RoomSocial
+) {
+    return (id: string) => {
+        cartography.closeFor(id)
+        adventure.closeConversations(id)
+        social.npcSpeech.turns.close(id)
+        social.merchantVisits.cancelFor(id)
     }
 }
 

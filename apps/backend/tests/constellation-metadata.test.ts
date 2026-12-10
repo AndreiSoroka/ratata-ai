@@ -170,7 +170,7 @@ describe('constellation requirements and disclosure', () => {
         const actor = abilityHero('vanguard')
         const snapshot = snapshotConstellations(actor)
         const roots = snapshot.nodes.filter((node) => node.parents.length === 0)
-        expect(roots).toHaveLength(12)
+        expect(roots).toHaveLength(13)
         for (const node of snapshot.nodes) {
             expect(node.id).toMatch(/^node-\d+$/)
             if (node.unlocked) {
@@ -195,6 +195,7 @@ describe('constellation requirements and disclosure', () => {
         }
         const json = JSON.stringify(snapshot)
         expect(json).not.toContain('Огненная стрела')
+        expect(json).not.toContain('Картограф')
         expect(json).not.toContain('Молитва праха')
         expect(json).not.toContain('Возвращение праха')
         expect(json).not.toContain('magic.fireball')

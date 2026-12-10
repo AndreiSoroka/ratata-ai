@@ -6,7 +6,10 @@ import {
     itemDurability,
 } from '@my-game-ratata/contracts'
 
+import { cartographySummary, type MapDocument } from './cartographyDocument'
+
 export interface InventoryItemInstance {
+    mapDocument?: MapDocument
     instanceId: string
     itemId: ItemId
     quantity?: number
@@ -76,6 +79,9 @@ export function snapshotItem(
     const durability = itemDurability(item)
     return {
         instanceId: item.instanceId,
+        ...(item.mapDocument === undefined
+            ? {}
+            : { cartography: cartographySummary(item.mapDocument) }),
         itemId: item.itemId,
         ...(quantity === 1 ? {} : { quantity }),
         ...(durability === undefined ? {} : { durability }),

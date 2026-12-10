@@ -117,7 +117,10 @@ describe('server-owned constellation discovery', () => {
     it('sends only roots and opaque neighboring unknown stars, with pure snapshots', () => {
         const actor = hero()
         const snapshot = snapshotConstellations(actor)
-        expect(snapshot.paths).toHaveLength(12)
+        expect(snapshot.paths).toHaveLength(13)
+        expect(
+            snapshot.paths.find(({ id }) => id === 'cartography')
+        ).toMatchObject({ unlocked: false })
         const hidden = snapshot.nodes.filter(
             (node) =>
                 node.constellationId === 'blade' &&

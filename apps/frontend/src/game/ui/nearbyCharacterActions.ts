@@ -1,5 +1,6 @@
 import {
     canLearnDiscipline,
+    CARTOGRAPHER_ID,
     type CharacterSnapshot,
     COMPANION_REQUEST_RANGE,
     HERBALIST_MERCHANT_ID,
@@ -28,6 +29,15 @@ export function characterActions(
     const requests = distance <= COMPANION_REQUEST_RANGE ? companionActions(target) : []
     if (distance > 48) return requests
     return [
+        ...(target.id === CARTOGRAPHER_ID
+            ? [
+                  {
+                      id: `cartography:${target.id}`,
+                      label: tGame('game.cartography.title'),
+                      command: { type: 'cartography', action: 'open' },
+                  } satisfies InteractionAction,
+              ]
+            : []),
         ...merchantServiceActions(target),
         ...(target.id === HERBALIST_MERCHANT_ID && target.interactions?.herbalismLesson
             ? [

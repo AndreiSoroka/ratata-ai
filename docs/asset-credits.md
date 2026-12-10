@@ -126,3 +126,7 @@ The complete pack is preserved unchanged inside the shared UI module, including 
 `UiButton` composes `FantasyBorder` with a native button and the shared light palette. `MenuPanel` combines the simple outer frame `015`, stepped inner frame `014` and square-ornament button frame `026`. The frame spacing is 10 CSS pixels. Colors, gradients and press shadows are project-authored styling; the source images remain unchanged.
 
 `UiFrame` uses outlines `014` and `015` for default dark windows and panels. Its inset, speech and parchment treatments use the original tiles from **Kenney UI Pack - Pixel Adventure 2.0**. The pack's CC0 license is recorded in `apps/frontend/public/game/map/assets/KenneyUiPackPixelAdventure/License.txt`.
+
+## Kenney Cartography Pack
+
+The parchment and map symbols use **Cartography Pack 1.0** by Kenney under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/). [Official pack](https://kenney.nl/assets/cartography-pack) · [Author's OpenGameArt release](https://opengameart.org/node/115011)

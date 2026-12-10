@@ -114,6 +114,9 @@ const descriptions: Record<ConstellationId, string> = {
     get theft() {
         return tGame('game.knowledge.theftExperience')
     },
+    get cartography() {
+        return tGame('game.cartography.experience')
+    },
     get artisan() {
         return tGame('game.knowledge.artisanExperience')
     },

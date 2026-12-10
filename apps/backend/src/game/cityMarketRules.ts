@@ -9,6 +9,10 @@ import {
 } from '@my-game-ratata/contracts'
 
 import type { PlayerAdventure } from './adventureState'
+import {
+    isCartographySupply,
+    isNewCartographySupply,
+} from './cartographySupplies'
 import type { GameCharacter } from './character'
 import type { MarketResult } from './cityEconomy'
 import {
@@ -104,6 +108,9 @@ function marketCandidates(
     { side, itemId }: MarketTrade,
     realNow: number
 ): InventoryItemInstance[] {
+    if (isCartographySupply(itemId)) {
+        return source.filter(isNewCartographySupply)
+    }
     if (!isEdibleItem(itemId)) {
         return source
     }

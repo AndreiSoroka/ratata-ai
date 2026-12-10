@@ -2,6 +2,7 @@ import type { AdventureSnapshot, HeroClass } from '@my-game-ratata/contracts'
 import type { Meta, StoryObj } from '@storybook/web-components-vite'
 
 import { parseStoryHeroClass } from '@/game/stories/storyHeroClass'
+import { atlasFixture } from '@/game/testing/cartographyFixtures'
 import { adventureFixture, worldFixture } from '@/game/testing/characterFixture'
 import {
     constellationFixture,
@@ -40,7 +41,7 @@ const meta = {
         player: { control: 'object' },
         characters: { control: 'object' },
         snapshot: { control: 'object' },
-        tab: { control: 'select', options: ['stats', 'development', 'quests', 'crafting'] },
+        tab: { control: 'select', options: ['stats', 'development', 'quests', 'crafting', 'map'] },
     },
     parameters: { heroClass: 'cleric' },
 } satisfies Meta<Args>
@@ -94,3 +95,13 @@ export const RangerDevelopment = themedStory(
     (heroClass) => windowStory('development', heroClass),
     'ranger'
 )
+
+export const Cartography = themedStory(() => {
+    const host = renderVueStory(
+        CharacterWindow,
+        { ...atlasFixture(), characters: [], tab: 'map' },
+        { padding: '0' }
+    )
+    host.style.minHeight = '100dvh'
+    return host
+})

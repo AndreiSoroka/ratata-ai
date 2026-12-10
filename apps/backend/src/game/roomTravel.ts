@@ -15,6 +15,7 @@ import type { NavigationService } from './navigation'
 import { rememberPursuitDungeonStair } from './pursuitDungeon'
 import { rememberPursuitExit } from './pursuitTravel'
 import { type RoomSocket, send } from './roomMessaging'
+import type { ObserveStairCrossing } from './worldDungeonTravel'
 import type { TravelNotice, WorldLocations } from './worldLocations'
 import type { PassageMovement } from './worldPassages'
 
@@ -61,7 +62,8 @@ export function travelRoomCharacter(
     world: WorldLocations,
     characters: ReadonlyMap<string, GameCharacter>,
     now: number,
-    movement?: PassageMovement
+    movement?: PassageMovement,
+    onStairCrossing?: ObserveStairCrossing
 ): TravelNotice | undefined {
     if (!canTravelRoomCharacter(character, now)) {
         return undefined
@@ -76,7 +78,8 @@ export function travelRoomCharacter(
         movement,
         navigation.grid.dungeonPassages === undefined
             ? undefined
-            : (passage, point, destination) =>
+            : (passage, point, destination) => {
+                  onStairCrossing?.(passage, point, destination)
                   rememberPursuitDungeonStair(
                       character,
                       passage,
@@ -86,6 +89,7 @@ export function travelRoomCharacter(
                       navigation,
                       now
                   )
+              }
     )
     if (from !== character.locationId) {
         const previous = getWorldLocationDefinition(from)

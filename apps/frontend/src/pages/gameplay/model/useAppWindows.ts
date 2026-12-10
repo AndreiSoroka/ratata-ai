@@ -1,6 +1,8 @@
 import type { WorldSnapshot } from '@my-game-ratata/contracts'
 import { computed, nextTick, provide, type Ref, ref } from 'vue'
 
+import type { CharacterTab } from '@/entities/character-window'
+
 import type { ChatInputState } from '../../../game/runtime/chatInput'
 import type { RatataGame } from '../../../game/runtime/ratataGame'
 import type AutomationPanels from '../ui/AutomationPanels.vue'
@@ -64,7 +66,10 @@ export function useAppWindows(options: AppWindowsOptions) {
         blocksDialogueSwitch(options, gameMenu.open.value, characterOpen.value, localPanelOpen())
     )
     const hasDialogue = () => Boolean(options.snapshot.value?.adventure?.dialogue)
-    const worldInputBlocked = computed(() => worldInputBlockedByWindow.value || hasDialogue())
+    const hasNestor = () => Boolean(options.snapshot.value?.cartography?.nestor)
+    const worldInputBlocked = computed(
+        () => worldInputBlockedByWindow.value || hasDialogue() || hasNestor()
+    )
     const openNearbyMenu = (id?: string, forceMenu = false) =>
         afterAutomation(() => showNearbyMenu(options, characterOpen, id, forceMenu))
     const inventory = inventoryActions(options, gameMenu, afterAutomation, () => {
@@ -75,6 +80,7 @@ export function useAppWindows(options: AppWindowsOptions) {
         station.closeStation()
         characterOpen.value = false
         options.closeContainers()
+        if (hasNestor()) options.game.value?.sendCommand({ type: 'cartography', action: 'close' })
         if (hasDialogue())
             options.game.value?.sendCommand({ type: 'dialogue_choice', choiceId: 'close' })
     }
@@ -94,6 +100,7 @@ export function useAppWindows(options: AppWindowsOptions) {
         gameMenu,
         ...character,
         openCharacter,
+        openMap: () => openCharacterTab(character, 'map', afterAutomation),
         toggleCharacter: () => (characterOpen.value ? character.closeCharacter() : openCharacter()),
         worldInputBlocked,
         ...station,
@@ -109,6 +116,19 @@ export function useAppWindows(options: AppWindowsOptions) {
         prepareAutomationWindow,
         openAutomation,
     }
+}
+
+function openCharacterTab(
+    character: ReturnType<typeof useCharacterWindow>,
+    tab: CharacterTab,
+    afterAutomation: (next: () => void) => void
+): void {
+    if (character.characterOpen.value) character.setCharacterTab(tab)
+    else
+        afterAutomation(() => {
+            character.setCharacterTab(tab)
+            character.openCharacter()
+        })
 }
 
 function blocksDialogueSwitch(

@@ -30,15 +30,17 @@ import {
     reject,
     releaseCustomerOrder,
     retryCustomerOrder,
+    startCustomerOrder,
     workshopOffers,
     type WorkshopRecipe,
     workshopRecipe,
 } from './craftOrderState'
 import type { InventoryItemInstance } from './inventory'
-import { availableGold } from './rewardReservations'
+import { PreparedCustomerOrders } from './preparedCustomerOrders'
 
 /** Customer ownership and the actual reserved item outlive the owner's character record. */
 export class CustomerOrders {
+    public readonly prepared = new PreparedCustomerOrders()
     private readonly orders = new Map<string, CustomerOrder>()
     private nextId = 1
     private readonly hasActive = customerOrderFinder(this.orders)
@@ -111,6 +113,7 @@ export class CustomerOrders {
         return ok()
     }
     public update(now: number): void {
+        this.prepared.update(now)
         this.spoilReservedOutputs()
         for (const order of this.orders.values()) {
             if (
@@ -146,6 +149,7 @@ export class CustomerOrders {
         }
     }
     public retireArtisan(npcId: string, now: number): void {
+        this.prepared.retireArtisan(npcId)
         if (npcId !== BAKER_NPC_ID) {
             return
         }
@@ -157,6 +161,7 @@ export class CustomerOrders {
         }
     }
     public retire(ownerId: string, now: number): void {
+        this.prepared.retire(ownerId, now)
         for (const order of this.orders.values()) {
             if (
                 order.ownerId !== ownerId ||
@@ -266,29 +271,23 @@ export class CustomerOrders {
         if (fullPrice === undefined || fullPrice !== message.expectedTotal) {
             return reject('trade.priceChanged')
         }
-        const deposit = Math.ceil(fullPrice / 2)
-        if (availableGold(wallet) < deposit) {
-            return reject('order.depositRequired')
-        }
-        const order: CustomerOrder = {
-            id: `craft-order-${String(this.nextId++)}`,
+        const order = startCustomerOrder({
+            id: `craft-order-${String(this.nextId)}`,
             ownerId: actor.id,
             wallet,
             artisan,
-            npcId: message.npcId,
             cityId: workshop.cityId,
             itemId: message.itemId,
-            status: 'waiting_materials',
             fullPrice,
-            deposit,
-            remaining: fullPrice - deposit,
             createdAt: now,
-            started: false,
+        })
+        if (order === undefined) {
+            return reject('order.depositRequired')
         }
         if (orderRecipe(order, this.getCity(workshop.cityId)) !== undefined) {
             order.status = 'queued'
         }
-        wallet.gold -= deposit
+        this.nextId += 1
         this.orders.set(order.id, order)
         return ok()
     }

@@ -54,8 +54,9 @@ returns to the form and clears automatic entry for that tab.
 WASD/arrows move; clicking empty ground walks to a point. **C** toggles sneaking,
 **Space** dashes, **I** opens inventory, **P** opens the character window and
 **Enter** opens chat. Movement shortcuts use physical key positions, including
-with a non-Latin keyboard layout. The minimap shows the current region and its
-location danger. Buildings have walkable doors; entering hides their roof.
+with a non-Latin keyboard layout. **M** opens the character's **Map** tab. With
+a suitable map in your bag, the minimap shows the known parts of your current
+location. Buildings have walkable doors; entering hides their roof.
 
 Road signs show the name of the neighboring location. On the outer boundary,
 roads end before the map edge beside a warning about dragons.
@@ -351,6 +352,29 @@ Footsteps come from the hidden authored `Footstep surfaces` Tiled layer. Grass a
 
 The context action menu follows the focus and activation conventions in [W3C APG Menu Button](https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/) and [Menu](https://www.w3.org/WAI/ARIA/apg/patterns/menubar/). The broader idea of one nearby action key is also present in [Stardew Valley controls](https://stardewvalleywiki.com/Controls); Ratata uses F for the context action.
 
+## Cartography
+
+Speak to Nestor in Novogorod to learn cartography and buy paper, quills and
+ink. Trained cartographers see nearby survey points. Approach a point and
+press **F** or choose **Survey area** in the Map tab. After three different
+views the area appears on the sheet. For a dungeon, use **Sketch room**
+while standing in a new room. Traversed corridors and stairs connect rooms as
+you add them. The progress of a survey belongs to the individual sheet.
+
+Anyone carrying a map can read it with **M** or inspect the current location
+on the minimap. Trained readers also see their own position on surveyed
+ground. The regional sheet covers up to 25 locations, and each dungeon has
+its own sheet containing its floors. You can add surveys to a purchased map.
+Practice opens faster surveying, the ability to work with two views, and the
+ability to copy or combine compatible maps. Copies are independent items.
+
+Nestor's archive begins with Novogorod and two nearby locations. He quotes
+and pays for areas and dungeon rooms the archive still lacks, then keeps the
+sheet. Any player can order a copy of the archive for a region or one
+dungeon. Pay a deposit, then return to claim the copy with the balance and
+space in your bag. Maps and the shared archive last for the current server
+session.
+
 ## Routes, markers and scenarios
 
 Click empty ground to replace the current walking route. **Shift+click** appends
@@ -368,8 +392,8 @@ saved N markers, scenario destinations and interaction reach rules.
 
 Press physical **N** to remember your current place. The game menu's **Метки** window
 also offers **Поставить здесь** and lists personal markers with their location names.
-It supports renaming and deletion. These are prototype cartography tools, with no
-skill requirement yet. Markers, scenario definitions and current runs live only in
+It supports renaming and deletion. Personal markers are separate from physical
+maps and remain with their owner. Markers, scenario definitions and current runs live only in
 server memory, attached to the current identity. Rejoining and resurrection retain
 them; permanent death, abandoning that life or restarting the world removes them.
 

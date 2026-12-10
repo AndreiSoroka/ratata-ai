@@ -82,11 +82,12 @@ it('offers free supplies before the bell while keeping food in finite stocks', (
     expect(view.dialogue?.marketSides).toEqual(['buy'])
     expect(view.market?.source).toBe('debug')
     const finiteFoodIds = ['food', ...BAKED_ITEM_IDS, 'spoiled_food'] as const
-    const finiteFood = new Set<ItemId>(finiteFoodIds)
+    const unavailableIds = [...finiteFoodIds, 'cartographic_map'] as const
+    const unavailable = new Set<ItemId>(unavailableIds)
     expect(view.market?.rows.map(({ itemId }) => itemId)).toEqual(
-        itemIds.filter((itemId) => !finiteFood.has(itemId))
+        itemIds.filter((itemId) => !unavailable.has(itemId))
     )
-    for (const itemId of finiteFoodIds) {
+    for (const itemId of unavailableIds) {
         expect(
             f.trade({
                 ...boneOrder,

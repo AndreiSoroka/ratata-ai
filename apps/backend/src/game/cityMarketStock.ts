@@ -9,6 +9,10 @@ import {
 } from '@my-game-ratata/contracts'
 
 import {
+    isCartographySupply,
+    isNewCartographySupply,
+} from './cartographySupplies'
+import {
     CITY_COMMODITIES,
     type CityCommodityDefinition,
     type CityState,
@@ -68,7 +72,10 @@ export function cityMarketSnapshot(
 ): MarketSnapshot {
     const stock = new Map<ItemId, number>()
     for (const item of city.inventory) {
-        if (!isDiscardableStock(item, realNow)) {
+        if (
+            !isDiscardableStock(item, realNow) &&
+            (!isCartographySupply(item.itemId) || isNewCartographySupply(item))
+        ) {
             stock.set(
                 item.itemId,
                 (stock.get(item.itemId) ?? 0) + itemQuantity(item)
@@ -187,7 +194,12 @@ function replenishStock(
         return
     }
     const at = previous + intervals * periodMs
-    const stock = countInventoryItem(city.inventory, itemId)
+    const stock = countInventoryItem(
+        isCartographySupply(itemId)
+            ? city.inventory.filter(isNewCartographySupply)
+            : city.inventory,
+        itemId
+    )
     const availableSpace = target - stock
     const quantity = Math.min(availableSpace, intervals * replenishment)
     if (

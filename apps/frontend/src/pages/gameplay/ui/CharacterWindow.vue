@@ -7,10 +7,12 @@ import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import { type CharacterTab, CharacterWindowView } from '@/entities/character-window'
 import { isTextEntry } from '@/game/ui/keyboardOwnership'
 import { tGame } from '@/shared/lib/i18n'
+import { reservedShortcut } from '@/shared/lib/input'
 import { UiFrame } from '@/shared/ui/common'
 
 import { useEscapeOwner } from '../model/uiEscapeOwners'
 import { activateFocusedButton, navigatePanelFocus } from '../model/uiKeyboard'
+import CharacterCartography from './CharacterCartography.vue'
 import CharacterCrafting from './CharacterCrafting.vue'
 import CharacterDevelopment from './CharacterDevelopment.vue'
 import CharacterQuests from './CharacterQuests.vue'
@@ -28,11 +30,8 @@ const panel = computed(() => view.value?.panel)
 useEscapeOwner({ active: () => true, escape: () => emit('close'), element: panel, priority: 120 })
 function toggleKey(event: KeyboardEvent): void {
     if (
-        event.code !== 'KeyP' ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.altKey ||
-        event.isComposing ||
+        !['KeyP', 'KeyM'].includes(event.code) ||
+        reservedShortcut(event) ||
         isTextEntry(event.target)
     )
         return
@@ -45,7 +44,11 @@ function toggleKey(event: KeyboardEvent): void {
         return
     event.preventDefault()
     event.stopImmediatePropagation()
-    if (!event.repeat) emit('close')
+    if (event.repeat) return
+    if (event.code === 'KeyM' && tab.value !== 'map') {
+        tab.value = 'map'
+        void view.value?.focusSelectedTab()
+    } else emit('close')
 }
 function panelKey(event: KeyboardEvent): void {
     if (!activateFocusedButton(event, panel.value)) navigatePanelFocus(event, panel.value)
@@ -81,6 +84,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', toggleKey, true))
                 :player="player"
                 :characters="characters"
                 @command="emit('command', $event)"
+            />
+            <CharacterCartography
+                v-else-if="activeTab === 'map'"
+                :snapshot="snapshot"
+                :player="player"
+                @command="emit('command', $event)"
+                @sketch="emit('close')"
             />
             <CharacterCrafting
                 v-else-if="snapshot?.adventure"

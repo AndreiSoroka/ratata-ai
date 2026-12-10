@@ -1,7 +1,9 @@
+import type { CartographyItemSummary } from './cartography'
 import type { Vector2 } from './index'
 import type { EquipmentSlotId, ItemId } from './inventory'
 import type { LightSourceKind } from './portableLights'
 export interface ItemInstanceSnapshot {
+    cartography?: CartographyItemSummary
     quantity?: number
     durability?: number
     expiresAt?: number

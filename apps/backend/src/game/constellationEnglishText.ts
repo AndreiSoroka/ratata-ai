@@ -1,4 +1,5 @@
 import { artisanEnglishText } from './constellationArtisan'
+import { cartographyEnglishText } from './constellationCartography'
 import { constellationEnglishArcana } from './constellationEnglishArcana'
 import { constellationEnglishArrow } from './constellationEnglishArrow'
 import { constellationEnglishAsh } from './constellationEnglishAsh'
@@ -21,4 +22,5 @@ export const constellationEnglishText: Readonly<Record<string, StarText>> = {
     ...constellationEnglishStealthTheft,
     ...artisanEnglishText,
     ...slimeEnglishText,
+    ...cartographyEnglishText,
 }

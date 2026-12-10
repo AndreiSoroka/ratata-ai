@@ -1,4 +1,17 @@
 :root {
+    --ui-cartography-paper: #dbc39c;
+    --ui-cartography-edge: #80512a3d;
+    --ui-cartography-ink: #413025;
+    --ui-cartography-faint-ink: #71553b80;
+    --ui-cartography-water: #759da2;
+    --ui-cartography-forest: #76865f;
+    --ui-cartography-road: #9b653b;
+    --ui-cartography-room: #ab8866;
+    --ui-cartography-secret: #766374;
+    --ui-cartography-marker: #355a52;
+    --ui-cartography-pose: #923e32;
+    --ui-cartography-pose-edge: #fff3cc;
+
     --game-ui-surface: #14291f;
     --game-ui-brass: #a59c66;
     --game-ui-brass-muted: #66734e;

@@ -29,10 +29,10 @@ import {
 import type { MotionTiming } from './ownerMotionLead'
 import type { PrayerAreaViews } from './prayerAreaViews'
 import type { PrayerPreviewHighlight } from './prayerPreviewPresentation'
-import { RouteWaypointViews } from './routeWaypointViews'
 import { isLocalDeath } from './runtimeEventFeedback'
 import type { SnapshotReference } from './runtimeSnapshotStream'
 import { SceneCharacterViews } from './sceneCharacterViews'
+import { SceneLocationMarkers } from './sceneLocationMarkers'
 import { SceneMapView } from './sceneMapActor'
 import { StatusViews } from './statusViews'
 import type { RenderedTiledMap } from './tiledMap'
@@ -59,7 +59,7 @@ export class SceneActors {
     private readonly statusViews: StatusViews
     private readonly footsteps: FootstepViews
     private readonly combatEffects: CombatEffects
-    private readonly routeWaypoints: RouteWaypointViews
+    private readonly locationMarkers: SceneLocationMarkers
 
     public constructor(
         private readonly engine: Engine,
@@ -80,7 +80,7 @@ export class SceneActors {
             (id) => this.worldActors.cartPosition(id),
             (id) => this.interactionObjects.nameAnchor(id)
         )
-        this.routeWaypoints = new RouteWaypointViews(engine)
+        this.locationMarkers = new SceneLocationMarkers(engine)
         this.buildingViews = new BuildingViews(engine)
         this.depthProps = new DepthPropViews(engine)
         this.corpseViews = new CorpseViews(engine, sheets)
@@ -134,7 +134,7 @@ export class SceneActors {
         this.statusViews.dispose()
         this.autoAction.dispose()
         this.footsteps.dispose()
-        this.routeWaypoints.dispose()
+        this.locationMarkers.dispose()
         this.combatTarget.dispose()
         this.mapVisibility?.resourceInterest?.clear()
         this.mapVisibility = this.playerPosition = undefined
@@ -154,7 +154,7 @@ export class SceneActors {
         this.depthProps.dispose()
         this.worldActors.clear()
         this.setCombatTarget(undefined)
-        this.routeWaypoints.clear()
+        this.locationMarkers.clear()
         this.interactionObjects.setMap(map.visibility, map.facadeDoorIds, map.dungeonDoorArt)
         this.trainingAreas = map.training.areas
         this.mapVisibility?.resourceInterest?.clear()
@@ -179,8 +179,8 @@ export class SceneActors {
         this.updateResourceViews(snapshot)
         const player = snapshot.characters.find((character) => character.id === localPlayerId)
         this.updateObserver(player, snapshot)
-        this.routeWaypoints.updateSnapshot(snapshot, player, this.isPositionVisible)
         this.buildingViews.update(player?.position)
+        this.locationMarkers.update(snapshot, player, this.isPositionVisible)
         this.magicViews.sync(snapshot, this.isPositionVisible)
         this.interactionObjects.update(snapshot, player, this.isPositionVisible, (point) =>
             this.isInteractionVisible(point, undefined, DOOR_INTERACTION_RANGE)
@@ -275,7 +275,7 @@ export class SceneActors {
     }
 
     public clearWaypoints(): void {
-        this.routeWaypoints.clear()
+        this.locationMarkers.clearWaypoints()
     }
 
     public setPrayerPreview(preview: PrayerPreviewHighlight | undefined): void {

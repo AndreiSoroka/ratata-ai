@@ -6,7 +6,7 @@ import type {
 } from '@my-game-ratata/contracts'
 import { nextTick, type Ref, toRaw } from 'vue'
 
-import { tGame } from '@/shared/lib/i18n'
+import { gameLocale, tGame } from '@/shared/lib/i18n'
 
 import type { ChatInputState } from '../../../game/runtime/chatInput'
 import { RatataGame } from '../../../game/runtime/ratataGame'
@@ -90,6 +90,14 @@ function createNoticeObserver(options: Pick<AppRuntimeOptions, 'game' | 'notices
         )
         if (!masteryStoneUsed) options.notices.observe('adventure', adventure)
         options.notices.observe('party', snapshot.party)
+        const cartography = snapshot.cartography?.notice
+        if (cartography) {
+            options.notices.observeReceipt(
+                'cartography',
+                cartography.id,
+                () => cartography.text[gameLocale.value]
+            )
+        }
         observeCompletedExchange(snapshot, options.notices)
         const outcome = outcomes.observe(snapshot, playerId)
         if (outcome?.constellationNotice) {

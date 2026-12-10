@@ -2,6 +2,7 @@ import { arrowTemplatePositions } from './constellationArrowTemplate'
 import { artisanTemplatePositions } from './constellationArtisan'
 import { ashTemplatePositions } from './constellationAshStars'
 import { bladeTemplatePositions } from './constellationBladeTemplate'
+import { cartographyTemplatePositions } from './constellationCartography'
 import type { SkyPoint } from './constellationGeometry'
 import { slimeTemplatePositions } from './constellationSlime'
 import { undeadTemplatePositions } from './constellationUndeadTemplate'
@@ -10,6 +11,7 @@ import { fatZombieTemplatePositions } from './fatZombieStars'
 /** Irregular, certified planar component shapes. Related constellations already include their joint. */
 export const constellationTemplatePositions = freezeTemplate({
     ...bladeTemplatePositions,
+    ...cartographyTemplatePositions,
     'magic.root': { x: 0, y: 0 },
     'magic.spark_damage': { x: 330, y: 60 },
     'magic.spark_range': { x: 280, y: -270 },

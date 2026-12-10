@@ -31,6 +31,7 @@ export const MASTERY_NAMES: Readonly<Record<ConstellationId, string>> =
         fat_zombie: 'Тяжёлая плоть',
         artisan: 'Ремесленник',
         slime: 'Слизь',
+        cartography: 'Картограф',
     })
 
 export const MASTERY_REWARDS = Object.freeze({
@@ -131,6 +132,7 @@ const pathRewards: Record<ConstellationId, readonly MasteryRewardId[]> = {
     fat_zombie: [],
     artisan: ['woodHarvest', 'stoneHarvest'],
     slime: ['slimeHit', 'slimeVictory', 'slimeHerb', 'slimeCorpse'],
+    cartography: [],
 }
 export function masteryRewardsForConstellation(id: ConstellationId) {
     return pathRewards[id].map((reward) => ({

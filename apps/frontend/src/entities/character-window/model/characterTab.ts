@@ -25,6 +25,12 @@ export const characterTabs = [
             return tGame('game.character.crafting')
         },
     },
+    {
+        id: 'map',
+        get label() {
+            return tGame('game.cartography.map')
+        },
+    },
 ] as const
 
 export type CharacterTab = (typeof characterTabs)[number]['id']

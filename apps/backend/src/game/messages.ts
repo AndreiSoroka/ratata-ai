@@ -5,6 +5,7 @@ import {
     type Vector2,
 } from '@my-game-ratata/contracts'
 
+import { parseCartographyCommand } from './cartographyCommands'
 import { parseControlCommand } from './characterControl'
 import { parseContainerBoundary } from './chestCommands'
 import { parseCombatReference } from './combatTargetParsing'
@@ -120,6 +121,8 @@ function parseLocationBoundary(
 
 function parseRecord(record: Record<string, unknown>): ParseResult {
     switch (record['type']) {
+        case 'cartography':
+            return parseCartographyCommand(record)
         case 'join':
             return parseJoin(record)
         case 'set_locale':

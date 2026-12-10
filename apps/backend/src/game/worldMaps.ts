@@ -1,6 +1,4 @@
 import { createHash, randomUUID } from 'node:crypto'
-import fs from 'node:fs'
-import path from 'node:path'
 
 import {
     CENTER_LOCATION_ID,
@@ -9,7 +7,6 @@ import {
     ironMineLocation,
     type MapSummary,
     REGION_NAME,
-    WESTERN_RUINS_LOCATION_ID,
     WORLD_LOCATION_DEFINITIONS,
     type WorldLocationDefinition,
 } from '@my-game-ratata/contracts'
@@ -18,17 +15,13 @@ import { debugDungeonDefinitions } from '../../../../scripts/generate-debug-dung
 import { generateDebugSurface } from '../../../../scripts/generate-debug-map.mjs'
 import type { DungeonSpikesDefinition } from '../../../../scripts/generate-dungeon-features.mjs'
 import {
-    type DungeonDefinition,
     type DungeonFloorDefinition,
     generateDungeonRegion,
 } from '../../../../scripts/generate-dungeons.mjs'
-import {
-    type CityLayoutStyle,
-    generateCity,
-    generateWorldMap,
-} from '../../../../scripts/generate-map.mjs'
+import type { CityLayoutStyle } from '../../../../scripts/generate-map.mjs'
 import { createAdventureResourceNodes } from './adventureResourceData'
 import type { AdventureServiceOptions } from './adventureWorld'
+import { createCartographyWorld } from './cartographyWorld'
 import {
     debugHerbNodes,
     debugRegionName,
@@ -49,6 +42,7 @@ import { NavigationService, resolveMapRoot } from './navigation'
 import { buildGrid, readTiledMap, type TiledMap } from './navigationGrid'
 import { serverEpoch } from './serverEpoch'
 import { readWorldObjects } from './worldObjectData'
+import { surfaceMap } from './worldSurfaceMap'
 
 export interface WorldMapOptions {
     seed?: string
@@ -103,6 +97,16 @@ export class WorldMaps {
     public readonly dungeonEncounters: DungeonEncounterLookup
     private readonly entries = new Map<string, Entry>()
     private readonly secrets = new Map<string, DungeonSecretDefinition[]>()
+    private readonly cartography = createCartographyWorld(
+        (id) => this.entries.get(id)?.source,
+        (id) => this.navigation(id, { fresh: true }),
+        (id) => this.surfaceLocations.find((surface) => surface.id === id),
+        (id) => this.secrets.get(id) ?? [],
+        () => this.seed
+    )
+
+    public readonly cartographySurface = this.cartography.surface
+    public readonly cartographyRooms = this.cartography.rooms
 
     public constructor(options: WorldMapOptions = {}) {
         this.seed = resolveWorldSeed(options.seed)
@@ -288,32 +292,4 @@ export class WorldMaps {
             ),
         }
     }
-}
-
-function surfaceMap(
-    definition: WorldLocationDefinition,
-    options: WorldMapOptions,
-    seed: string,
-    mapRoot: string,
-    dungeonEntrance: DungeonDefinition | undefined,
-    ironMine: boolean
-): unknown {
-    const { id } = definition
-    if (id === CENTER_LOCATION_ID) {
-        return generateCity(seed, options.cityStyle, dungeonEntrance)
-    }
-    if (
-        ironMine ||
-        dungeonEntrance !== undefined ||
-        (id === WESTERN_RUINS_LOCATION_ID && options.mapRoot === undefined)
-    ) {
-        return generateWorldMap(definition, {
-            ...(id === WESTERN_RUINS_LOCATION_ID
-                ? { ashRefugeSeed: seed }
-                : {}),
-            ...(dungeonEntrance === undefined ? {} : { dungeonEntrance }),
-            ironMine,
-        })
-    }
-    return JSON.parse(fs.readFileSync(path.join(mapRoot, `${id}.json`), 'utf8'))
 }

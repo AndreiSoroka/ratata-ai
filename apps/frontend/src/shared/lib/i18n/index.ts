@@ -1,5 +1,6 @@
 import {
     authoredMessages,
+    type CartographyItemSummary,
     type CombatWeapon,
     type ConstellationId,
     DISCLOSED_AUTHORED_TEXT_KEY,
@@ -12,6 +13,7 @@ import {
     type LocalizedMessage,
     npcDisplayName,
     type PortalEndpointSnapshot,
+    REGION_NAME,
     worldLocationEnglishName,
 } from '@my-game-ratata/contracts'
 import { readonly } from 'vue'
@@ -19,6 +21,7 @@ import { createI18n } from 'vue-i18n'
 
 import { automationMessages } from './automationMessages'
 import { canvasMessages } from './canvasMessages'
+import { cartographyMessages } from './cartographyMessages'
 import { characterMessages } from './characterMessages'
 import { chatMessages } from './chatMessages'
 import { constellationBladeMessages } from './constellationBladeMessages'
@@ -58,6 +61,7 @@ const messages = {
     background: backgroundMessages,
     backgroundDescription: backgroundDescriptions,
     canvas: canvasMessages,
+    cartography: cartographyMessages,
     character: characterMessages,
     constellationDebug: constellationDebugMessages,
     constellationFormula: constellationFormulaMessages,
@@ -186,6 +190,17 @@ export const locationName = (id: string, fallback = id) =>
     gameLocale.value === 'en'
         ? worldLocationEnglishName(id, fallback)
         : (getWorldLocationDefinition(id)?.name ?? fallback)
+
+export function cartographyName({ key, name }: { key?: string | undefined; name: string }): string {
+    if (key === 'surface' && name === REGION_NAME) return tGame('game.cartography.atlas')
+    return key ? locationName(key, name) : name
+}
+
+export function cartographyEntries(summary: CartographyItemSummary): string[] {
+    return summary.areaIds
+        ? summary.areaIds.map((id, index) => locationName(id, summary.entries[index]))
+        : summary.entries
+}
 
 export function farmPlotName(
     plot: Pick<FarmPlotSnapshot, 'locationId' | 'name' | 'number'>

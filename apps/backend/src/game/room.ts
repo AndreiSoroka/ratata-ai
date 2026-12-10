@@ -48,6 +48,7 @@ export class GameRoom {
     private readonly playerIdsByNickname = new Map<string, string>()
     private readonly world: WorldLocations
     private readonly adventure: RoomServices['adventure']
+    public readonly cartography: RoomServices['cartography']
     private readonly companions = new CompanionService()
     public readonly scenarios: RoomServices['scenarios']
     public readonly scenarioEnvironment =
@@ -96,6 +97,8 @@ export class GameRoom {
             worldMaps: options.worldMaps,
         })
         this.adventure = session.adventure
+        this.cartography = session.cartography
+        this.onCloseConversations = session.closeConversations
         this.scenarios = session.scenarios
         this.parties = session.parties
         this.social = session.social
@@ -153,11 +156,9 @@ export class GameRoom {
         this.refreshPresence()
     }
 
-    private readonly closeConversations = (id: string): void => {
-        this.adventure.closeConversations(id)
-        this.social.npcSpeech.turns.close(id)
-        this.social.merchantVisits.cancelFor(id)
-    }
+    private readonly onCloseConversations: RoomServices['closeConversations']
+    private readonly closeConversations = (id: string) =>
+        this.onCloseConversations(id)
 
     public setEmptyWorldMode(mode: WorldEmptyMode): void {
         this.emptyWorldMode = mode

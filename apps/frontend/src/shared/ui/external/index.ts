@@ -17,3 +17,4 @@ export {
     type FantasyPanelProps,
     type FantasyPanelVariant,
 } from './fantasy-ui-borders/panel'
+export { kenneyCartographySymbols, KenneyParchment } from './kenney-cartography'

@@ -56,6 +56,9 @@ export function handleCharacterMessage(
     if (room.social.exchanges.isPaused(player.id)) {
         return
     }
+    if (handleCartographyCommand(room, player, message, now)) {
+        return
+    }
     if (handleAutomation(player, message, room, now)) {
         return
     }
@@ -93,6 +96,31 @@ export function handleCharacterMessage(
         },
         worldInventory: world.get(player.locationId).inventory,
     })
+}
+
+function handleCartographyCommand(
+    room: GameRoom,
+    player: GameCharacter,
+    message: ClientMessage,
+    now: number
+): boolean {
+    if (message.type !== 'cartography') {
+        if (isMovementOrder(message)) {
+            room.cartography.field.interrupt(player)
+        }
+        return false
+    }
+    if (['survey', 'sketch', 'copy', 'merge'].includes(message.action)) {
+        room.scenarios.pause(player)
+    }
+    room.cartography.handle(player, message, now)
+    return true
+}
+
+function isMovementOrder(message: ClientMessage): boolean {
+    return message.type === 'move_input'
+        ? message.axis.x !== 0 || message.axis.y !== 0
+        : message.type === 'move_to' || message.type === 'dash'
 }
 
 function manualScenarioOverride(message: ClientMessage): boolean {

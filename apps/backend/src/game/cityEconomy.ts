@@ -65,6 +65,8 @@ export class CityEconomyService {
     }
     public readonly warehouseHasMaterials = this.warehouse.hasMaterials
     public readonly consumeWarehouseMaterials = this.warehouse.consumeMaterials
+    public readonly consumeCartographyMaterials =
+        this.warehouse.consumeCartographyMaterials
     public readonly recordQuestDelivery = this.warehouse.recordDelivery
     public readonly stoneDeliverySpace = this.warehouse.stoneSpace
     public readonly depositWorkerStone = this.warehouse.depositStone

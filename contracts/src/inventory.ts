@@ -1,10 +1,7 @@
+import { CARTOGRAPHY_SUPPLY_IDS } from './cartography'
+import { CARTOGRAPHY_ITEMS } from './cartographyItems'
 import { CLOTHING_ITEMS, clothingItemIds } from './clothing'
-import {
-    BAKED_ITEM_DEFINITIONS,
-    BAKED_ITEM_IDS,
-    type BakedItemId,
-    isBakedItem,
-} from './cooking'
+import { BAKED_ITEM_DEFINITIONS, BAKED_ITEM_IDS } from './cooking'
 import type { CharacterArchetype } from './creatures'
 import { HERB_ITEM_DEFINITIONS } from './herbs'
 import type { ItemInstanceSnapshot } from './index'
@@ -44,6 +41,8 @@ export const itemIds = [
     'zombie_heart',
     ...BAKED_ITEM_IDS,
     'spoiled_food',
+    ...CARTOGRAPHY_SUPPLY_IDS,
+    'cartographic_map',
 ] as const
 
 export type ItemId = (typeof itemIds)[number] | 'unknown_herb'
@@ -125,6 +124,7 @@ export const ITEM_DEFINITIONS: Record<ItemId, ItemDefinition> = {
     ...HERB_ITEM_DEFINITIONS,
     ...PORTABLE_LIGHT_ITEMS,
     ...TROPHY_ITEM_DEFINITIONS,
+    ...CARTOGRAPHY_ITEMS,
     lich_heart: {
         id: 'lich_heart',
         name: 'Сердце лича',
@@ -317,8 +317,4 @@ export function itemRepairPrice(item: ItemCondition): number {
     )
 }
 
-export type EdibleItemId = 'food' | BakedItemId
-
-export function isEdibleItem(value: unknown): value is EdibleItemId {
-    return value === 'food' || isBakedItem(value)
-}
+export { type EdibleItemId, isEdibleItem } from './cooking'

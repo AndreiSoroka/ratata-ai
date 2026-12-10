@@ -10,6 +10,7 @@ import {
 import { arrowExpansionStars } from './constellationArrowStars'
 import { artisanStars } from './constellationArtisan'
 import { ashStars } from './constellationAshStars'
+import { cartographyStars } from './constellationCartography'
 import {
     constellationPaths,
     type ConstellationStar,
@@ -182,7 +183,8 @@ const authoredNodes = [
             constellationId !== 'undead' &&
             constellationId !== 'fat_zombie' &&
             constellationId !== 'artisan' &&
-            constellationId !== 'slime'
+            constellationId !== 'slime' &&
+            constellationId !== 'cartography'
     ),
     ...constellationStars,
     ...explicitAbilities,
@@ -204,6 +206,8 @@ const authoredNodes = [
     ...farmingStars,
     ...cookingStars,
     ...ashStars.filter(({ id }) => id === ASTRAL_SATIETY_STAR),
+    ...roots.filter(({ constellationId }) => constellationId === 'cartography'),
+    ...cartographyStars,
 ]
 export const fullConstellationCatalog: readonly ConstellationStar[] =
     Object.freeze(

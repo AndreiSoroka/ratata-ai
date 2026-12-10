@@ -44,6 +44,7 @@ export interface TiledMap {
     properties?: TiledProperty[]
     tileheight: number
     tilewidth: number
+    tilesets?: Array<{ firstgid: number; source?: string }>
     width: number
 }
 

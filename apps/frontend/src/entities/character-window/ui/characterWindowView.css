@@ -59,6 +59,7 @@ h2 {
     padding: 12px 22px 10px;
     border-bottom: 2px solid transparent;
     font-size: 16px;
+    white-space: nowrap;
 }
 .character-tabs > :deep(button[aria-selected='true']) {
     border-bottom-color: var(--ui-character-active);
@@ -75,6 +76,13 @@ footer {
     border-top: 1px solid var(--ui-character-subtle-divider);
     color: var(--ui-character-hint);
     font-size: 11px;
+}
+@media (max-width: 800px) {
+    .character-tabs {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0 12px;
+    }
 }
 @media (max-width: 650px) {
     .character-tabs > :deep(button) {

@@ -144,4 +144,5 @@ const workIcons: Record<ProfessionActionSnapshot['kind'], ItemId> = {
     sowing: 'grain',
     chopping: 'axe',
     mining: 'pickaxe',
+    cartography: 'quill',
 }

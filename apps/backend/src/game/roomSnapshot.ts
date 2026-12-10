@@ -57,6 +57,11 @@ export function createRoomSnapshotter(
         if (observer !== undefined) {
             snapshot.automation = room.scenarios.snapshot(observer, now)
             if (observer.locationId === locationId) {
+                snapshot.cartography = room.cartography.view(
+                    observer,
+                    now,
+                    snapshot.automation.markers
+                )
                 const work = snapshotProfessionAction(observer, now)
                 if (work !== undefined) {
                     snapshot.professionAction = work

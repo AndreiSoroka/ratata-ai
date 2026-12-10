@@ -4,6 +4,7 @@ import { artisanPath } from './constellationArtisan'
 import { bladeBasicStars } from './constellationBladeBasics'
 import { bladeJointStars } from './constellationBladeJoints'
 import { bladeTechniqueStars } from './constellationBladeTechniques'
+import { cartographyPath } from './constellationCartography'
 import { combatStars } from './constellationCombatStars'
 import type { ConstellationStar } from './constellationDefinition'
 import { magicStars } from './constellationMagicStars'
@@ -98,6 +99,7 @@ export const constellationPaths = [
     },
     artisanPath,
     slimePath,
+    cartographyPath,
 ] satisfies Array<{
     id: ConstellationId
     name: string

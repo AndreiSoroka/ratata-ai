@@ -51,6 +51,34 @@ export interface CustomerOrder {
     releaseAt?: number
     output?: InventoryItemInstance
 }
+
+export function startCustomerOrder(
+    order: Pick<
+        CustomerOrder,
+        | 'id'
+        | 'ownerId'
+        | 'wallet'
+        | 'artisan'
+        | 'cityId'
+        | 'itemId'
+        | 'fullPrice'
+        | 'createdAt'
+    >
+): CustomerOrder | undefined {
+    const deposit = Math.ceil(order.fullPrice / 2)
+    if (availableGold(order.wallet) < deposit) {
+        return undefined
+    }
+    order.wallet.gold -= deposit
+    return {
+        ...order,
+        npcId: order.artisan.id,
+        deposit,
+        remaining: order.fullPrice - deposit,
+        status: 'waiting_materials',
+        started: false,
+    }
+}
 export const activeCustomerOrder = (order: CustomerOrder): boolean =>
     ['waiting_materials', 'queued', 'in_oven', 'ready'].includes(order.status)
 export function orderSnapshot(order: CustomerOrder): CraftOrderSnapshot {
