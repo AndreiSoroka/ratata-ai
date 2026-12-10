@@ -56,6 +56,12 @@ Combine flags as needed, for example `bun run start --debug --local-only`. Choos
 
 When running the dev commands in separate terminals with a custom backend port, pass the same `--backend-port` to both.
 
+## Gameplay specifications
+
+The [OpenSpec guide](AGENTS.md#openspec-and-game-rules) links to the rules and
+their test scenarios. Run `bun run openspec list --specs` to see current coverage
+or `bun run check:specs` to validate specs and proposed changes.
+
 ## License
 
 This project is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE).

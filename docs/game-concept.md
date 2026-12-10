@@ -29,35 +29,15 @@ combat demo. The first milestones should prioritize a small but coherent loop:
 
 ## Technical Direction
 
-The playable prototype uses Bun and TypeScript on the backend, Vue and Vite for
-accessible UI, and Excalibur for world presentation. `contracts` owns serializable
-network/domain shapes. Tiled-generated maps supply content, collision and authored
-interaction metadata. Runtime input reaches the authoritative server through the
-shared command boundary.
+The Bun and TypeScript server runs one simulation for players, residents and
+creatures. Vue presents the interface and Excalibur renders the world. Shared
+contracts describe network messages, [creatures](../contracts/src/creatures.ts)
+and [world data](../contracts/src/world.ts). Tiled maps supply terrain, collision
+and interaction metadata.
 
-Use the committed dependency versions and compatibility rules in `AGENTS.md`.
-Excalibur 1.0.1 renders the world and its Storybook previews with WebGL2. Check
-the installed TypeScript declarations before using engine examples. Map
-generation and optional model calls run outside the simulation tick.
-
-## Architecture Principles
-
-The backend owns positions, movement validation, combat outcomes, inventory,
-progression, NPC decisions and world state. Controllers submit intentions;
-shared rules validate and resolve them, publish domain events and project
-observer-specific snapshots. Clients render those outcomes.
-
-Players, scripted residents, mobs and model-controlled NPCs share `GameCharacter`.
-Controller choice does not create a second simulation or grant knowledge,
-abilities, speech, consent or ownership. Compose typed capabilities instead of
-adding species/class/controller subclass trees. Creature type, appearance,
-faction, personality, profession and controller remain independent data.
-
-`GameCharacter.creatureType` uses the shared definitions in
-[`contracts/src/creatures.ts`](../contracts/src/creatures.ts). Creature effects and
-immunities are explicit gameplay rules; they are not inferred from a sprite or
-model prose. World dimensions, names, IDs and adjacency come from
-[`contracts/src/world.ts`](../contracts/src/world.ts).
+See the [repository instructions](../AGENTS.md) for architecture and tooling.
+The [gameplay specifications](../AGENTS.md#openspec-and-game-rules) describe
+the expected outcomes of actions, including failures and retries.
 
 ## Current playable scope and knowledge
 
@@ -68,25 +48,14 @@ finite markets and workshop orders, personal and guild contracts, companionship,
 learning, prayer, rescue and permanent death. The bell story supplies an initial
 activity alongside residents' own needs.
 
-The [world knowledge corpus](../knowledge/README.md) is the canonical description
-of implemented world-facing behaviour. It is organized by topic, with access and
-verification metadata. Shared explanations describe possibilities; profession
-and doctrine articles add appropriate expertise. Personal discoveries and current
-observations remain projections of the actual character and world. See
-[playable world](playable-world.md) for controls and operation, and
-[character development](character-development.md) for its UI.
+The [world knowledge corpus](../knowledge/README.md) supplies the explanations
+residents can give in conversation. A resident's profession, beliefs and experience
+shape what they can explain. Learning about a skill in conversation does not
+teach it. Current observations and personal memories belong to each character.
+The server keeps the world in memory for the running session.
 
-An Искра marks an active human connection or accepted model-control lease. An Эхо
-follows authored habits or an assigned scenario without either. Both remain the
-same visible, vulnerable character under the same rules. Speech is an independent
-capability. Current storage is in-memory; a world restart does not preserve this
-session's characters, possessions or receipts.
-
-An authored [knowledge grant](npc-ai.md) only makes a passage available to that
-character's retrieval. Knowing a lesson does not unlock it for the listener.
-Conversation memories are attributed recollections; real inventory, current
-contracts, prices, stock and observed positions come from validated projections.
-Eligible NPCs use the configured CLI for reasoning when it is available. [NPC reasoning setup](npc-ai.md).
+See [playing the game](playable-world.md), [character development](character-development.md)
+and [NPC reasoning setup](npc-ai.md).
 
 ## Storybook Game Gallery
 

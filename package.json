@@ -47,7 +47,8 @@
         "test:e2e:storybook": "bun run --cwd apps/frontend test:e2e:storybook",
         "test:e2e:all": "bun run --cwd apps/frontend test:e2e:all",
         "check:i18n": "bun apps/frontend/scripts/check-i18n.ts",
-        "check": "run-s format check:i18n type-check lint test build",
+        "check:specs": "openspec validate --all --strict --no-interactive",
+        "check": "run-s format check:specs check:i18n type-check lint test build",
         "check:full": "run-s check test:e2e",
         "prepare": "husky",
         "test:agent": "node --test scripts/agent-mcp.test.mjs",
@@ -70,6 +71,7 @@
     },
     "devDependencies": {
         "@eslint/js": "^10.0.1",
+        "@fission-ai/openspec": "2.3.0",
         "@types/bun": "1.4.4",
         "eslint": "^10.14.0",
         "eslint-plugin-simple-import-sort": "^14.0.0",

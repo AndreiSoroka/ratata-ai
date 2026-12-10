@@ -45,13 +45,11 @@ The page language selects a separate Russian or English pool; the page currently
 Name selection sends no requests. Its [source and BSD notice](../apps/frontend/src/game/names/README.md)
 are included with the frontend build.
 
-A generated proposal sends `join.createOnly: true`: the server rejects an existing normalized name,
-including a disconnected character. An error or cancelled connection keeps the proposal and that
-flag. Manual edits and a confirmed server join clear it; leaving and rejoining under an accepted
-name from the same browser restores the same identity using its saved credential.
-Refreshing an active tab resumes that character automatically. Using the game's
-exit button returns to the form and clears automatic entry for that tab.
-The form and input request [`autocomplete="off"`](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/autocomplete).
+Generated names are for new characters. If a name is taken, choose another one.
+To return to a hero, use the same browser and accepted name while the same server
+session is running. The browser keeps the key needed to resume that hero.
+Refreshing an active tab resumes play automatically. The game's exit button
+returns to the form and clears automatic entry for that tab.
 
 WASD/arrows move; clicking empty ground walks to a point. **C** toggles sneaking,
 **Space** dashes, **I** opens inventory, **P** opens the character window and
@@ -309,20 +307,19 @@ shows its deposit and remaining payment, and its status shows material shortage,
 queue or readiness. See [orders](../knowledge/crafting/orders.md) and
 [Ignat](../knowledge/settlements/novogorod/ignat.md) for the underlying rules.
 
-Mira can offer the shared city order while the Bell is silent. One first successful
-submission consumes 3 carried slime hearts, pays the single 40-gold budget and
-prepares the Bell; competing accepted copies close without consuming their items
-or paying again. Then physically approach the Bell **inside the chapel** and use
-its activation interaction. Active startup worlds need no hearts and already
-contain Kaplya. [The Bell article](../knowledge/quests/bell.md) describes the
-in-world explanation.
+While the Bell is silent, ask Mira about the city order. The first successful
+delivery of three slime hearts prepares the Bell. If someone else finishes it
+first, you keep your hearts. Enter the chapel and interact with the Bell to
+activate it. Worlds that start with the Bell ringing already have Kaplya.
+See [the Bell](../knowledge/quests/bell.md).
 
 Before accepting a quest choose **Вся награда сдающему** or **Поровну группе**
-(the default). The journal shows active quests, their fixed reward mode and paid
-shares; the party window shows presence and contribution. Submission uses the
-current quest's confirmation window. Worker requests have **Передать трофей и доложить**
-and a later reward claim after the worker's return; the [request article](../knowledge/work/requests.md)
-explains the stages.
+(the default). Check the [reward rules](../knowledge/quests/rewards.md) before
+you decide. The journal shows active quests and paid shares. The party window
+shows presence and contribution. Near the issuer, say **«квест готов»** and
+confirm with **Сдать**. For [worker requests](../knowledge/work/requests.md),
+use **Передать трофей и доложить** first and claim the reward after the worker
+returns.
 
 A selected grave offers inspection. Attack and use **Упокоить могилу** from the
 action bar. Its segmented ring shows shared purification progress. Bind known prayers with
@@ -429,17 +426,21 @@ suspends execution; resurrection resumes only after revalidating the current ste
 
 ## Искра, Эхо and companions
 
-An Искра means a currently connected human or an accepted model-control lease. Without either, the character is an Эхо and follows authored habits or an assigned scenario. Species, speech and combat capabilities are separate: a speaking scripted slime is an Эхо. Every controller uses the same `GameCharacter` and authoritative rules.
+**Искра** marks a character currently controlled by a person or a model.
+**Эхо** follows local routines or an assigned scenario. Even a speaking slime
+can be an Эхо. For NPCs the interface shows **Модель** or **Сценарий**.
 
-Disconnecting removes the human connection, not the character. The same identity stays visible, vulnerable and able to continue its running scenario as an Эхо; manual held input and private conversation/container sessions close. Rejoining with the same nickname on the same running server restores the same identity and its Искра. Permanent death creates a new identity, and a backend restart resets the in-memory world. Party online status follows the actual connection.
+After you disconnect, your hero leaves the party but remains visible and
+vulnerable as an Эхо and can continue a running scenario. Follow the
+[sign-in instructions](#play) to return to that hero.
 
 Press **Enter** to speak in **Рядом**. A selected character takes priority. With no selection, a name at the start addresses all nearby characters with that name. An unaddressed remark can reach every nearby character. A speaking NPC with an available model may take a turn and answer or stay silent. Select a nearby resident and press **F** for **Шёпот** and their available services. Mira's **Городские дела** opens the city quest and report, and **Обращения работников** shows the clerk's published requests. [Companionship](../knowledge/social/companions.md) and [routine work](../knowledge/work/routines.md).
 
 Use **F** on a nearby guild representative to take an offered contract and choose who shares its reward. View active contracts in **P → Квесты**. Use **F** on a nearby player to invite them or answer their invitation, and use **Покинуть отряд** in the party panel to leave.
 
-NPCs without an active model-control lease use local authored rules. The UI reports **Сценарий** and **Эхо** for that controller. It reports **Модель** and **Искра** during an accepted model-control lease. The external agent bridge retains its five-second lease. Expiry or an explicit wait returns the actor to its scripted scenario as an Эхо with the same identity and inventory.
-
-The server checks Codex CLI or Claude Code before the world starts. Mira, the necromancer Savva, Kaplya, Leia and Bran use the model to choose activities. Passive NPCs use it in addressed conversations. An exclusive lease renews while a task is active, and the server determines completion from ordinary action receipts. [NPC reasoning, readiness and world modes](npc-ai.md).
+Mira, the necromancer Savva, Kaplya, Leia and Bran can use AI to choose
+activities. Other residents can use it when addressed. See
+[NPC reasoning, readiness and world modes](npc-ai.md).
 
 Routine gathering and farming use the same scenario movement and work actions as assigned jobs. Danila finishes felling a tree before returning to the merchant with the logs and any collected brushwood. When the timber reserve is sufficient, he takes a break at the plaza, by the shop or near the guild. When the city needs more wood, he delivers any logs still in his bag before heading back to the grove.
 
@@ -447,9 +448,11 @@ Agafya uses the same town rest stops when the grain warehouse reaches its target
 
 When danger blocks work, Danila, Gordey or Agafya reports to Mira. After the quest holder requests turn-in, the worker returns to the original worksite, checks safety with a real profession action and reports back before the reward is available. Guard, artisan, companion and hostile strategies retain their server-owned policies.
 
-Прохор and Дарья wander through city street routes using the shared scenario runner. Players can ask Kaplya, Leia and Bran for companionship. The server checks explicit consent, existing promises, reach, line of sight and availability before assigning work.
+Прохор and Дарья wander the city streets. Players can ask Kaplya, Leia and Bran
+for companionship. They can decline an order or be busy with an earlier promise.
 
-A successful conversation stops an NPC and suspends its current scenario step while at least one valid nearby viewer is talking. Closing the last conversation resumes the step. Lost reach or sight, travel, death, disconnect and urgent threats end the corresponding conversation holds.
+A conversation can pause a resident's work until the last visitor leaves.
+Walking away, losing sight of the resident or an urgent threat can interrupt it.
 
 ## External agent MCP
 
@@ -459,7 +462,16 @@ The optional native stdio MCP server controls eligible NPCs through the same aut
 GAME_AGENT_URL=http://127.0.0.1:3000 GAME_AGENT_TOKEN=your-local-token-at-least-24-characters bun scripts/agent-mcp.mjs
 ```
 
-The tools are `ratata_observe` (optional `locationId`) and `ratata_act` (`actorId` and a `decision`: `move`, `move_to`, `movement_mode`, `dash`, `attack`, `open_chest`, `take_chest_item`, `take_all_chest_items`, `take_chest_gold`, `put_chest_item`, `close_chest`, `oven_start`, `oven_collect`, `steal`, `call_guards`, `report_theft`, `absolve`, `speak` or `wait`). The URL must be local and the matching token must contain at least 24 characters. Without a backend token the HTTP agent routes are disabled. Chest commands use the same shared rules; their agent action result includes only that controlled NPC’s validated `chest` view, while the global observation response does not expose container contents. The model control lease lasts 5 seconds, then the scripted controller resumes; `wait` releases it immediately. This bridge does not require or modify global Codex configuration. Browser `window.__ratataTest` remains the independent player-testing interface.
+Use `ratata_observe` with an optional `locationId` for a location or `actorId`
+for the NPC's own view. Use `ratata_act` with an `actorId` and a `decision`.
+The [MCP adapter](../scripts/agent-mcp.mjs) lists supported commands and fields.
+The URL must be local and the matching token must
+contain at least 24 characters. Without a backend token the HTTP agent routes
+are disabled. See [agent playtesting](agent-playtesting.md) for commands and
+results, [character control](../openspec/specs/character-control/spec.md) for
+lease expiry and `wait`, and [inventory](../openspec/specs/inventory/spec.md)
+for private container access. The bridge leaves global Codex settings untouched.
+The browser's `window.__ratataTest` controls a player independently.
 
 ## Hotbar, target focus and combat feedback
 

@@ -235,90 +235,58 @@ identity replacement and cancellation invalidate late replies.
   is observed at the usual precision and remains scoped to visible players.
 - Savva can order three allied skeletons. Skeletons pursue wild slimes when
   ordered to hunt them. Ash can restore an undead ally, raise a temporary
-  skeleton, or transfer the caster's experience to strengthen an ally. Savva made
-  his lich heart before the world begins and permanently sealed it at his refuge.
-  It brings him back there ten minutes after each death if he has yet to be revived.
-  He keeps his earned masteries on return.
-  Ash casters at mastery level nine can bind their own hearts in chests. A heart
-  still in place returns the same identity ten minutes from death with 70% of
-  each mastery’s XP. These states live in the running world session.
+  skeleton, or transfer the caster's experience to strengthen an ally. Savva's
+  lich heart is permanently sealed at his refuge. See [life and death](../openspec/specs/character-lifecycle/spec.md)
+  for how his return differs from a caster's heart bound to a chest.
 - **Mira** reviews authorized city stock, actual worker requests and worker idle
   reasons. She can inspect residents, walk through the city and offer validated
-  quests to connected players. Idle review results are remembered rather than
-  holding workers in repeated conversations.
+  quests to connected players. Her autonomous routes stay inside the city.
+  She remembers idle review results so workers can resume their routines.
 - **Kaplya** converses and accepts peaceful errands. For a merchant errand she
   physically enters the shop, interacts, retains observed offers, returns and
   answers. Kaplya can follow between locations after consent. It flees visible
   enemies and tries to walk back to Novogorod when its leader dies.
 - **Leia** supports allies with the Wayfarer's Prayer while walking. **Bran**
   can use his sword at close range and a basic shot from farther away.
-- Every actor uses the same `GameCharacter` rules. The server resolves actions
-  and rewards through ordinary commands. Companions can cross locations, and
-  Mira's autonomous routes stay inside the city.
+
+For model leases and limits on companion orders, see
+[character control](../openspec/specs/character-control/spec.md).
 
 ## Quest proposals and rewards
 
-An NPC may replace its own unaccepted offer on a fresh player request with
-`replaceOffer: { offerId, revision }` on `quest_propose` or `worker_quest_propose`.
-The server validates the complete replacement before swapping; stale acceptance
-cannot take the former offer. Failed replacements preserve it, accepted contracts
-are unchanged, and no reward is reserved until the player accepts. Autonomous
-city reviews cannot authorize a replacement. `city.requests` lists available
-worker requests independently of the single offer currently shown to a player.
+See [quest contracts](../openspec/specs/quest-contracts/spec.md) for invitations,
+revisions, progress and hand-in, and [quest rewards](../openspec/specs/quest-rewards/spec.md)
+for funding, distribution and retries.
 
-A model can propose a declarative delivery, visit, hostile-defeat or inspection
-objective. The server checks references, reachability, authority and real funding,
-then shows its approved terms in a modal. **Взять** accepts a specific offer and
-revision in the existing shared contract slot. Gold distribution is fixed then;
-item rewards go to the person turning in. Only authoritative post-acceptance
-movement, kills and successful inspections advance those objectives; deliveries
-may use previously owned items. Delivery, reward items and money settle atomically.
+The model uses `quest_propose` for delivery, visit, hostile-defeat or inspection
+objectives. Use `worker_quest_propose` with a request from `city.requests` for a
+worker's report. The clerk and guild read the same requests. A direct reply to
+a fresh player request can include `replaceOffer: { offerId, revision }` to
+replace the issuer's own pending offer. Do not send this field during an
+autonomous review. The player sees one current offer and can have several
+different active contracts.
 
-One pending offer cannot replace another. An occupied group contract slot prevents
-new offers; another request is needed after resolution. Whisper inside the offer
-can negotiate real gold and the issuer's own unequipped items. Accepted terms have
-an exact revision. Paid reconnaissance requires a meaningful inquiry and at least
-16 tiles of reachable path when offered and accepted; opening ordinary dialogue
-does not count as an inquiry.
+For a manual check, ask for work, negotiate the terms in **Шёпот**, then choose
+**Взять**. Find the accepted contract in **Квесты**. Approach its issuer, say
+**«квест готов»** and review the confirmation before pressing **Сдать**. For a
+worker request, report the trophy first and check the worker's return before
+claiming the reward. See [testing quest actions](agent-playtesting.md#quest-reward-choices-and-worker-requests).
 
-Accepted unfinished quests appear only in the character window's **Квесты** tab.
-WASD navigates the character window. Say **«квест готов»** near the actual
-issuer to open the server-owned confirmation, review the terms and click **Сдать**.
-A spoken “yes” or an ordinary trade never submits a quest. Worker trophies start
-the existing safety-check trip; final payment still requires the worker's verified
-return. Completed quests disappear from the active list, remain in the issuer's
-history, and produce one thanks and an invitation to ask for another task.
+## Observations and action results
 
-Mira's municipal fund defaults to 300 gold per city session in authored world data.
-It is separate from her wallet and cannot be looted or replenished by the model.
-All worker rewards, including the ordinary 30 gold, reserve and debit this same
-finite city fund. Their promised reward items come from the clerk's actual bag.
-Personal rewards use the issuer's actual wallet and unequipped items. Accepting
-reserves the reward against voluntary use; theft can still remove a promised
-item. A missing reward requires new approved terms rather than invented
-compensation. Cancellation frees reservations once; issuer death cancels new
-contracts before ordinary death loot. Completed settlements have stable receipts.
+Observations filter distance, line of sight and building interiors. A retained
+merchant fact records when it was observed. Mira's city ledger is an explicit
+role permission. Private replies recheck the recipient before delivery. A moving
+requester is located through earned observations and the last known meeting
+position. When a model inspects a worker, the server closes only the inspector's
+dialogue and preserves the worker's route. Check the worker's activity and
+reported reason for a pause before proposing an intervention.
 
-Published worker requests in Mira's dialogue and the guild come from the same
-`WorkerRequestService`. Accepting one preserves the existing incident, trophy,
-physical work verification, return and payout chain. Model inspections close only
-their own conversation and do not hold farmers still. Empty seed supply, occupied
-plots, sufficient stock, work breaks and threats have explicit server reasons.
-
-Observations filter distance, line of sight and building interiors. Kaplya does
-not receive a merchant's assortment before a validated nearby interaction; a
-retained merchant fact records when it was observed. Mira's city ledger is an
-explicit role permission, not unrestricted world knowledge. Private replies check
-the recipient again and are not broadcast to other players. A moving requester
-is located through earned observations and the last known meeting position.
-
-An accepted command is not a completed errand. The coordinator waits for actual
-arrival or an explicit blocked/cancelled/failure result before selecting another
-step. One subprocess runs at a time, with player requests ahead of autonomous
-reviews. The active model lease is renewed independently of response latency;
-scripted behavior cannot simultaneously replace its route. Conversation memory,
-tasks and learned facts last only for the current world session, and are reset for
-a replacement identity. This is not durable world persistence.
+The coordinator runs one model turn at a time per room. Player requests take
+priority over autonomous reviews. For travel it waits for actual arrival or an
+explicit blocked, cancelled or failed result before selecting another step.
+Conversation memory, tasks and learned facts last only for the current world
+session and reset for a replacement identity.
 
 ## Feedback and operating cost
 
@@ -653,10 +621,8 @@ world itself remain in process memory.
 
 ## Shared initiative and autonomous activities
 
-See [устные приглашения к поручениям](npc-quest-invitations.md) for the two-step
-proposal flow, direct player requests, concise greetings and authored grammatical
-self-reference. An autonomous invitation does not open the quest modal or accept
-a contract on the player's behalf.
+See [invitation dialogue](npc-quest-invitations.md) for model responses,
+greetings, grammatical self-reference and manual dialogue checks.
 
 All configured AI characters use one coordinator, scheduler, command validator and
 `GameCharacter` simulation. Personality, movement scope, speech, consent, combat
