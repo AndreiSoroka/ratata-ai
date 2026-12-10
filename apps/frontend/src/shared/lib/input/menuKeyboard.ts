@@ -1,3 +1,5 @@
+import { reservedShortcut } from './reservedShortcut'
+
 /** Device-independent intents understood by a vertical menu controller. */
 export type MenuInputCommand = 'previous' | 'next' | 'first' | 'last' | 'activate'
 
@@ -27,11 +29,7 @@ export function menuKeyboardInput(
     dispatch: (command: MenuInputCommand) => boolean
 ): boolean {
     if (
-        event.defaultPrevented ||
-        event.isComposing ||
-        event.altKey ||
-        event.ctrlKey ||
-        event.metaKey ||
+        reservedShortcut(event) ||
         (event.target instanceof Element &&
             event.target.closest('input, textarea, select, [contenteditable="true"]'))
     )

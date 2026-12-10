@@ -1,4 +1,4 @@
-import { type NavigationDirection, navigationDirection } from '@/shared/lib/input'
+import { type NavigationDirection, navigationDirection, reservedShortcut } from '@/shared/lib/input'
 
 import {
     focusWorldInput,
@@ -36,14 +36,7 @@ export function activateFocusedButton(
     event: KeyboardEvent,
     panel: HTMLElement | undefined
 ): boolean {
-    const reserved = [
-        event.defaultPrevented,
-        event.isComposing,
-        event.altKey,
-        event.ctrlKey,
-        event.metaKey,
-    ]
-    if (reserved.some(Boolean) || !isConfirmationKey(event) || isTextEntry(event.target))
+    if (reservedShortcut(event) || !isConfirmationKey(event) || isTextEntry(event.target))
         return false
     const focused = document.activeElement
     if (!(focused instanceof HTMLButtonElement) || !panel?.contains(focused)) return false

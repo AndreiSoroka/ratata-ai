@@ -4,14 +4,12 @@ import { nextTick, onBeforeUnmount, type Ref } from 'vue'
 import type { ChatInputState } from '../../../game/runtime/chatInput'
 import type { RatataGame } from '../../../game/runtime/ratataGame'
 import type { GraphicsRecoveryState } from '../../../game/runtime/runtimeGraphicsRecovery'
-import type AutomationPanels from '../ui/AutomationPanels.vue'
 import { recoverFailedJoin } from './failedJoin'
 import type { TransientNotices } from './transientNotices'
 
 interface AppSessionOptions {
     gameMenu: { open: Ref<boolean> }
     characterOpen?: Ref<boolean>
-    automationPanels: Ref<InstanceType<typeof AutomationPanels> | undefined>
     notices: TransientNotices
     hotbarSession: { clear: () => void }
     testInterface: { api: { stop: () => void }; dispose: () => void } | undefined
@@ -32,7 +30,6 @@ export function useAppSession(options: AppSessionOptions) {
     function resetGameSession(): void {
         options.gameMenu.open.value = false
         if (options.characterOpen) options.characterOpen.value = false
-        options.automationPanels.value?.close()
         options.notices.reset()
         options.game.value?.stop()
         options.game.value = undefined

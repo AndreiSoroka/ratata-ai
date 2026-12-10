@@ -51,6 +51,13 @@ test.describe('routes, private markers and scenario editor', () => {
             const editor = page.getByRole('dialog', { name: 'Сценарии', exact: true })
             const name = `Wait scenario ${mode}`
             await editor.getByLabel('Название сценария', { exact: true }).fill(name)
+            await page.getByRole('button', { name: 'Игровое меню', exact: true }).click()
+            await page.locator('[data-dialog-action="markers"]').click()
+            const keep = editor.getByRole('button', { name: 'Продолжить редактирование' })
+            await expect(keep).toBeFocused()
+            await expect(markers).toBeHidden()
+            await keep.click()
+            await expect(editor.getByLabel('Название сценария', { exact: true })).toHaveValue(name)
             await editor.getByLabel('Новый шаг').selectOption('wait')
             await editor.getByRole('button', { name: 'Добавить шаг', exact: true }).click()
             await editor.getByLabel('Секунд', { exact: true }).fill('30')

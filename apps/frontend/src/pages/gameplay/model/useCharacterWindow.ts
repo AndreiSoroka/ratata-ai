@@ -8,7 +8,7 @@ export function useCharacterWindow(options: {
     available: () => boolean
     identity: () => string | undefined
     game: () => RatataGame | undefined
-    prepare: (wasOpen: boolean) => void
+    prepare: () => void
 }) {
     const characterOpen = ref(false)
     const characterTab = ref<CharacterTab>('stats')
@@ -19,7 +19,7 @@ export function useCharacterWindow(options: {
     function openCharacter(): void {
         if (!options.available()) return
         const wasOpen = characterOpen.value
-        options.prepare(wasOpen)
+        options.prepare()
         const game = options.game()
         game?.cancelChat()
         game?.releaseUiControls()
@@ -51,6 +51,5 @@ export function useCharacterWindow(options: {
             characterTab.value = value
             if (characterOpen.value) game?.playUiSound('uiSelect')
         },
-        toggleCharacter: () => (characterOpen.value ? closeCharacter() : openCharacter()),
     }
 }

@@ -173,6 +173,47 @@ it('opens markers and scenarios from the game menu and lets Escape return to the
         wrapper.unmount()
     }
 })
+it.each([
+    ['markers', '[role="dialog"][aria-label="Метки"]'],
+    ['character', '[role="dialog"][aria-label="Персонаж"]'],
+    ['inventory', '[role="dialog"][aria-label="Инвентарь и снаряжение"]'],
+    ['leave', '#nickname'],
+])(
+    'asks before replacing a scenario draft with %s and runs only the confirmed transition',
+    async (action, destination) => {
+        const wrapper = await joined()
+        const switchWindow = async () => {
+            await clickWithPointer(wrapper.get('button[aria-label="Игровое меню"]').element)
+            await flushPromises()
+            await wrapper.get(`[data-dialog-action="${action}"]`).trigger('click')
+            await flushPromises()
+        }
+        try {
+            await pressEscape()
+            await wrapper.get('[data-dialog-action="scenarios"]').trigger('click')
+            await flushPromises()
+            const name = wrapper.get('input[maxlength="80"]')
+            await name.setValue('Черновик')
+            await switchWindow()
+            expect(document.activeElement?.textContent?.trim()).toBe('Продолжить редактирование')
+            expect(runtime.stop).not.toHaveBeenCalled()
+            await pressEscape()
+            expect(document.activeElement).toBe(name.element)
+            expect(name.element).toHaveProperty('value', 'Черновик')
+            await switchWindow()
+            await wrapper
+                .findAll('button')
+                .find((button) => button.text() === 'Сбросить изменения')!
+                .trigger('click')
+            await flushPromises()
+            expect(name.element.isConnected).toBe(false)
+            expect(wrapper.find(destination).exists()).toBe(true)
+        } finally {
+            wrapper.unmount()
+        }
+    }
+)
+
 it('can leave a pending startup through Escape or the visible menu button before any snapshot arrives', async () => {
     let complete!: () => void
     runtime.pendingStart = new Promise<void>((resolve) => {

@@ -3,6 +3,7 @@ import { computed, inject, nextTick, onBeforeUnmount, ref, useId, watch } from '
 
 import { type DialogueNeighbors, DialogueTargetSwitcher } from '@/entities/dialogues'
 import { tGame } from '@/shared/lib/i18n'
+import { reservedShortcut } from '@/shared/lib/input'
 import {
     dangerInteractionButtonColors,
     interactionButtonColors,
@@ -80,14 +81,7 @@ function menuKey(event: KeyboardEvent): string {
 function handleCharacterKey(event: KeyboardEvent): boolean {
     const horizontal = event.code || event.key
     if (!['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(horizontal)) return false
-    const modifiers = [
-        event.isComposing,
-        event.ctrlKey,
-        event.metaKey,
-        event.altKey,
-        event.shiftKey,
-    ]
-    if (modifiers.some(Boolean)) return true
+    if (event.shiftKey) return true
     event.preventDefault()
     const direction = horizontal === 'ArrowLeft' || horizontal === 'KeyA' ? 'left' : 'right'
     const neighbor = props.neighbors?.[direction]
@@ -108,7 +102,7 @@ function confirmFocusedAction(event: KeyboardEvent): void {
     else activate(activeId.value)
 }
 function handleKey(event: KeyboardEvent): void {
-    if (handleCharacterKey(event)) return
+    if (reservedShortcut(event) || handleCharacterKey(event)) return
     const key = menuKey(event)
     if (key === 'tab') {
         restoreOnClose = false

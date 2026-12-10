@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type ItemId, itemIds, type ScenarioStep } from '@my-game-ratata/contracts'
+import { itemIds, type ScenarioStep } from '@my-game-ratata/contracts'
 import { computed } from 'vue'
 
 import { itemName, tGame } from '@/shared/lib/i18n'
@@ -31,9 +31,14 @@ function value(event: Event): string {
 function mode(event: Event): void {
     modelValue.value = { ...modelValue.value, mode: value(event) === 'all' ? 'all' : 'acquired' }
 }
-function items(event: Event): void {
-    const id = value(event)
-    modelValue.value = { ...modelValue.value, itemIds: id ? [id as ItemId] : [] }
+function updateItem(index: number, event: Event): void {
+    const selected = [...modelValue.value.itemIds]
+    const id = itemIds.find((entry) => entry === value(event))
+    if (id) {
+        if (selected.includes(id)) return
+        selected[index] = id
+    } else selected.splice(index, 1)
+    modelValue.value = { ...modelValue.value, itemIds: selected }
 }
 function chest(event: Event): void {
     const key = value(event)
@@ -80,11 +85,48 @@ function chest(event: Event): void {
             <option value="all">{{ tGame('game.automation.fromEntireBackpack') }}</option>
         </UiSelect>
     </label>
-    <label>
-        {{ tGame('game.automation.itemType') }}
-        <UiSelect :border-width="4" :value="modelValue.itemIds[0] ?? ''" @change="items">
-            <option value="">{{ tGame('game.automation.allMatchingItems') }}</option>
-            <option v-for="id in itemIds" :key="id" :value="id">
+    <label v-for="(item, index) in modelValue.itemIds" :key="index">
+        {{ tGame('game.automation.itemType') }} {{ index + 1 }}
+        <UiSelect :border-width="4" :value="item" @change="updateItem(index, $event)">
+            <option value="">{{ tGame('game.automation.removeItemType') }}</option>
+            <option
+                v-for="id in itemIds"
+                :key="id"
+                :value="id"
+                :disabled="id !== item && modelValue.itemIds.includes(id)"
+            >
+                {{ itemName(id) }}
+            </option>
+        </UiSelect>
+    </label>
+    <label v-if="modelValue.itemIds.length < itemIds.length" key="add">
+        {{
+            tGame(
+                modelValue.itemIds.length
+                    ? 'game.automation.addItemType'
+                    : 'game.automation.itemType'
+            )
+        }}
+        <UiSelect
+            :border-width="4"
+            value=""
+            @change="updateItem(modelValue.itemIds.length, $event)"
+        >
+            <option value="">
+                {{
+                    tGame(
+                        modelValue.itemIds.length
+                            ? 'game.automation.chooseItemType'
+                            : 'game.automation.allMatchingItems'
+                    )
+                }}
+            </option>
+            <option
+                v-for="id in itemIds"
+                :key="id"
+                :value="id"
+                :disabled="modelValue.itemIds.includes(id)"
+            >
                 {{ itemName(id) }}
             </option>
         </UiSelect>

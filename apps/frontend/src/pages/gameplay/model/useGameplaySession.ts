@@ -108,7 +108,9 @@ export function useGameplaySession(
 }
 
 function useGameplayWindows(state: ReturnType<typeof useGameplayState>, leave: () => void) {
-    const inventory = useGameplayInventory(state, () => windows.automationPanels.value?.close())
+    const inventory = useGameplayInventory(state, () =>
+        Boolean(windows.automationPanels.value?.hasOpenWindow)
+    )
     const windows = useAppWindows({
         ...state,
         ...inventory,
@@ -175,7 +177,7 @@ function useGameplayState(isStarted: Ref<boolean>) {
 
 function useGameplayInventory(
     state: ReturnType<typeof useGameplayState>,
-    closeAutomation: () => void
+    automationOpen: () => boolean
 ) {
     const { game, localCharacter, status, snapshot } = state
     const inventory = useInventoryUi(
@@ -192,7 +194,11 @@ function useGameplayInventory(
         connected: () => status.value === 'Connected',
         send: (command) => game.value?.sendCommand(command),
         onOpen: () => {
-            closeAutomation()
+            // A late server reply must not replace a newer editor or destroy its draft.
+            if (automationOpen()) {
+                closeChest()
+                return
+            }
             inventory.inventoryOpen.value = false
             if (snapshot.value?.adventure?.dialogue)
                 game.value?.sendCommand({ type: 'dialogue_choice', choiceId: 'close' })

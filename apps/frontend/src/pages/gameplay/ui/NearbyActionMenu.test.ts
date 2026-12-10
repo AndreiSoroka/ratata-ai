@@ -14,6 +14,45 @@ afterEach(() => {
     document.body.innerHTML = ''
 })
 
+it('leaves modified shortcuts and composition alone without executing an action', async () => {
+    const wrapper = mount(NearbyActionMenu, {
+        props: { open: true, actions },
+        attachTo: document.body,
+        global: { provide: { [gameUiSoundKey]: vi.fn<() => void>() } },
+    })
+    try {
+        await flushPromises()
+        const talk = wrapper.get('[data-action-id="talk"]').element
+        for (const modifiers of [
+            { ctrlKey: true },
+            { metaKey: true },
+            { altKey: true },
+            { isComposing: true },
+        ]) {
+            for (const code of ['KeyF', 'Enter', 'Space', 'KeyS']) {
+                const event = new KeyboardEvent('keydown', {
+                    code,
+                    bubbles: true,
+                    cancelable: true,
+                    ...modifiers,
+                })
+                expect(talk.dispatchEvent(event)).toBe(true)
+            }
+        }
+        const handled = new KeyboardEvent('keydown', {
+            code: 'KeyF',
+            bubbles: true,
+            cancelable: true,
+        })
+        handled.preventDefault()
+        talk.dispatchEvent(handled)
+        expect(document.activeElement).toBe(talk)
+        expect(wrapper.emitted('select')).toBeUndefined()
+    } finally {
+        wrapper.unmount()
+    }
+})
+
 describe('nearby action menu', () => {
     it('focuses enabled actions, wraps and skips disabled items using arrows and W/S', async () => {
         const playUiSound = vi.fn<(id: UiSoundId) => void>()

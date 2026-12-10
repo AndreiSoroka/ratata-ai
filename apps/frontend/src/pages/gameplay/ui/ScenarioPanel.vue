@@ -63,6 +63,7 @@ const {
     remove,
     repeat,
     guardClose,
+    guardDraft,
     keepEditing,
     discard,
 } = useScenarioDraft(props, (command) => emit('command', command))
@@ -89,6 +90,7 @@ function control(type: 'scenario_pause' | 'scenario_resume' | 'scenario_stop'): 
     emit('command', { type, ...(targetId.value ? { targetId: targetId.value } : {}) })
 }
 const close = () => guardClose(() => emit('close'))
+defineExpose({ guardDraft })
 </script>
 
 <template>

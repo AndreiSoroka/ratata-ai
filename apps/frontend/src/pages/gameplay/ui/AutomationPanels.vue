@@ -9,7 +9,7 @@ import {
     type ScenarioRunSnapshot,
     type WorldSnapshot,
 } from '@my-game-ratata/contracts'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted } from 'vue'
 
 import { ScenarioRunStatus } from '@/entities/scenarios'
 import type { RatataGame } from '@/game/runtime/ratataGame'
@@ -18,6 +18,7 @@ import { tGame } from '@/shared/lib/i18n'
 import { UiFrame } from '@/shared/ui/common'
 
 import { scenarioVisibleTargets } from '../model/scenarioTargets'
+import { useAutomationWindow } from '../model/useAutomationWindow'
 import MarkerPanel from './MarkerPanel.vue'
 import ScenarioPanel from './ScenarioPanel.vue'
 
@@ -30,7 +31,13 @@ const props = defineProps<{
     blocked: boolean
 }>()
 const emit = defineEmits<{ command: [command: AutomationCommand]; open: [] }>()
-const activeWindow = ref<'markers' | 'scenarios' | null>(null)
+const { activeWindow, editor, open, close, requestClose } = useAutomationWindow(
+    () => props.player.id,
+    () => {
+        emit('open')
+        props.game?.releaseUiControls()
+    }
+)
 const empty: AutomationSnapshot = { markers: [], scenarios: [], run: null, helpers: [] }
 const automation = computed(() => props.snapshot.automation ?? empty)
 const available = computed(() => props.connected && props.player.alive)
@@ -63,16 +70,6 @@ const activeRuns = computed(() => {
         )
     )
 })
-function open(window: 'markers' | 'scenarios'): void {
-    emit('open')
-    props.game?.releaseUiControls()
-    activeWindow.value = window
-}
-function close(): void {
-    if (!activeWindow.value) return
-    activeWindow.value = null
-    void nextTick(() => document.querySelector<HTMLCanvasElement>('[data-game-canvas]')?.focus())
-}
 function create(name?: string): void {
     if (!available.value || automation.value.markers.length >= 64) return
     emit('command', { type: 'marker_create', ...(name ? { name } : {}) })
@@ -96,15 +93,9 @@ function actorName(actorId: string): string {
         : (automation.value.helpers.find((entry) => entry.actorId === actorId)?.name ??
               tGame('game.automation.companion'))
 }
-watch(
-    () => props.player.id,
-    () => {
-        activeWindow.value = null
-    }
-)
 onMounted(() => window.addEventListener('keydown', key, true))
 onBeforeUnmount(() => window.removeEventListener('keydown', key, true))
-defineExpose({ open, close, hasOpenWindow: computed(() => activeWindow.value !== null) })
+defineExpose({ open, requestClose, hasOpenWindow: computed(() => activeWindow.value !== null) })
 </script>
 
 <template>
@@ -137,6 +128,7 @@ defineExpose({ open, close, hasOpenWindow: computed(() => activeWindow.value !==
     />
     <ScenarioPanel
         v-else-if="activeWindow === 'scenarios'"
+        ref="editor"
         :automation="automation"
         :player-id="player.id"
         :available="available"

@@ -14,7 +14,7 @@ interface StationWindowOptions {
     closeContainers: () => void
 }
 
-export function useStationWindow(options: StationWindowOptions, closeAutomation: () => void) {
+export function useStationWindow(options: StationWindowOptions) {
     const selected = ref<{ id: string; kind: StationKind }>()
     const station = computed(() => {
         const snapshot = options.snapshot.value
@@ -43,7 +43,6 @@ export function useStationWindow(options: StationWindowOptions, closeAutomation:
         }
         options.game.value?.releaseUiControls()
         options.closeContainers()
-        closeAutomation()
     }
     return { station, openStation, closeStation }
 }

@@ -39,7 +39,7 @@ const npcAiSection = `
         <div id="providers" class="providers"></div>
         <p class="hint">Если включено несколько провайдеров, NPC распределяются между ними по очереди: каждый персонаж ведёт свои разговоры через одну и ту же модель.</p>
         <div class="actions">
-            <button type="submit" id="save">Сохранить</button>
+            <button type="submit" id="save" disabled>Сохранить</button>
             <span id="message" role="status"></span>
         </div>
     </form>
@@ -102,8 +102,14 @@ const roleText = { city_coordinator: 'координатор города', comp
 const form = document.getElementById('form')
 const providersBox = document.getElementById('providers')
 const message = document.getElementById('message')
+const save = document.getElementById('save')
+const cards = new Map()
 let state
 let dirty = false
+let editVersion = 0
+let writing = false
+let requestId = 0
+let appliedId = 0
 
 function element(tag, props = {}, children = []) {
     const node = document.createElement(tag)
@@ -112,34 +118,51 @@ function element(tag, props = {}, children = []) {
     return node
 }
 
+function createCard({ name, label, models, efforts }) {
+    const toggle = element('input', { type: 'checkbox', name: name + '.enabled' })
+    const listId = name + '-models'
+    const model = element('input', { type: 'text', name: name + '.model', required: true, spellcheck: false, autocomplete: 'off' })
+    model.setAttribute('list', listId)
+    const list = element('datalist', { id: listId }, models.map((value) => element('option', { value })))
+    const effort = element('select', { name: name + '.reasoningEffort' }, efforts.map((value) =>
+        element('option', { value, textContent: effortText[value] ?? value })))
+    const status = element('span', { className: 'status' })
+    const reason = element('p', { className: 'reason' })
+    const recheck = element('button', { type: 'button', className: 'secondary', textContent: 'Проверить' })
+    recheck.addEventListener('click', () => post('/api/check', { provider: name }, 'POST'))
+    const card = element('fieldset', { className: 'provider' }, [
+        element('header', {}, [
+            element('label', { className: 'toggle' }, [toggle, label]),
+            element('span', {}, [status, ' ', recheck]),
+        ]),
+        element('div', { className: 'fields' }, [
+            element('label', {}, ['Модель', model, list]),
+            element('label', {}, ['Reasoning', effort]),
+        ]),
+        reason,
+    ])
+    providersBox.append(card)
+    return { card, toggle, model, effort, status, reason, recheck }
+}
+
 function renderProviders() {
-    providersBox.replaceChildren(...state.providers.map((provider) => {
+    for (const provider of state.providers) {
+        if (!cards.has(provider.name)) cards.set(provider.name, createCard(provider))
+        const { card, toggle, model, effort, status, reason, recheck } = cards.get(provider.name)
         const missing = provider.status.state === 'missing'
-        const toggle = element('input', { type: 'checkbox', name: provider.name + '.enabled', checked: provider.choice.enabled, disabled: missing })
-        const listId = provider.name + '-models'
-        const model = element('input', { type: 'text', name: provider.name + '.model', value: provider.choice.model, required: true, spellcheck: false, autocomplete: 'off' })
-        model.setAttribute('list', listId)
-        const models = element('datalist', { id: listId }, provider.models.map((value) => element('option', { value })))
-        const effort = element('select', { name: provider.name + '.reasoningEffort' }, provider.efforts.map((value) =>
-            element('option', { value, textContent: effortText[value] ?? value, selected: value === provider.choice.reasoningEffort })))
-        const status = element('span', { className: 'status', textContent: statusText[provider.status.state] })
-        status.dataset.state = provider.status.state
-        const recheck = element('button', { type: 'button', className: 'secondary', textContent: 'Проверить', disabled: missing || provider.status.state === 'checking' })
-        recheck.addEventListener('click', () => post('/api/check', { provider: provider.name }, 'POST'))
-        const card = element('fieldset', { className: 'provider' }, [
-            element('header', {}, [
-                element('label', { className: 'toggle' }, [toggle, provider.label]),
-                element('span', {}, [status, ' ', recheck]),
-            ]),
-            element('div', { className: 'fields' }, [
-                element('label', {}, ['Модель', model, models]),
-                element('label', {}, ['Reasoning', effort]),
-            ]),
-        ])
         card.dataset.active = String(provider.active)
-        if (provider.status.reason) card.append(element('p', { className: 'reason', textContent: provider.status.reason }))
-        return card
-    }))
+        status.dataset.state = provider.status.state
+        status.textContent = statusText[provider.status.state]
+        reason.hidden = !provider.status.reason
+        reason.textContent = provider.status.reason ?? ''
+        toggle.disabled = missing
+        recheck.disabled = writing || missing || provider.status.state === 'checking'
+        if (dirty) continue
+        toggle.checked = provider.choice.enabled
+        if (model.value !== provider.choice.model) model.value = provider.choice.model
+        effort.value = provider.choice.reasoningEffort
+    }
+    save.disabled = writing || !state.providers.length
 }
 
 function renderAssignments() {
@@ -154,7 +177,7 @@ function renderAssignments() {
 function render(next) {
     state = next
     document.getElementById('world').textContent = worldText[state.world]
-    if (!dirty) renderProviders()
+    renderProviders()
     renderAssignments()
 }
 
@@ -168,43 +191,58 @@ function selection() {
 }
 
 async function post(path, body, method) {
+    if (!state || writing) return
+    const submittedVersion = editVersion
+    writing = true
+    // A poll started before this write must never restore its old selection or status.
+    appliedId = ++requestId
+    renderProviders()
     message.textContent = ''
     message.dataset.error = 'false'
     try {
-        const response = await fetch(path, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+        const response = await fetch(path, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000) })
         const result = await response.json()
         if (!response.ok) throw new Error(result.error ?? 'Ошибка')
-        return result
+        if (method === 'PUT') {
+            dirty = editVersion !== submittedVersion
+            message.textContent = dirty ? 'Есть несохранённые изменения' : 'Сохранено'
+        }
+        render(result)
     } catch (error) {
         message.textContent = error.message
         message.dataset.error = 'true'
-        return undefined
     } finally {
-        void refresh()
+        writing = false
+        renderProviders()
     }
 }
 
 async function refresh() {
+    if (writing) return
+    const id = ++requestId
     try {
-        const response = await fetch('/api/state', { cache: 'no-store' })
-        if (response.ok) render(await response.json())
+        const response = await fetch('/api/state', { cache: 'no-store', signal: AbortSignal.timeout(10000) })
+        if (!response.ok) throw new Error()
+        const result = await response.json()
+        if (id < appliedId) return
+        appliedId = id
+        render(result)
     } catch {
+        if (id < appliedId) return
+        appliedId = id
         document.getElementById('world').textContent = 'Сервер игры недоступен.'
     }
 }
 
-form.addEventListener('input', () => { dirty = true })
-form.addEventListener('submit', async (event) => {
+form.addEventListener('input', () => {
+    editVersion++
+    dirty = true
+    message.textContent = ''
+})
+form.addEventListener('submit', (event) => {
     event.preventDefault()
-    const button = document.getElementById('save')
-    button.disabled = true
-    const result = await post('/api/selection', { selection: selection() }, 'PUT')
-    button.disabled = false
-    if (result) {
-        dirty = false
-        render(result)
-        message.textContent = 'Сохранено'
-    }
+    if (save.disabled || !state) return
+    void post('/api/selection', { selection: selection() }, 'PUT')
 })
 
 await refresh()

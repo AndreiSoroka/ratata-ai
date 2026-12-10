@@ -40,25 +40,24 @@ export interface DialogueSwitchContext {
 export function useAppWindows(options: AppWindowsOptions) {
     provide(gameUiSoundKey, (id) => options.game.value?.playUiSound(id))
     const automationPanels = ref<InstanceType<typeof AutomationPanels>>()
+    function afterAutomation(next: () => void): void {
+        if (automationPanels.value) automationPanels.value.requestClose(next)
+        else next()
+    }
     const gameMenu = useGameMenu({
         available: () => options.isStarted.value,
         game: () => options.game.value,
         chatting: () => options.chatInput.value.active,
-        leave: options.leave,
+        leave: () => afterAutomation(options.leave),
     })
     const character = useCharacterWindow({
         available: () => options.isStarted.value && Boolean(options.snapshot.value),
         identity: () => options.characterId?.(),
         game: () => options.game.value,
-        prepare: (wasOpen) => {
-            if (wasOpen) gameMenu.resume()
-            else gameMenu.dismiss()
-            prepareAutomationWindow()
-            automationPanels.value?.close()
-        },
+        prepare: prepareAutomationWindow,
     })
     const { characterOpen } = character
-    const station = useStationWindow(options, () => automationPanels.value?.close())
+    const station = useStationWindow(options)
     const localPanelOpen = () =>
         Boolean(automationPanels.value?.hasOpenWindow || station.station.value)
     const worldInputBlockedByWindow = computed(() =>
@@ -66,28 +65,25 @@ export function useAppWindows(options: AppWindowsOptions) {
     )
     const hasDialogue = () => Boolean(options.snapshot.value?.adventure?.dialogue)
     const worldInputBlocked = computed(() => worldInputBlockedByWindow.value || hasDialogue())
-    function openNearbyMenu(id?: string, forceMenu = false): void {
-        characterOpen.value = false
-        if (options.planting.value || options.chestPending.value) return
-        if (id && options.gameplay.value?.select(id) === false) return
-        options.closeInventory()
-        automationPanels.value?.close()
-        void nextTick(() =>
-            options.interaction.value?.openMenu(id ? `character:${id}` : undefined, forceMenu)
-        )
-    }
-    function toggleInventory(): void {
+    const openNearbyMenu = (id?: string, forceMenu = false) =>
+        afterAutomation(() => showNearbyMenu(options, characterOpen, id, forceMenu))
+    const inventory = inventoryActions(options, gameMenu, afterAutomation, () => {
         station.closeStation()
         characterOpen.value = false
-        automationPanels.value?.close()
-        options.toggleInventory()
-    }
+    })
     function prepareAutomationWindow(): void {
         station.closeStation()
         characterOpen.value = false
         options.closeContainers()
         if (hasDialogue())
             options.game.value?.sendCommand({ type: 'dialogue_choice', choiceId: 'close' })
+    }
+    function openCharacter(): void {
+        if (gameMenu.open.value) {
+            if (characterOpen.value) gameMenu.resume()
+            else gameMenu.dismiss()
+        }
+        afterAutomation(character.openCharacter)
     }
     function openAutomation(window: 'markers' | 'scenarios'): void {
         gameMenu.resume()
@@ -97,22 +93,19 @@ export function useAppWindows(options: AppWindowsOptions) {
         automationPanels,
         gameMenu,
         ...character,
+        openCharacter,
+        toggleCharacter: () => (characterOpen.value ? character.closeCharacter() : openCharacter()),
         worldInputBlocked,
         ...station,
+        openStation: (...args: Parameters<typeof station.openStation>) =>
+            afterAutomation(() => station.openStation(...args)),
         dialogueSwitch: createDialogueSwitchContext(
             options,
             worldInputBlockedByWindow,
             openNearbyMenu
         ),
         openNearbyMenu,
-        openInventory(): void {
-            if (options.inventoryOpen.value) gameMenu.resume()
-            else {
-                gameMenu.dismiss()
-                toggleInventory()
-            }
-        },
-        toggleInventory,
+        ...inventory,
         prepareAutomationWindow,
         openAutomation,
     }
@@ -150,4 +143,41 @@ function createDialogueSwitchContext(
         blocked: () => blockedByWindow.value || options.planting.value,
         openCharacterMenu: (id) => openNearbyMenu(id, true),
     }
+}
+
+function showNearbyMenu(
+    options: AppWindowsOptions,
+    characterOpen: Ref<boolean>,
+    id: string | undefined,
+    forceMenu: boolean
+): void {
+    if (options.planting.value || options.chestPending.value) return
+    if (id && options.gameplay.value?.select(id) === false) return
+    characterOpen.value = false
+    options.closeInventory()
+    void nextTick(() =>
+        options.interaction.value?.openMenu(id ? `character:${id}` : undefined, forceMenu)
+    )
+}
+
+function inventoryActions(
+    options: AppWindowsOptions,
+    gameMenu: ReturnType<typeof useGameMenu>,
+    afterAutomation: (next: () => void) => void,
+    prepare: () => void
+) {
+    function toggleInventory(): void {
+        afterAutomation(() => {
+            prepare()
+            options.toggleInventory()
+        })
+    }
+    function openInventory(): void {
+        if (options.inventoryOpen.value) gameMenu.resume()
+        else {
+            gameMenu.dismiss()
+            toggleInventory()
+        }
+    }
+    return { openInventory, toggleInventory }
 }
