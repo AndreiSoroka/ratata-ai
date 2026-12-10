@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref } from 'vue'
 
+import { trapPanelTab } from '@/shared/lib/input'
 import { DarkWindowFrame } from '@/shared/ui/common'
 
 import { activateFocusedButton, navigatePanelFocus } from '../model/uiKeyboard'
@@ -13,17 +14,7 @@ const panel = ref<HTMLElement>()
 useDialogEscape(panel, () => emit('close'))
 function key(event: KeyboardEvent): void {
     if (activateFocusedButton(event, panel.value) || navigatePanelFocus(event, panel.value)) return
-    if (event.code !== 'Tab') return
-    const fields = Array.from(
-        panel.value?.querySelectorAll<HTMLElement>(
-            'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]'
-        ) ?? []
-    )
-    const index = fields.indexOf(document.activeElement as HTMLElement)
-    if (event.shiftKey ? index <= 0 : index === fields.length - 1) {
-        event.preventDefault()
-        fields[event.shiftKey ? fields.length - 1 : 0]?.focus()
-    }
+    trapPanelTab(event, panel.value)
 }
 onMounted(async () => {
     await nextTick()

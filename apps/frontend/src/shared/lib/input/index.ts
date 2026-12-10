@@ -1,4 +1,5 @@
 export type { MenuInputCommand } from './menuKeyboard'
 export { menuKeyboardInput } from './menuKeyboard'
 export { type NavigationDirection, navigationDirection } from './navigationDirection'
+export { cyclePanelFocus, focusableControls, isUiAvailable, trapPanelTab } from './panelFocus'
 export { reservedShortcut } from './reservedShortcut'

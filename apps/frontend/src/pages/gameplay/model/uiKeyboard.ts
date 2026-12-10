@@ -1,4 +1,10 @@
-import { type NavigationDirection, navigationDirection, reservedShortcut } from '@/shared/lib/input'
+import {
+    cyclePanelFocus,
+    isUiAvailable,
+    type NavigationDirection,
+    navigationDirection,
+    reservedShortcut,
+} from '@/shared/lib/input'
 
 import {
     focusWorldInput,
@@ -42,7 +48,7 @@ export function activateFocusedButton(
     if (!(focused instanceof HTMLButtonElement) || !panel?.contains(focused)) return false
     event.preventDefault()
     event.stopPropagation()
-    if (!event.repeat && !focused.disabled) focused.click()
+    if (!event.repeat && isUiAvailable(focused)) focused.click()
     return true
 }
 
@@ -52,12 +58,7 @@ export function navigatePanelFocus(event: KeyboardEvent, panel: HTMLElement | un
     if (!direction) return false
     return (
         scrollFocusedContent(event, panel, direction) ||
-        moveFocus(
-            event,
-            panel,
-            'button, input, select, textarea, summary, a[href], [tabindex]',
-            direction === 'up' || direction === 'left'
-        )
+        cyclePanelFocus(event, panel, direction === 'up' || direction === 'left')
     )
 }
 
@@ -71,7 +72,7 @@ export function navigateDialogueActions(
     return (
         (direction === 'up' || direction === 'down') &&
         (scrollFocusedContent(event, panel, direction) ||
-            moveFocus(event, panel, '[data-dialogue-action]', direction === 'up'))
+            cyclePanelFocus(event, panel, direction === 'up', '[data-dialogue-action]'))
     )
 }
 
@@ -121,26 +122,6 @@ function scrollingAncestor(
         if (overflow === 'auto' || overflow === 'scroll') return area
     }
     return undefined
-}
-
-function moveFocus(
-    event: KeyboardEvent,
-    panel: HTMLElement | undefined,
-    selector: string,
-    backwards: boolean
-): boolean {
-    const controls = Array.from(panel?.querySelectorAll<HTMLElement>(selector) ?? []).filter(
-        (control) =>
-            control.tabIndex >= 0 &&
-            !control.matches(':disabled, [aria-disabled="true"]') &&
-            !control.closest('[hidden], [inert]')
-    )
-    if (!controls.length) return false
-    event.preventDefault()
-    const current = controls.findIndex((control) => control === document.activeElement)
-    const start = current < 0 && backwards ? 0 : current
-    controls[(start + (backwards ? -1 : 1) + controls.length) % controls.length]?.focus()
-    return true
 }
 
 export function focusPanelSurface(event: PointerEvent, panel: HTMLElement | undefined): void {

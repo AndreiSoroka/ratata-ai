@@ -8,6 +8,7 @@ const cleric = heroThemeCases[3]
 for (const viewport of [
     { width: 320, height: 480 },
     { width: 390, height: 844 },
+    { width: 800, height: 800 },
     { width: 1280, height: 800 },
 ]) {
     const { width } = viewport
@@ -65,6 +66,10 @@ for (const viewport of [
                 })
             )
             .toBeLessThan(0.001)
+        await page.keyboard.press('Tab')
+        await expect(menu.locator('[role="tabpanel"] :focus')).toHaveCount(1)
+        await page.keyboard.press('Shift+Tab')
+        await expect(development).toBeFocused()
         const original = await graph.getAttribute('viewBox')
         await menu.getByRole('button', { name: 'Приблизить небосвод' }).click()
         await expect(graph).not.toHaveAttribute('viewBox', original!)

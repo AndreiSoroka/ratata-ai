@@ -1,5 +1,7 @@
 import { onBeforeUnmount, onMounted, type Ref } from 'vue'
 
+import { isUiAvailable, reservedShortcut } from '@/shared/lib/input'
+
 interface EscapeOwner {
     active: () => boolean
     escape: () => void
@@ -24,7 +26,7 @@ export function useEscapeOwner(owner: EscapeOwner): void {
 }
 
 function dispatchEscape(event: KeyboardEvent): void {
-    if ((event.code !== 'Escape' && event.key !== 'Escape') || event.isComposing) return
+    if ((event.code !== 'Escape' && event.key !== 'Escape') || reservedShortcut(event)) return
     const owner = currentOwner(event)
     if (!owner) return
     event.preventDefault()
@@ -33,7 +35,12 @@ function dispatchEscape(event: KeyboardEvent): void {
 }
 
 function currentOwner(event: KeyboardEvent): EscapeOwner | undefined {
-    const active = [...owners].filter(([, owner]) => owner.active())
+    const active = [...owners].filter(([, owner]) => {
+        if (!owner.active()) return false
+        if (!owner.element) return true
+        const element = owner.element.value
+        return element && isUiAvailable(element)
+    })
     active.sort(
         ([firstId, first], [secondId, second]) =>
             (second.priority ?? 100) - (first.priority ?? 100) || secondId - firstId

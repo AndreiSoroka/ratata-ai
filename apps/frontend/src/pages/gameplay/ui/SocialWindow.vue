@@ -4,6 +4,12 @@ import './socialWindows.css'
 import { nextTick, onMounted, ref, watch } from 'vue'
 
 import { isConfirmationKey } from '@/game/ui/keyboardOwnership'
+import {
+    focusableControls,
+    isUiAvailable,
+    reservedShortcut,
+    trapPanelTab,
+} from '@/shared/lib/input'
 import { DarkWindowFrame } from '@/shared/ui/common'
 
 import { useEscapeOwner } from '../model/uiEscapeOwners'
@@ -38,39 +44,21 @@ function repeatConfirmation(event: KeyboardEvent): boolean {
     )
 }
 function key(event: KeyboardEvent): void {
+    if (reservedShortcut(event)) return
     if (props.layout === 'shop' && navigateDialogueActions(event, panel.value)) return
     if (activateFocusedButton(event, panel.value) || navigatePanelFocus(event, panel.value)) return
     if (repeatConfirmation(event)) {
         event.preventDefault()
         return
     }
-    if (event.code === 'Tab') trapTab(event)
-}
-function trapTab(event: KeyboardEvent): void {
-    const fields = Array.from(
-        panel.value?.querySelectorAll<HTMLElement>(
-            'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex="0"]'
-        ) ?? []
-    ).filter((field) => field.getAttribute('tabindex') !== '-1')
-    if (!fields.length) return
-    const index = fields.indexOf(document.activeElement as HTMLElement)
-    event.preventDefault()
-    const next =
-        index < 0
-            ? event.shiftKey
-                ? fields.length - 1
-                : 0
-            : (index + (event.shiftKey ? -1 : 1) + fields.length) % fields.length
-    fields[next]?.focus()
+    trapPanelTab(event, panel.value)
 }
 async function focusInitialAction(): Promise<void> {
     await nextTick()
     if (props.suspended) return
     const firstAction =
         props.layout === 'shop'
-            ? panel.value?.querySelector<HTMLButtonElement>(
-                  '[data-dialogue-action]:not(:disabled):not([tabindex="-1"])'
-              )
+            ? focusableControls(panel.value, '[data-dialogue-action]')[0]
             : undefined
     ;(firstAction ?? panel.value)?.focus()
 }
@@ -87,11 +75,11 @@ watch(
         }
         const restore = suspendedFocus
         suspendedFocus = undefined
-        if (restore?.isConnected) {
-            void nextTick(() => {
-                if (!props.suspended) restore.focus()
-            })
-        } else void focusInitialAction()
+        void nextTick(() => {
+            if (props.suspended) return
+            if (restore && isUiAvailable(restore)) restore.focus()
+            else void focusInitialAction()
+        })
     }
 )
 defineExpose({ focusInitialAction })

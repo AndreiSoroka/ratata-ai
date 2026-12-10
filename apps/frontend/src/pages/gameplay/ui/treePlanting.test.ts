@@ -73,6 +73,7 @@ function setup(frozen = false) {
     if (frozen) freezeSnapshot(worldFixture([player]))
     const onCommand = vi.fn<(message: ClientMessage) => void>()
     const wrapper = mount(TreePlanting, {
+        attachTo: document.body,
         props: {
             game,
             player,
@@ -224,6 +225,10 @@ it('lets a first touch select and a second touch confirm, then Esc cancels the r
         expect(wrapper.emitted<[ClientMessage]>('command')!.at(-1)).toEqual([
             { type: 'auto_action', action: { kind: 'plant_tree', position: { x: 248, y: 232 } } },
         ])
+        wrapper.element.setAttribute('inert', '')
+        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true }))
+        expect(wrapper.emitted('close')).toBeUndefined()
+        wrapper.element.removeAttribute('inert')
         window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true }))
         expect(wrapper.emitted<[ClientMessage]>('command')!.at(-1)).toEqual([
             { type: 'cancel_control' },

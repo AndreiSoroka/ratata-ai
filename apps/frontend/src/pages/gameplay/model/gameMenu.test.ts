@@ -486,3 +486,26 @@ it('consumes planting Escape before the main game menu and allows another slot a
         wrapper.unmount()
     }
 })
+
+it('closes Character above an inert death dialog before Escape can reopen the menu', async () => {
+    const wrapper = await joined()
+    try {
+        const fallen = characterFixture('self', { alive: false })
+        runtime.options?.onSnapshot(worldFixture([fallen]), fallen.id)
+        await flushPromises()
+        await pressEscape()
+        await wrapper.get('[data-dialog-action="character"]').trigger('click')
+        await flushPromises()
+        const character = wrapper.get('[role="dialog"][aria-label="Персонаж"]')
+        const death = wrapper.get('.death-overlay__card')
+        expect(death.element.closest('[inert]')).not.toBeNull()
+        await pressEscape()
+        expect(character.element.isConnected).toBe(false)
+        expect(wrapper.find('.game-menu').exists()).toBe(false)
+        expect(document.activeElement).toBe(death.element)
+        await pressEscape()
+        expect(wrapper.find('.game-menu').exists()).toBe(true)
+    } finally {
+        wrapper.unmount()
+    }
+})

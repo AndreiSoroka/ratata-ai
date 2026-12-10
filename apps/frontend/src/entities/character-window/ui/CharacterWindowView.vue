@@ -2,7 +2,7 @@
 import { nextTick, onMounted, ref } from 'vue'
 
 import { tGame } from '@/shared/lib/i18n'
-import { navigationDirection } from '@/shared/lib/input'
+import { navigationDirection, reservedShortcut, trapPanelTab } from '@/shared/lib/input'
 import { UiButton } from '@/shared/ui/common'
 
 import { type CharacterTab, characterTabs } from '../model/characterTab'
@@ -47,6 +47,7 @@ function focusSelectedTab(): void {
 }
 
 async function tabKey(event: KeyboardEvent): Promise<void> {
+    if (reservedShortcut(event)) return
     const direction = navigationDirection(event)
     if (direction !== 'left' && direction !== 'right' && !['Home', 'End'].includes(event.code))
         return
@@ -65,19 +66,6 @@ async function tabKey(event: KeyboardEvent): Promise<void> {
     focusSelectedTab()
 }
 
-function panelKey(event: KeyboardEvent): void {
-    if (event.code !== 'Tab') return
-    const elements = Array.from(
-        panel.value?.querySelectorAll<HTMLElement>(
-            'button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex="0"]'
-        ) ?? []
-    ).filter((element) => element.tabIndex >= 0 && !element.closest('[hidden], [inert]'))
-    const index = elements.findIndex((element) => element === document.activeElement)
-    const direction = event.shiftKey ? -1 : 1
-    event.preventDefault()
-    elements[(index + direction + elements.length) % elements.length]?.focus()
-}
-
 onMounted(async () => {
     await nextTick()
     focusSelectedTab()
@@ -94,7 +82,7 @@ onMounted(async () => {
             aria-modal="true"
             :aria-label="tGame('game.character.character')"
             tabindex="-1"
-            @keydown.capture="panelKey"
+            @keydown.capture="trapPanelTab($event, panel)"
         >
             <slot name="frame" />
             <header class="character-header">
