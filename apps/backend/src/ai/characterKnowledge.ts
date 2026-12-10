@@ -29,6 +29,12 @@ export interface KnowledgeResult {
     }>
 }
 
+export interface KnowledgeScoring {
+    articles: Map<string, number>
+    memories: Map<string, number>
+    semantic: Map<string, number>
+}
+
 type KnowledgeCatalog = (
     actor: GameCharacter,
     navigation: NavigationService
@@ -56,35 +62,41 @@ export class CharacterKnowledge {
             return { groups: [], entries: [], memories: [] }
         }
         this.track(memory)
+        return this.search(actor, navigation, memory, query)
+    }
+
+    /** Run the normal ranking without subscribing to, or backfilling, the conversation archive. */
+    public async search(
+        actor: GameCharacter,
+        navigation: NavigationService,
+        memory: Pick<CharacterMemory, 'conversationId' | 'activeEntries'>,
+        query: string,
+        scoring?: KnowledgeScoring
+    ): Promise<KnowledgeResult> {
         const entries = this.catalog(actor, navigation)
         const recent = memory.activeEntries().slice(-128)
-        for (const entry of entries) {
-            this.index.remember(
-                entry.id,
-                knowledgeSearchText(entry),
-                entry.source.startsWith('authored:')
-            )
-        }
-        for (const entry of recent) {
-            this.index.remember(
-                `memory:${memory.conversationId}:${entry.id}`,
-                entry.text
-            )
-        }
-        const keys = [
-            ...entries.map((entry) => entry.id),
-            ...recent.map(
-                (entry) => `memory:${memory.conversationId}:${entry.id}`
-            ),
-        ]
-        const scores = await this.index.rank(query, keys)
+        const scores = await this.index.rankPassages(query, [
+            ...entries.map((entry) => ({
+                key: entry.id,
+                text: knowledgeSearchText(entry),
+                persist: entry.source.startsWith('authored:'),
+            })),
+            ...recent.map((entry) => ({
+                key: `memory:${memory.conversationId}:${entry.id}`,
+                text: entry.text,
+            })),
+        ])
         if (this.isStopped()) {
             return { groups: [], entries: [], memories: [] }
+        }
+        if (scoring !== undefined) {
+            scoring.semantic = scores
         }
         // Reproject after asynchronous retrieval: progression/identity can have changed.
         const selected = selectKnowledgePassages({
             initial: entries,
             current: this.catalog(actor, navigation),
+            onScore: (id, score) => scoring?.articles.set(id, score),
             scores,
             query,
             actor,
@@ -95,14 +107,14 @@ export class CharacterKnowledge {
         )
         const memories = recent
             .filter((entry) => currentMemories.get(entry.id) === entry.text)
-            .map((entry) => ({
-                entry,
-                score:
-                    lexical(query, entry.text) +
-                    (scores.get(
-                        `memory:${memory.conversationId}:${entry.id}`
-                    ) ?? 0),
-            }))
+            .map((entry) => {
+                const lexicalScore = lexical(query, entry.text)
+                scoring?.memories.set(entry.id, lexicalScore)
+                const semantic = scores.get(
+                    `memory:${memory.conversationId}:${entry.id}`
+                )
+                return { entry, score: lexicalScore + (semantic ?? 0) }
+            })
             .filter(({ score }) => score > 0)
             .sort((a, b) =>
                 b.score !== a.score

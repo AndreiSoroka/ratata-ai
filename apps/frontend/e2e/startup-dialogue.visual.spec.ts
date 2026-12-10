@@ -10,7 +10,7 @@ for (const width of [390, 1280]) {
         )
         const link = page.getByRole('link', { name: 'Дополнительные настройки', exact: true })
         await expect(link).toBeVisible()
-        await expect(link).toHaveAttribute('href', 'http://127.0.0.1:3002/')
+        await expect(link).toHaveAttribute('href', 'http://127.0.0.1:4174/')
         await page.keyboard.press('Tab')
         await expect(link).toBeFocused()
         await page.screenshot({ path: info.outputPath(`advanced-settings-link-${width}.png`) })

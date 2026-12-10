@@ -281,9 +281,10 @@ describe('NPC AI settings page', () => {
                 headers: { host: '127.0.0.1:3002' },
             })
         )
-        expect(page.status).toBe(200)
+        expect(page.status).toBe(302)
+        expect(page.headers.get('location')).toBe('http://127.0.0.1:4174/')
         expect(page.headers.get('content-security-policy')).toContain(
-            "script-src 'self'"
+            "default-src 'none'"
         )
         const rebinding = await handle(
             new Request('http://evil.test:3002/api/state', {

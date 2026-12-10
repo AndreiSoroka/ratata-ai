@@ -1,6 +1,7 @@
 import { worldLocationNeighbor } from '@my-game-ratata/contracts'
 import { afterEach, expect, it, vi } from 'vitest'
 
+import { adminPair, adminRelationships } from '../src/ai/adminCharacters'
 import { resolveCharacterDamage } from '../src/game/abilityDamage'
 import {
     ashAssaultTarget,
@@ -116,6 +117,24 @@ function fixture() {
         arrive,
     }
 }
+
+it('shows group distrust towards strangers in both the sparse matrix and pair detail', () => {
+    const { game, savva, enter } = fixture()
+    enter(Date.now())
+    const stranger = joinScenarioRoom(game, 'Прохожий').actor
+    const pair = adminPair(game, savva.id, stranger.id)
+    expect(pair?.forward).toMatchObject({
+        known: false,
+        acquainted: false,
+        relationship: { trust: -20 },
+    })
+    expect(pair?.reverse.relationship.trust).toBe(0)
+    const matrix = adminRelationships(game)
+    const row = matrix.rows.find(
+        (entry) => entry.fromId === savva.id && entry.toId === stranger.id
+    )
+    expect(row?.relationship).toEqual(pair?.forward.relationship)
+})
 
 it('turns Savva and his three skeletons against unrelated humans on the first warned trespass', () => {
     const {

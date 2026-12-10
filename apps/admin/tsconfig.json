@@ -1,0 +1,12 @@
+{
+    "extends": "@vue/tsconfig/tsconfig.dom.json",
+    "compilerOptions": {
+        "noUncheckedIndexedAccess": true,
+        "types": ["vite/client", "node"],
+        "paths": {
+            "@/*": ["./src/*"],
+            "@my-game-ratata/contracts": ["../../contracts/src/index.ts"]
+        }
+    },
+    "include": ["src/**/*.ts", "src/**/*.vue", "*.config.ts"]
+}

@@ -12,25 +12,13 @@ export function createAppPlaywrightConfig(
     const adminPort = readPortEnv('E2E_ADMIN_PORT', 4500, offset)
     const frontendPort = readPortEnv('E2E_FRONTEND_PORT', 5500, offset)
     const settingsPort = readPortEnv('E2E_SETTINGS_PORT', 6500, offset)
-    const settingsUrl = `http://127.0.0.1:${String(settingsPort)}/`
+    const adminUiPort = readPortEnv('E2E_ADMIN_UI_PORT', 7500, offset)
+    const settingsApi = `http://127.0.0.1:${String(settingsPort)}/`
+    const settingsUrl = `http://127.0.0.1:${String(adminUiPort)}/`
     const phase = graveOnly
         ? `graves${options.graveViewport === undefined ? '' : `-${options.graveViewport}`}`
         : appPhase()
-    const projects = [
-        {
-            name: 'chromium',
-            use: { ...devices['Desktop Chrome'], launchOptions: { args: ['--mute-audio'] } },
-        },
-        {
-            name: 'firefox',
-            default: false,
-            use: {
-                ...devices['Desktop Firefox'],
-                launchOptions: { firefoxUserPrefs: { 'media.volume_scale': '0.0' } },
-            },
-        },
-        { name: 'webkit', default: false, use: { ...devices['Desktop Safari'] } },
-    ]
+    const projects = browserProjects()
     return defineConfig({
         testDir: './e2e',
         testMatch: graveOnly ? '**/grave-interaction.spec.ts' : '**/*.spec.ts',
@@ -51,7 +39,7 @@ export function createAppPlaywrightConfig(
         retries: process.env.CI ? 2 : 0,
         // Sequential WebGL pages avoid competing software renderers during cold startup.
         workers: 1,
-        metadata: { settingsUrl },
+        metadata: { settingsUrl, settingsApi },
         outputDir: `test-results/${phase}`,
         reporter: [['html', { outputFolder: `playwright-report/${phase}`, open: 'never' }]],
         use: {
@@ -72,8 +60,15 @@ export function createAppPlaywrightConfig(
                     GAME_LOCAL_ADMIN_PORT: String(adminPort),
                     GAME_LOCAL_ADMIN_ORIGIN: `http://127.0.0.1:${String(frontendPort)}`,
                     GAME_AI_SETTINGS_PORT: String(settingsPort),
+                    GAME_ADMIN_UI_PORT: String(adminUiPort),
                 },
                 port: backendPort,
+                reuseExistingServer: false,
+            },
+            {
+                command: `bun run --cwd ../.. dev:admin --local-only --admin-port ${String(adminUiPort)}`,
+                env: { GAME_AI_SETTINGS_PORT: String(settingsPort) },
+                port: adminUiPort,
                 reuseExistingServer: false,
             },
             {
@@ -112,4 +107,22 @@ function appPhase(): string {
         throw new Error(`Invalid E2E_BROWSER: ${browser}`)
     }
     return `app-${browser}`
+}
+
+function browserProjects() {
+    return [
+        {
+            name: 'chromium',
+            use: { ...devices['Desktop Chrome'], launchOptions: { args: ['--mute-audio'] } },
+        },
+        {
+            name: 'firefox',
+            default: false,
+            use: {
+                ...devices['Desktop Firefox'],
+                launchOptions: { firefoxUserPrefs: { 'media.volume_scale': '0.0' } },
+            },
+        },
+        { name: 'webkit', default: false, use: { ...devices['Desktop Safari'] } },
+    ]
 }

@@ -1,10 +1,12 @@
 import type { GameCharacter } from '../game/character'
 import type { CompanionService } from '../game/companions'
 import type { GameRoom } from '../game/room'
+import { beginNpcTrace } from './adminTurns'
 import { npcCombatReactionStillAvailable } from './combatReactions'
 import { hasNpcReplyControl } from './npcTurnLease'
 import type { NpcAiActorState } from './runtimeState'
-import type { TurnInformation } from './turnInformation'
+import { inputSource, type TurnInformation } from './turnInformation'
+import type { NpcAiContext } from './types'
 
 /** Bridge one asynchronous reply into the simulation tick for validation and commit. */
 export function prepareNpcTurnEligibility(
@@ -30,11 +32,20 @@ export function prepareNpcTurnEligibility(
 }
 
 export function prepareNpcReplyCommit(
+    room: GameRoom,
     state: NpcAiActorState,
-    current: () => boolean
-): NonNullable<TurnInformation['commitReply']> {
+    current: () => boolean,
+    context: NpcAiContext
+): Pick<TurnInformation, 'trace' | 'commitReply'> {
     const generation = state.generation
-    return (reply) =>
+    const trace = beginNpcTrace(
+        room,
+        context.actorId,
+        'dialogue',
+        inputSource(state, context),
+        context.task?.id ?? null
+    )
+    const commitReply: NonNullable<TurnInformation['commitReply']> = (reply) =>
         new Promise((resolve) => {
             if (!current()) {
                 if (generation === state.generation) {
@@ -50,9 +61,11 @@ export function prepareNpcReplyCommit(
                 return
             }
             state.finalizing = {
+                trace,
                 reply,
                 resolve,
                 retirementRevision: state.mind.retirementRevision,
             }
         })
+    return { trace, commitReply }
 }

@@ -29,21 +29,22 @@ export function homeCityKnowledge(
         (id) => getWorldLocationDefinition(id)?.biome === 'city'
     )
     if (homes.length === 0) {
-        retainedHomeKnowledge.delete(actor)
+        if (context.readOnly !== true) {
+            retainedHomeKnowledge.delete(actor)
+        }
         return []
     }
     const home = homes.find((id) => id === actor.locationId)
     if (home === undefined) {
         return structuredClone(retainedHomeEntries(actor, homes))
     }
-    if (!cityLandmarks.has(navigation)) {
-        cityLandmarks.set(navigation, mapLandmarkKnowledge(navigation, home))
-    }
-    retainedHomeKnowledge.set(actor, [
+    const landmarks =
+        cityLandmarks.get(navigation) ?? mapLandmarkKnowledge(navigation, home)
+    const entries = [
         ...retainedHomeEntries(actor, homes).filter(
             (entry) => entry.locationId !== home
         ),
-        ...(cityLandmarks.get(navigation) ?? []),
+        ...landmarks,
         ...(home === CENTER_LOCATION_ID
             ? serviceHomeKnowledge(
                   navigation,
@@ -53,8 +54,12 @@ export function homeCityKnowledge(
                   context
               )
             : []),
-    ])
-    return structuredClone(retainedHomeKnowledge.get(actor) ?? [])
+    ]
+    if (context.readOnly !== true) {
+        cityLandmarks.set(navigation, landmarks)
+        retainedHomeKnowledge.set(actor, entries)
+    }
+    return structuredClone(entries)
 }
 
 function mapLandmarkKnowledge(

@@ -35,9 +35,9 @@ Codex passes and Claude otherwise. Set `GAME_AI_PROVIDER=codex` or
 
 ### Choosing providers, models and reasoning
 
-The backend serves **Дополнительные настройки** at <http://127.0.0.1:3002/>.
+The separate Vue admin app serves **Дополнительные настройки** at <http://127.0.0.1:4174/>.
 The entrance screen links directly to the page when the game is opened on
-localhost. The **ИИ для NPC** section lists both CLIs with their check status. Each one
+localhost. The **Настройки ИИ** section lists both CLIs with their check status. Each one
 can be switched on, given a model and a reasoning effort. **Как в конфигурации
 NPC** keeps each NPC's authored effort, such as the necromancer's fast `low`.
 With several providers on, NPCs are split between them in roster order, so one
@@ -47,11 +47,21 @@ and is saved to `.cache/ratata-npc-ai/selection.json`
 (`GAME_AI_SELECTION_FILE` overrides the path). A provider whose check fails gets
 no NPCs while another enabled provider works.
 
-The page binds to `127.0.0.1` and refuses foreign `Host` headers and cross-site
-writes. `GAME_AI_SETTINGS_PORT` changes the port. To serve it on another
-interface, set `GAME_AI_SETTINGS_HOST`, for example `0.0.0.0`; it has no login,
-so anyone who reaches that address can change the models. When the port differs,
-set `VITE_NPC_AI_SETTINGS_URL` for the entrance-screen link. During startup the
+The admin app and API bind to `127.0.0.1` by default. Start everything with
+`bun run start`. For separate development use `bun run dev:admin` and
+`bun run dev:backend`. Keep `GAME_ADMIN_UI_PORT` (default `4174`) and
+`GAME_AI_SETTINGS_PORT` (default `3002`) consistent across commands.
+`--admin-port` overrides the UI port. The API root redirects to the UI.
+The game and Host Admin API keep their own ports.
+
+To share provider settings on a trusted network, explicitly set
+`GAME_AI_SETTINGS_HOST=0.0.0.0` and visit the host's LAN address on the UI
+port. Anyone who can reach this address can change provider settings.
+`--local-only` disables sharing. World controls and inspection require a
+direct loopback connection and local Host. The diagnostics API also requires
+the exact admin Origin, including the configured port.
+
+During startup the
 entrance screen shows the check in progress or **ИИ недоступен**. The backend
 retries a failed check after 30 seconds and allows players to join when the checks
 succeed.
@@ -59,6 +69,34 @@ succeed.
 The CLI signs in through its own authentication flow on the backend machine.
 For hosted use of Claude Code, Anthropic requires players to authenticate with
 their own eligible credentials. [Anthropic's terms for running Claude Code in a product](https://code.claude.com/docs/en/legal-and-compliance#can-customers-offer-claude-code-in-their-products).
+
+### Inspecting NPC decisions
+
+1. Open [Персонажи](http://127.0.0.1:4174/#/characters) and find a resident
+   or mob by name or server ID. The URL identifies the NPC and tab. Pausing
+   automatic refresh only affects the display.
+2. Use **Знания** to read the permitted catalog. **Проверить, что найдёт ИИ**
+   runs the game's passage and memory ranking in a disposable index. It
+   shows lexical and available local semantic scores without calling a
+   dialogue provider, changing memory or spending a turn. The catalog
+   includes material that may never have been sent to a model.
+3. Choose **Начать запись** before speaking to a character in the ordinary
+   world. **История решений** shows the captured input, retries, structured
+   replies and server outcomes. **Промпт** separates the current instructions
+   from each recorded call. The scripted proving ground (`--debug`) has
+   no model calls.
+4. In [Матрица отношений](http://127.0.0.1:4174/#/relationships), rows are
+   observers and columns are subjects. Choose a cell to read both directions,
+   known incidents and links to the NPCs' conversations.
+
+Recording starts off. The world retains up to 50 turns per NPC within a
+shared 32 MiB in-memory limit, evicting the oldest entries first. Stopping
+prevents new turns from being recorded. Already recorded turns can still
+receive the server outcome of an action in progress. Clearing the log leaves
+game memory intact. Restarting the world discards all recordings. Recorded input and memory can contain
+private in-game conversations. Keep copied JSON private.
+
+### Talking to NPCs
 
 Speak within 80 world units and line of sight. Selection addresses one character, and
 a name without selection addresses everyone nearby with that name. Use the fuller
@@ -197,90 +235,58 @@ identity replacement and cancellation invalidate late replies.
   is observed at the usual precision and remains scoped to visible players.
 - Savva can order three allied skeletons. Skeletons pursue wild slimes when
   ordered to hunt them. Ash can restore an undead ally, raise a temporary
-  skeleton, or transfer the caster's experience to strengthen an ally. Savva made
-  his lich heart before the world begins and permanently sealed it at his refuge.
-  It brings him back there ten minutes after each death if he has yet to be revived.
-  He keeps his earned masteries on return.
-  Ash casters at mastery level nine can bind their own hearts in chests. A heart
-  still in place returns the same identity ten minutes from death with 70% of
-  each mastery’s XP. These states live in the running world session.
+  skeleton, or transfer the caster's experience to strengthen an ally. Savva's
+  lich heart is permanently sealed at his refuge. See [life and death](../openspec/specs/character-lifecycle/spec.md)
+  for how his return differs from a caster's heart bound to a chest.
 - **Mira** reviews authorized city stock, actual worker requests and worker idle
   reasons. She can inspect residents, walk through the city and offer validated
-  quests to connected players. Idle review results are remembered rather than
-  holding workers in repeated conversations.
+  quests to connected players. Her autonomous routes stay inside the city.
+  She remembers idle review results so workers can resume their routines.
 - **Kaplya** converses and accepts peaceful errands. For a merchant errand she
   physically enters the shop, interacts, retains observed offers, returns and
   answers. Kaplya can follow between locations after consent. It flees visible
   enemies and tries to walk back to Novogorod when its leader dies.
 - **Leia** supports allies with the Wayfarer's Prayer while walking. **Bran**
   can use his sword at close range and a basic shot from farther away.
-- Every actor uses the same `GameCharacter` rules. The server resolves actions
-  and rewards through ordinary commands. Companions can cross locations, and
-  Mira's autonomous routes stay inside the city.
+
+For model leases and limits on companion orders, see
+[character control](../openspec/specs/character-control/spec.md).
 
 ## Quest proposals and rewards
 
-An NPC may replace its own unaccepted offer on a fresh player request with
-`replaceOffer: { offerId, revision }` on `quest_propose` or `worker_quest_propose`.
-The server validates the complete replacement before swapping; stale acceptance
-cannot take the former offer. Failed replacements preserve it, accepted contracts
-are unchanged, and no reward is reserved until the player accepts. Autonomous
-city reviews cannot authorize a replacement. `city.requests` lists available
-worker requests independently of the single offer currently shown to a player.
+See [quest contracts](../openspec/specs/quest-contracts/spec.md) for invitations,
+revisions, progress and hand-in, and [quest rewards](../openspec/specs/quest-rewards/spec.md)
+for funding, distribution and retries.
 
-A model can propose a declarative delivery, visit, hostile-defeat or inspection
-objective. The server checks references, reachability, authority and real funding,
-then shows its approved terms in a modal. **Взять** accepts a specific offer and
-revision in the existing shared contract slot. Gold distribution is fixed then;
-item rewards go to the person turning in. Only authoritative post-acceptance
-movement, kills and successful inspections advance those objectives; deliveries
-may use previously owned items. Delivery, reward items and money settle atomically.
+The model uses `quest_propose` for delivery, visit, hostile-defeat or inspection
+objectives. Use `worker_quest_propose` with a request from `city.requests` for a
+worker's report. The clerk and guild read the same requests. A direct reply to
+a fresh player request can include `replaceOffer: { offerId, revision }` to
+replace the issuer's own pending offer. Do not send this field during an
+autonomous review. The player sees one current offer and can have several
+different active contracts.
 
-One pending offer cannot replace another. An occupied group contract slot prevents
-new offers; another request is needed after resolution. Whisper inside the offer
-can negotiate real gold and the issuer's own unequipped items. Accepted terms have
-an exact revision. Paid reconnaissance requires a meaningful inquiry and at least
-16 tiles of reachable path when offered and accepted; opening ordinary dialogue
-does not count as an inquiry.
+For a manual check, ask for work, negotiate the terms in **Шёпот**, then choose
+**Взять**. Find the accepted contract in **Квесты**. Approach its issuer, say
+**«квест готов»** and review the confirmation before pressing **Сдать**. For a
+worker request, report the trophy first and check the worker's return before
+claiming the reward. See [testing quest actions](agent-playtesting.md#quest-reward-choices-and-worker-requests).
 
-Accepted unfinished quests appear only in the character window's **Квесты** tab.
-WASD navigates the character window. Say **«квест готов»** near the actual
-issuer to open the server-owned confirmation, review the terms and click **Сдать**.
-A spoken “yes” or an ordinary trade never submits a quest. Worker trophies start
-the existing safety-check trip; final payment still requires the worker's verified
-return. Completed quests disappear from the active list, remain in the issuer's
-history, and produce one thanks and an invitation to ask for another task.
+## Observations and action results
 
-Mira's municipal fund defaults to 300 gold per city session in authored world data.
-It is separate from her wallet and cannot be looted or replenished by the model.
-All worker rewards, including the ordinary 30 gold, reserve and debit this same
-finite city fund. Their promised reward items come from the clerk's actual bag.
-Personal rewards use the issuer's actual wallet and unequipped items. Accepting
-reserves the reward against voluntary use; theft can still remove a promised
-item. A missing reward requires new approved terms rather than invented
-compensation. Cancellation frees reservations once; issuer death cancels new
-contracts before ordinary death loot. Completed settlements have stable receipts.
+Observations filter distance, line of sight and building interiors. A retained
+merchant fact records when it was observed. Mira's city ledger is an explicit
+role permission. Private replies recheck the recipient before delivery. A moving
+requester is located through earned observations and the last known meeting
+position. When a model inspects a worker, the server closes only the inspector's
+dialogue and preserves the worker's route. Check the worker's activity and
+reported reason for a pause before proposing an intervention.
 
-Published worker requests in Mira's dialogue and the guild come from the same
-`WorkerRequestService`. Accepting one preserves the existing incident, trophy,
-physical work verification, return and payout chain. Model inspections close only
-their own conversation and do not hold farmers still. Empty seed supply, occupied
-plots, sufficient stock, work breaks and threats have explicit server reasons.
-
-Observations filter distance, line of sight and building interiors. Kaplya does
-not receive a merchant's assortment before a validated nearby interaction; a
-retained merchant fact records when it was observed. Mira's city ledger is an
-explicit role permission, not unrestricted world knowledge. Private replies check
-the recipient again and are not broadcast to other players. A moving requester
-is located through earned observations and the last known meeting position.
-
-An accepted command is not a completed errand. The coordinator waits for actual
-arrival or an explicit blocked/cancelled/failure result before selecting another
-step. One subprocess runs at a time, with player requests ahead of autonomous
-reviews. The active model lease is renewed independently of response latency;
-scripted behavior cannot simultaneously replace its route. Conversation memory,
-tasks and learned facts last only for the current world session, and are reset for
-a replacement identity. This is not durable world persistence.
+The coordinator runs one model turn at a time per room. Player requests take
+priority over autonomous reviews. For travel it waits for actual arrival or an
+explicit blocked, cancelled or failed result before selecting another step.
+Conversation memory, tasks and learned facts last only for the current world
+session and reset for a replacement identity.
 
 ## Feedback and operating cost
 
@@ -615,10 +621,8 @@ world itself remain in process memory.
 
 ## Shared initiative and autonomous activities
 
-See [устные приглашения к поручениям](npc-quest-invitations.md) for the two-step
-proposal flow, direct player requests, concise greetings and authored grammatical
-self-reference. An autonomous invitation does not open the quest modal or accept
-a contract on the player's behalf.
+See [invitation dialogue](npc-quest-invitations.md) for model responses,
+greetings, grammatical self-reference and manual dialogue checks.
 
 All configured AI characters use one coordinator, scheduler, command validator and
 `GameCharacter` simulation. Personality, movement scope, speech, consent, combat

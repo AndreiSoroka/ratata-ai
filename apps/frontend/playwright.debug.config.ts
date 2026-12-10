@@ -23,6 +23,7 @@ export default defineConfig({
         env: {
             GAME_DEBUG_LOOT_SEED: debugTestSeed,
             GAME_AI_SETTINGS_PORT: process.env.GAME_AI_SETTINGS_PORT ?? '6502',
+            GAME_ADMIN_UI_PORT: process.env.GAME_ADMIN_UI_PORT ?? '7502',
         },
         url: `http://127.0.0.1:${frontendPort}`,
         reuseExistingServer: false,

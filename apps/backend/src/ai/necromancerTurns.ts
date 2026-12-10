@@ -6,6 +6,9 @@ import {
 } from '../game/necromancerController'
 import type { NecromancerOffer } from '../game/necromancerPlanning'
 import type { GameRoom } from '../game/room'
+import { observeNpcAdvice } from './adminTurnResults'
+import { beginNpcTrace } from './adminTurns'
+import { traceNpcCall } from './adminTurnTrace'
 import { npcNearPlayer } from './schedulerPolicy'
 import type { NpcAiConfig, NpcAiModelSettings, NpcAiProvider } from './types'
 
@@ -107,24 +110,37 @@ export class NecromancerTurns {
             deathSequence: actor.deathSequence,
         }
         this.running = turn
+        const trace = beginNpcTrace(this.room, actor.id, 'necromancer')
         try {
             const cancelled = new Promise<undefined>((resolve) => {
                 abort.signal.addEventListener(
                     'abort',
-                    () => resolve(undefined),
+                    () => {
+                        trace?.close(
+                            this.wallClock() >= turn.deadline
+                                ? 'timeout'
+                                : 'cancelled'
+                        )
+                        resolve(undefined)
+                    },
                     { once: true }
                 )
             })
+            const context = {
+                ...offer.context,
+                ...this.room.social.npcSpeech.turns.departures.take(actor),
+            }
             const reply = await Promise.race([
-                this.provider.decideNecromancer?.(
-                    {
-                        ...offer.context,
-                        ...this.room.social.npcSpeech.turns.departures.take(
-                            actor
-                        ),
-                    },
+                traceNpcCall(
+                    trace,
+                    context,
                     settings,
-                    abort.signal
+                    () =>
+                        this.provider.decideNecromancer?.(
+                            context,
+                            settings,
+                            abort.signal
+                        ) ?? Promise.resolve(undefined)
                 ),
                 cancelled,
             ])
@@ -133,9 +149,13 @@ export class NecromancerTurns {
                 reply !== undefined &&
                 this.valid(turn)
             ) {
+                observeNpcAdvice(offer, trace)
                 controller.queueReply(offer, reply)
+            } else {
+                trace?.close('cancelled')
             }
-        } catch {
+        } catch (error) {
+            trace?.fail(error)
             // The accepted local plan continues and the next review has its usual cadence.
         } finally {
             if (this.running === turn) {

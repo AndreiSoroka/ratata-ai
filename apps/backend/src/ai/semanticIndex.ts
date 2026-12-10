@@ -7,11 +7,14 @@ interface QueuedPassage {
     persist: boolean
 }
 
+const maxQueued = 128
+
 export class SemanticIndex {
     private readonly vectors = new Map<string, number[]>()
     private readonly queued = new Map<string, QueuedPassage>()
     private readonly texts = new Map<string, string>()
-    private processing: Promise<void> | undefined
+    private processing: Promise<boolean> | undefined
+    private stopped = false
     private readonly cache: PersistentVectorCache | undefined
     public constructor(
         private readonly provider: EmbeddingProvider,
@@ -26,7 +29,7 @@ export class SemanticIndex {
             return
         }
         if (this.texts.get(key) === text && this.queued.has(key)) {
-            this.kick()
+            void this.kick()
             return
         }
         if (!this.texts.has(key) && this.texts.size >= 8192) {
@@ -37,7 +40,7 @@ export class SemanticIndex {
         }
         this.vectors.delete(key)
         this.texts.set(key, text)
-        if (this.queued.size >= 128) {
+        if (this.queued.size >= maxQueued) {
             this.diagnostic(
                 'Embedding index queue is full; indexing deferred and text remains searchable'
             )
@@ -50,16 +53,17 @@ export class SemanticIndex {
                 !key.startsWith('memory:') &&
                 !key.startsWith('own-star:'),
         })
-        this.kick()
+        void this.kick()
     }
-    private kick(): void {
+    private kick(): Promise<boolean> {
         this.processing ??= Promise.resolve()
             .then(() => this.process())
             .finally(() => {
                 this.processing = undefined
             })
+        return this.processing
     }
-    private async process(): Promise<void> {
+    private async process(): Promise<boolean> {
         while (this.queued.size > 0) {
             const batch = [...this.queued].slice(0, 16)
             for (const [key] of batch) {
@@ -67,6 +71,9 @@ export class SemanticIndex {
             }
             try {
                 const misses = await this.cached(batch)
+                if (this.stopped) {
+                    return false
+                }
                 if (misses.length === 0) {
                     continue
                 }
@@ -99,9 +106,10 @@ export class SemanticIndex {
                 this.diagnostic(
                     error instanceof Error ? error.message : 'Indexing deferred'
                 )
-                return
+                return false
             }
         }
+        return true
     }
     private async cached(
         batch: Array<[string, QueuedPassage]>
@@ -124,12 +132,41 @@ export class SemanticIndex {
         }
         return misses
     }
+    /** A foreground search can wait for space, unlike the live memory subscription. */
+    public async rankPassages(
+        query: string,
+        passages: ReadonlyArray<{
+            key: string
+            text: string
+            persist?: boolean
+        }>
+    ): Promise<Map<string, number>> {
+        for (const { key, text, persist } of passages) {
+            // Concurrent searches or archive indexing can fill the queue again while we wait.
+            while (this.queued.size >= maxQueued) {
+                if (!(await this.kick())) {
+                    return new Map()
+                }
+            }
+            if (this.stopped) {
+                return new Map()
+            }
+            this.remember(key, text, persist)
+        }
+        return this.rank(
+            query,
+            passages.map(({ key }) => key)
+        )
+    }
     public async rank(
         query: string,
         allowed: readonly string[]
     ): Promise<Map<string, number>> {
         try {
             await this.idle()
+            if (this.stopped) {
+                return new Map()
+            }
             const [vector] = await this.provider.embed([query], true)
             if (vector === undefined) {
                 return new Map()
@@ -172,6 +209,8 @@ export class SemanticIndex {
         this.queued.delete(key)
     }
     public stop(): void {
+        this.stopped = true
+        this.queued.clear()
         this.provider.stop?.()
     }
 }

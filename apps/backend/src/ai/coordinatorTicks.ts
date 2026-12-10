@@ -3,6 +3,7 @@ import { snapshotCharacterRoute } from '../game/characterRoute'
 import type { CompanionService } from '../game/companions'
 import type { GameRoom } from '../game/room'
 import { prepareNpcActor } from './actorLifecycle'
+import { commitAdminTurn } from './adminTurnResults'
 import { npcCombatReactionStillAvailable } from './combatReactions'
 import { npcCommandProblem } from './commandValidation'
 import type { NpcAiDiagnostics } from './diagnostics'
@@ -145,7 +146,9 @@ export class NpcAiTicks {
             now
         )
         if (problem === undefined) {
-            this.sessions.applyReply(state, actor, draft.reply, now)
+            commitAdminTurn(draft.trace, state, actor, this.diagnostics, () =>
+                this.sessions.applyReply(state, actor, draft.reply, now)
+            )
         }
         draft.resolve(problem)
         return true

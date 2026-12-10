@@ -10,3 +10,4 @@ bun.lockb
 package-lock.json
 skills-lock.json
 .agents/skills/feature-sliced-design/
+.agents/skills/openspec*/

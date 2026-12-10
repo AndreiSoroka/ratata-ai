@@ -262,6 +262,10 @@ export interface NpcAiDiagnostic {
 }
 
 export interface NpcAiProvider {
+    modelInfo?(
+        actorId: string,
+        settings: NpcAiModelSettings
+    ): import('@my-game-ratata/contracts').AdminModelSettings | null
     decide(
         context: NpcAiContext,
         settings: NpcAiModelSettings,

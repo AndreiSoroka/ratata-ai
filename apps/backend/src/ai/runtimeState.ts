@@ -4,6 +4,7 @@ import { canRequest } from '../game/companionState'
 import type { GameRoom } from '../game/room'
 import { canPerformSkillAction } from '../game/skillProgression'
 import type { PendingNpcAiAction } from './actions'
+import { resolveAdminAction } from './adminTurnResults'
 import type { PendingNpcAiAttack } from './attackResolution'
 import { type NpcCartTask, stopNpcCart } from './cartTask'
 import { CharacterMemory } from './characterMemory'
@@ -23,6 +24,7 @@ export interface NpcAiActorState {
     pendingPersuasion?: ((now: number) => void) | undefined
     finalizing?:
         | {
+              trace?: import('./adminTurnTrace').NpcTurnTrace | undefined
               reply: NpcAiReply
               retirementRevision: number
               resolve: (
@@ -67,6 +69,24 @@ export interface NpcAiActorState {
     awaitingFreshRequest: boolean
     controlRevision: number
     turnControlRevision: number | undefined
+}
+
+export function createNpcAiStates(
+    room: Pick<GameRoom, 'getCharacter'>,
+    npcs: readonly NpcAiActorConfig[]
+): Map<string, NpcAiActorState> {
+    const states = new Map<string, NpcAiActorState>()
+    for (const npc of npcs) {
+        const config =
+            npc.role === 'necromancer'
+                ? { ...npc, mode: 'dialogue_only' as const }
+                : npc
+        states.set(
+            npc.actorId,
+            createNpcAiState(config, room.getCharacter(npc.actorId))
+        )
+    }
+    return states
 }
 
 export function createNpcAiState(
@@ -162,6 +182,7 @@ export function enqueueNpcAiEvent(
 }
 
 export function clearNpcActiveTask(state: NpcAiActorState): void {
+    resolveAdminAction(state, 'cancelled', 'task_cleared')
     stopNpcCart(state)
     state.task = null
     state.events = []

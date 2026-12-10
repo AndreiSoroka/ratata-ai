@@ -19,7 +19,7 @@ export class SocialHistory {
         string,
         Map<string, KnownSocialIncident>
     >()
-    private readonly contacts = new Set<string>()
+    private readonly contacts = new Map<string, Set<string>>()
     private readonly scores = new SocialScores()
     private readonly observedScores = new SocialScores()
     private readonly background: SocialRumorBackground
@@ -35,7 +35,7 @@ export class SocialHistory {
             knows: (id, incidentId) => this.memories.get(id)?.get(incidentId),
             remember: (id, entry) => this.remember(id, entry),
             acquainted: (left, right) =>
-                this.contacts.has(contactKey(left, right)),
+                this.contacts.get(left)?.has(right) ?? false,
             relationship: (observerId, subjectId, now) =>
                 this.relationship(observerId, subjectId, now),
         }
@@ -100,8 +100,19 @@ export class SocialHistory {
             left?.available === true &&
             this.present(rightId, left.locationId)
         ) {
-            this.contacts.add(contactKey(leftId, rightId))
+            this.addContact(leftId, rightId)
+            this.addContact(rightId, leftId)
         }
+    }
+
+    public acquaintances(id: string): string[] {
+        return [...(this.contacts.get(id) ?? [])]
+    }
+
+    private addContact(id: string, other: string): void {
+        const contacts = this.contacts.get(id) ?? new Set<string>()
+        contacts.add(other)
+        this.contacts.set(id, contacts)
     }
 
     public relationship(
@@ -137,7 +148,7 @@ export class SocialHistory {
 
     public knownIncidents(
         observerId: string,
-        locationId: string,
+        locationId?: string,
         subjectId?: string
     ): KnownSocialIncident[] {
         const known = this.memories.get(observerId)
@@ -147,7 +158,8 @@ export class SocialHistory {
         return [...known.values()]
             .filter(
                 (entry) =>
-                    entry.locationId === locationId &&
+                    (locationId === undefined ||
+                        entry.locationId === locationId) &&
                     (subjectId === undefined ||
                         entry.actorId === subjectId ||
                         entry.targetId === subjectId)
@@ -303,10 +315,4 @@ function addsKnowledge(
         return entry.believed
     }
     return entry.confidence > previous.confidence
-}
-
-function contactKey(leftId: string, rightId: string): string {
-    return leftId < rightId
-        ? socialKey(leftId, rightId)
-        : socialKey(rightId, leftId)
 }

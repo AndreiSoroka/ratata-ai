@@ -1,6 +1,7 @@
 import type { GameCharacter } from '../game/character'
 import type { CompanionService } from '../game/companions'
 import type { GameRoom } from '../game/room'
+import { registerNpcPrompts } from './adminTurns'
 import { NpcAiCallBudget } from './callBudget'
 import type { CharacterKnowledge } from './characterKnowledge'
 import { markNpcCombatReactionStarted } from './combatReactions'
@@ -51,6 +52,7 @@ export class NpcAiScheduler {
         private readonly current: () => boolean,
         private readonly nextId: (kind: string) => string
     ) {
+        registerNpcPrompts(room, config, provider)
         this.knowledge = createRoomKnowledge(room)
         this.budget = new NpcAiCallBudget(config.limits)
         this.ambient = new NpcAiAmbientCalls(
@@ -273,7 +275,7 @@ export class NpcAiScheduler {
                         actor,
                         this.clock()
                     ),
-                commitReply: prepareNpcReplyCommit(state, current),
+                ...prepareNpcReplyCommit(this.room, state, current, context),
             },
             this.room.realNow
         ).finally(() => {
@@ -295,6 +297,8 @@ export class NpcAiScheduler {
         this.budget.spend(at, isBackgroundNpcTurn(state))
         return true
     }
+
+    public readonly budgetSnapshot = (at: number) => this.budget.snapshot(at)
 
     public stop(): void {
         this.ambient.stop()

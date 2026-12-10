@@ -29,7 +29,9 @@ async function launch(): Promise<number> {
     const watchBackend = command === 'dev:backend'
     const runBackend = start || watchBackend
     const runFrontend = start || command === 'dev:frontend'
-    if (!runBackend && !runFrontend) throw new Error('Unknown launch command')
+    const runAdmin = start || command === 'dev:admin'
+    if (!runBackend && !runFrontend && !runAdmin)
+        throw new Error('Unknown launch command')
 
     const { values } = parseArgs({
         args,
@@ -39,6 +41,7 @@ async function launch(): Promise<number> {
             'local-only': { type: 'boolean' },
             'backend-port': { type: 'string' },
             'frontend-port': { type: 'string' },
+            'admin-port': { type: 'string' },
             debug: { type: 'boolean' },
         },
     })
@@ -46,9 +49,17 @@ async function launch(): Promise<number> {
         console.info(
             [
                 `Usage: bun run ${command} [options]`,
-                `  --host HOST           Listen on HOST (default ${defaultHost})`,
+                ...(command === 'dev:admin'
+                    ? [
+                          '  GAME_AI_SETTINGS_HOST controls sharing (default 127.0.0.1)',
+                          '  GAME_AI_SETTINGS_PORT selects the API (default 3002)',
+                      ]
+                    : [
+                          `  --host HOST           Game host (default ${defaultHost})`,
+                          `  --backend-port PORT   Game server port (default ${defaultBackendPort})`,
+                      ]),
                 `  --local-only          Listen only on ${loopbackHost} (cannot be used with --host)`,
-                `  --backend-port PORT   Game server port (default ${defaultBackendPort})`,
+                '  --admin-port PORT     Admin UI port (default 4174)',
                 ...(runFrontend
                     ? [
                           `  --frontend-port PORT  Frontend port (default ${defaultFrontendPort})`,
@@ -61,6 +72,9 @@ async function launch(): Promise<number> {
             ].join('\n')
         )
         return 0
+    }
+    if (command === 'dev:admin' && values.host !== undefined) {
+        throw new Error('Set GAME_AI_SETTINGS_HOST to configure admin sharing')
     }
     if (values['local-only'] && values.host !== undefined) {
         throw new Error('--local-only cannot be used with --host')
@@ -90,6 +104,33 @@ async function launch(): Promise<number> {
         throw new Error('--backend-port and --frontend-port must be different')
     }
 
+    const adminPort = readPort(
+        values['admin-port'] ?? process.env['GAME_ADMIN_UI_PORT'] ?? '4174',
+        '--admin-port'
+    )
+    const apiPort = readPort(
+        process.env['GAME_AI_SETTINGS_PORT'] ?? '3002',
+        'GAME_AI_SETTINGS_PORT'
+    )
+    if (
+        [
+            backendPort,
+            frontendPort,
+            apiPort,
+            Number(process.env['GAME_LOCAL_ADMIN_PORT'] ?? '3001'),
+        ].includes(adminPort)
+    ) {
+        throw new Error('Admin UI needs a separate port')
+    }
+    const adminHost = values['local-only']
+        ? loopbackHost
+        : (process.env['GAME_AI_SETTINGS_HOST'] ?? loopbackHost)
+    const linkHost =
+        adminHost === '::1' || adminHost === '::'
+            ? '[::1]'
+            : adminHost === 'localhost'
+              ? adminHost
+              : loopbackHost
     const services: Service[] = []
     if (runBackend) {
         services.push({
@@ -104,6 +145,7 @@ async function launch(): Promise<number> {
                 ...process.env,
                 GAME_SERVER_HOST: host,
                 PORT: String(backendPort),
+                GAME_ADMIN_UI_PORT: String(adminPort),
                 ...(values['local-only']
                     ? { GAME_AI_SETTINGS_HOST: loopbackHost }
                     : {}),
@@ -127,8 +169,50 @@ async function launch(): Promise<number> {
                 '--strictPort',
             ],
             cwd: fileURLToPath(frontend),
-            env: { ...process.env, VITE_BACKEND_PORT: String(backendPort) },
+            env: {
+                ...process.env,
+                VITE_BACKEND_PORT: String(backendPort),
+                VITE_NPC_AI_SETTINGS_URL:
+                    process.env['VITE_NPC_AI_SETTINGS_URL'] ??
+                    `http://${linkHost}:${String(adminPort)}/`,
+            },
             // In a combined launch the backend owns the admin-code prompt.
+            stdin: start ? 'ignore' : 'inherit',
+        })
+    }
+    if (runAdmin) {
+        const directory = new URL('../apps/admin/', import.meta.url)
+        const resolve = createRequire(
+            new URL('package.json', directory)
+        ).resolve
+        const vite = join(dirname(resolve('vite/package.json')), 'bin/vite.js')
+        const cwd = fileURLToPath(directory)
+        const env = { ...process.env, VITE_AI_SETTINGS_PORT: String(apiPort) }
+        const shared = ![loopbackHost, 'localhost', '::1'].includes(adminHost)
+        // Never expose the admin dev server to LAN clients.
+        if (shared) {
+            const build = Bun.spawn(['node', vite, 'build'], {
+                cwd,
+                env,
+                stdout: 'inherit',
+                stderr: 'inherit',
+            })
+            if ((await build.exited) !== 0) return 1
+        }
+        services.push({
+            name: 'Admin',
+            command: [
+                'node',
+                vite,
+                ...(shared ? ['preview'] : []),
+                '--host',
+                adminHost,
+                '--port',
+                String(adminPort),
+                '--strictPort',
+            ],
+            cwd,
+            env,
             stdin: start ? 'ignore' : 'inherit',
         })
     }

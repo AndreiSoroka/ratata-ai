@@ -1,3 +1,4 @@
+import { traceNpcCall } from './adminTurnTrace'
 import { boundedNpcContext } from './dialogueContext'
 import type { NpcAiActorState } from './runtimeState'
 import { NpcReplyRejected } from './taskConsent'
@@ -26,21 +27,18 @@ export async function invokeNpcAiTurn(
     const events = state.dialogue === undefined ? state.events.splice(0) : []
     const controller = new AbortController()
     state.controller = controller
-    const timeout = setTimeout(
-        () => controller.abort(),
+    const { aborted, dispose } = turnCancellation(
+        controller,
+        information.trace,
         turnTimeout(state, context, wallNow())
     )
-    let onAbort: (() => void) | undefined
-    const aborted = new Promise<never>((_resolve, reject) => {
-        onAbort = () => reject(new Error('Model turn cancelled or timed out'))
-        controller.signal.addEventListener('abort', onAbort, { once: true })
-    })
     const decide = turnDecider(
         state,
         sourceId,
         provider,
         controller.signal,
-        aborted
+        aborted,
+        information.trace
     )
     const turnInformation: TurnInformation = {
         ...information,
@@ -75,19 +73,60 @@ export async function invokeNpcAiTurn(
         }
         storeReply(state, reply, controller.signal, generation, current)
     } catch (error) {
-        if (current() && state.generation === generation) {
+        const valid = current() && state.generation === generation
+        recordFailure(information.trace, error, valid)
+        if (valid) {
             state.ready = failedTurn(error, events)
         }
     } finally {
-        clearTimeout(timeout)
-        if (onAbort !== undefined) {
-            controller.signal.removeEventListener('abort', onAbort)
-        }
+        dispose()
         if (state.controller === controller) {
             state.controller = undefined
             state.finalizing = undefined
             state.pendingPersuasion = undefined
         }
+    }
+}
+
+function turnCancellation(
+    controller: AbortController,
+    trace: TurnInformation['trace'],
+    timeoutMs: number
+) {
+    const timeout = setTimeout(() => {
+        trace?.close('timeout')
+        controller.abort()
+    }, timeoutMs)
+    let onAbort: (() => void) | undefined
+    const aborted = new Promise<never>((_resolve, reject) => {
+        onAbort = () => {
+            trace?.close('cancelled')
+            reject(new Error('Model turn cancelled or timed out'))
+        }
+        controller.signal.addEventListener('abort', onAbort, { once: true })
+    })
+    return {
+        aborted,
+        dispose: () => {
+            clearTimeout(timeout)
+            if (onAbort !== undefined) {
+                controller.signal.removeEventListener('abort', onAbort)
+            }
+        },
+    }
+}
+
+function recordFailure(
+    trace: TurnInformation['trace'],
+    error: unknown,
+    valid: boolean
+): void {
+    if (!valid) {
+        trace?.close('cancelled')
+    } else if (error instanceof NpcReplyRejected) {
+        trace?.close('rejected', error.code)
+    } else {
+        trace?.fail(error)
     }
 }
 
@@ -122,17 +161,17 @@ function turnDecider(
     sourceId: string,
     provider: NpcAiProvider,
     signal: AbortSignal,
-    aborted: Promise<never>
+    aborted: Promise<never>,
+    trace: TurnInformation['trace']
 ) {
     return (input: NpcAiContext) =>
         Promise.race([
             Promise.resolve().then(() => {
                 signal.throwIfAborted()
                 reserveInputCall(state, sourceId)
-                return provider.decide(
-                    boundedNpcContext(input),
-                    state.config.settings,
-                    signal
+                const bounded = boundedNpcContext(input)
+                return traceNpcCall(trace, bounded, state.config.settings, () =>
+                    provider.decide(bounded, state.config.settings, signal)
                 )
             }),
             aborted,

@@ -1,5 +1,6 @@
 export async function readAdminPayload(
-    request: Request
+    request: Request,
+    limit = 1024
 ): Promise<Record<string, unknown> | undefined> {
     if (
         request.headers.get('Content-Type')?.split(';')[0]?.trim() !==
@@ -8,7 +9,8 @@ export async function readAdminPayload(
         return
     }
     const body = await readAdminBody(
-        request.body as ReadableStream<Uint8Array> | null
+        request.body as ReadableStream<Uint8Array> | null,
+        limit
     )
     if (body === undefined) {
         return
@@ -26,7 +28,8 @@ export async function readAdminPayload(
 }
 
 async function readAdminBody(
-    stream: ReadableStream<Uint8Array> | null
+    stream: ReadableStream<Uint8Array> | null,
+    limit: number
 ): Promise<Buffer | undefined> {
     if (stream === null) {
         return
@@ -41,7 +44,7 @@ async function readAdminBody(
                 break
             }
             size += part.value.length
-            if (size > 1024) {
+            if (size > limit) {
                 void reader.cancel().catch(() => undefined)
                 return
             }

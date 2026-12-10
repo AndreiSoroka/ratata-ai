@@ -5,7 +5,7 @@ import {
     type WorldEmptyMode,
 } from '@my-game-ratata/contracts'
 
-import * as roomAi from '../ai/roomAi'
+import { createNpcAiCoordinator, type GameRoomOptions } from '../ai/roomAi'
 export type { GameRoomOptions } from '../ai/roomAi'
 import type { GameCharacter } from './character'
 import { CompanionService } from './companions'
@@ -68,11 +68,11 @@ export class GameRoom {
     public readonly social: RoomServices['social']
     private readonly events: RoomServices['events']
     private readonly loop: RoomLoop
-    private readonly npcAi: ReturnType<typeof roomAi.createNpcAiCoordinator>
+    private readonly npcAi: ReturnType<typeof createNpcAiCoordinator>
 
     public constructor(
         public readonly navigation = loadNavigationService(),
-        options: roomAi.GameRoomOptions = {}
+        options: GameRoomOptions = {}
     ) {
         this.profile = options.worldMaps?.profile ?? 'standard'
         this.speechTranslations = new RoomSpeechTranslations(
@@ -125,11 +125,7 @@ export class GameRoom {
             this.scenarios,
             this.characters.values()
         )
-        this.npcAi = roomAi.createNpcAiCoordinator(
-            this,
-            this.companions,
-            options
-        )
+        this.npcAi = createNpcAiCoordinator(this, this.companions, options)
         this.loop = new RoomLoop(
             this.clock,
             () => this.simulationFrame(),
@@ -199,6 +195,11 @@ export class GameRoom {
         this.world.mapAsset(epoch, locationId)
 
     public readonly getCharacter = (id: string) => this.characters.get(id)
+    public readonly locationName = (id: string) =>
+        this.world.locations.get(id)?.description.name ?? id
+    public readonly characterIds = () => this.characters.keys()
+    public readonly inspectNpc = (actor: GameCharacter) =>
+        this.npcAi?.inspect(actor)
 
     public localeFor(actorId: string): GameLocale {
         return this.speechTranslations.localeFor(actorId)

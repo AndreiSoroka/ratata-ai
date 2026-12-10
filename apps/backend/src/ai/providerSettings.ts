@@ -4,7 +4,6 @@ import { dirname } from 'node:path'
 import type { NpcCliProvider } from './npcCliProvider'
 import {
     assignNpcAiProviders,
-    type NpcAiEffortChoice,
     npcAiProviderCatalog,
     type NpcAiProviderName,
     npcAiProviderNames,
@@ -14,29 +13,36 @@ import {
 import { startupProbes } from './startupProbe'
 import type { NpcAiConfig, NpcAiModelSettings, NpcAiRole } from './types'
 
+type ProbingProvider = Pick<
+    NpcCliProvider,
+    'probe' | 'decide' | 'decideNecromancer'
+>
+
+export interface NpcAiProviderControlOptions {
+    env: Record<string, string | undefined>
+    findExecutable: (command: string) => string | null
+    createProvider?: (name: NpcAiProviderName) => ProbingProvider
+    store?: NpcAiSelectionStore
+    log?: (message: string) => void
+}
+
+export interface ProviderEntry {
+    provider: ProbingProvider
+    config?: NpcAiConfig
+    status: NpcAiProviderStatus
+    check?: AbortController
+    pending?: Promise<void>
+    generation: number
+}
+
 export type NpcAiProviderStatus =
     | { state: 'checking' }
     | { state: 'ready' }
     | { state: 'failed'; reason: string }
     | { state: 'missing'; reason: string }
 
-export interface NpcAiSettingsView {
-    world: 'checking' | 'ready' | 'ai_unavailable'
-    providers: Array<{
-        name: NpcAiProviderName
-        label: string
-        status: NpcAiProviderStatus
-        choice: NpcAiProviderSelection[NpcAiProviderName]
-        active: boolean
-        models: readonly string[]
-        efforts: readonly NpcAiEffortChoice[]
-    }>
-    assignments: Array<{
-        actorId: string
-        role: NpcAiRole
-        provider: NpcAiProviderName | null
-    }>
-}
+export type NpcAiSettingsView =
+    import('@my-game-ratata/contracts').AdminProviderState
 
 export interface NpcAiSelectionStore {
     load(): Promise<unknown>

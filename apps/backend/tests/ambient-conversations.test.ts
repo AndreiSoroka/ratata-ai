@@ -4,6 +4,7 @@ import {
 } from '@my-game-ratata/contracts'
 import { afterEach, expect, it, vi } from 'vitest'
 
+import { getNpcRecorder } from '../src/ai/adminTurns'
 import type { NpcAmbientConversationReply } from '../src/ai/ambientConversationProtocol'
 import { memoryForCharacter } from '../src/ai/characterMinds'
 import { parseNpcAiConfig } from '../src/ai/config'
@@ -150,8 +151,21 @@ function heard(sent: ServerMessage[]): GameEventPayload[] {
     )
 }
 
+function ambientTurn(world: GameRoom) {
+    const recorder = getNpcRecorder(world)
+    const row = recorder
+        .list(merchantId)
+        .items.find((item) => item.kind === 'ambient_conversation')
+    if (row === undefined) {
+        throw new Error('Expected an ambient turn')
+    }
+    return recorder.detail(merchantId, row.id)
+}
+
 it('records each spoken line without an observer, then sends only live audible lines and independently recalls both views', async () => {
     const { room, provider, merchant, scholar, overhearer, tick } = fixture()
+    const recorder = getNpcRecorder(room)
+    recorder.setRecording(true)
     const approaching = listener(room, 'Walker', 312, 430)
     const distant = listener(room, 'Far listener', 340, 620)
     const behindWall = listener(room, 'Wall listener', 232, 296)
@@ -194,6 +208,13 @@ it('records each spoken line without an observer, then sends only live audible l
     expect(heard(behindWall.sent)).toEqual([])
     expect(provider.decide).not.toHaveBeenCalled()
     expect(provider.decideAmbientMemory).toHaveBeenCalledTimes(2)
+    expect(recorder.list(merchant.id).items).toMatchObject([
+        { kind: 'ambient_memory', status: 'accepted' },
+        { kind: 'ambient_conversation', status: 'completed' },
+    ])
+    expect(recorder.list(scholar.id).items).toMatchObject([
+        { kind: 'ambient_memory', status: 'accepted' },
+    ])
     expect(provider.decideAmbientMemory).toHaveBeenCalledWith(
         expect.objectContaining({
             actorId: merchant.id,
@@ -220,6 +241,16 @@ it('records each spoken line without an observer, then sends only live audible l
         `${scholar.id}: ${transcript.lines[2]?.text ?? ''}`
     )
     expect(scholarMemory.messages?.map(({ text }) => text)).toEqual(sceneTexts)
+    const events = ambientTurn(room)?.events ?? []
+    expect(
+        events
+            .filter((event) => event.category === 'speech_delivered')
+            .map((event) => event.receiptId)
+    ).toEqual(scholarMemory.messages?.map((entry) => entry.id))
+    expect(events.at(-1)?.category).toBe('action_completed')
+    for (const text of sceneTexts) {
+        expect(JSON.stringify(events)).not.toContain(text)
+    }
     expect(scholarMemory.sourceMessageIds).toEqual([
         scholarMemory.messages?.[0]?.id,
         scholarMemory.messages?.[2]?.id,
@@ -233,6 +264,7 @@ it('records each spoken line without an observer, then sends only live audible l
 
 it('interrupts playback for a direct player question and processes only the spoken prefix', async () => {
     const { room, provider, merchant, scholar, tick, startScene } = fixture()
+    getNpcRecorder(room).setRecording(true)
     const player = listener(room, 'Direct listener', 280, 326)
     await startScene()
     expect(heard(player.sent).map((event) => event.text)).toEqual(
@@ -251,6 +283,14 @@ it('interrupts playback for a direct player question and processes only the spok
     expect(heard(player.sent).map((event) => event.text)).toEqual(
         sceneTexts.slice(0, 1)
     )
+    const turn = ambientTurn(room)
+    expect(turn?.status).toBe('cancelled')
+    expect(turn?.events.map((event) => event.category)).toEqual([
+        'draft_queued',
+        'speech_delivered',
+        'action_cancelled',
+    ])
+    expect(JSON.stringify(turn)).not.toContain('Могу я задать вопрос?')
     expect(provider.decideAmbientMemory).toHaveBeenCalledTimes(1)
     expect(provider.decideAmbientMemory).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -373,3 +413,45 @@ it('waits for a full first interval after autonomy resumes', async () => {
     await tick()
     expect(provider.decideAmbientConversation).toHaveBeenCalledTimes(1)
 })
+
+it('clears an in-flight trace without stopping playback or reviving the removed turn', async () => {
+    const { room, tick, startScene, provider } = fixture()
+    const recorder = getNpcRecorder(room)
+    recorder.setRecording(true)
+    const player = listener(room, 'Слушатель', 280, 326)
+    await startScene()
+    expect(ambientTurn(room)?.status).toBe('started')
+    recorder.setRecording(false)
+    recorder.clear()
+    await tick(8000)
+    await tick(8000)
+    await tick()
+    expect(heard(player.sent).map((event) => event.text)).toEqual(sceneTexts)
+    expect(provider.decideAmbientMemory).toHaveBeenCalledTimes(2)
+    expect(recorder.status()).toMatchObject({ count: 0, bytes: 0 })
+})
+
+it.each([false, true])(
+    'cancels a queued or active scene once on shutdown, playback started %s',
+    async (started) => {
+        const { room, tick, provider } = fixture()
+        getNpcRecorder(room).setRecording(true)
+        const player = listener(room, 'Слушатель', 280, 326)
+        await tick()
+        await tick(30_000)
+        if (started) {
+            await tick()
+        }
+        expect(ambientTurn(room)?.status).toBe(started ? 'started' : 'accepted')
+        room.stop()
+        await tick(10_000)
+        expect(ambientTurn(room)?.status).toBe('cancelled')
+        expect(
+            ambientTurn(room)?.events.filter(
+                (event) => event.category === 'action_cancelled'
+            )
+        ).toHaveLength(1)
+        expect(provider.decideAmbientMemory).not.toHaveBeenCalled()
+        expect(heard(player.sent)).toHaveLength(started ? 1 : 0)
+    }
+)

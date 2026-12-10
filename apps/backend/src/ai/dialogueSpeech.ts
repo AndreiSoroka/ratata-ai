@@ -4,6 +4,7 @@ import type { CompanionService } from '../game/companions'
 import type { GameRoom } from '../game/room'
 import { canHearSpeech } from '../game/socialSpeech'
 import { createSpeechEvent } from '../game/speechReceipts'
+import { recordAdminSpeech } from './adminTurnResults'
 import type { NpcAiDiagnostics } from './diagnostics'
 import { replySpeech, speechRadius } from './dialogueResult'
 import { attributeNpcSpeech } from './memorySpeechAttribution'
@@ -160,6 +161,7 @@ function recordDeliveredDialogue(
     delivered: boolean,
     now: number
 ): void {
+    recordAdminSpeech(actor, delivered)
     if (delivered) {
         room.social.society.warnings.settle(actor, event, text)
         room.social.recordExchangeInquiry(actor, event, text)

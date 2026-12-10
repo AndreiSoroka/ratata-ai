@@ -10,6 +10,7 @@ import {
     cancelPausedNpcConversation,
     hasNpcControllerLease,
 } from './actorLifecycle'
+import { inspectNpcController } from './adminNpcController'
 import { recordNpcAiAttackResolution } from './attackResolution'
 import { reviewNpcAiCity } from './cityReview'
 import { queueNpcCombatReactions } from './combatReactions'
@@ -24,18 +25,14 @@ import {
 import { npcReplyActivities, rememberHeardSpeech } from './memoryObservation'
 import { reviewNpcIdleActivity } from './npcAutonomy'
 import { buildNpcAiObservation } from './observation'
-import {
-    createNpcAiState,
-    npcAiActorAvailable,
-    type NpcAiActorState,
-} from './runtimeState'
+import { createNpcAiStates, npcAiActorAvailable } from './runtimeState'
 import { NpcAiScheduler } from './scheduler'
 import { NpcAiSessionActions } from './session'
 import type { NpcAiConfig, NpcAiProvider } from './types'
 
 /** Model turns run outside the tick; only validated intentions enter simulation. */
 export class NpcAiCoordinator {
-    private readonly states = new Map<string, NpcAiActorState>()
+    private readonly states
     private readonly sessions: NpcAiSessionActions
     private readonly ticks: NpcAiTicks
     private readonly scheduler: NpcAiScheduler
@@ -64,16 +61,7 @@ export class NpcAiCoordinator {
             this.sessions,
             diagnostics
         )
-        for (const npc of config.npcs) {
-            const dialogueConfig =
-                npc.role === 'necromancer'
-                    ? { ...npc, mode: 'dialogue_only' as const }
-                    : npc
-            this.states.set(
-                npc.actorId,
-                createNpcAiState(dialogueConfig, room.getCharacter(npc.actorId))
-            )
-        }
+        this.states = createNpcAiStates(room, config.npcs)
         this.scheduler = new NpcAiScheduler(
             room,
             companions,
@@ -102,6 +90,16 @@ export class NpcAiCoordinator {
 
     public configured(id: string): boolean {
         return this.config.enabled && this.states.has(id)
+    }
+
+    public inspect(actor: GameCharacter) {
+        return inspectNpcController(
+            actor,
+            this.states.get(actor.id),
+            this.config,
+            this.active,
+            this.scheduler
+        )
     }
 
     public readonly observeAttackResolution = (

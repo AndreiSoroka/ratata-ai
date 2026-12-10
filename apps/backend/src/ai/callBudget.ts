@@ -63,6 +63,20 @@ export class NpcAiCallBudget {
         }
     }
 
+    /** Observing quotas must not trim windows or advance scarcity hysteresis. */
+    public snapshot(at: number) {
+        return this.windows.map((window) => {
+            const live = (call: number) => call > at - window.windowMs
+            return {
+                windowMs: window.windowMs,
+                calls: window.calls.filter(live).length,
+                maxCalls: window.maxCalls,
+                background: window.background.filter(live).length,
+                maxBackground: window.maxBackground,
+            }
+        })
+    }
+
     public isScarce(at: number): boolean {
         const { calls, maxCalls } = this.tenMinutes
         trim(calls, at - tenMinutesMs)

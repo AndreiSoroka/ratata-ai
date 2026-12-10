@@ -2,7 +2,7 @@ import type {
     NecromancerModelContext,
     NecromancerModelDecision,
 } from '../game/necromancerTactics'
-import type { NpcCliProvider } from './npcCliProvider'
+import { publicModelSettings } from './npcPrompts'
 import {
     assignNpcAiProviders,
     defaultNpcAiSelection,
@@ -15,10 +15,10 @@ import {
     effectiveSettings,
     errorMessage,
     loadStoredSelection,
-    type NpcAiProviderStatus,
-    type NpcAiSelectionStore,
+    type NpcAiProviderControlOptions,
     type NpcAiSettingsView,
     probeProvider,
+    type ProviderEntry,
     settingsView,
     uncheckedEntry,
     withEnabled,
@@ -30,7 +30,6 @@ import {
     type ReadyNpcAi,
 } from './startupProbe'
 import type {
-    NpcAiConfig,
     NpcAiContext,
     NpcAiModelSettings,
     NpcAiProvider,
@@ -38,27 +37,7 @@ import type {
     NpcAiRole,
 } from './types'
 
-type ProbingProvider = Pick<
-    NpcCliProvider,
-    'probe' | 'decide' | 'decideNecromancer'
->
-
-export interface NpcAiProviderControlOptions {
-    env: Record<string, string | undefined>
-    findExecutable: (command: string) => string | null
-    createProvider?: (name: NpcAiProviderName) => ProbingProvider
-    store?: NpcAiSelectionStore
-    log?: (message: string) => void
-}
-
-interface ProviderEntry {
-    provider: ProbingProvider
-    config?: NpcAiConfig
-    status: NpcAiProviderStatus
-    check?: AbortController
-    pending?: Promise<void>
-    generation: number
-}
+export type { NpcAiProviderControlOptions } from './providerSettings'
 
 /**
  * Owns the locally selected NPC AI providers. The room sees one ordinary
@@ -183,6 +162,13 @@ export class NpcAiProviderControl implements NpcAiProvider {
         this.stopped.abort()
     }
 
+    public modelInfo(actorId: string, settings: NpcAiModelSettings) {
+        const route = this.lookupRoute(actorId, settings)
+        return route === undefined
+            ? null
+            : publicModelSettings(route.name, route.settings)
+    }
+
     public decide(
         context: NpcAiContext,
         settings: NpcAiModelSettings,
@@ -202,18 +188,27 @@ export class NpcAiProviderControl implements NpcAiProvider {
     }
 
     private route(actorId: string, base: NpcAiModelSettings) {
+        const route = this.lookupRoute(actorId, base)
+        if (route === undefined) {
+            throw new Error('No NPC AI provider is enabled for this character')
+        }
+        return route
+    }
+
+    private lookupRoute(actorId: string, base: NpcAiModelSettings) {
         const name = assignNpcAiProviders(
             this.roster().map((npc) => npc.actorId),
             this.activeProviders()
         ).get(actorId)
         const entry = name === undefined ? undefined : this.entries[name]
         if (name === undefined || entry?.config === undefined) {
-            throw new Error('No NPC AI provider is enabled for this character')
+            return undefined
         }
         const own =
             entry.config.npcs.find((npc) => npc.actorId === actorId)
                 ?.settings ?? entry.config.defaults
         return {
+            name,
             provider: entry.provider,
             settings: {
                 ...effectiveSettings(own, this.selection[name]),

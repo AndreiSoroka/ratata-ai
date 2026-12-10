@@ -88,7 +88,7 @@ export function npcTemperamentContext(
     }
 }
 
-function speakerRelationship(
+export function speakerRelationship(
     room: GameRoom,
     actor: GameCharacter,
     speakerId: string,

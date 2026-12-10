@@ -233,10 +233,17 @@ export class CharacterMemory {
     public entries(): readonly MemoryMessage[] {
         return this.messages
     }
+    public knownIds(): IterableIterator<string> {
+        return this.people.keys()
+    }
+    public personRecord(id: string): PersonMemory | undefined {
+        return structuredClone(this.people.get(id))
+    }
+    public isActiveMessage(entry: MemoryMessage): boolean {
+        return activeMemoryMessage(entry, this.people)
+    }
     public activeEntries(): readonly MemoryMessage[] {
-        return this.messages.filter((entry) =>
-            activeMemoryMessage(entry, this.people)
-        )
+        return this.messages.filter((entry) => this.isActiveMessage(entry))
     }
     private search(
         query: string,

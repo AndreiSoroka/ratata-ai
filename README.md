@@ -31,7 +31,9 @@ The frontend listens on port `4173` and the backend on port `3000`. Both bind to
 
 ## Advanced settings
 
-On the machine running the backend, open **Advanced settings** on the sign-in screen or go directly to [http://127.0.0.1:3002](http://127.0.0.1:3002/). Use **Настройки мира** to set what happens when the world is empty and **ИИ для NPC** to choose providers, models, and reasoning effort. See the [NPC AI setup guide](docs/npc-ai.md).
+Open **Дополнительные настройки** on the sign-in screen or visit [the local admin app](http://127.0.0.1:4174/). **Обзор мира** controls the empty-world policy and **Настройки ИИ** manages providers, models and reasoning effort. Use **Персонажи** to read each NPC's knowledge and memory, and **Матрица отношений** to compare how two characters see each other. Start recording before the conversation you want to inspect. See the [NPC AI setup guide](docs/npc-ai.md#inspecting-npc-decisions).
+
+The admin app runs alongside the game. The Host Admin API stays on port `3001`. The settings and diagnostics API uses port `3002`, whose root redirects to the admin app.
 
 ## Launch options
 
@@ -45,12 +47,20 @@ Combine flags as needed, for example `bun run start --debug --local-only`. Choos
 | `bun run start --backend-port 3100 --frontend-port 4200` | Set the backend and frontend ports.                                             |
 | `bun run start --debug`                                  | Start the proving ground with scripted NPCs and a choice of playable creatures. |
 | `bun run start --help`                                   | List the available flags.                                                       |
+| `bun run start --admin-port 4201`                        | Change the admin UI port, sign-in link and allowed API origin together.         |
+| `bun run dev:admin`                                      | Run the standalone admin UI against a separately started backend.               |
 | `bun run dev:backend`                                    | Run the backend alone and restart it on source changes.                         |
 | `bun run dev:frontend`                                   | Run the frontend alone with hot reload.                                         |
 | `GAME_WORLD_SEED=123 bun run start`                      | Generate the regular world with seed `123`.                                     |
 | `GAME_AI_PROVIDER=codex bun run start`                   | Use one NPC AI provider. Set `GAME_AI_PROVIDER=claude` to use Claude Code.      |
 
 When running the dev commands in separate terminals with a custom backend port, pass the same `--backend-port` to both.
+
+## Gameplay specifications
+
+The [OpenSpec guide](AGENTS.md#openspec-and-game-rules) links to the rules and
+their test scenarios. Run `bun run openspec list --specs` to see current coverage
+or `bun run check:specs` to validate specs and proposed changes.
 
 ## License
 

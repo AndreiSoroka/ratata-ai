@@ -1,6 +1,8 @@
 import type { GameCharacter } from '../game/character'
 import type { GameRoom } from '../game/room'
 import type { BusyResident } from '../game/roomRumorMeetings'
+import { beginNpcTrace } from './adminTurns'
+import { traceNpcCall } from './adminTurnTrace'
 import {
     AmbientConversations,
     type AmbientWork,
@@ -150,40 +152,77 @@ export class NpcAiAmbientCalls {
         const { work, controller } = call
         const { signal } = controller
         const cancelled = Promise.withResolvers<undefined>()
-        const onAbort = () => cancelled.resolve(undefined)
+        const trace = beginNpcTrace(
+            this.room,
+            work.context.actorId,
+            work.kind === 'conversation'
+                ? 'ambient_conversation'
+                : 'ambient_memory'
+        )
+        const onAbort = () => {
+            trace?.close('cancelled')
+            cancelled.resolve(undefined)
+        }
         signal.addEventListener('abort', onAbort, { once: true })
-        const timeout = setTimeout(() => controller.abort(), settings.timeoutMs)
+        const timeout = setTimeout(() => {
+            trace?.close('timeout')
+            controller.abort()
+        }, settings.timeoutMs)
         let result: AmbientWorkResult | undefined
         try {
             result = await Promise.race([
                 Promise.resolve().then<AmbientWorkResult | undefined>(() => {
                     signal.throwIfAborted()
-                    return work.kind === 'conversation'
-                        ? this.provider.decideAmbientConversation?.(
-                              work.context,
-                              settings,
-                              signal
-                          )
-                        : this.provider.decideAmbientMemory?.(
-                              work.context,
-                              settings,
-                              signal
-                          )
+                    return traceNpcCall<AmbientWorkResult | undefined>(
+                        trace,
+                        work.context,
+                        settings,
+                        () => this.invoke(work, settings, signal)
+                    )
                 }),
                 cancelled.promise,
             ])
-        } catch {
+        } catch (error) {
+            trace?.fail(error)
             // The audible history is already committed and remains available to each NPC.
         } finally {
             clearTimeout(timeout)
             signal.removeEventListener('abort', onAbort)
             this.ambientCall = undefined
-            this.conversations.complete(
+            const accepted = this.conversations.complete(
                 work,
-                signal.aborted ? undefined : result
+                signal.aborted ? undefined : result,
+                trace
             )
+            if (!signal.aborted && result !== undefined) {
+                if (accepted) {
+                    trace?.event('draft_queued', 'accepted')
+                } else {
+                    trace?.close('rejected', 'draft_unavailable')
+                }
+            }
             this.onAvailable()
         }
+    }
+
+    private invoke(
+        work: AmbientWork,
+        settings: NpcAiModelSettings,
+        signal: AbortSignal
+    ): Promise<AmbientWorkResult | undefined> {
+        const result =
+            work.kind === 'conversation'
+                ? this.provider.decideAmbientConversation?.(
+                      work.context,
+                      settings,
+                      signal
+                  )
+                : this.provider.decideAmbientMemory?.(
+                      work.context,
+                      settings,
+                      signal
+                  )
+        return result ?? Promise.resolve(undefined)
     }
 
     public interrupt(): void {
