@@ -1,0 +1,50 @@
+# Travel, dungeons and maps
+
+[Back to the player guide](../playable-world.md)
+
+## Travel between locations
+
+Follow roads to the edge of a location to cross into the next one. Face a road sign and press
+**F** or tap the nearby action prompt to read it. At the outer border of the region, roads
+end before the edge. Inside a settlement, walk through a building’s doorway to enter.
+
+Danger increases farther from Novogorod. Some enemies can follow you across a boundary.
+Drink from a well if you need energy. The **Drink** action at a pond can poison you, especially
+if the pond has plants. [Travel](../../knowledge/world/travel.md) · [Dangers](../../knowledge/world/danger.md)
+
+## Explore a dungeon
+
+1. Buy a **Torch** or **Lantern** from a merchant in Novogorod and equip it in the inventory’s
+   **Light** slot. A lantern lights farther ahead. Inside a dungeon, approach a lit wall torch from
+   the room side and use **Take torch** to equip it if the slot is free or put it in your bag.
+2. Follow the wind to a stone tower and walk through its open doorway. The short staircase in
+   the entrance arch returns you to the surface. To change floors, walk through the open edge of
+   a stone staircase. Extra stairs may reach a separate landing or skip a floor.
+3. Use **Open door** at a closed wooden door. Unlocked doors can also be opened by pursuing
+   skeletons. If you have learned **Portal**, it opens a passage to Novogorod and back. A monster
+   that sees you cross can follow you through while it lasts.
+
+<details>
+<summary>Trap, secret room and loot hints</summary>
+
+- Crackling stone warns of a weak floor tile. Walk around it to avoid a damaging fall to the next
+  floor. Face the tile and use an untargeted melee strike to break it from solid ground.
+- Give triggered spike plates a wide berth. They rearm and can strike again while you stand on them.
+- Listen for a draft near a wall. A melee strike, arrow or damaging spell can open a secret passage.
+  There may be another breakable wall behind it and enemies guarding a shared chest.
+- Take the **Bone** from a fallen hostile skeleton or the **Zombie heart** from a fat zombie within a
+  minute to keep it down for the world session. Otherwise it can rise again. Fat zombies can shove
+  you back and drain energy.
+
+</details>
+
+## Read, draw and trade maps
+
+- Carry a map in your bag and press **M** or use **Open map** to read it. The minimap shows the
+  mapped parts of your current location. Learning cartography adds your position on surveyed ground.
+- Visit Nestor in Novogorod and choose **Learn cartography**. Bring **Map paper**, a **Quill** and
+  **Map ink**. Approach different vantage points and choose **Survey the area**. In a dungeon,
+  stand inside a new room and choose **Sketch the room**. Progress belongs to the individual sheet.
+- At Nestor use **Appraise and sell a map** to sell him your sheet if it contains new entries for
+  his archive. To buy his survey data, choose **Order an archive copy**. Pay a deposit and return
+  with the remaining gold and a free bag slot. [Nestor and cartography](../../knowledge/settlements/novogorod/nestor.md)

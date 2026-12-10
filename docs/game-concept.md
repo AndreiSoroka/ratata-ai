@@ -82,7 +82,7 @@ Canvas owns the map, characters, target highlights and bounded cosmetic effects.
 The selected UI target is the target rendered in the world; input ownership and
 cleanup prevent focused windows or hidden pages from leaking gameplay controls.
 
-See [hotbar and target focus](playable-world.md#hotbar-target-focus-and-combat-feedback),
-[dialogue controls](playable-world.md#speech-bubbles-and-dialogue-keys), and the
+See [hotbar and target focus](play/combat.md),
+[dialogue controls](play/keyboard-and-mouse.md#dialogue-controls), and the
 [character window and atlas](character-development.md). These controls belong to
 the client guide and are not supplied as NPC world knowledge.

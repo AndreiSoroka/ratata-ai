@@ -1,0 +1,82 @@
+# Work, build and help Novogorod
+
+[Back to the player guide](../playable-world.md)
+
+## Use a chest or search a body
+
+Stand within reach, face the chest and press **F** or tap **Open chest**. Your bag is on the left
+and the contents are on the right. Click or tap an item to move it, or use the [container shortcuts](keyboard-and-mouse.md#menus-and-inventory).
+**Take all** takes what fits and leaves the rest in the chest. Moving out of reach closes the window.
+
+Use **Search body** or **Search [name]** on a corpse. You can take remaining items and use
+**Take gold** if offered. Corpses cannot accept deposits.
+[Containers](../../knowledge/inventory/containers.md) · [Bodies and trophies](../../knowledge/inventory/corpses.md)
+
+## Gather and plant
+
+- Equip the right tool, then click or tap a resource, or select it and press **F**. Your character
+  approaches and keeps working while they can. Move manually or press **Esc** to stop. If work
+  stops on its own, check your tool condition, energy and bag space before trying again.
+  [Woodcutting](../../knowledge/forestry/chopping.md) · [Mining](../../knowledge/mining/stone.md)
+- Bring seeds to a free farm bed and choose **Sow**. Return when the wheat is ripe and choose
+  **Harvest wheat** with enough bag space for the harvest. Farm beds are shared.
+  [Farming](../../knowledge/farming/wheat.md)
+- Assign **Sapling** to a hotbar slot and activate it. Choose free ground and confirm with a click,
+  **F** or **Enter** after the preview accepts the spot. On a touchscreen, tap to choose and tap
+  again or use the confirmation prompt. Interact with a sapling to check its growth or choose
+  **Chop without collecting**. [Tree planting](../../knowledge/forestry/planting.md)
+
+## Plan and build a home
+
+1. Press **P** and open **Crafting → Blueprints**. Start with **Yard only** or **Cottage**, or use
+   **Blueprint library → Novogorod houses → Load** to edit a copy of an existing plan.
+2. Set the plot size and place pieces on the grid. Leave room to reach the entrance and furnishings.
+   Check **Materials** as you edit. **Save** keeps the plan on this device. Use **Download JSON** to
+   keep a backup and **Import JSON** to reopen it.
+3. Stand on the surface outside Novogorod. In **Client**, leave **For myself** selected or pick a
+   nearby character, then select **Choose site**. Move the plan with the mouse or arrow keys, or
+   tap the ground. Keep roads, entrances and exits clear. Once the preview accepts the site,
+   press **F** or tap **F · Start construction** or **F · Offer blueprint**. The deed needs a free
+   bag slot. A client must accept the offer to receive it.
+4. Approach the plot marker and open **P → Crafting → Manage site → Deliver materials**. Anyone can
+   bring supplies or build. Use **Build** or press **F** nearby when the site has supplies and you
+   have energy. Move manually or use **Stop working** to pause without losing completed pieces.
+
+Use the deed to **Remodel** at the marker. Empty containers before removing them and finish active
+work before moving a station. Use **Collect surplus** to recover unused supplies. Claim the first
+key at the entrance lock with the deed and keep a spare outside. A lost deed cannot be replaced,
+and the deed alone cannot open a locked house. Plots last until the world resets.
+[Planning](../../knowledge/construction/planning.md) · [Building](../../knowledge/construction/work.md) · [Deeds and keys](../../knowledge/construction/access.md)
+
+## Eat and bake
+
+Watch **Satiety** on the HUD. A living hero can starve, including as an Echo after disconnecting.
+Use fresh food from the bag to restore satiety or another resource. Check the tooltip for shelf
+life. Food keeps aging even when the server pauses world activity.
+
+At Elisey’s bakery in Novogorod, open the **Baking oven**, choose a recipe and number of portions,
+and check the listed ingredients and fuel before choosing **Start baking**. Portions can burn.
+If the baked goods went into the oven because you were away or had no bag space, use **Collect**
+before the baker’s reservation runs out. After that, anyone nearby can take them.
+
+## Trade and complete quests
+
+- If the Bell of Memory is silent, ask Mira at the guild about the city order. Accept it, bring three
+  slime hearts in your bag and turn them in. The first successful delivery prepares the
+  bell. Go into the chapel and use **Awaken** on the bell to open city trade, repairs and artisan
+  orders. [Bell of Memory](../../knowledge/quests/bell.md)
+- For an ordinary contract, choose the reward split before accepting. Follow it in **P → Quests**.
+  When ready, return to the quest giver, say “quest complete” and confirm **Turn in**. For a worker
+  request, choose **Hand in a trophy and report**, then return for the reward once the worker has
+  checked the worksite and come back. [Rewards](../../knowledge/quests/rewards.md) · [Worker requests](../../knowledge/work/requests.md)
+- At a merchant, choose **Show me your wares**. Artisans take orders with a deposit and the balance
+  due on pickup. Ignat also repairs equipment. [Trade](../../knowledge/economy/trade.md) · [Artisan orders](../../knowledge/crafting/orders.md)
+
+## Rescue and city justice
+
+- If you fall, a nearby ally has until the rescue timer ends to complete a suitable resurrection
+  prayer. **Start over** gives up that chance. The new hero starts without the old hero’s equipment,
+  skills or quests. [Rescue](../../knowledge/life/death-rescue.md) · [Resurrection](../../knowledge/life/resurrection.md)
+- A victim may see **Call guards on [name]** after a witnessed theft. To file a formal report,
+  approach a city guard with valid evidence and choose **Report [name]**. A blacklisted hero can
+  choose **Ask for absolution** near Sister Vera and pay the listed price. [Theft](../../knowledge/law/theft.md) · [City justice](../../knowledge/law/justice.md) · [Absolution](../../knowledge/law/absolution.md)

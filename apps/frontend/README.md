@@ -65,8 +65,23 @@ bun run test:e2e
 bun run check:full
 ```
 
-Other browser and lifecycle suites remain manual. See
-[verification commands](../../docs/playable-world.md#verification).
+Run the other suites manually from the repository root.
+
+| Command                      | Scenarios                                         |
+| ---------------------------- | ------------------------------------------------- |
+| `bun run test:e2e:firefox`   | Standard game scenarios in Firefox                |
+| `bun run test:e2e:webkit`    | Standard game scenarios in WebKit                 |
+| `bun run test:e2e:graves`    | Grave lifecycle on desktop and mobile             |
+| `bun run test:e2e:storybook` | Storybook visual checks                           |
+| `bun run test:e2e:engine`    | Excalibur rendering, loading and audio            |
+| `bun run test:e2e:debug`     | Proving ground scenarios in headless Chromium     |
+| `bun run test:e2e:all`       | All three browsers, grave lifecycle and Storybook |
+
+Standard game suites start a fresh backend on port `3500` and frontend on `5500`. Set `E2E_BACKEND_PORT` and `E2E_FRONTEND_PORT` to change those ports. Grave suites use the next port for each and write separate `graves-desktop` and `graves-mobile` artifacts. To run one viewport at a time, use `bun run --cwd apps/frontend test:e2e:graves:desktop` or `bun run --cwd apps/frontend test:e2e:graves:mobile`.
+
+For debug runs, set `RATATA_DEBUG_TEST_HOST` to the host's LAN IP when testing access from that address. Run `RATATA_DEBUG_CORPSES_ONLY=1 bun run test:e2e:debug` separately to check that the fat zombie corpse survives travel and the zombie returns if its heart is left in the corpse.
+
+For a longer backend food economy simulation, run `RATATA_FULL_CITY_BALANCE=1 bun run test:backend -- tests/food-economy-balance.test.ts` from the repository root.
 
 ### Lint with [ESLint](https://eslint.org/)
 

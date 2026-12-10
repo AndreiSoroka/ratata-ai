@@ -1,0 +1,43 @@
+# Keyboard and mouse
+
+[Playable world guide](../playable-world.md) · [Touch controls](touch-controls.md)
+
+## In the world
+
+| Input                         | Action                                                             |
+| ----------------------------- | ------------------------------------------------------------------ |
+| `W` `A` `S` `D` or arrows     | Move                                                               |
+| `C`                           | Toggle sneak                                                       |
+| `Space`                       | Dash                                                               |
+| `Q`                           | Select yourself or clear self-selection                            |
+| `Tab` / `Shift+Tab`           | Cycle visible non-hostile targets and objects, forward or backward |
+| `E` / `Shift+E`               | Cycle visible hostile characters, forward or backward              |
+| `F`                           | Interact                                                           |
+| `1`–`4` / `Shift+1`–`Shift+4` | Use or assign the corresponding hotbar slot                        |
+| `I` / `P` / `M`               | Open **Inventory**, **Character** or **Map**                       |
+| `N`                           | Save a personal marker at your feet                                |
+| `Enter`                       | Open **Nearby** chat or send your message                          |
+| `Esc`                         | Cancel or open the game menu                                       |
+
+World letter shortcuts use physical key positions. Forward target cycling starts with the nearest eligible target. `F` uses a reachable selected target. With no selection, face the target first. The interaction either runs directly or shows the available actions.
+
+`Esc` handles one layer per press, even if you hold the key. It closes the game menu if open. Otherwise it exits active chat or closes the current window. In the world, it cancels an equipment change first if one is underway. It can then interrupt a cast, stop an action repeat or route, pause a running scenario, or clear the target. When nothing remains to close or cancel, `Esc` opens the game menu.
+
+Click empty ground to walk there. `Shift+click` adds a waypoint. Click a visible character to select it or double-click to approach and open its actions when reachable. Click a harvestable resource to approach and start gathering after equipping any required tool. See [routes and scenarios](routes-and-scenarios.md) and [world activities](activities.md).
+
+Click a hotbar slot to use its action, click an empty slot or right-click a slot to assign it, and click **×** to clear it. See [combat and the hotbar](combat.md).
+
+## Menus and inventory
+
+- Use `↑`/`↓` or `W`/`S` to move through a menu. Confirm with `F`, `Enter` or `Space`. Press `Esc` to close it.
+- In **Inventory**, use the arrows to move between cells, then `F` or `Enter` for item actions. Press `Shift`+`1`–`4` on a focused food item to bind it to a hotbar slot.
+- In a container, use `←`/`→` to switch between your backpack and the container, then `↑`/`↓` or `W`/`S` to choose an item. Use `F` or `Enter` to transfer it.
+- **Resume game** closes the game menu. **Leave game** returns to sign-in. The world keeps running while the menu is open.
+
+## Dialogue controls
+
+Approach a character and use `F` to open their actions. Choose **Whisper** for a private conversation when available.
+
+- Use `↑`/`↓` or `W`/`S` to choose a reply. Confirm with `F`, `Enter` or `Space`.
+- Use `Page Up`/`Page Down` to focus and scroll the speech bubble. `Tab` and `Shift+Tab` move between the dialogue choices and the bubble.
+- Press `Esc` to close the dialogue. If you have opened the shop, `Esc` returns to the conversation first.

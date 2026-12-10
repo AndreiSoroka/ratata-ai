@@ -124,8 +124,22 @@ private conversation. Conversations do not steal the receiver's keyboard focus.
 
 The subprocess runs in a disposable directory with model tools and session
 persistence disabled. It receives a compact earned observation through stdin and
-returns a structured decision. The separate external agent MCP bridge cannot
-override an active exclusive NPC controller lease. [External agent MCP bridge](playable-world.md#external-agent-mcp).
+returns a structured decision.
+
+## External agent MCP
+
+The optional stdio bridge lets an external MCP client observe and control eligible NPCs through ordinary server-validated actions. An active exclusive controller lease takes precedence.
+
+1. Set the same `GAME_AGENT_TOKEN` of at least 24 characters in the backend and MCP process environments. Start the backend with the [local launch instructions](../README.md#run-locally). The backend enables its agent routes only with a valid token.
+2. Configure the MCP client to launch the adapter from the repository root. Set `GAME_AGENT_URL` to the backend's loopback address if you use a custom port.
+
+    ```sh
+    GAME_AGENT_URL=http://127.0.0.1:3000 bun scripts/agent-mcp.mjs
+    ```
+
+3. Use `ratata_observe` with an optional `locationId` for a location view or `actorId` for an NPC's own view. Submit `actorId` and `decision` to `ratata_act`.
+
+See the [adapter](../scripts/agent-mcp.mjs) for tool schemas and the [character control specification](../openspec/specs/character-control/spec.md) for lease and release rules. To control a player through the browser, use the [playtesting interface](agent-playtesting.md).
 
 ## World mode and Admin access
 
