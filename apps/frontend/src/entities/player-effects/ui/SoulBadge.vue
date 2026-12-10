@@ -53,7 +53,7 @@ const sources = {
     color: #abc1c8;
 }
 .soul-badge__details {
-    color: #a8b4a5;
+    color: var(--ui-soul-muted);
     flex-wrap: wrap;
 }
 

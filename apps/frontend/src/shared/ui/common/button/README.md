@@ -17,6 +17,10 @@ Import `UiButton` and its types from `@/shared/ui/common`. The root is a native 
 
 Use `nativeBorderWidth` to keep the selected border's native width on a small or compact button.
 
+`align` sets the horizontal alignment of the label for all three appearances. It accepts `start`, `center` (default) and `end`. Set `stretch` to give the slot the full available content width. The parent still sizes the button. Put custom grids or flex layouts inside a slotted `span`, as shown in the Layout story.
+
+Use `selected` to mark a persistent selection and supply the native ARIA state for the control, such as `aria-pressed` or `aria-selected`.
+
 ```vue
 <UiButton appearance="panel">Продолжить</UiButton>
 <UiButton

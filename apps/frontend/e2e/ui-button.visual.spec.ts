@@ -26,6 +26,7 @@ for (const width of [1280, 390, 320]) {
         'colors',
         'states',
         'panel-states',
+        'layout',
     ]) {
         const subject =
             section === 'default'

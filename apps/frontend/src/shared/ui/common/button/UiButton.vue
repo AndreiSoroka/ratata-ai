@@ -19,6 +19,8 @@ const props = withDefaults(defineProps<UiButtonProps>(), {
     panelAppearance: 'solid',
     variant: 'secondary',
     size: 'default',
+    align: 'center',
+    stretch: false,
     highlighted: undefined,
     focusRing: true,
     disabled: false,
@@ -48,6 +50,8 @@ const buttonStyle = computed(() => {
             `ui-button--${size}`,
             { 'ui-button--icon': icon },
         ]"
+        :data-align="align"
+        :data-stretch="stretch"
         :data-highlight-managed="highlighted !== undefined"
         :data-highlighted="highlighted"
         :data-selected="selected"

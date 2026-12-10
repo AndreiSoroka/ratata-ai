@@ -39,6 +39,8 @@ const realTime = useItemFreshnessClock()
         <div class="chest-items">
             <UiButton
                 size="small"
+                align="start"
+                stretch
                 border="border-015"
                 :colors="darkPanelButtonColors"
                 v-for="item in items"
@@ -50,14 +52,16 @@ const realTime = useItemFreshnessClock()
                 :title="itemTooltip(item, realTime())"
                 @click="emit('select', item.instanceId)"
             >
-                <ItemSlot
-                    class="chest-item-icon"
-                    :quantity="item.quantity"
-                    :src="itemAssetCatalog[item.itemId].src"
-                    alt=""
-                />
-                <span>{{ itemStackLabel(item) }}</span
-                ><small>{{ actionLabel }}</small>
+                <span class="chest-item__content">
+                    <ItemSlot
+                        class="chest-item-icon"
+                        :quantity="item.quantity"
+                        :src="itemAssetCatalog[item.itemId].src"
+                        alt=""
+                    />
+                    <span>{{ itemStackLabel(item) }}</span>
+                    <small>{{ actionLabel }}</small>
+                </span>
             </UiButton>
             <p v-if="!items.length" class="chest-empty" role="status">{{ emptyText }}</p>
         </div>
@@ -104,16 +108,13 @@ const realTime = useItemFreshnessClock()
     margin: -4px;
 }
 .chest-item {
-    justify-content: stretch;
     padding: 10px 12px;
-    text-align: left;
 }
-.chest-item :deep(.ui-button__content) {
+.chest-item__content {
     display: grid;
     grid-template-columns: 28px minmax(0, 1fr);
     align-items: center;
     gap: 2px 10px;
-    inline-size: 100%;
 }
 .chest-item small {
     color: var(--ui-dark-panel-title);
@@ -138,7 +139,7 @@ const realTime = useItemFreshnessClock()
     .chest-item {
         padding: 7px;
     }
-    .chest-item :deep(.ui-button__content) {
+    .chest-item__content {
         grid-template-columns: 22px minmax(0, 1fr);
         column-gap: 5px;
     }

@@ -39,6 +39,11 @@ for (const field of fields) {
         await page.locator('#control-border').selectOption('border-004')
         await expect(direct).toHaveAttribute('data-fantasy-border', 'border-004')
         await expect(direct).toHaveCSS('border-top-width', '8px')
+        await page.locator('label[for="control-focusRing"]').click()
+        await expect(direct).toHaveAttribute('data-focus-ring', 'false')
+        await textbox.focus()
+        await expect(textbox).toBeFocused()
+        await expect(direct).toHaveCSS('outline-style', 'none')
         await page.locator('label[for="control-invalid"]').click()
         await expect(textbox).toHaveAttribute('aria-invalid', 'true')
     })
@@ -85,6 +90,25 @@ for (const field of fields) {
         })
     }
 }
+
+test('UiTextarea keeps its compact width when the hero theme replaces the border', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 320, height: 844 })
+    await page.goto(
+        '/iframe.html?id=shared-common-uitextarea--compact&viewMode=story&globals=heroClass:arcanist'
+    )
+    const frame = page.locator('#storybook-root > div > [data-fantasy-border]')
+    const textarea = frame.getByRole('textbox', { name: 'Заметка' })
+    await expect(frame).toHaveAttribute('data-fantasy-border', 'border-018')
+    await expect(frame).toHaveCSS('border-top-width', '4px')
+    await expect(textarea).not.toHaveAttribute('border-width')
+    await textarea.focus()
+    await expect(frame).toHaveCSS('outline-style', 'solid')
+    await readyUiStory(page)
+    await expectUiFits(frame, 320)
+    await expect(frame).toHaveScreenshot('uitextarea-compact-themed-320.png')
+})
 
 test('UiInput Default Controls change both slots independently', async ({ page }) => {
     await page.goto('/?path=/story/shared-common-uiinput--default')

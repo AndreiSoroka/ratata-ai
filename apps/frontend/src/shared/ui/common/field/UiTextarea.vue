@@ -4,12 +4,14 @@ import './uiField.css'
 import { useTemplateRef } from 'vue'
 
 import { FantasyBorder } from '@/shared/ui/external/fantasy-ui-borders/border'
+import { darkPanelThemeStyle, useDarkPanelTheme } from '@/shared/ui/theme'
 
 import type { UiFieldProps } from './uiField'
 
 defineOptions({ inheritAttrs: false })
-withDefaults(defineProps<UiFieldProps>(), { border: 'border-017' })
+withDefaults(defineProps<UiFieldProps>(), { border: 'border-017', focusRing: true })
 const model = defineModel<string>({ default: '' })
+const theme = useDarkPanelTheme()
 const element = useTemplateRef<HTMLTextAreaElement>('element')
 
 defineExpose({
@@ -23,7 +25,10 @@ defineExpose({
     <FantasyBorder
         as="span"
         class="ui-field ui-textarea"
-        :border="border"
+        :border="theme?.border ?? border"
+        :border-width="borderWidth"
+        :data-focus-ring="focusRing"
+        :style="darkPanelThemeStyle(theme)"
         color="var(--ui-field-border)"
     >
         <textarea

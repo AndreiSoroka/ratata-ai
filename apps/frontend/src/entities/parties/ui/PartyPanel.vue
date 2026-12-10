@@ -34,6 +34,8 @@ const members = computed(() =>
                     appearance="panel"
                     panel="panel-015"
                     size="compact"
+                    align="start"
+                    stretch
                     :colors="darkPanelButtonColors"
                     :aria-pressed="selectedId === member.id"
                     :selected="selectedId === member.id"
@@ -101,10 +103,6 @@ h2 {
 .party-member__button {
     --ui-button-panel-padding: 4px 8px 13px;
     inline-size: 100%;
-    text-align: start;
-}
-.party-member__button :deep(.ui-button__content) {
-    flex: 1;
 }
 .party-leave {
     margin-top: 3px;

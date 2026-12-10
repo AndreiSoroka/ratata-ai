@@ -19,6 +19,7 @@ for (const width of [390, 1280]) {
         await selectNameOnEveryClick(name)
         await expect(name).toBeFocused()
         await expect(page.locator('.join-row .ui-input')).toHaveCSS('outline-style', 'none')
+        await expect(page.locator('.join-row .ui-field-frame')).toHaveCSS('outline-style', 'solid')
         await page.keyboard.insertText(nickname)
         await expect(name).toHaveValue(nickname)
         await name.press('Enter')
@@ -33,7 +34,7 @@ for (const width of [390, 1280]) {
 async function inspectJoinThemes(page: Page): Promise<{ accent: string; surface: string }> {
     const form = page.locator('.join-panel')
     const frame = form.locator(':scope > .game-frame .game-frame__theme-border')
-    const inputFrame = form.locator('.chat-composer-frame__border')
+    const inputFrame = form.locator('.ui-field-frame__border')
     const bonusFrame = form
         .getByLabel('Постоянные бонусы прошлого')
         .locator('.game-frame__theme-border')
@@ -106,7 +107,7 @@ async function inspectWorldFrames(
 
     await world.focus()
     await page.keyboard.press('Enter')
-    const composer = page.locator('.game-chat .chat-composer-frame__border')
+    const composer = page.locator('.game-chat .ui-field-frame__border')
     expect(await expectThemedBorder(composer, arcanist.border, arcanist.borderWidth)).toBe(accent)
     expect(await panelSurface(composer)).toBe(surface)
     await page.keyboard.press('Escape')

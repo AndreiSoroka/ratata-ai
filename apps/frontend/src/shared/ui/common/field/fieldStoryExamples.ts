@@ -1,25 +1,21 @@
 import { type Component, h, ref, type VNode } from 'vue'
 
 import { renderVueStory } from '@/shared/lib/storybook'
-import type { FantasyBorderVariant } from '@/shared/ui/external/fantasy-ui-borders/border'
 
-export interface FieldStoryArgs {
+import type { UiFieldProps } from './uiField'
+
+export interface FieldStoryArgs extends UiFieldProps {
     label: string
     modelValue: string
     placeholder: string
-    border: FantasyBorderVariant
     disabled: boolean
     readonly: boolean
     required: boolean
-    invalid: boolean
     maxlength?: number
     onValueUpdate: (value: string) => void
 }
 
-export const fieldStoryArgTypes = {
-    label: { control: 'text' },
-    modelValue: { control: 'text' },
-    placeholder: { control: 'text' },
+export const fieldFrameArgTypes = {
     border: {
         control: 'select',
         options: Array.from(
@@ -27,10 +23,19 @@ export const fieldStoryArgTypes = {
             (_, index) => `border-${String(index).padStart(3, '0')}`
         ),
     },
+    borderWidth: { control: { type: 'number', min: 1, step: 1 } },
+    focusRing: { control: 'boolean' },
+    invalid: { control: 'boolean' },
+} as const
+
+export const fieldStoryArgTypes = {
+    label: { control: 'text' },
+    modelValue: { control: 'text' },
+    placeholder: { control: 'text' },
+    ...fieldFrameArgTypes,
     disabled: { control: 'boolean' },
     readonly: { control: 'boolean' },
     required: { control: 'boolean' },
-    invalid: { control: 'boolean' },
     maxlength: { control: { type: 'number', min: 1, step: 1 } },
     onValueUpdate: { control: false, table: { disable: true } },
 } as const

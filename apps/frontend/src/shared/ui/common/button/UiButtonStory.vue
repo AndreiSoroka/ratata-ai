@@ -21,6 +21,7 @@ const appearances: { id: string; caption: string; props: UiButtonProps }[] = [
 ]
 const labels = {
     appearances: 'Оформление кнопок',
+    layout: 'Выравнивание содержимого',
     variants: 'Смысловые цвета',
     borders: 'Все 32 рамки',
     colors: 'Свои цвета и градиенты',
@@ -49,6 +50,17 @@ function reportClick(event: MouseEvent): void {
                 >
                 <figcaption>{{ mode.caption }}</figcaption>
             </figure>
+        </div>
+        <div v-else-if="section === 'layout'" class="ui-button-story__layout">
+            <UiButton align="start">В начале</UiButton>
+            <UiButton appearance="ghost">По центру</UiButton>
+            <UiButton appearance="panel" align="end">В конце</UiButton>
+            <UiButton appearance="panel" align="start" stretch>
+                <span class="ui-button-story__offer">
+                    <span>Зелье</span>
+                    <strong>15 ◈</strong>
+                </span>
+            </UiButton>
         </div>
         <div v-else-if="section === 'variants'" class="ui-button-story__grid">
             <figure v-for="tone in variants" :key="tone">
@@ -163,6 +175,16 @@ h2 {
 }
 .ui-button-story__borders {
     grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+}
+.ui-button-story__layout {
+    display: grid;
+    max-inline-size: 360px;
+    gap: 12px;
+}
+.ui-button-story__offer {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
 }
 figure {
     display: grid;

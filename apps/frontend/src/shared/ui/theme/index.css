@@ -88,4 +88,36 @@
     --ui-light-button-slot-bottom: #5e4027;
     --ui-light-button-slot-hover-top: var(--ui-light-button-wood-hover-top);
     --ui-light-button-slot-hover-bottom: var(--ui-light-button-wood-hover-bottom);
+
+    --ui-speech-text: #263126;
+    --ui-speech-surface: #f5efe3;
+    --ui-speech-border: #b09664;
+    --ui-soul-muted: #a8b4a5;
+
+    --ui-character-scrim: #071016c9;
+    --ui-character-text: #eee6d2;
+    --ui-character-divider: #53616a;
+    --ui-character-muted: #a5b3bc;
+    --ui-character-title: #f1d69a;
+    --ui-character-active: #e9c77d;
+    --ui-character-scroll-thumb: #7b876e;
+    --ui-character-scroll-track: #11202a;
+    --ui-character-subtle-divider: #344752;
+    --ui-character-hint: #8c9ea8;
+
+    --ui-start-title: #f8f1d5;
+    --ui-start-label: #b7cbb9;
+    --ui-start-error: #ff8c7a;
+    --ui-start-accent: #e3cd9d;
+    --ui-start-hint: #9faa9c;
+    --ui-start-warning: #ffb2a6;
+    --ui-start-shade: #080e0d;
+    --ui-start-shade-left: #080e0dd9;
+    --ui-start-shade-center: #080e0d55;
+    --ui-start-shade-right: #080e0d99;
+    --ui-start-lore-shadow: #000c;
+    --ui-start-lore-accent: #d5ba7d;
+    --ui-start-lore-heading: #fff1cf;
+    --ui-start-lore-text: #efe6d1;
+    --ui-start-lore-muted: #b8c5b5;
 }

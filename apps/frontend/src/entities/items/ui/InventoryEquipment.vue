@@ -59,6 +59,7 @@ function unequip(slot: EquipmentSlotId): void {
         <div class="equipment-slots">
             <UiButton
                 size="small"
+                stretch
                 v-for="{ slot, item, effect } in equipment"
                 :key="slot"
                 class="equipment-slot"
@@ -73,38 +74,42 @@ function unequip(slot: EquipmentSlotId): void {
                 :aria-disabled="Boolean(item) && changingEquipment ? true : undefined"
                 @click="unequip(slot)"
             >
-                <span class="equipment-slot__label">{{ tGame(equipmentSlotLabels[slot]) }}</span>
-                <ItemSlot
-                    class="equipment-slot__socket"
-                    :empty="!item"
-                    :src="item && itemAssetCatalog[item.itemId].src"
-                    :alt="item && itemStackLabel(item)"
-                >
-                    <svg
-                        v-if="!item && slot === 'weapon' && fallbackWeapon.kind === 'knife'"
-                        viewBox="0 0 32 32"
-                        width="32"
-                        height="32"
-                        role="img"
-                        :aria-label="tGame('game.character.backupKnife')"
+                <span class="equipment-slot__content">
+                    <span class="equipment-slot__label">{{
+                        tGame(equipmentSlotLabels[slot])
+                    }}</span>
+                    <ItemSlot
+                        class="equipment-slot__socket"
+                        :empty="!item"
+                        :src="item && itemAssetCatalog[item.itemId].src"
+                        :alt="item && itemStackLabel(item)"
                     >
-                        <path
-                            d="M25 3 27 5 16 21 12 17Z"
-                            fill="#c7d3d3"
-                            stroke="#4f686b"
-                            stroke-width="2"
-                        />
-                        <path
-                            d="m12 17 4 4-8 8-4-4Z"
-                            fill="#91643e"
-                            stroke="#352a22"
-                            stroke-width="2"
-                        />
-                        <path d="m10 17 7 7" stroke="#d4ba76" stroke-width="3" />
-                    </svg>
-                </ItemSlot>
-                <small v-if="effect" class="equipment-slot__effect">{{ effect }}</small>
-                <ItemCondition v-if="item" :item="item" />
+                        <svg
+                            v-if="!item && slot === 'weapon' && fallbackWeapon.kind === 'knife'"
+                            viewBox="0 0 32 32"
+                            width="32"
+                            height="32"
+                            role="img"
+                            :aria-label="tGame('game.character.backupKnife')"
+                        >
+                            <path
+                                d="M25 3 27 5 16 21 12 17Z"
+                                fill="#c7d3d3"
+                                stroke="#4f686b"
+                                stroke-width="2"
+                            />
+                            <path
+                                d="m12 17 4 4-8 8-4-4Z"
+                                fill="#91643e"
+                                stroke="#352a22"
+                                stroke-width="2"
+                            />
+                            <path d="m10 17 7 7" stroke="#d4ba76" stroke-width="3" />
+                        </svg>
+                    </ItemSlot>
+                    <small v-if="effect" class="equipment-slot__effect">{{ effect }}</small>
+                    <ItemCondition v-if="item" :item="item" />
+                </span>
             </UiButton>
         </div>
     </section>
@@ -135,16 +140,14 @@ function unequip(slot: EquipmentSlotId): void {
     gap: 8px;
 }
 .equipment-slot {
-    justify-content: stretch;
     min-height: 48px;
     padding: 4px 6px;
 }
-.equipment-slot :deep(.ui-button__content) {
+.equipment-slot__content {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 44px;
     gap: 8px;
     align-items: center;
-    inline-size: 100%;
 }
 .equipment-slot__label {
     font-size: 12px;

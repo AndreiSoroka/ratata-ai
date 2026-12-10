@@ -41,7 +41,7 @@ defineProps<{ soulKind?: SoulKind | undefined; isCanSpeak?: boolean | undefined 
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    color: #a8b4a5;
+    color: var(--ui-soul-muted);
 }
 
 .soul-badge-icons__icon {

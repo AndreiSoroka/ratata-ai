@@ -3,13 +3,13 @@ import { useId, useTemplateRef, watch } from 'vue'
 
 import {
     ChatComposer,
-    ChatComposerFrame,
     ChatFrame,
     type ChatHistoryEntry,
     type ChatHistoryFilter,
     ChatHistoryPanel,
     ChatToolbar,
 } from '@/entities/chats'
+import { UiFieldFrame } from '@/shared/ui/common'
 
 defineProps<{
     entries: readonly ChatHistoryEntry[]
@@ -51,7 +51,7 @@ watch(collapsed, () => composer.value?.focusAtEnd(), { flush: 'post' })
             />
         </template>
         <template v-if="typing" #composer>
-            <ChatComposerFrame :framed="!collapsed">
+            <UiFieldFrame :framed="!collapsed">
                 <ChatComposer
                     ref="composer"
                     v-bind="composerAttrs"
@@ -59,7 +59,7 @@ watch(collapsed, () => composer.value?.focusAtEnd(), { flush: 'post' })
                     :max-length="maxLength"
                     @update:draft="emit('update:draft', $event)"
                 />
-            </ChatComposerFrame>
+            </UiFieldFrame>
         </template>
     </ChatFrame>
 </template>

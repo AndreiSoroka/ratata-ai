@@ -99,14 +99,14 @@ defineExpose({ guardDraft })
             <div class="automation-row">
                 <UiButton
                     :aria-pressed="section === 'own'"
-                    :highlighted="section === 'own'"
+                    :selected="section === 'own'"
                     @click="section = 'own'"
                 >
                     {{ tGame('game.automation.myScenarios') }}
                 </UiButton>
                 <UiButton
                     :aria-pressed="section === 'templates'"
-                    :highlighted="section === 'templates'"
+                    :selected="section === 'templates'"
                     @click="section = 'templates'"
                 >
                     {{ tGame('game.automation.readyTemplates') }}
@@ -168,7 +168,7 @@ defineExpose({ guardDraft })
                 <div class="automation-row">
                     <UiButton
                         :aria-pressed="mode === 'builder'"
-                        :highlighted="mode === 'builder'"
+                        :selected="mode === 'builder'"
                         :disabled="textDirty"
                         @click="mode = 'builder'"
                     >
@@ -176,7 +176,7 @@ defineExpose({ guardDraft })
                     </UiButton>
                     <UiButton
                         :aria-pressed="mode === 'text'"
-                        :highlighted="mode === 'text'"
+                        :selected="mode === 'text'"
                         @click="editText"
                     >
                         {{ tGame('game.automation.pseudocode') }}

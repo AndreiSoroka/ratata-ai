@@ -2,10 +2,10 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite'
 import { h, ref, shallowRef, useId, watch } from 'vue'
 
 import { renderVueStory } from '@/shared/lib/storybook'
+import { UiFieldFrame } from '@/shared/ui/common'
 
 import type { ChatHistoryEntry, ChatHistoryFilter } from '../model/chatHistory'
 import ChatComposer from './ChatComposer.vue'
-import ChatComposerFrame from './ChatComposerFrame.vue'
 import ChatFrame from './ChatFrame.vue'
 import ChatHistoryPanel from './ChatHistoryPanel.vue'
 import ChatToolbar from './ChatToolbar.vue'
@@ -96,7 +96,7 @@ const meta = {
                             ? h('div', { style: { minHeight: '24px', background: '#625091' } })
                             : args.composer === 'text'
                               ? h('span', 'Здесь появляется черновик сообщения.')
-                              : h(ChatComposerFrame, { framed: !collapsed.value }, () =>
+                              : h(UiFieldFrame, { framed: !collapsed.value }, () =>
                                     h(ChatComposer, {
                                         ref: composerRef,
                                         draft: draft.value,

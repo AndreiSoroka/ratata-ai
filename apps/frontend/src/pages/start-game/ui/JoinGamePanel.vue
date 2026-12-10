@@ -10,7 +10,6 @@ import { computed, nextTick, onBeforeUnmount, useTemplateRef, watch } from 'vue'
 
 import { JoinAssetCredits } from '@/entities/asset-credits'
 import { HeroBackgroundSummary, HeroClassIcon, heroClassTheme } from '@/entities/character-window'
-import { ChatComposerFrame } from '@/entities/chats'
 import { RegionLore } from '@/entities/region-lore'
 import {
     backgroundDescription,
@@ -21,7 +20,7 @@ import {
     setGameLocale,
     tGame,
 } from '@/shared/lib/i18n'
-import { RefreshIcon, UiButton, UiFrame, UiInput, UiSelect } from '@/shared/ui/common'
+import { RefreshIcon, UiButton, UiFieldFrame, UiFrame, UiInput, UiSelect } from '@/shared/ui/common'
 import { FantasyBorder } from '@/shared/ui/external'
 import { darkPanelThemeStyle, provideDarkPanelTheme } from '@/shared/ui/theme'
 
@@ -130,7 +129,7 @@ onBeforeUnmount(() => heightAnimation?.cancel())
             </div>
             <label for="nickname">{{ tGame('game.join.heroName') }}</label>
             <div class="join-row">
-                <ChatComposerFrame>
+                <UiFieldFrame focus-ring>
                     <UiInput
                         id="nickname"
                         v-model="nickname"
@@ -143,7 +142,7 @@ onBeforeUnmount(() => heightAnimation?.cancel())
                         @click="selectNickname"
                         @input="$emit('nickname-edited')"
                     />
-                </ChatComposerFrame>
+                </UiFieldFrame>
                 <UiButton
                     appearance="panel"
                     panel="panel-001"

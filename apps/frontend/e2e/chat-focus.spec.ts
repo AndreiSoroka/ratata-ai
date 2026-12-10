@@ -214,7 +214,7 @@ async function expectCollapsedComposer(page: Page, canvas: Locator, chat: Locato
     await expect(draft).toBeFocused()
     await expect(preview).toBeHidden()
     await expect(expand).toHaveAttribute('aria-expanded', 'false')
-    await expect(chat.locator('.chat-composer-frame [data-fantasy-border]')).toHaveCount(0)
+    await expect(chat.locator('.ui-field-frame [data-fantasy-border]')).toHaveCount(0)
     expect((await chat.boundingBox())!.height).toBe(compactHeight)
     const [draftBox, expandBox] = await Promise.all([draft.boundingBox(), expand.boundingBox()])
     expect(draftBox!.x + draftBox!.width).toBeLessThanOrEqual(expandBox!.x)

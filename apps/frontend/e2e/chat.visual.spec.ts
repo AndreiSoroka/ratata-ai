@@ -69,7 +69,7 @@ for (const width of [1280, 320]) {
         const frame = widget.locator('.hud-frame__border')
         const toolbar = frame.getByRole('navigation', { name: toolbarName })
         const history = frame.getByRole('complementary', { name: historyName })
-        const field = frame.locator('.chat-composer-frame')
+        const field = frame.locator('.ui-field-frame')
         const draft = field.getByRole('textbox', { name: draftName })
         const collapse = frame.getByRole('button', { name: 'Свернуть историю чата' })
         await expect(frame).toHaveCount(1)
@@ -161,7 +161,7 @@ test('ChatWidget collapsed at 320px', async ({ page }) => {
     const previewHeight = (await widget.boundingBox())!.height
     await page.goto(uiStoryUrl(`${widgetStory}--collapsed-typing`))
     await expect(widget.getByRole('textbox', { name: draftName })).toHaveValue('Я уже в пути.')
-    await expect(widget.locator('.chat-composer-frame [data-fantasy-border]')).toHaveCount(0)
+    await expect(widget.locator('.ui-field-frame [data-fantasy-border]')).toHaveCount(0)
     await expect(preview).toBeHidden()
     await readyUiStory(page)
     await expectUiFits(widget, 320)

@@ -38,6 +38,7 @@ const emit = defineEmits<{ choose: [id: string]; close: [] }>()
                 :data-dialogue-action="choice.id"
                 appearance="panel"
                 panel="panel-001"
+                align="start"
                 :colors="darkPanelButtonColors"
                 @click="emit('choose', choice.id)"
             >
@@ -81,10 +82,5 @@ const emit = defineEmits<{ choose: [id: string]; close: [] }>()
 .dialogue-panel__choices .ui-button {
     min-block-size: 40px;
     font-size: 14px;
-    text-align: start;
-}
-
-.dialogue-panel__choices :deep(.ui-button__panel) {
-    justify-content: flex-start;
 }
 </style>

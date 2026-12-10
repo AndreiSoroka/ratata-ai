@@ -18,6 +18,7 @@ export {
 } from './button'
 export { DarkWindowFrame } from './dark-window-frame'
 export {
+    UiFieldFrame,
     type UiFieldProps,
     UiInput,
     type UiInputHandle,

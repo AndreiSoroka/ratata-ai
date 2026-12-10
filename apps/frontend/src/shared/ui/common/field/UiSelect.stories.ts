@@ -4,6 +4,7 @@ import { h, ref } from 'vue'
 
 import { renderVueStory } from '@/shared/lib/storybook'
 
+import { fieldFrameArgTypes } from './fieldStoryExamples'
 import { UiSelect, type UiSelectProps } from './index'
 
 interface SelectArgs extends UiSelectProps {
@@ -48,18 +49,9 @@ const meta = {
     argTypes: {
         label: { control: 'text' },
         modelValue: { control: 'text' },
-        border: {
-            control: 'select',
-            options: Array.from(
-                { length: 32 },
-                (_, index) => `border-${String(index).padStart(3, '0')}`
-            ),
-        },
-        borderWidth: { control: { type: 'number', min: 1, step: 1 } },
-        focusRing: { control: 'boolean' },
+        ...fieldFrameArgTypes,
         disabled: { control: 'boolean' },
         required: { control: 'boolean' },
-        invalid: { control: 'boolean' },
         optionsSlot: {
             name: 'Содержимое списка (default)',
             control: {

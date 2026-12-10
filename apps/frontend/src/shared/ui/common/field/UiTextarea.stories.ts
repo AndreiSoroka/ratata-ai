@@ -20,6 +20,7 @@ const meta = {
         modelValue: 'У старой башни идёт дождь.\nВернёмся до заката.',
         placeholder: 'Введите заметку…',
         border: 'border-017',
+        focusRing: true,
         disabled: false,
         readonly: false,
         required: false,
@@ -39,6 +40,8 @@ export default meta
 type Story = StoryObj<TextareaArgs>
 
 export const Default: Story = {}
+
+export const Compact: Story = { args: { borderWidth: 4 } }
 
 export const States: Story = {
     parameters: { controls: { disable: true } },

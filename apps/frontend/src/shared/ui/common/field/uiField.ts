@@ -2,6 +2,8 @@ import type { FantasyBorderVariant } from '@/shared/ui/external/fantasy-ui-borde
 
 export interface UiFieldProps {
     border?: FantasyBorderVariant
+    borderWidth?: number
+    focusRing?: boolean
     invalid?: boolean
 }
 
@@ -19,15 +21,10 @@ export type UiInputType =
 
 export interface UiInputProps extends UiFieldProps {
     type?: UiInputType
-    borderWidth?: number
-    focusRing?: boolean
     framed?: boolean
 }
 
-export interface UiSelectProps extends UiFieldProps {
-    borderWidth?: number
-    focusRing?: boolean
-}
+export type UiSelectProps = UiFieldProps
 
 interface UiFieldHandle<Element extends HTMLInputElement | HTMLTextAreaElement> {
     readonly element: Element | null

@@ -26,8 +26,6 @@ const inputTypes = [
 
 interface InputArgs extends FieldStoryArgs {
     type: (typeof inputTypes)[number]
-    borderWidth?: number
-    focusRing: boolean
     framed: boolean
     leading: 'none' | 'empty' | 'prompt' | 'icon'
     trailing: 'none' | 'empty' | 'text' | 'count'
@@ -55,8 +53,6 @@ const meta = {
     argTypes: {
         ...fieldStoryArgTypes,
         type: { control: 'select', options: [...inputTypes] },
-        borderWidth: { control: { type: 'number', min: 1, step: 1 } },
-        focusRing: { control: 'boolean' },
         framed: { control: 'boolean' },
         leading: {
             name: 'Левый слот (leading)',

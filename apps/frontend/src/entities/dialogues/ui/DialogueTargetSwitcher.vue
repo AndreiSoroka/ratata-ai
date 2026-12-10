@@ -41,10 +41,12 @@ const targets = computed(() =>
             :disabled="disabled"
             @click="emit('switchTarget', key)"
         >
-            <span aria-hidden="true" class="dialogue-target-switcher__arrow">
-                {{ direction === 'left' ? '←' : '→' }}
+            <span class="dialogue-target-switcher__content">
+                <span aria-hidden="true" class="dialogue-target-switcher__arrow">
+                    {{ direction === 'left' ? '←' : '→' }}
+                </span>
+                <span class="dialogue-target-switcher__name">{{ name }}</span>
             </span>
-            <span class="dialogue-target-switcher__name">{{ name }}</span>
         </UiButton>
     </div>
 </template>
@@ -72,11 +74,7 @@ const targets = computed(() =>
     grid-column: 2;
 }
 
-.dialogue-target-switcher__button :deep(.ui-button__panel) {
-    min-inline-size: 0;
-}
-
-.dialogue-target-switcher__button :deep(.ui-button__content) {
+.dialogue-target-switcher__content {
     display: flex;
     align-items: center;
     gap: 4px;

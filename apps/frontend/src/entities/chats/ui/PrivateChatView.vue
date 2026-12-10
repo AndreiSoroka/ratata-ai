@@ -2,11 +2,10 @@
 import { computed } from 'vue'
 
 import { tGame } from '@/shared/lib/i18n'
-import { hudPanelButtonColors, UiButton } from '@/shared/ui/common'
+import { hudPanelButtonColors, UiButton, UiFieldFrame } from '@/shared/ui/common'
 
 import type { ChatHistoryEntry } from '../model/chatHistory'
 import ChatComposer from './ChatComposer.vue'
-import ChatComposerFrame from './ChatComposerFrame.vue'
 import ChatFrame from './ChatFrame.vue'
 import ChatHistoryPanel from './ChatHistoryPanel.vue'
 
@@ -45,7 +44,7 @@ function handleEnter(event: KeyboardEvent): void {
             />
         </template>
         <template #composer>
-            <ChatComposerFrame>
+            <UiFieldFrame>
                 <form
                     class="private-conversation__form"
                     @submit.prevent="send"
@@ -74,7 +73,7 @@ function handleEnter(event: KeyboardEvent): void {
                         <span aria-hidden="true">↗</span>
                     </UiButton>
                 </form>
-            </ChatComposerFrame>
+            </UiFieldFrame>
         </template>
     </ChatFrame>
 </template>

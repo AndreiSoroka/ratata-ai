@@ -4,7 +4,7 @@ import { computed } from 'vue'
 
 import { itemName, tGame } from '@/shared/lib/i18n'
 import { itemAssetCatalog } from '@/shared/lib/item-assets'
-import { darkPanelButtonColors, ItemSlot, UiButton } from '@/shared/ui/common'
+import { darkPanelButtonColors, ItemSlot, UiButton, UiInput } from '@/shared/ui/common'
 import { FantasyBorder } from '@/shared/ui/external'
 
 const props = defineProps<{ item?: ItemInstanceSnapshot; available: number; selected: number }>()
@@ -92,10 +92,12 @@ function restoreQuantity(event: FocusEvent): void {
                     border="border-015"
                     color="var(--exchange-draft-control-border)"
                 >
-                    <input
+                    <UiInput
                         :id="item ? `exchange-${item.instanceId}` : undefined"
                         :value="selected"
                         type="number"
+                        :framed="false"
+                        :focus-ring="false"
                         min="0"
                         :max="available"
                         step="1"
@@ -242,24 +244,19 @@ function restoreQuantity(event: FocusEvent): void {
     outline-offset: 2px;
 }
 
-.exchange-draft-row__field input {
-    box-sizing: border-box;
-    inline-size: 100%;
-    min-inline-size: 0;
+.exchange-draft-row__field :deep(input) {
+    block-size: 100%;
     appearance: textfield;
     padding: 0 1px;
-    border: 0;
-    outline: 0;
-    background: transparent;
-    color: inherit;
+    color: var(--ui-dark-panel-title);
     font:
         600 14px/1 system-ui,
         sans-serif;
     text-align: center;
 }
 
-.exchange-draft-row__field input::-webkit-inner-spin-button,
-.exchange-draft-row__field input::-webkit-outer-spin-button {
+.exchange-draft-row__field :deep(input::-webkit-inner-spin-button),
+.exchange-draft-row__field :deep(input::-webkit-outer-spin-button) {
     appearance: none;
     margin: 0;
 }

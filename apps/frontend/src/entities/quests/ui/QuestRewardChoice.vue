@@ -3,7 +3,8 @@ import type { QuestRewardMode } from '@my-game-ratata/contracts'
 import { useId } from 'vue'
 
 import { tGame } from '@/shared/lib/i18n'
-import { navigationDirection } from '@/shared/lib/input'
+import { navigationDirection, reservedShortcut } from '@/shared/lib/input'
+import { UiInput } from '@/shared/ui/common'
 import { FantasyBorder } from '@/shared/ui/external'
 import { lightUiColors } from '@/shared/ui/theme'
 
@@ -26,6 +27,7 @@ const options: Array<{ value: QuestRewardMode; label: string }> = [
 ]
 
 function handleKey(event: KeyboardEvent, value: QuestRewardMode): void {
+    if (reservedShortcut(event)) return
     if (event.code === 'KeyF') {
         event.preventDefault()
         event.stopPropagation()
@@ -71,9 +73,10 @@ function handleKey(event: KeyboardEvent, value: QuestRewardMode): void {
                             : lightUiColors.panel.divider
                     "
                 >
-                    <input
+                    <UiInput
                         v-model="mode"
                         type="radio"
+                        :focus-ring="false"
                         :name="name"
                         :value="option.value"
                         :aria-label="option.label"
@@ -165,12 +168,13 @@ function handleKey(event: KeyboardEvent, value: QuestRewardMode): void {
 .quest-reward-option__icon {
     flex: none;
 }
-.quest-reward-choice input {
+.quest-reward-choice :deep(input[type='radio']) {
     position: absolute;
     opacity: 0;
     width: 1px;
     height: 1px;
     margin: 0;
+    padding: 0;
 }
 .quest-reward-option.selected .quest-reward-option__frame {
     background: var(--ui-light-panel-parchment);

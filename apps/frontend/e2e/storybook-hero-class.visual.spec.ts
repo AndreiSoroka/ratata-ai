@@ -26,8 +26,8 @@ test('the hero class toolbar themes the game surfaces across stories', async ({ 
     expect(accents.size).toBe(heroThemeCases.length)
     expect(backgrounds.size).toBe(heroThemeCases.length)
 
-    await openComponent(page, 'ChatComposerFrame')
-    const chatBorder = preview.locator('.chat-composer-frame__border')
+    await openComponent(page, 'UiFieldFrame')
+    const chatBorder = preview.locator('.ui-field-frame__border')
     await expectThemedBorder(chatBorder, 'border-010', 10)
     await chooseClass(page, 'Следопыт')
     await expectThemedBorder(chatBorder, 'border-006', 12)

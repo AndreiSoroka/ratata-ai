@@ -76,8 +76,8 @@ for (const width of [1280, 390, 320]) {
         const form = page.locator('.join-panel')
         await expect(form.getByRole('button', { name: 'Войти', exact: true })).toBeEnabled()
         await expect(form).toHaveCSS('border-top-width', '0px')
-        await expect(form.locator('.chat-composer-frame #nickname')).toBeVisible()
-        await expect(form.locator('.chat-composer-frame .ui-input')).toHaveCSS('box-shadow', 'none')
+        await expect(form.locator('.ui-field-frame #nickname')).toBeVisible()
+        await expect(form.locator('.ui-field-frame .ui-input')).toHaveCSS('box-shadow', 'none')
         await expect(form).not.toContainText('Начальные запасы до звёзд')
         const accents = new Set<string>()
         for (const { heroClass, label, border, borderWidth, image } of themes) {
@@ -97,11 +97,7 @@ for (const width of [1280, 390, 320]) {
                     borderWidth
                 )
             )
-            await expectThemedBorder(
-                form.locator('.chat-composer-frame__border'),
-                border,
-                borderWidth
-            )
+            await expectThemedBorder(form.locator('.ui-field-frame__border'), border, borderWidth)
             await expectUiFits(form, width)
             await readyUiStory(page)
             await expect(form).toHaveScreenshot(image)

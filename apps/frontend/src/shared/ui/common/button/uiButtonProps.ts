@@ -31,6 +31,8 @@ export interface UiButtonProps {
     panelAppearance?: UiButtonPanelAppearance
     variant?: UiButtonVariant
     size?: UiButtonSize
+    align?: 'start' | 'center' | 'end'
+    stretch?: boolean
     icon?: boolean
     colors?: UiButtonColors
     highlighted?: boolean

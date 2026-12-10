@@ -31,7 +31,7 @@ const channels = [
                 appearance="panel"
                 panel="panel-001"
                 class="chat-button"
-                :highlighted="filter === channel || undefined"
+                :selected="filter === channel"
                 :colors="filter === channel ? selectedDarkPanelButtonColors : darkPanelButtonColors"
                 :aria-pressed="filter === channel"
                 @click="filter = channel"

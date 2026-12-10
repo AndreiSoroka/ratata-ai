@@ -103,6 +103,33 @@ it('composes a panel around the label of the same native button', async () => {
     }
 })
 
+it.each(['filled', 'ghost', 'panel'] as const)(
+    'keeps %s slot content and selection independent of layout and hover',
+    async (appearance) => {
+        const view = mount(UiButton, {
+            props: { appearance, selected: true },
+            attrs: { 'aria-pressed': true },
+            slots: { default: '<span>Цена</span><strong>15</strong>' },
+        })
+        try {
+            expect(view.attributes('data-align')).toBe('center')
+            expect(view.attributes('data-stretch')).toBe('false')
+            const label = view.get('strong').element
+            await view.setProps({ align: 'start', stretch: true })
+            expect(view.attributes('data-align')).toBe('start')
+            expect(view.attributes('data-stretch')).toBe('true')
+            expect(view.attributes('data-selected')).toBe('true')
+            expect(view.attributes('aria-pressed')).toBe('true')
+            expect(view.attributes('data-highlight-managed')).toBe('false')
+            await view.setProps({ align: 'end' })
+            expect(view.attributes('data-align')).toBe('end')
+            expect(view.get('strong').element).toBe(label)
+        } finally {
+            view.unmount()
+        }
+    }
+)
+
 it('retains native disabled and form button types', async () => {
     const onClick = vi.fn<(event: MouseEvent) => void>()
     const view = mount(UiButton, { props: { disabled: true, type: 'submit' }, attrs: { onClick } })

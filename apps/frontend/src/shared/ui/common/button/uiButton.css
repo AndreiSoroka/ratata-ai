@@ -37,6 +37,16 @@
     --ui-button-shadow-blur: 3px;
 }
 
+.ui-button[data-align='start'] {
+    justify-content: flex-start;
+    text-align: start;
+}
+
+.ui-button[data-align='end'] {
+    justify-content: flex-end;
+    text-align: end;
+}
+
 .ui-button--small,
 .ui-button--compact {
     min-width: 0;
@@ -91,8 +101,9 @@
 .ui-button > .ui-button__panel {
     display: flex;
     flex: 1 1 auto;
+    min-inline-size: 0;
     align-items: center;
-    justify-content: center;
+    justify-content: inherit;
     padding: var(--ui-button-panel-padding, 4px 8px);
 }
 
@@ -116,6 +127,10 @@
 .ui-button__content {
     min-width: 0;
     overflow-wrap: anywhere;
+}
+
+.ui-button[data-stretch='true'] .ui-button__content {
+    inline-size: 100%;
 }
 
 .ui-button[data-selected='true'] {

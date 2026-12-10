@@ -3,7 +3,7 @@
     --rpg-brass: var(--game-ui-brass);
     --rpg-text: var(--game-ui-text);
     --rpg-focus: var(--game-ui-focus);
-    --rpg-speech: #f5efe3;
+    --rpg-speech: var(--ui-speech-surface);
 }
 .rpg-panel {
     border: 1px solid transparent;

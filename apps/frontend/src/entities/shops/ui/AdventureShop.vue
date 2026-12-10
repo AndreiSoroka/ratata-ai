@@ -32,6 +32,8 @@ const emit = defineEmits<{ buy: [itemId: AdventureTradeItemId] }>()
                 data-dialogue-action
                 appearance="panel"
                 panel="panel-001"
+                align="start"
+                stretch
                 :colors="darkPanelButtonColors"
                 class="adventure-shop__action"
                 :disabled="Boolean(blockedReason) || gold < offer.price"
@@ -93,10 +95,5 @@ const emit = defineEmits<{ buy: [itemId: AdventureTradeItemId] }>()
     margin-block-start: 5px;
     font-size: 14px;
     font-weight: 600;
-    text-align: start;
-}
-
-.adventure-shop__action :deep(.ui-button__content) {
-    inline-size: 100%;
 }
 </style>

@@ -1,12 +1,18 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import { FantasyBorder, getFantasyBorderMetrics } from '@/shared/ui/external'
+import {
+    FantasyBorder,
+    getFantasyBorderMetrics,
+} from '@/shared/ui/external/fantasy-ui-borders/border'
 import { darkPanelThemeStyle, useDarkPanelTheme } from '@/shared/ui/theme'
 
-const props = withDefaults(defineProps<{ framed?: boolean; borderWidth?: number }>(), {
-    framed: true,
-})
+const props = withDefaults(
+    defineProps<{ framed?: boolean; borderWidth?: number; focusRing?: boolean }>(),
+    {
+        framed: true,
+    }
+)
 defineSlots<{ default?: () => unknown }>()
 
 const theme = useDarkPanelTheme()
@@ -25,16 +31,17 @@ const framedStyle = computed(() => ({
 
 <template>
     <div
-        class="chat-composer-frame"
-        :class="{ 'chat-composer-frame--framed': framed }"
+        class="ui-field-frame"
+        :class="{ 'ui-field-frame--framed': framed }"
         :style="framed ? framedStyle : undefined"
+        :data-focus-ring="focusRing"
     >
         <FantasyBorder
             v-if="framed"
             as="span"
             :border="border"
             :border-width="borderWidth"
-            class="chat-composer-frame__border"
+            class="ui-field-frame__border"
             color="var(--ui-themed-panel-accent, var(--ui-dark-panel-border))"
             aria-hidden="true"
         />
@@ -43,26 +50,31 @@ const framedStyle = computed(() => ({
 </template>
 
 <style scoped>
-.chat-composer-frame {
+.ui-field-frame {
     position: relative;
     isolation: isolate;
     min-inline-size: 0;
 }
 
-.chat-composer-frame--framed {
-    --chat-composer-surface: var(--ui-themed-panel-surface, var(--ui-dark-panel-surface));
+.ui-field-frame--framed {
+    --ui-field-frame-surface: var(--ui-themed-panel-surface, var(--ui-dark-panel-surface));
     background: linear-gradient(
         155deg,
         color-mix(
             in srgb,
-            var(--chat-composer-surface) 86%,
+            var(--ui-field-frame-surface) 86%,
             var(--ui-themed-panel-accent, var(--ui-dark-bar-track))
         ),
-        var(--chat-composer-surface) 70%
+        var(--ui-field-frame-surface) 70%
     );
 }
 
-.chat-composer-frame__border {
+.ui-field-frame[data-focus-ring='true']:focus-within {
+    outline: 2px solid var(--game-ui-focus);
+    outline-offset: 2px;
+}
+
+.ui-field-frame__border {
     position: absolute;
     z-index: -1;
     inset: 0;

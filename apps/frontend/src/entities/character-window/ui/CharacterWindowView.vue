@@ -106,7 +106,7 @@ onMounted(async () => {
             >
                 <template v-for="item in characterTabs" :key="item.id">
                     <slot name="tab" :label="item.label" :button-attrs="tabButtonAttrs(item.id)">
-                        <UiButton v-bind="tabButtonAttrs(item.id)" :highlighted="tab === item.id">
+                        <UiButton v-bind="tabButtonAttrs(item.id)" :selected="tab === item.id">
                             {{ item.label }}
                         </UiButton>
                     </slot>

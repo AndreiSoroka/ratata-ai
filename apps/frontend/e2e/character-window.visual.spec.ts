@@ -97,7 +97,7 @@ async function readCharacterControls(window: Locator) {
                 .querySelector('[data-fantasy-border]')
                 ?.getAttribute('data-fantasy-border'),
             appearance: button.className,
-            highlighted: button.getAttribute('data-highlighted'),
+            selected: button.getAttribute('data-selected'),
         }))
     )
 }

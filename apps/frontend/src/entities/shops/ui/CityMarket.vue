@@ -129,7 +129,6 @@ function trade(row: MarketRow, expectedTotal: number | null): void {
                 :aria-selected="side === direction"
                 :tabindex="side === direction ? 0 : -1"
                 :selected="side === direction"
-                :highlighted="side === direction || undefined"
                 @click="side = direction"
             >
                 {{ tGame(direction === 'buy' ? 'game.trade.buy' : 'game.trade.sell') }}

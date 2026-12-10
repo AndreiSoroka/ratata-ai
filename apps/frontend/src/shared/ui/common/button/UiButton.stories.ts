@@ -28,6 +28,8 @@ const meta = {
         panelAppearance: 'solid',
         variant: 'secondary',
         size: 'default',
+        align: 'center',
+        stretch: false,
         icon: false,
         selected: false,
         disabled: false,
@@ -56,6 +58,8 @@ const meta = {
         },
         variant: { control: 'select', options: ['secondary', 'primary', 'success', 'danger'] },
         size: { control: 'select', options: ['default', 'small', 'compact'] },
+        align: { control: 'select', options: ['start', 'center', 'end'] },
+        stretch: { control: 'boolean' },
         icon: { control: 'boolean' },
         colors: { control: 'object' },
         highlighted: { control: 'boolean' },
@@ -109,6 +113,10 @@ export const Default: Story = {
 export const Appearances: Story = {
     parameters: { controls: { disable: true } },
     render: () => preview('appearances'),
+}
+export const Layout: Story = {
+    parameters: { controls: { disable: true } },
+    render: () => preview('layout'),
 }
 export const Variants: Story = {
     parameters: { controls: { disable: true } },

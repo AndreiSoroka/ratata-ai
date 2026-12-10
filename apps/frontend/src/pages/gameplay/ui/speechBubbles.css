@@ -14,7 +14,7 @@
     box-sizing: border-box;
     width: 42px;
     height: 26px;
-    color: #263126;
+    color: var(--ui-speech-text);
     border: 2px solid transparent;
 }
 .speech-typing__dot {
@@ -54,7 +54,7 @@
 }
 .speech-bubble {
     position: absolute;
-    color: #263126;
+    color: var(--ui-speech-text);
     border: 2px solid transparent;
     padding: 11px 13px;
     box-sizing: border-box;
@@ -70,9 +70,9 @@
     bottom: -10px;
     width: 14px;
     height: 14px;
-    background: var(--rpg-speech, #f5efe3);
-    border-right: 2px solid var(--rpg-brass, #b09664);
-    border-bottom: 2px solid var(--rpg-brass, #b09664);
+    background: var(--rpg-speech, var(--ui-speech-surface));
+    border-right: 2px solid var(--rpg-brass, var(--ui-speech-border));
+    border-bottom: 2px solid var(--rpg-brass, var(--ui-speech-border));
     transform: rotate(45deg);
 }
 .speech-bubble--below::after {
