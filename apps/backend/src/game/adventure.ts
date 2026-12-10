@@ -97,15 +97,15 @@ export class AdventureService {
             ovenRandom: options.ovenRandom,
             navigationForLocation: options.navigationForLocation,
         })
+        ;({ oven: this.oven, furnace: this.furnace } = this.commandServices)
     }
 
-    public get furnace() {
-        return this.commandServices.furnace
+    public get plotEnvironment() {
+        return { objects: this.worldObjects, farms: this.resources.farms }
     }
 
-    public get oven() {
-        return this.commandServices.oven
-    }
+    public readonly furnace
+    public readonly oven
 
     public update(
         now: number,

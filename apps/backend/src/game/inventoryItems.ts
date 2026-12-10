@@ -9,6 +9,9 @@ import {
 import { cartographySummary, type MapDocument } from './cartographyDocument'
 
 export interface InventoryItemInstance {
+    plotId?: string
+    /** Server-only key identity. Never projected in inventory snapshots. */
+    lockId?: string
     mapDocument?: MapDocument
     instanceId: string
     itemId: ItemId
@@ -79,6 +82,7 @@ export function snapshotItem(
     const durability = itemDurability(item)
     return {
         instanceId: item.instanceId,
+        ...(item.plotId === undefined ? {} : { plotId: item.plotId }),
         ...(item.mapDocument === undefined
             ? {}
             : { cartography: cartographySummary(item.mapDocument) }),

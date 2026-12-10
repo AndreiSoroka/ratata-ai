@@ -62,6 +62,12 @@ export class OvenService {
         return this.objects().workstation('oven', locationId, ovenId)
     }
 
+    public removeIdleOven(ovenId: string): void {
+        if (this.isAvailable(ovenId)) {
+            this.batches.delete(ovenId)
+        }
+    }
+
     public isAvailable(ovenId: string): boolean {
         const batch = this.batches.get(ovenId)
         return batch === undefined || batch.status === 'burnt'

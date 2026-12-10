@@ -31,7 +31,13 @@ export function setFurnaceActivity(
     }
 }
 
-export function clearFurnaceActivity(actor: GameCharacter): boolean {
+export function clearFurnaceActivity(
+    actor: GameCharacter,
+    id?: string
+): boolean {
+    if (id !== undefined && activities.get(actor)?.id !== id) {
+        return false
+    }
     return activities.delete(actor)
 }
 

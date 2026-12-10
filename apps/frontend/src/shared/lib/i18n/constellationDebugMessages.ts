@@ -103,8 +103,16 @@ export const constellationDebugMessages = {
         'Unlock all prerequisite stars: {names}.',
     ],
     artisanRootPractice: [
-        'Открывается после добычи последнего бревна из стоящего дерева, последнего камня из залежи, изучения травничества, первых успешных посева и жатвы или открытия «Готовки».',
-        'Unlocked by harvesting the last log from a tree or the last stone from a deposit, learning Herbalist, completing your first successful sowing and harvest, or unlocking Cooking.',
+        'Открывается после добычи последнего бревна из стоящего дерева, последнего камня из залежи, изучения травничества, первых успешных посева и жатвы, открытия «Готовки» или первой зачтённой работы строителя или планировщика.',
+        'Unlocked by harvesting the last log from a tree or the last stone from a deposit, learning Herbalist, completing your first successful sowing and harvest, unlocking Cooking, or earning your first Builder or Planner practice credit.',
+    ],
+    planningPracticeThreshold: [
+        'Число завершённых этапов по вашим чертежам должно достичь {count}. На каждом участке учитываются первая крыша, хранилище, грядка и мастерская.',
+        'Complete {count} milestones across your plans. The first roof, storage, garden bed and workshop on each plot count.',
+    ],
+    buildingPracticeThreshold: [
+        'Число построенных деталей должно достичь {count}. Проёмы и повторная установка той же детали не засчитываются.',
+        'Build {count} pieces. Open passages and rebuilding the same piece do not count.',
     ],
     cookingPracticeThreshold: [
         'Успешно испеките не менее {count} партий.',

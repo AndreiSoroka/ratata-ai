@@ -18,12 +18,17 @@ export class BuildingViews {
     public constructor(private readonly engine: Engine) {}
 
     public setBuildings(buildings: MapBuilding[]): void {
-        for (const view of this.views) {
+        const current = new Map(this.views.map((view) => [view.building, view]))
+        this.views = buildings.map((building) => {
+            const view = current.get(building)
+            current.delete(building)
+            return view ?? this.createView(building)
+        })
+        for (const view of current.values()) {
             view.roof.kill()
             view.entry.kill()
         }
         this.enteredId = undefined
-        this.views = buildings.map((building) => this.createView(building))
     }
 
     public update(playerPosition: Vector2 | undefined): void {

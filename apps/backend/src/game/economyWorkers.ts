@@ -223,6 +223,13 @@ export class EconomyWorkerController implements CharacterController {
             )
         }
         this.nextIncidentAt = now + workerDecisionMs
+        const site = Object.hasOwn(room, 'construction')
+            ? room.construction.activeTarget(actor)
+            : undefined
+        if (site !== undefined) {
+            room.workerRequests.updateWorker(actor, 'builder', room, now, site)
+            return true
+        }
         if (this.job === 'farmer') {
             room.adventureForWorkers().farmSupply.reconcile(actor)
         }

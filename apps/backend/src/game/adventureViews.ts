@@ -113,15 +113,19 @@ function worldObjectView(
     }: AdventureSnapshotContext,
     player: GameCharacter | undefined
 ): NonNullable<AdventureSnapshot['worldObjects']> {
-    return worldObjects.snapshot(locationId, ({ kind, id }) => {
-        if (kind === 'furnace') {
-            return { furnace: furnaceStatus(id) }
-        }
-        if (kind === 'oven') {
-            return { oven: ovenStatus(id, player) }
-        }
-        return {}
-    })
+    return worldObjects.snapshot(
+        locationId,
+        ({ kind, id }) => {
+            if (kind === 'furnace') {
+                return { furnace: furnaceStatus(id) }
+            }
+            if (kind === 'oven') {
+                return { oven: ovenStatus(id, player) }
+            }
+            return {}
+        },
+        player
+    )
 }
 
 function resourceView(

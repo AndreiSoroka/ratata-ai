@@ -187,6 +187,7 @@ A pursuing monster that sees you cross can use the same portal while it lasts.
 - [World travel](../knowledge/world/travel.md), [movement](../knowledge/world/movement.md) and [danger](../knowledge/world/danger.md).
 - [Resources](../knowledge/body/resources.md), [bags](../knowledge/inventory/bag.md), [containers](../knowledge/inventory/containers.md) and [repair](../knowledge/equipment/repair.md).
 - [Trees](../knowledge/forestry/chopping.md), [planting](../knowledge/forestry/planting.md), [brushwood](../knowledge/forestry/brushwood.md), [stone](../knowledge/mining/stone.md) and [farming](../knowledge/farming/wheat.md).
+- [Blueprints](../knowledge/construction/planning.md), [construction](../knowledge/construction/work.md) and [deeds and keys](../knowledge/construction/access.md).
 - [Crafting](../knowledge/crafting/making.md), [orders](../knowledge/crafting/orders.md), [trade](../knowledge/economy/trade.md) and [worker requests](../knowledge/work/requests.md).
 - [Combat](../knowledge/combat/attacks.md), [ranged attacks](../knowledge/combat/ranged.md), [magic](../knowledge/combat/magic.md) and [training](../knowledge/combat/training.md).
 - [Learning](../knowledge/development/learning.md), [practice](../knowledge/development/practice.md) and [constellations](../knowledge/development/stars.md).
@@ -259,6 +260,76 @@ preview accepts it. Invalid confirmation keeps selection open with a short
 reason. Confirmation starts ordinary walking to the plot. F on a growing sapling
 shows growth information and **Срубить без добычи**. Exact outputs and timings
 belong to the relevant professional knowledge articles.
+
+## Planning and building a home
+
+Open **P → Ремесло → Чертежи**. Start with **Изба** or **Двор без дома**.
+Under **Библиотека чертежей → Дома Новогорода**, select any of the eleven
+city plans and click **Загрузить** to edit a copy. A copy includes the house
+and furnishings. The chapel copy includes its paths, fence and six decorative
+headstones. Spawn points, the tower, service roles and quest objects stay in town.
+
+The cottage example is a 5×5 house on a 6×6 plot, with a window, bed and
+chest. Its full estimate is 20 wood, 2 stone, 4 brushwood and 1 fiber.
+A small yard with a chest is a quicker first project and needs only 2 wood.
+
+1. Set the plot size, add a house if wanted, and adjust its size, offsets,
+   wall material, roof colour and south entrance. A plot has 3–20 cells per
+   side and up to one rectangular house, at least 4×4. Leave a route from each
+   room to the entrance and space to use the furniture.
+2. Choose a piece and click a cell, or focus the grid and use the arrows and
+   **F** or **Enter**. To move an item, choose it and then its destination. Use the eraser,
+   undo and roof preview to check the layout. The estimate updates as you edit.
+   Save locally or download a JSON copy. Importing a plan restores the design.
+3. Go outside Novogorod on the surface. Stand by the intended plot boundary,
+   select yourself or a nearby client, then choose **Выбрать место**. Move the
+   projection with the mouse or arrows. Red cells show obstructions. Clear
+   the proposed footprints and keep roads, travel edges, entrances and other
+   plots free. **Esc** returns to the editor. Confirm with **F** or **Enter** when the
+   server accepts the location. A client must accept nearby before receiving
+   the deed. Leave a free bag slot for it.
+4. Approach the new marker and open **P → Ремесло → Открыть смету**. Choose
+   **Внести материалы** to transfer needed supplies from your bag. Anyone may
+   make deliveries or build. Bring enough for the next piece, then select
+   the marker with **Tab** and press **F** to work. If nothing can be built,
+   **F** opens the estimate. The character walks to each work spot. Keep the
+   path clear and let the timed actions finish. To pause, stop work or move
+   manually. Completed pieces stay in the world.
+
+**Planning** counts the first roof, storage, garden bed and workshop milestone
+per project for its author, even when others do the building. The whole plot
+counts toward the size limit. A new planner can mark out 36 cells. At 1, 3, 6,
+10 and 15 milestones the limit rises to 64, 100, 144, 225 and 300. Level 1
+unlocks cabinets, dressers and locks, level 2 ovens and furnaces, and level 3
+stone walls. Advanced pieces can wait on site until the planner qualifies.
+
+**Building** rewards completed work. A piece initially takes 2 seconds and
+costs 4 base energy. At 4 and 30 pieces, the time falls to 1.6 and 1.2 seconds.
+At 12 and 60 pieces, the base cost falls to 3 and 2 energy. Both branches
+belong to the Artisan constellation.
+
+**Remodeling and stopping work.** Carry the deed to the marker and choose
+**Перестроить** to change partitions, furniture or the yard. Plot size, house
+exterior, windows and entrance stay fixed. Moving storage keeps its contents.
+Empty it before removal and finish active work before moving a station. Use
+**Забрать остаток** for surplus supplies. Cancelling a partial build leaves the
+installed pieces and releases unspent supplies for collection. Approving an
+updated plan resumes construction. Before the first piece, cancel and collect
+any remaining supplies to release the land.
+
+**Access.** Handing over the deed transfers editing rights. Lost deeds cannot
+be reissued. Use **F** at a new entrance lock with the deed to claim the first
+key. Once issued, the lock stays in place during remodeling. Close the door
+before locking it. Copying a matching key costs 1 iron.
+Anyone inside can release the bolt or spend 1 iron to replace the lock and
+receive a new key. Replacing the lock invalidates all old copies. Keep a
+spare outside. If the door is locked, nobody is inside and every key is lost,
+the deed alone cannot restore access.
+
+Plots, completed buildings and their contents last for the current server
+session. Saved blueprints remain in this browser after a world restart. All
+eleven Novogorod buildings use the same blueprint geometry and start complete.
+City services, residents and the Bell belong to the authored city.
 
 ## Satiety, baking and freshness
 

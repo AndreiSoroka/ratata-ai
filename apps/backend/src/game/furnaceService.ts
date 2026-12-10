@@ -12,10 +12,10 @@ import { cancelCharacterControl } from './characterControl'
 import type { CityEconomyService } from './cityEconomy'
 import {
     clearFurnaceActivity,
-    type FurnaceAttendance,
     setFurnaceActivity,
     stillAttendingFurnace,
 } from './furnaceActivity'
+import type { Batch, PublicIron, Receipt } from './furnaceBatches'
 import {
     acceptFurnaceCommand as accepted,
     consumePlayerFurnaceMaterials,
@@ -25,7 +25,6 @@ import {
     addInventoryItem,
     countInventoryItem,
     createItemInstance,
-    type InventoryItemInstance,
 } from './inventory'
 import type { NavigationService } from './navigation'
 import { setAuthoredNotice } from './notices'
@@ -38,27 +37,8 @@ const smithId = 'npc_smith_1'
 const warehouseIron = 6
 const warehouseCosts = { iron_ore: 1, ...FURNACE_FUEL_OPTIONS.wood } as const
 
-interface Batch {
-    kind: 'batch'
-    site: WorldObjectDefinition
-    readyAt: number
-    attendance?: FurnaceAttendance
-    warehouse: boolean
-}
-
-interface PublicIron {
-    kind: 'public_iron'
-    site: WorldObjectDefinition
-    iron: InventoryItemInstance
-}
-
-interface Receipt {
-    signature: string
-    result: AdventureActionResult
-}
-
 export class FurnaceService {
-    private active: Batch | PublicIron | undefined
+    private readonly batches = new Map<string, Batch | PublicIron>()
     private readonly receipts = new WeakMap<
         GameCharacter,
         Map<string, Receipt>
@@ -71,8 +51,8 @@ export class FurnaceService {
     ) {}
 
     public snapshot(id: string): FurnaceSnapshot {
-        const active = this.active
-        if (active?.site.id !== id) {
+        const active = this.batches.get(id)
+        if (active === undefined) {
             return { status: 'idle' }
         }
         return active.kind === 'batch'
@@ -118,14 +98,14 @@ export class FurnaceService {
         state: PlayerAdventure,
         site: WorldObjectDefinition
     ): AdventureActionResult {
-        const output = this.active
-        if (output?.kind !== 'public_iron' || output.site.id !== site.id) {
+        const output = this.batches.get(site.id)
+        if (output?.kind !== 'public_iron') {
             return rejected(state, 'furnace.noIron')
         }
         if (!addInventoryItem(actor.inventory, output.iron)) {
             return rejected(state, 'notice.noCraftingSpace')
         }
-        this.active = undefined
+        this.batches.delete(site.id)
         return accepted(state, 'furnace.collected')
     }
 
@@ -139,7 +119,7 @@ export class FurnaceService {
         }: Extract<FurnaceClientMessage, { type: 'furnace_start' }>,
         now: number
     ): AdventureActionResult {
-        if (this.active !== undefined) {
+        if (this.batches.has(site.id)) {
             return rejected(state, 'furnace.busy')
         }
         if (!consumePlayerFurnaceMaterials(actor, input, fuel)) {
@@ -150,23 +130,31 @@ export class FurnaceService {
     }
 
     public attendingAsSmith(actor: GameCharacter): boolean {
+        const site = this.objects().workstation(
+            'furnace',
+            actor.spawnLocationId
+        )
+        const active =
+            site === undefined ? undefined : this.batches.get(site.id)
         return (
-            this.active?.kind === 'batch' &&
-            this.active.warehouse &&
-            this.active.attendance?.actor === actor
+            active?.kind === 'batch' &&
+            active.warehouse &&
+            active.attendance?.actor === actor
         )
     }
 
     public smithWorksite(
         actor: GameCharacter
     ): WorldObjectDefinition | undefined {
-        if (
-            actor.id !== smithId ||
-            !this.canSupplySmith(actor.spawnLocationId)
-        ) {
-            return undefined
-        }
-        return this.objects().workstation('furnace', actor.spawnLocationId)
+        const site = this.objects().workstation(
+            'furnace',
+            actor.spawnLocationId
+        )
+        return actor.id === smithId &&
+            site !== undefined &&
+            this.canSupplySmith(site)
+            ? site
+            : undefined
     }
 
     public startSmith(
@@ -192,7 +180,7 @@ export class FurnaceService {
         ) {
             return false
         }
-        const before = this.active
+        const before = this.batches.get(site.id)
         if (before?.kind === 'public_iron') {
             this.economy.depositWarehouseMaterials(
                 city,
@@ -209,10 +197,18 @@ export class FurnaceService {
         now: number,
         navigationFor: (id: string) => NavigationService
     ): void {
-        const active = this.active
-        if (active?.kind !== 'batch') {
-            return
+        for (const active of this.batches.values()) {
+            if (active.kind === 'batch') {
+                this.advance(active, now, navigationFor)
+            }
         }
+    }
+
+    private advance(
+        active: Batch,
+        now: number,
+        navigationFor: (id: string) => NavigationService
+    ): void {
         const attendance = active.attendance
         if (
             attendance !== undefined &&
@@ -224,7 +220,7 @@ export class FurnaceService {
                 now
             )
         ) {
-            clearFurnaceActivity(attendance.actor)
+            clearFurnaceActivity(attendance.actor, active.site.id)
             delete active.attendance
         }
         if (now >= active.readyAt) {
@@ -232,14 +228,15 @@ export class FurnaceService {
         }
     }
 
-    private canSupplySmith(city: string): boolean {
+    private canSupplySmith({
+        id,
+        locationId: city,
+    }: WorldObjectDefinition): boolean {
         const economy = this.economy
         const stock = economy.questInventory(city)
         if (
             stock === undefined ||
-            this.active?.kind === 'batch' ||
-            (this.active !== undefined &&
-                this.active.site.locationId !== city) ||
+            this.batches.get(id)?.kind === 'batch' ||
             countInventoryItem(stock, 'scrap') >= warehouseIron ||
             economy.hasWorkOrder(smithId) ||
             economy.customerOrders.hasPriority(smithId)
@@ -263,21 +260,25 @@ export class FurnaceService {
         actor.clearPath()
         actor.setMoveInput({ x: 0, y: 0 })
         const readyAt = now + FURNACE_DURATION_MS
-        this.active = {
+        this.batches.set(site.id, {
             kind: 'batch',
             site,
             readyAt,
             attendance: setFurnaceActivity(actor, { id: site.id, readyAt }),
             warehouse,
-        }
+        })
     }
 
     private complete(batch: Batch, now: number): void {
         const iron = createItemInstance('scrap')
         const actor = batch.attendance?.actor
-        this.active = { kind: 'public_iron', site: batch.site, iron }
+        this.batches.set(batch.site.id, {
+            kind: 'public_iron',
+            site: batch.site,
+            iron,
+        })
         if (actor !== undefined) {
-            clearFurnaceActivity(actor)
+            clearFurnaceActivity(actor, batch.site.id)
         }
         if (batch.warehouse) {
             if (
@@ -288,7 +289,7 @@ export class FurnaceService {
                     now
                 )
             ) {
-                this.active = undefined
+                this.batches.delete(batch.site.id)
             }
             return
         }
@@ -296,7 +297,7 @@ export class FurnaceService {
             return
         }
         if (addInventoryItem(actor.inventory, iron)) {
-            this.active = undefined
+            this.batches.delete(batch.site.id)
             setAuthoredNotice(this.stateFor(actor.id), 'furnace.collected')
         } else {
             setAuthoredNotice(this.stateFor(actor.id), 'furnace.ready')

@@ -16,6 +16,7 @@ import { canAutoOpenDoors } from './doorNavigation'
 import { distance } from './math'
 import type { NavigationService } from './navigation'
 import { setAuthoredNotice, setNotice } from './notices'
+import { usePlotLock } from './plotDoors'
 import { occupied } from './resourcePlacement'
 import { parkCart } from './worldCart'
 import { withWorldSound } from './worldSound'
@@ -26,8 +27,10 @@ type DoorRefusal =
     | 'world.doorUnavailable'
     | 'world.doorOccupied'
     | 'world.doorLocked'
+    | NonNullable<ReturnType<typeof usePlotLock>>
 interface DoorResult {
     error?: DoorRefusal
+    notice?: 'world.keyIssued' | 'world.lockChanged'
     events: GameEventPayload[]
 }
 
@@ -55,7 +58,15 @@ export function requestDoorInteraction(
     const result: DoorResult =
         navigation === undefined || door === undefined || action === undefined
             ? { error: 'world.doorUnavailable', events: [] }
-            : applyDoorAction(actor, navigation, door, action, now, characters)
+            : applyDoorAction(
+                  actor,
+                  navigation,
+                  door,
+                  action,
+                  now,
+                  characters,
+                  message.requestId
+              )
     if (result.error !== undefined) {
         setAuthoredNotice(state, result.error)
         return {
@@ -64,7 +75,9 @@ export function requestDoorInteraction(
             events: [],
         }
     }
-    if (state.notice !== null) {
+    if (result.notice !== undefined) {
+        setAuthoredNotice(state, result.notice)
+    } else if (state.notice !== null) {
         setNotice(state, null)
     }
     return { accepted: true, error: null, events: result.events }
@@ -89,11 +102,47 @@ function applyDoorAction(
     door: Door,
     action: DoorAction,
     now: number,
-    characters: readonly GameCharacter[] = []
+    characters: readonly GameCharacter[] = [],
+    requestId?: string
 ): DoorResult {
     if (!canUseDoor(actor, navigation, door, now)) {
         return { error: 'world.outOfReach', events: [] }
     }
+    if (action !== 'open' && action !== 'close' && action !== 'knock') {
+        const error = usePlotLock(
+            actor,
+            navigation,
+            door,
+            action,
+            now,
+            requestId
+        )
+        if (error !== undefined) {
+            return { error, events: [] }
+        }
+        parkCart(actor)
+        if (action === 'lock' || action === 'unlock') {
+            return doorSound(actor, door, action === 'lock' ? 'close' : 'open')
+        }
+        return {
+            notice:
+                action === 'change_lock'
+                    ? 'world.lockChanged'
+                    : 'world.keyIssued',
+            events: [],
+        }
+    }
+    return useDoor(actor, navigation, door, action, now, characters)
+}
+
+function useDoor(
+    actor: GameCharacter,
+    navigation: NavigationService,
+    door: Door,
+    action: keyof typeof effects,
+    now: number,
+    characters: readonly GameCharacter[]
+): DoorResult {
     if (door.state === 'locked') {
         return knockDoor(actor, door, action, now)
     }
@@ -128,7 +177,7 @@ function canUseDoor(
         available(actor) &&
         actor.stunUntil <= now &&
         !actor.isActionLocked(now) &&
-        doorApproachPoints(door.bounds, door.state).some(
+        doorApproachPoints(door.bounds, door.state, door.plot).some(
             (point) =>
                 distance(actor.position, point) <= DOOR_INTERACTION_RANGE &&
                 navigation.hasLineOfSight(actor.position, point)
@@ -157,7 +206,7 @@ function clearBlockedPaths(
 function doorSound(
     actor: GameCharacter,
     door: Door,
-    action: DoorAction
+    action: keyof typeof effects
 ): DoorResult {
     const { x, y, width, height } = door.bounds
     const position = { x: x + width / 2, y: y + height / 2 }

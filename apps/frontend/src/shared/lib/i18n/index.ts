@@ -27,6 +27,7 @@ import { chatMessages } from './chatMessages'
 import { constellationBladeMessages } from './constellationBladeMessages'
 import { constellationDebugMessages } from './constellationDebugMessages'
 import { constellationFormulaMessages } from './constellationFormulaMessages'
+import { constructionMessages } from './constructionMessages'
 import { conversationMessages } from './conversationMessages'
 import { joinMessages, menuMessages, worldSettingsMessages } from './coreMessages'
 import {
@@ -67,6 +68,7 @@ const messages = {
     constellationFormula: constellationFormulaMessages,
     chat: chatMessages,
     constellationBlade: constellationBladeMessages,
+    construction: constructionMessages,
     conversation: conversationMessages,
     deity: deityMessages,
     deityDomain: deityDomains,

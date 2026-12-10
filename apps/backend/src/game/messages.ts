@@ -13,6 +13,7 @@ import { parseExtraCommand } from './extraCommands'
 import { parseAbandonLife, parseJoin, parseLocale } from './identityMessages'
 import { parseMotionPing } from './motionProbe'
 import { parseStopCorrection } from './movementInputCommand'
+import { parsePlotBoundary } from './plotCommands'
 import { parsePortalBoundary } from './portalCommand'
 import {
     isAutomationCommand,
@@ -115,7 +116,7 @@ function parseLocationBoundary(
         case 'motion_ping':
             return parseMotionPing(record['id'])
         default:
-            return undefined
+            return parsePlotBoundary(record)
     }
 }
 

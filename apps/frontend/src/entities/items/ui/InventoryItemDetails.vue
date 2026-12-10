@@ -56,6 +56,9 @@ function act(action: InventoryActionKind): void {
         <strong>{{
             item.cartography ? cartographyName(item.cartography) : itemStackLabel(item)
         }}</strong>
+        <small v-if="item.plotId" class="plot-id">{{
+            tGame('game.construction.plotId', { id: item.plotId })
+        }}</small>
         <template v-if="item.cartography">
             <small>{{ tGame('game.cartography.author', { name: item.cartography.author }) }}</small>
             <small>{{

@@ -20,6 +20,7 @@ import {
 } from './workerRequestClaims'
 import { createWorkerIncident } from './workerRequestCreation'
 import {
+    constructionTrialId,
     openIncident,
     publishedWorkerViews,
     viewWorkerIncident,
@@ -30,10 +31,7 @@ import {
 import { advanceWorkerIncident } from './workerRequestPolicy'
 import { WorkerRequestProduction } from './workerRequestProduction'
 import { atClerk, unsafeWorkPoint } from './workerRequestSafety'
-import {
-    WORKER_WORK_ADAPTERS,
-    type WorkerWorkAdapter,
-} from './workerRequestWork'
+import { WORKER_WORK_ADAPTERS } from './workerRequestWork'
 
 /** Session-owned incidents survive controller replacement and never mint production. */
 export class WorkerRequestService {
@@ -45,10 +43,7 @@ export class WorkerRequestService {
 
     public constructor(
         private readonly profiles: readonly WorkerSettlementProfile[] = WORKER_SETTLEMENT_PROFILES,
-        private readonly adapters: ReadonlyMap<
-            string,
-            WorkerWorkAdapter
-        > = WORKER_WORK_ADAPTERS
+        private readonly adapters = WORKER_WORK_ADAPTERS
     ) {}
 
     public list(cityId?: string): WorkRequestSnapshot[] {
@@ -238,6 +233,10 @@ export class WorkerRequestService {
         for (const request of this.requests.values()) {
             reconcileWorkerIncident(request, characters, now)
         }
+    }
+
+    public constructionTrial(actorId: string, siteId: string) {
+        return constructionTrialId(this.byWorker.get(actorId), siteId)
     }
 
     public allowsWork(

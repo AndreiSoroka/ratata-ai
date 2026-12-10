@@ -8,6 +8,7 @@ import { createRoomScavenger } from './mobScavenging'
 import { NpcConflict } from './npcConflict'
 import type { GameRoom } from './room'
 import { RoomCartography } from './roomCartography'
+import { RoomConstruction } from './roomConstruction'
 import { RoomEventPipeline } from './roomEventPipeline'
 import type { RoomLife } from './roomLife'
 import type { RoomSocket } from './roomMessaging'
@@ -40,6 +41,7 @@ interface Options {
 export interface RoomServices {
     adventure: AdventureService
     cartography: RoomCartography
+    construction: (locations: WorldLocations) => RoomConstruction
     closeConversations: (actorId: string) => void
     scenarios: ReturnType<typeof createRoomScenarioService>
     parties: ReturnType<typeof createRoomParties>
@@ -76,6 +78,8 @@ export function createRoomServices(options: Options): RoomServices {
     return {
         adventure,
         cartography,
+        construction: (locations) =>
+            new RoomConstruction(room, locations, adventure, characters),
         closeConversations: closeRoomConversations(
             adventure,
             cartography,

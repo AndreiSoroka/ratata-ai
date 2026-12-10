@@ -261,6 +261,8 @@ function interact(command: ClientMessage): void {
             </div>
             <GameWindows
                 ref="gameWindows"
+                :game="game"
+                :blocked="worldInputBlocked || planting"
                 :menu-open="gameMenu.open.value"
                 :character-open="windows.characterOpen.value"
                 :character-tab="windows.characterTab.value"

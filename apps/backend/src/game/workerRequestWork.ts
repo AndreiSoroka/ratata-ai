@@ -227,6 +227,15 @@ function genericGatherStep(
 /** Future outdoor professions supply an adapter, never another character simulation. */
 export const WORKER_WORK_ADAPTERS: ReadonlyMap<string, WorkerWorkAdapter> =
     new Map([
+        [
+            'builder',
+            {
+                kind: 'construction',
+                findTarget: (actor, room) => room.construction.nearest(actor),
+                advance: (actor, room, target, now) =>
+                    room.construction.trial(actor, target, now),
+            },
+        ],
         ['farmer', farmWorkAdapter],
         ['lumberjack', gatherAdapter(['wood'])],
         ['miner', gatherAdapter(['stone', 'iron_ore'])],

@@ -8,7 +8,7 @@ import {
 } from '@my-game-ratata/contracts'
 
 import { arrowExpansionStars } from './constellationArrowStars'
-import { artisanStars } from './constellationArtisan'
+import { artisanConstructionStars, artisanStars } from './constellationArtisan'
 import { ashStars } from './constellationAshStars'
 import { cartographyStars } from './constellationCartography'
 import {
@@ -208,6 +208,7 @@ const authoredNodes = [
     ...ashStars.filter(({ id }) => id === ASTRAL_SATIETY_STAR),
     ...roots.filter(({ constellationId }) => constellationId === 'cartography'),
     ...cartographyStars,
+    ...artisanConstructionStars,
 ]
 export const fullConstellationCatalog: readonly ConstellationStar[] =
     Object.freeze(

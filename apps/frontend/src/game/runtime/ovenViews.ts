@@ -1,6 +1,8 @@
 import type { Vector2, WorldObjectSnapshot } from '@my-game-ratata/contracts'
 import { Actor, CollisionType, type Engine, type ImageSource, vec } from 'excalibur'
 
+import { positionFixture } from './fixturePosition'
+
 export type OvenImages = Record<'idle' | 'working', ImageSource>
 
 const size = 32
@@ -23,18 +25,14 @@ export class OvenViews {
             shown.add(id)
             const working = oven.status === 'working'
             const existing = this.actors.get(id)
-            if (existing?.working === working) continue
-            const actor =
-                existing?.actor ??
-                new Actor({
-                    pos: vec(bounds.x + bounds.width / 2, bounds.y + bounds.height),
-                    z: bounds.y + bounds.height - 2,
-                    anchor: vec(0.5, 1),
-                    collisionType: CollisionType.PreventCollision,
-                    width: size,
-                    height: size,
-                })
-            actor.graphics.use(this.images[working ? 'working' : 'idle'].toSprite())
+            const x = bounds.x + bounds.width / 2
+            const y = bounds.y + bounds.height
+            if (existing) {
+                positionFixture(existing.actor, x, y, y - 2)
+                if (existing.working === working) continue
+            }
+            const actor = existing?.actor ?? createOven(x, y)
+            actor.graphics.use(ovenSprite(this.images, working))
             if (!existing) this.engine.add(actor)
             this.actors.set(id, { actor, working })
         }
@@ -54,4 +52,19 @@ export class OvenViews {
         for (const { actor } of this.actors.values()) actor.kill()
         this.actors.clear()
     }
+}
+
+function createOven(x: number, y: number): Actor {
+    return new Actor({
+        pos: vec(x, y),
+        z: y - 2,
+        anchor: vec(0.5, 1),
+        collisionType: CollisionType.PreventCollision,
+        width: size,
+        height: size,
+    })
+}
+
+function ovenSprite(images: OvenImages, working: boolean) {
+    return images[working ? 'working' : 'idle'].toSprite()
 }

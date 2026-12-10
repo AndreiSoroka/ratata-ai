@@ -28,6 +28,7 @@ import { herbItemForNode } from '../assets/herbAppearance'
 import { availableCartographySurveys } from './cartographyActions'
 import { attackAbilityRange, relation } from './combatTargeting'
 import { targetInteractionDistance } from './interactionTargets'
+import { plotMarkers } from './plotActions'
 import { canTargetWorldObject } from './worldInteractionActions'
 
 export type WorldSelectionTargetKind =
@@ -96,6 +97,7 @@ export function worldTargetCandidates(
         ...characterCandidates(characters, player),
         ...portalTargets(snapshot, onLocation),
         ...cartographyTargets(snapshot),
+        ...plotMarkers(snapshot),
         ...graves.map((grave): WorldSelectionTarget => ({
             key: `grave:${grave.id}`,
             id: grave.id,

@@ -37,6 +37,7 @@ import {
     socialActions,
 } from './nearbyCharacterActions'
 import { farmAction, pickupActions, resourceActions } from './nearbyMaterialActions'
+import { nearbyPlotActions } from './plotActions'
 import { theftActions } from './theftActions'
 import { worldInteractionTargets } from './worldInteractionActions'
 
@@ -72,6 +73,7 @@ export function nearbyInteractionTarget(
     const candidates = [
         ...characterTargets(snapshot, player, characters, targetKey),
         ...nearbyCartographyTargets(snapshot, player),
+        ...nearbyPlotActions(snapshot, player),
         ...portalTargets(snapshot, player),
         ...graveTargets(snapshot, player),
         ...worldInteractionTargets(snapshot, player),
@@ -170,8 +172,8 @@ function targetVisible(
     visible: InteractionVisibility
 ): boolean {
     if (target.door && target.bounds) {
-        return doorApproachPoints(target.bounds, target.door.state).some((point) =>
-            visible(point, undefined, target.range)
+        return doorApproachPoints(target.bounds, target.door.state, target.door.plot).some(
+            (point) => visible(point, undefined, target.range)
         )
     }
     if (!target.interactionAreas) return visible(target.position, target.bounds, target.range)

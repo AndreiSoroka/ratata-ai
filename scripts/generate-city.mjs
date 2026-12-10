@@ -92,28 +92,13 @@ export function addNovogorod(ctx, location) {
     for (let index = 0; index < CITY_BUILDINGS.length; index++) {
         const definition = CITY_BUILDINGS[index],
             plot = getPlot(definition.key)
-        const x = plot.x,
-            y = plot.y + (definition.key === 'chapel' ? 4 : 0)
-        const occupant = [
-            x + Math.floor(definition.w / 2),
-            y + Math.floor(definition.h / 2),
-        ]
-        const extra =
-            definition.key === 'inn'
-                ? [[x + 7, y + 4]]
-                : definition.key === 'chapel'
-                  ? [[x + 3, y + 3]]
-                  : []
         const result = addInteriorBuilding(
             { ...ctx, covers },
             {
                 ...definition,
                 id: 100 + index,
-                x,
-                y,
-                occupant,
-                extraOccupants: extra,
-                oven: definition.key === 'baker',
+                x: plot.x,
+                y: plot.y,
             }
         )
         result.object.properties.push(
@@ -127,7 +112,7 @@ export function addNovogorod(ctx, location) {
                 `novogorod.${definition.key}`,
                 definition.nameKey,
                 result.threshold,
-                ['baker', 'weaver'].includes(definition.key) ? 'closed' : 'open'
+                definition.doorState
             )
         )
         const workstation = result.furnace ?? result.oven
@@ -156,23 +141,24 @@ export function addNovogorod(ctx, location) {
             })
         }
         fronts.push(result.front)
-        destinations.push(
-            ...result.destinations.filter(
-                ([px, py]) =>
-                    definition.key !== 'chapel' || px !== x + 3 || py !== y + 3
+        destinations.push(...result.destinations)
+        anchors.push(
+            cityAnchor(
+                nextId(),
+                `service.${definition.key}`,
+                ...result.occupant
             )
         )
-        anchors.push(
-            cityAnchor(nextId(), `service.${definition.key}`, ...occupant)
-        )
-        if (definition.key === 'inn')
+        if (result.guest)
             anchors.push(
-                cityAnchor(nextId(), 'service.inn.princess', ...extra[0])
+                cityAnchor(nextId(), 'service.inn.princess', ...result.guest)
             )
     }
     const chapel = getPlot('chapel')
-    drawChapelTower(ctx, chapel)
-    const cemetery = drawCemetery(ctx, chapel, nextId)
+    const annex = CITY_BUILDINGS.find(({ key }) => key === 'chapel').chapel
+    const chapelPoint = ([x, y]) => ({ x: chapel.x + x, y: chapel.y + y })
+    drawChapelTower(ctx, chapelPoint(annex.tower))
+    const cemetery = drawCemetery(ctx, chapelPoint(annex.cemetery), nextId)
     anchors.push(...cemetery.anchors)
     const grave = anchors.find((anchor) => anchor.name === 'spawn.grave-1')
     anchors.push({
@@ -181,7 +167,8 @@ export function addNovogorod(ctx, location) {
         name: 'player',
         properties: [stringProperty('anchorId', 'player')],
     })
-    const bellTile = [chapel.x + 3, chapel.y + 7]
+    const bell = chapelPoint(annex.bell)
+    const bellTile = [bell.x, bell.y]
     anchors.push(cityAnchor(nextId(), 'bell', ...bellTile))
     solid[at(...bellTile)] = 1
     const { ground, route } = cityRoads(ctx, plan)

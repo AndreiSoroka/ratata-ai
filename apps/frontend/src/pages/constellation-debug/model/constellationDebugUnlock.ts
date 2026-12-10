@@ -16,6 +16,7 @@ import {
 import { tGame } from '@/shared/lib/i18n'
 
 import {
+    constructionStars,
     cookPracticeThresholds,
     costsConstellationOpening,
     farmPracticeThresholds,
@@ -162,6 +163,16 @@ function speciesUnlockConditions(node: (typeof fullConstellationCatalog)[number]
 
 function eventUnlockConditions(nodeId: string): string[] | undefined {
     if (nodeId === ARTISAN_STARS.root) return [tGame('game.constellationDebug.artisanRootPractice')]
+    const construction = constructionStars.find(({ id }) => id === nodeId)
+    if (construction)
+        return [
+            tGame(
+                construction.track === 'planner'
+                    ? 'game.constellationDebug.planningPracticeThreshold'
+                    : 'game.constellationDebug.buildingPracticeThreshold',
+                { count: construction.threshold }
+            ),
+        ]
     const cookingCount = cookingCounts.get(nodeId)
     if (cookingCount !== undefined)
         return [

@@ -1,7 +1,6 @@
 import {
     type CharacterSnapshot,
     DOOR_INTERACTION_RANGE,
-    doorActionForState,
     doorApproachPoints,
     facesWallFixture,
     isStorageKind,
@@ -16,12 +15,7 @@ import { tGame, tLocalized } from '@/shared/lib/i18n'
 
 import { nearestByKind, targetInteractionDistance } from './interactionTargets'
 import type { InteractionAction } from './nearbyInteractionActions'
-
-const doorLabels = {
-    close: 'game.world.closeDoor',
-    knock: 'game.world.knockDoor',
-    open: 'game.world.openDoor',
-} as const
+import { doorActions } from './plotActions'
 
 export function worldInteractionTargets(snapshot: WorldSnapshot, player: CharacterSnapshot) {
     return (snapshot.adventure?.worldObjects ?? [])
@@ -66,7 +60,7 @@ export function worldInteractionActions(
                 (target.kind !== 'bell' || target.bell?.state === 'prepared') &&
                 (target.kind === 'door'
                     ? target.door !== undefined &&
-                      doorApproachPoints(target.bounds, target.door.state).some(
+                      doorApproachPoints(target.bounds, target.door.state, target.door.plot).some(
                           (point) =>
                               Math.hypot(
                                   point.x - player.position.x,
@@ -86,31 +80,28 @@ export function worldInteractionActions(
         oven: tGame('game.world.ovenOpen'),
         mastery_stone: tGame('game.world.gainMasteryLevel'),
     }
-    return nearestByKind(objects, (target) => target.kind, distance).map((target) => {
-        if (target.kind === 'door') {
-            const doorAction = doorActionForState(target.door!.state)
-            return {
-                id: `world:${target.id}`,
-                label: tGame(doorLabels[doorAction]),
-                command: { type: 'world_interact', objectId: target.id, doorAction },
-            }
+    return nearestByKind(objects, (target) => target.kind, distance).flatMap(
+        (target): InteractionAction[] => {
+            if (target.kind === 'door') return doorActions(target.id, target.door!)
+            const label =
+                target.masteryStone?.constellationId === 'fat_zombie' &&
+                player.archetype === 'fat_zombie'
+                    ? tGame('game.world.openMasteryStar')
+                    : labels[target.kind]
+            return [
+                {
+                    id: `world:${target.id}`,
+                    label:
+                        target.kind === 'quest_board' ||
+                        target.kind === 'wall_torch' ||
+                        target.kind === 'mastery_stone'
+                            ? label
+                            : `${label}: ${tLocalized(target.nameMessage, target.name)}`,
+                    command: { type: 'world_interact', objectId: target.id },
+                },
+            ]
         }
-        const label =
-            target.masteryStone?.constellationId === 'fat_zombie' &&
-            player.archetype === 'fat_zombie'
-                ? tGame('game.world.openMasteryStar')
-                : labels[target.kind]
-        return {
-            id: `world:${target.id}`,
-            label:
-                target.kind === 'quest_board' ||
-                target.kind === 'wall_torch' ||
-                target.kind === 'mastery_stone'
-                    ? label
-                    : `${label}: ${tLocalized(target.nameMessage, target.name)}`,
-            command: { type: 'world_interact', objectId: target.id },
-        }
-    })
+    )
 }
 
 export function canTargetWorldObject(object: WorldObjectSnapshot, position: Vector2): boolean {

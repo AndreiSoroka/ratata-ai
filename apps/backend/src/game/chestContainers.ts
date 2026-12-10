@@ -50,6 +50,14 @@ export class ChestContainers {
         }
     }
 
+    public removeEmpty(id: string): void {
+        const chest = this.chests.get(id)
+        if (chest !== undefined && !chestHasLoot(chest)) {
+            this.invalidate(id)
+            this.chests.delete(id)
+        }
+    }
+
     public ritualChest(id: string): WorldChest | undefined {
         const chest = this.chests.get(id)
         return chest?.kind === undefined || chest.kind === 'chest'
@@ -108,7 +116,9 @@ export class ChestContainers {
             )
         }
         const events = this.take(actor, chest, message)
-        this.removeEmptyCorpse(chest)
+        if (chest.kind === 'corpse') {
+            this.removeEmpty(chest.id)
+        }
         return events
     }
 
@@ -254,14 +264,6 @@ export class ChestContainers {
             withWorldSound(first, 'pickup', this.locationId, actor.position)
         }
         return events
-    }
-
-    private removeEmptyCorpse(chest: WorldChest): void {
-        if (chest.kind !== 'corpse' || chestHasLoot(chest)) {
-            return
-        }
-        this.invalidate(chest.id)
-        this.chests.delete(chest.id)
     }
 
     private takeGold(

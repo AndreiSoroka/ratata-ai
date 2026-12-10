@@ -1,9 +1,9 @@
+import { barnPlot } from '../contracts/src/cityPlots.ts'
 import { FARM_PLOTS } from '../contracts/src/farms.ts'
 import { soilGid } from './generate-ground.mjs'
 import { addInteriorBuilding, doorInteraction } from './generate-interiors.mjs'
 import {
     mapMessageText,
-    mapObjectContent,
     mapTextProperties,
     signContent,
 } from './generate-sign-text.mjs'
@@ -52,18 +52,14 @@ export function addFarmSettlement(ctx, location) {
     for (let y = 40; y <= 53; y += 1) path(30, y)
     for (let x = 24; x <= 37; x += 1) path(x, 51)
     const covers = Array(width * height).fill(0)
-    const barnNameKey = mapObjectContent('farmBarn.name').nameKey
+    const barnNameKey = barnPlot.nameKey
     const barn = addInteriorBuilding(
         { ...ctx, covers },
         {
+            ...barnPlot,
             id: 100,
-            nameKey: barnNameKey,
-            kind: 'farm',
             x: 21,
             y: 44,
-            w: 7,
-            h: 7,
-            occupant: [24, 47],
         }
     )
     // Original green roof and red barn facade from Tiny Farm, above the same walls/floor.

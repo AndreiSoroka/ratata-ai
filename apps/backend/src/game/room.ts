@@ -48,6 +48,7 @@ export class GameRoom {
     private readonly playerIdsByNickname = new Map<string, string>()
     private readonly world: WorldLocations
     private readonly adventure: RoomServices['adventure']
+    public readonly construction: ReturnType<RoomServices['construction']>
     public readonly cartography: RoomServices['cartography']
     private readonly companions = new CompanionService()
     public readonly scenarios: RoomServices['scenarios']
@@ -108,6 +109,7 @@ export class GameRoom {
         this.requestAutomation = session.requestAutomation
         this.snapshot = session.snapshot
         this.world = createRoomWorld(navigation, this.adventure, options)
+        this.construction = session.construction(this.world)
         configureRoomQuests(this, this.adventure, this.parties, this.characters)
         initializeRoomCharacters({
             world: this.world,
@@ -157,8 +159,6 @@ export class GameRoom {
     }
 
     private readonly onCloseConversations: RoomServices['closeConversations']
-    private readonly closeConversations = (id: string) =>
-        this.onCloseConversations(id)
 
     public setEmptyWorldMode(mode: WorldEmptyMode): void {
         this.emptyWorldMode = mode
@@ -259,7 +259,7 @@ export class GameRoom {
             sameParty: (left, right) => this.parties.sameParty(left, right),
             exchangePaused: (actorId) =>
                 this.social.exchanges.isPaused(actorId),
-            closeConversations: this.closeConversations,
+            closeConversations: (id) => this.onCloseConversations(id),
             now: this.gameplayNow,
         }
     )
@@ -296,7 +296,7 @@ export class GameRoom {
     )
 
     private readonly playerConnections = createRoomPlayerConnections({
-        closeConversations: this.closeConversations,
+        closeConversations: (id) => this.onCloseConversations(id),
         characters: this.characters,
         connections: this.connections,
         controllers: this.controllers,

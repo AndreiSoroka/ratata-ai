@@ -114,7 +114,9 @@ export function environmentTargets(snapshot: WorldSnapshot): TargetDescription[]
                     kind: object.kind,
                     depleted: object.depleted,
                     ...(object.wallMounted ? { wallMounted: true } : {}),
-                    ...(object.door ? { state: object.door.state } : {}),
+                    ...(object.door
+                        ? { state: object.door.state, ...(object.door.plot && { plot: true }) }
+                        : {}),
                     ...(object.oven ? { oven: object.oven } : {}),
                 },
             })),

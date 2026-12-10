@@ -1,116 +1,31 @@
-import {
-    mapMessageText,
-    mapObjectContent,
-    signContent,
-} from './generate-sign-text.mjs'
+import { cityPlots } from '../contracts/src/cityPlots.ts'
 
 /** Placement is data-only; rendering cannot make an invalid footprint fit. */
 export const CITY_STYLES = ['grid', 'organic', 'ring']
 export const CITY_GENERATION_VERSION = 9
-export const CITY_BUILDINGS = [
-    {
-        key: 'guild',
-        nameKey: signContent('guild').nameKey,
-        kind: 'guild',
-        w: 11,
-        h: 10,
-        stone: true,
-    },
-    {
-        key: 'chapel',
-        nameKey: signContent('chapel').nameKey,
-        kind: 'chapel',
-        w: 8,
-        h: 11,
-        red: true,
-        stone: true,
-    },
-    {
-        key: 'library',
-        nameKey: signContent('library').nameKey,
-        kind: 'library',
-        w: 10,
-        h: 9,
-        stone: true,
-    },
-    {
-        key: 'inn',
-        nameKey: signContent('tavern').nameKey,
-        kind: 'inn',
-        w: 11,
-        h: 9,
-        red: true,
-    },
-    {
-        key: 'workshop',
-        nameKey: signContent('workshops').nameKey,
-        kind: 'workshop',
-        w: 8,
-        h: 8,
-    },
-    {
-        key: 'smithy',
-        nameKey: signContent('forge').nameKey,
-        kind: 'smithy',
-        w: 9,
-        h: 9,
-        stone: true,
-    },
-    {
-        key: 'shop',
-        nameKey: signContent('shop').nameKey,
-        kind: 'shop',
-        w: 10,
-        h: 8,
-    },
-    {
-        key: 'herbalist',
-        nameKey: mapObjectContent('herbalistHouse.name').nameKey,
-        kind: 'home',
-        w: 8,
-        h: 8,
-        red: true,
-    },
-    {
-        key: 'baker',
-        nameKey: mapObjectContent('bakerHouse.name').nameKey,
-        kind: 'home',
-        w: 8,
-        h: 8,
-        red: true,
-    },
-    {
-        key: 'cartographer',
-        nameKey: mapObjectContent('cartographerHouse.name').nameKey,
-        kind: 'home',
-        w: 9,
-        h: 8,
-    },
-    {
-        key: 'weaver',
-        nameKey: mapObjectContent('weaverHouse.name').nameKey,
-        kind: 'home',
-        w: 9,
-        h: 8,
-    },
-].map((definition) => ({
-    ...definition,
-    name: mapMessageText(definition.nameKey),
-}))
-const templates = {
-    chapel: [16, 16, 20, 15],
-    training: [65, 16, 15, 14],
-    guild: [51, 16, 11, 10],
-    library: [67, 44, 10, 9],
-    inn: [16, 44, 11, 9],
-    workshop: [29, 44, 8, 8],
-    smithy: [55, 44, 9, 9],
-    shop: [16, 55, 10, 8],
-    herbalist: [28, 55, 8, 8],
-    baker: [38, 16, 8, 8],
-    cartographer: [51, 55, 9, 8],
-    weaver: [62, 55, 9, 8],
+export const CITY_BUILDINGS = cityPlots
+
+const locations = {
+    chapel: [16, 16],
+    training: [65, 16],
+    guild: [51, 16],
+    library: [67, 44],
+    inn: [16, 44],
+    workshop: [29, 44],
+    smithy: [55, 44],
+    shop: [16, 55],
+    herbalist: [28, 55],
+    baker: [38, 16],
+    cartographer: [51, 55],
+    weaver: [62, 55],
 }
+const templates = Object.entries(locations).map(([key, [x, y]]) => {
+    if (key === 'training') return { key, x, y, w: 15, h: 14 }
+    const { width: w, height: h } = CITY_BUILDINGS.find(
+        (plot) => plot.key === key
+    ).blueprint
+    return { key, x, y, w, h }
+})
 
 export function cityRandom(seed) {
     let state = 2166136261
@@ -190,10 +105,7 @@ export function planCity(
         flipY = random() < 0.5
     const plaza = mirrored({ x: 42, y: 35, w: 10, h: 10 }, flipX, flipY)
     const roads = roadRectangles(plaza, style)
-    const preferred = Object.entries(templates).map(([key, [x, y, w, h]]) => ({
-        key,
-        ...mirrored({ x, y, w, h }, flipX, flipY),
-    }))
+    const preferred = templates.map((plot) => mirrored(plot, flipX, flipY))
     const order = [...preferred].sort((a, b) =>
         a.key === 'chapel'
             ? -1

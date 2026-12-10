@@ -147,6 +147,8 @@ export const itemMessages = withAuthoredRussian(
         simple_sword: 'Simple Sword',
         torch: 'Torch',
         lantern: 'Lantern',
+        plot_deed: 'Plot deed',
+        door_key: 'Door key',
         map_paper: 'Map paper',
         quill: 'Quill',
         map_ink: 'Map ink',
@@ -164,6 +166,8 @@ const herbDescriptions = {
 } as const
 export const itemDescriptions = withAuthoredRussian(
     {
+        plot_deed: 'Entitles the bearer to remodel the indicated plot.',
+        door_key: 'Fits the matching lock until it is replaced.',
         map_paper: 'A sheet for a new map or copy.',
         quill: 'A pen for sketching maps. It wears with use.',
         map_ink: 'Ink used to draw or copy map entries.',

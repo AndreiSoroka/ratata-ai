@@ -6,6 +6,7 @@ import {
 } from '@my-game-ratata/contracts'
 import { Actor, Canvas, type Engine, vec } from 'excalibur'
 
+import { positionFixture } from './fixturePosition'
 import type { DungeonDoorArt } from './mapDungeonArt'
 
 interface DoorView {
@@ -68,11 +69,13 @@ export class DoorViews {
         const dungeon = this.dungeonLeaves?.ids.has(id) ? this.dungeonLeaves : undefined
         // Dungeon lighting masks unseen doors independently of interaction reach.
         const state =
-            dungeon || doorApproachPoints(bounds, snapshotState).some(visible)
+            dungeon || doorApproachPoints(bounds, snapshotState, object.door?.plot).some(visible)
                 ? snapshotState
                 : 'closed'
         const graphic = dungeon ? dungeon[state === 'open' ? 'open' : 'closed'] : this.leaves[state]
         const view = this.views.get(id) ?? this.create(object, state, graphic, Boolean(dungeon))
+        if (object.door?.plot)
+            positionFixture(view.actor, bounds.x, bounds.y, bounds.y + bounds.height)
         if (view.state !== state) {
             view.actor.graphics.use(graphic)
             view.state = state

@@ -39,6 +39,7 @@ export {
     slimeHerbStars,
 } from '../../../../../backend/src/game/constellationSlime'
 export { UNDEAD_ARROW_CATCH_CHANCE } from '../../../../../backend/src/game/constellationUndeadTacticsStars'
+export { constructionStars } from '../../../../../backend/src/game/constructionStars'
 export { resolveArrowParameters } from '../../../../../backend/src/game/effectiveArrowParameters'
 export {
     prayerAnswerChance,

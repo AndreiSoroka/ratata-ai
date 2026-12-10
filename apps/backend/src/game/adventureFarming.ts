@@ -54,6 +54,29 @@ export class AdventureFarming {
         }
     }
 
+    public registerBed(plot: FarmPlotDefinition): void {
+        if (!this.plots.some(({ id }) => id === plot.id)) {
+            this.plots.push({ ...plot, phase: 'bare', readyAt: 0 })
+        }
+    }
+
+    public canRemoveBed(id: string): boolean {
+        return (
+            this.sowing.until(id) === undefined &&
+            this.plots.some((plot) => plot.id === id && plot.phase === 'bare')
+        )
+    }
+
+    public removeBed(id: string): void {
+        if (this.canRemoveBed(id)) {
+            this.plots.splice(
+                this.plots.findIndex((plot) => plot.id === id),
+                1
+            )
+            this.seedYields.delete(id)
+        }
+    }
+
     public snapshot(locationId: string, now: number): FarmPlotSnapshot[] {
         return this.plots
             .filter((plot) => plot.locationId === locationId)

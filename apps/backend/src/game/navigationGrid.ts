@@ -97,11 +97,17 @@ export function buildGrid(mapId: string, map: TiledMap): MapGrid {
         (layer) => layer.name === 'Plantable ground'
     )?.data
     const encounters = readEncounterData(map, mapId)
+    const buildings = readMapBuildings(map)
+    const { fixed, obstacles } = readPlacementObstacles(map, mapId)
     return {
-        ...cityMetadata(map, mapId),
+        ...cityMetadata(map, obstacles),
+        plotPlacementObstacles: [
+            ...fixed,
+            ...buildings.map(({ bounds }) => bounds),
+        ],
         ...readDungeonMapData(map, mapId),
         ...readDungeonSprings(map, mapId),
-        buildings: readMapBuildings(map),
+        buildings,
         landmarks: readMapLandmarks(
             map,
             mapId === 'map1' ? CENTER_LOCATION_ID : mapId
@@ -146,7 +152,11 @@ function readDungeonSprings(
     return sources.length === 0 ? {} : { dungeonSprings: sources }
 }
 
-function readCartPlacementObstacles(map: TiledMap, mapId: string) {
+function propId(object: EncounterMapObject) {
+    return object.properties?.find(({ name }) => name === 'propId')?.value
+}
+
+function readPlacementObstacles(map: TiledMap, mapId: string) {
     // Ponds provide exact wet cells so the cart may still park on dry ground.
     const interactions = readWorldObjects(map, mapId).flatMap(
         ({ bounds, interactionAreas }) => interactionAreas ?? [bounds]
@@ -154,12 +164,27 @@ function readCartPlacementObstacles(map: TiledMap, mapId: string) {
     const props = map.layers.find(
         ({ name, type }) => name === 'Depth props' && type === 'objectgroup'
     )?.objects
-    return [
-        ...interactions,
-        ...(props ?? [])
-            .filter(({ type }) => type === 'depth_prop')
-            .map(({ x, y, width, height }) => ({ x, y, width, height })),
-    ]
+    const harvestables =
+        map.layers.find((layer) => layer.name === 'Harvest sources')?.objects ??
+        []
+    const removable = new Set(
+        harvestables.map(propId).filter((id) => typeof id === 'string')
+    )
+    const all = (props ?? []).filter(({ type }) => type === 'depth_prop')
+    const fixed = all.filter((prop) => {
+        const id = propId(prop)
+        return typeof id !== 'string' || !removable.has(id)
+    })
+    const area = ({ x, y, width, height }: EncounterMapObject) => ({
+        x,
+        y,
+        width,
+        height,
+    })
+    return {
+        obstacles: [...interactions, ...all.map(area)],
+        fixed: [...interactions, ...fixed.map(area)],
+    }
 }
 
 function authoredRoads(map: TiledMap): ReadonlySet<number> {
@@ -228,7 +253,10 @@ function speechFootprint(prop: EncounterMapObject, map: TiledMap) {
     return { left, top, right, bottom }
 }
 
-function cityMetadata(map: TiledMap, mapId: string): CityMapMetadata {
+function cityMetadata(
+    map: TiledMap,
+    obstacles: ReturnType<typeof readPlacementObstacles>['obstacles']
+): CityMapMetadata {
     const cityAnchors = readCityAnchors(map)
     const cityAreas = readCityAreas(map)
     return {
@@ -237,10 +265,7 @@ function cityMetadata(map: TiledMap, mapId: string): CityMapMetadata {
         ...(cityAnchors?.[MARKET_CART_ANCHOR] === undefined
             ? {}
             : {
-                  cartPlacementObstacles: readCartPlacementObstacles(
-                      map,
-                      mapId
-                  ),
+                  cartPlacementObstacles: obstacles,
               }),
     }
 }

@@ -1,6 +1,8 @@
 import type { PlantTreePreview, Vector2, WorldObjectBounds } from '@my-game-ratata/contracts'
 import { Actor, Canvas, type Engine, type PointerEvent, vec } from 'excalibur'
 
+import { type PlotProjection, plotProjectionGraphic } from './plotProjection'
+
 /** A server-approved future trunk footprint, independent from world target selection. */
 export class PlantingPreview {
     private view: Actor | undefined
@@ -75,6 +77,21 @@ export class PlantingPreview {
             this.shape = key
         }
         this.view.pos = vec(bounds.x - 1, bounds.y - 1)
+        this.view.graphics.isVisible = true
+    }
+    public previewPlot(projection: PlotProjection | undefined): void {
+        if (!this.view) return
+        if (!projection) {
+            this.view.graphics.isVisible = false
+            return
+        }
+        const { x, y, blueprint, valid, blocked } = projection
+        const key = JSON.stringify([blueprint, valid, blocked, blocked?.length ? [x, y] : null])
+        if (key !== this.shape) {
+            this.view.graphics.use(plotProjectionGraphic(projection))
+            this.shape = key
+        }
+        this.view.pos = vec(x * 16 - 1, y * 16 - 1)
         this.view.graphics.isVisible = true
     }
     public pick(position: Vector2): boolean {

@@ -44,6 +44,7 @@ export function nearbyWorkTargets<
 
 export type WorkerProductionCommand =
     | AdventureClientMessage
+    | 'construction'
     | 'worker_delivery'
     | 'worker_fallback_stone_delivery'
 export type WorkerProductionCheck = (
@@ -113,6 +114,18 @@ export function publishedWorkerViews(
                 (cityId === undefined || request.cityId === cityId)
         )
         .map((request) => structuredClone(request.view))
+}
+
+export function constructionTrialId(
+    incident: WorkerIncident | undefined,
+    siteId: string
+) {
+    return incident?.view.stage === 'working' &&
+        incident.claim !== null &&
+        incident.target.kind === 'construction' &&
+        incident.target.sourceId === siteId
+        ? incident.view.id
+        : undefined
 }
 
 export function openIncident(incident: WorkerIncident): boolean {

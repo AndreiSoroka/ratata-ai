@@ -75,6 +75,15 @@ describe('building front depth and roof visibility', () => {
         expect(roof.graphics.isVisible).toBe(true)
         expect(actors[1]?.text).toBe('Вход')
     })
+    it('keeps existing roofs and hints when neighboring plots gain a new roof', () => {
+        const { actors, views, building } = setup()
+        views.setBuildings([building, { ...building, id: 'neighbor', x: 300 }])
+        expect(actors).toHaveLength(4)
+        expect(actors.every(({ kill }) => !kill.mock.calls.length)).toBe(true)
+        views.setBuildings([building])
+        expect(actors[0]!.kill).not.toHaveBeenCalled()
+        expect(actors[2]!.kill).toHaveBeenCalledOnce()
+    })
     it('removes every old cover and entry hint when changing maps', () => {
         const { actors, views } = setup()
         views.setBuildings([])

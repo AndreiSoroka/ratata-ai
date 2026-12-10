@@ -48,12 +48,14 @@ export interface DungeonDoorCrySnapshot {
 }
 
 export interface ProfessionActionSnapshot {
-    kind: 'sowing' | 'chopping' | 'mining' | 'cartography'
+    kind: 'building' | 'sowing' | 'chopping' | 'mining' | 'cartography'
     startedAt: number
     completesAt: number
 }
 
 export interface WorldSnapshot {
+    plots?: Array<import('./construction').PlotSnapshot>
+    construction?: import('./construction').ConstructionSnapshot
     /** Resolved simulation interval in milliseconds; zero disables motion continuation. */
     stepMs?: number
     /** Owner-only result. The same snapshot contains the resolved character position. */
@@ -90,4 +92,16 @@ export interface WorldSnapshot {
     realTime?: number
     serverTime: number
     tick: number
+}
+
+export interface MapSummary {
+    asset: { url: string; revision: string }
+    height: number
+    id: string
+    solidLayerNames: string[]
+    tileHeight: number
+    tileWidth: number
+    width: number
+    worldHeight: number
+    worldWidth: number
 }

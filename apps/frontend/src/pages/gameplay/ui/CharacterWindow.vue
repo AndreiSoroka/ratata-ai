@@ -17,6 +17,7 @@ import CharacterCrafting from './CharacterCrafting.vue'
 import CharacterDevelopment from './CharacterDevelopment.vue'
 import CharacterQuests from './CharacterQuests.vue'
 import CharacterStats from './CharacterStats.vue'
+import ConstructionEntry from './ConstructionEntry.vue'
 
 defineProps<{
     player: CharacterSnapshot
@@ -24,7 +25,11 @@ defineProps<{
     snapshot?: WorldSnapshot
 }>()
 const tab = defineModel<CharacterTab>('tab', { default: 'stats' })
-const emit = defineEmits<{ close: []; command: [message: ClientMessage] }>()
+const emit = defineEmits<{
+    blueprints: [plotId?: string]
+    close: []
+    command: [message: ClientMessage]
+}>()
 const view = useTemplateRef<InstanceType<typeof CharacterWindowView>>('view')
 const panel = computed(() => view.value?.panel)
 useEscapeOwner({ active: () => true, escape: () => emit('close'), element: panel, priority: 120 })
@@ -92,12 +97,18 @@ onBeforeUnmount(() => window.removeEventListener('keydown', toggleKey, true))
                 @command="emit('command', $event)"
                 @sketch="emit('close')"
             />
-            <CharacterCrafting
-                v-else-if="snapshot?.adventure"
-                :adventure="snapshot.adventure"
-                :alive="player.alive"
-                @command="emit('command', $event)"
-            />
+            <template v-else-if="snapshot?.adventure">
+                <ConstructionEntry
+                    :snapshot="snapshot"
+                    :player="player"
+                    @open="emit('blueprints', $event)"
+                />
+                <CharacterCrafting
+                    :adventure="snapshot.adventure"
+                    :alive="player.alive"
+                    @command="emit('command', $event)"
+                />
+            </template>
             <p v-else>{{ tGame('game.character.craftingDataIsUnavailable') }}</p>
         </template>
         <template #footer>

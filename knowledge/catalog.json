@@ -340,6 +340,76 @@
             "facts": {}
         },
         {
+            "id": "construction.planning",
+            "file": "construction/planning.md",
+            "audiences": ["common"],
+            "aliases": [
+                "планировщик",
+                "чертёж",
+                "где построить дом",
+                "подобрать место",
+                "заказчик"
+            ],
+            "sources": [
+                "contracts/src/plotValidation.ts",
+                "apps/backend/src/game/plotPlacement.ts",
+                "apps/backend/src/game/plotGround.ts"
+            ],
+            "checks": [
+                "scripts/generate-city.test.mjs",
+                "apps/backend/tests/construction-planning.test.ts",
+                "apps/backend/tests/construction-flow.test.ts"
+            ],
+            "facts": {}
+        },
+        {
+            "id": "construction.work",
+            "file": "construction/work.md",
+            "audiences": ["common"],
+            "aliases": [
+                "строительство",
+                "строитель",
+                "построить дом",
+                "помочь на стройке",
+                "внести материалы",
+                "смета"
+            ],
+            "sources": [
+                "contracts/src/construction.ts",
+                "apps/backend/src/game/constructionSite.ts",
+                "apps/backend/src/game/constructionPractice.ts",
+                "apps/backend/src/game/constructionApproach.ts"
+            ],
+            "checks": [
+                "apps/backend/tests/construction-flow.test.ts",
+                "apps/backend/tests/construction-worker.test.ts",
+                "apps/frontend/src/game/runtime/plotViews.test.ts"
+            ],
+            "facts": {}
+        },
+        {
+            "id": "construction.access",
+            "file": "construction/access.md",
+            "audiences": ["common"],
+            "aliases": [
+                "потерял ключ",
+                "сменить замок",
+                "грамота на участок",
+                "перестроить дом",
+                "перенести сундук"
+            ],
+            "sources": [
+                "apps/backend/src/game/plotItems.ts",
+                "apps/backend/src/game/plotDoors.ts",
+                "apps/backend/src/game/plotRevision.ts"
+            ],
+            "checks": [
+                "apps/backend/tests/plot-world.test.ts",
+                "apps/backend/tests/construction-revision.test.ts"
+            ],
+            "facts": {}
+        },
+        {
             "id": "crafting.making",
             "file": "crafting/making.md",
             "audiences": ["common"],

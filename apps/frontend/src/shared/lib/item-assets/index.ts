@@ -53,6 +53,8 @@ export const itemAssetCatalog: Record<ItemId, ItemAssetDefinition> = {
         src: '/game/assets/items/slime-heart.svg',
     },
     zombie_heart: nativeItemAsset('zombie_heart'),
+    plot_deed: nativeItemAsset('plot_deed'),
+    door_key: nativeItemAsset('door_key'),
     map_paper: pngItemAsset('map_paper'),
     quill: pngItemAsset('quill'),
     map_ink: pngItemAsset('map_ink'),

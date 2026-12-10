@@ -36,7 +36,7 @@ export function runtimeSelectionVisible(
     if (!viewport || !selectionIntersectsViewport(displayed, viewport)) return false
     if (target.kind === 'character') return context.characterVisible(target.id)
     if (target.door && target.bounds) {
-        return doorApproachPoints(target.bounds, target.door.state).some(
+        return doorApproachPoints(target.bounds, target.door.state, target.door.plot).some(
             (point) =>
                 context.interactionVisible?.(point, undefined, Infinity) ??
                 context.positionVisible(point)

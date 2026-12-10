@@ -3,13 +3,17 @@ import type { CharacterSnapshot, ClientMessage, WorldSnapshot } from '@my-game-r
 import { computed, ref } from 'vue'
 
 import type { CharacterTab } from '@/entities/character-window'
+import { markerPlot, withDoorReceipt } from '@/game/ui/plotActions'
 
 import CharacterWindow from './CharacterWindow.vue'
+import ConstructionOverlay from './ConstructionOverlay.vue'
 import DeathOverlay from './DeathOverlay.vue'
 import GameMenu from './GameMenu.vue'
 import SocialPanels from './SocialPanels.vue'
 
-defineProps<{
+const props = defineProps<{
+    game?: InstanceType<typeof ConstructionOverlay>['$props']['game']
+    blocked?: boolean
     menuOpen: boolean
     characterOpen: boolean
     characterTab: CharacterTab
@@ -34,14 +38,30 @@ const emit = defineEmits<{
     openInventory: []
     openAutomation: [view: 'markers' | 'scenarios']
 }>()
+const plots = ref<InstanceType<typeof ConstructionOverlay>>()
 const social = ref<InstanceType<typeof SocialPanels>>()
 defineExpose({
-    hasOpenWindow: computed(() => social.value?.hasOpenWindow ?? false),
-    command: (message: ClientMessage) => social.value?.command(message),
+    hasOpenWindow: computed(() => Boolean(social.value?.hasOpenWindow || plots.value?.active)),
+    command: (message: ClientMessage) => {
+        const plot = props.snapshot && markerPlot(props.snapshot, message)
+        if (plot) return plots.value?.useMarker(plot)
+        social.value?.command(withDoorReceipt(message))
+    },
 })
 </script>
 
 <template>
+    <ConstructionOverlay
+        v-if="snapshot?.construction && player?.alive && game && connected"
+        ref="plots"
+        :game="game"
+        :snapshot="snapshot"
+        :player="player"
+        :characters="characters"
+        :blocked="blocked"
+        @open="emit('open')"
+        @command="emit('command', $event)"
+    />
     <div :inert="menuOpen || characterOpen || undefined" style="display: contents">
         <SocialPanels
             v-if="snapshot && player"
@@ -71,6 +91,7 @@ defineExpose({
         :player="player"
         :snapshot="snapshot"
         :characters="characters"
+        @blueprints="plots?.open($event)"
         @close="emit('closeCharacter')"
         @command="emit('command', $event)"
     />

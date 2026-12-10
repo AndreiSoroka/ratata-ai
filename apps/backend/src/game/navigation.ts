@@ -1,5 +1,6 @@
 import type {
     AuthoredContainerDefinition,
+    DoorState,
     DungeonRevealCell,
     GroundSurface,
     MapSummary,
@@ -44,6 +45,7 @@ export interface MapGrid extends CityMapMetadata, DungeonSpawnData {
     asset?: MapSummary['asset']
     landmarks?: MapLandmarkDefinition[]
     buildings?: MapBuildingDefinition[]
+    plotPlacementObstacles?: readonly WorldObjectBounds[]
     containers?: AuthoredContainerDefinition[]
     doors?: AuthoredDoor[]
     encounters?: AuthoredEncounters
@@ -73,14 +75,15 @@ export class NavigationService {
     private resourceBase: boolean[] | undefined
     private readonly resourceObstacleCells = new Set<number>()
     private solidsWithoutDoors: boolean[]
-    private readonly doors: NavigationDoors
+    private solidsWithLockedDoors: boolean[] = []
+    public readonly doors: NavigationDoors
 
     public constructor(grid: MapGrid) {
         this.grid = grid
         this.resourceBase = grid.baseSolid?.slice()
-        this.solidsWithoutDoors = grid.solid
+        this.solidsWithoutDoors = grid.solid.slice()
         this.doors = new NavigationDoors(grid)
-        this.grid.solid = this.doors.withCollision(this.solidsWithoutDoors)
+        this.refreshDoorCollision()
         this.summary = {
             asset: grid.asset ?? {
                 url: `/game/map/${grid.id}.json`,
@@ -97,6 +100,14 @@ export class NavigationService {
         }
     }
 
+    public refreshDoorCollision(): void {
+        this.grid.solid = this.doors.withCollision(this.solidsWithoutDoors)
+        this.solidsWithLockedDoors = this.doors.withCollision(
+            this.solidsWithoutDoors,
+            true
+        )
+    }
+
     public setResourceObstacles(bounds: readonly WorldObjectBounds[]): void {
         this.resourceBase ??= this.solidsWithoutDoors.slice()
         const solid = this.resourceBase.slice()
@@ -108,7 +119,7 @@ export class NavigationService {
             }
         }
         this.solidsWithoutDoors = solid
-        this.grid.solid = this.doors.withCollision(solid)
+        this.refreshDoorCollision()
     }
 
     public applyDungeonReveal(cells: readonly DungeonRevealCell[]): void {
@@ -125,7 +136,7 @@ export class NavigationService {
                 this.grid.surfaces[index] = surfaceGid === 0 ? 'grass' : 'stone'
             }
         }
-        this.grid.solid = this.doors.withCollision(this.solidsWithoutDoors)
+        this.refreshDoorCollision()
     }
 
     public door(id: string): Readonly<NavigationDoor> | undefined {
@@ -136,10 +147,18 @@ export class NavigationService {
         return this.doors.at(this.worldToTile(point))
     }
 
-    public setDoorState(id: string, state: 'open' | 'closed'): boolean {
+    public setPlotObstacle(index: number, enabled: boolean): void {
+        this.resourceBase ??= this.solidsWithoutDoors.slice()
+        this.resourceBase[index] = enabled
+        this.solidsWithoutDoors[index] =
+            enabled || this.resourceObstacleCells.has(index)
+        this.refreshDoorCollision()
+    }
+
+    public setDoorState(id: string, state: DoorState): boolean {
         const changed = this.doors.set(id, state)
         if (changed) {
-            this.grid.solid = this.doors.withCollision(this.solidsWithoutDoors)
+            this.refreshDoorCollision()
         }
         return changed
     }
@@ -167,6 +186,13 @@ export class NavigationService {
         return findWalkableTileNear(this.grid, preferred, accepts)
     }
 
+    private pathGrid(throughUnlockedDoors: boolean): MapGrid {
+        if (!throughUnlockedDoors) {
+            return this.grid
+        }
+        return { ...this.grid, solid: this.solidsWithLockedDoors }
+    }
+
     public findPathWorld(
         from: Vector2,
         to: Vector2,
@@ -176,9 +202,7 @@ export class NavigationService {
         const start = this.worldToTile(from)
         const destination = this.clampWorld(to)
         const end = this.worldToTile(destination)
-        const grid = throughUnlockedDoors
-            ? { ...this.grid, solid: this.solidsWithoutDoors }
-            : this.grid
+        const grid = this.pathGrid(throughUnlockedDoors)
         const tiles = findPath(grid, start, end, canVisit)
 
         if (tiles.length === 0) {
@@ -194,9 +218,7 @@ export class NavigationService {
         point: Vector2,
         throughUnlockedDoors: boolean
     ): boolean {
-        const grid = throughUnlockedDoors
-            ? { ...this.grid, solid: this.solidsWithoutDoors }
-            : this.grid
+        const grid = this.pathGrid(throughUnlockedDoors)
         return isSolidTile(grid, this.worldToTile(point))
     }
 

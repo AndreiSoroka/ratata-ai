@@ -4,12 +4,18 @@ import { canTowThroughTile, cartFits } from './cartMovement'
 import type { GameCharacter } from './character'
 import type { NavigationService, TileCoordinate } from './navigation'
 
+const constructionPaths = new WeakSet<Vector2[]>()
+export function setConstructionPath(actor: GameCharacter, path: Vector2[]) {
+    constructionPaths.add(path)
+    actor.setPath(path)
+}
 const echoReturnPaths = new WeakSet<Vector2[]>()
 
 export function canAutoOpenDoors(actor: GameCharacter): boolean {
     return (
         actor.cart === undefined &&
-        (scriptedDoorControl(actor) ||
+        (constructionPaths.has(actor.path) ||
+            scriptedDoorControl(actor) ||
             (echoDoorControl(actor) && echoReturnPaths.has(actor.path)))
     )
 }

@@ -17,6 +17,7 @@ import { itemName, tGame } from '@/shared/lib/i18n'
 
 import {
     type ConstellationStar,
+    constructionStars,
     FARMING_STARS,
     herbalismStars,
     resolveConstellationBonuses,
@@ -226,7 +227,7 @@ const knowledge: Record<string, Rows> = {
     ...resourceKnowledge('life.energy', 'энергии', [25, 10, null]),
     ...healthKnowledge(),
 }
-const herbalismStarIds = new Set(herbalismStars.map(({ id }) => id))
+const descriptiveStarIds = new Set([...herbalismStars, ...constructionStars].map(({ id }) => id))
 
 /** Resolve one authored contribution, even when later or unrelated stars are selected. */
 export function describePassiveConstellationBuild(
@@ -235,7 +236,7 @@ export function describePassiveConstellationBuild(
     if (node.effectType !== 'passive') throw new Error(`Not a passive star: ${node.id}`)
     if (
         ['undead', 'fat_zombie', 'slime', 'cartography'].includes(node.constellationId) ||
-        herbalismStarIds.has(node.id)
+        descriptiveStarIds.has(node.id)
     )
         return { rows: [], effects: [node.description] }
     if (['blade', 'arrow'].includes(node.constellationId) && node.results?.length)

@@ -1,3 +1,8 @@
+import {
+    chapelCemetery,
+    cemeteryGateX,
+} from '../contracts/src/chapelCemetery.ts'
+import { plotPieceArt } from '../contracts/src/plotArt.ts'
 import { recordProp } from './generate-depth.mjs'
 import { soilGid } from './generate-ground.mjs'
 
@@ -21,63 +26,44 @@ export function drawChapelTower(ctx, plot) {
     const { structures, solid, at } = ctx
     for (let y = 0; y < 4; y++)
         for (let x = 0; x < 3; x++) {
-            structures[at(plot.x + 3 + x, plot.y + y)] =
+            structures[at(plot.x + x, plot.y + y)] =
                 512 + (y === 0 ? 96 : y === 3 ? 120 : 108) + x
-            solid[at(plot.x + 3 + x, plot.y + y)] = 1
+            solid[at(plot.x + x, plot.y + y)] = 1
         }
 }
 export function drawCemetery(ctx, plot, nextId) {
     const { at, terrain, plants, objects, solid, roads } = ctx
-    const x = plot.x + 10,
-        y = plot.y + 4,
-        w = 10,
-        h = 11
+    const { x, y } = plot
+    const { width: w, height: h, pieces } = chapelCemetery
     for (let dy = 0; dy < h; dy++)
         for (let dx = 0; dx < w; dx++) {
             terrain[at(x + dx, y + dy)] = soilGid
             plants[at(x + dx, y + dy)] = 0
         }
-    const fence = (dx, dy, tile) => {
-        objects[at(x + dx, y + dy)] = tile
-        solid[at(x + dx, y + dy)] = 1
-    }
-    for (let dx = 0; dx < w; dx++) {
-        fence(dx, 0, dx === 0 ? 2 : dx === w - 1 ? 4 : 15)
-        if (dx !== 2 && dx !== 3)
-            fence(dx, h - 1, dx === 0 ? 10 : dx === w - 1 ? 12 : 15)
-    }
-    for (let dy = 1; dy < h - 1; dy++) {
-        fence(0, dy, 5)
-        fence(w - 1, dy, 5)
-    }
     const anchors = []
     let grave = 1
-    for (const dy of [1, 5])
-        for (const dx of [1, 4, 7]) {
-            objects[at(x + dx, y + dy)] = 204
-            solid[at(x + dx, y + dy)] = 1
-            recordProp(ctx, x + dx, y + dy, 1, 1, [204], 'grave_decoration')
-            ctx.propPlacements.at(-1).semanticId =
-                `novogorod:cemetery:headstone-${grave}`
-            anchors.push(
-                cityAnchor(
-                    nextId(),
-                    `spawn.grave-${grave++}`,
-                    x + dx,
-                    y + dy + 1
-                )
-            )
+    for (const piece of pieces) {
+        const px = x + piece.x,
+            py = y + piece.y
+        const index = at(px, py)
+        const { tiles } = plotPieceArt(piece, chapelCemetery)
+        if (piece.kind === 'path') {
+            if (solid[index]) continue
+            terrain[index] = tiles[0]
+            roads[index] = true
+            continue
         }
-    for (let dy = 1; dy < h; dy++)
-        for (let dx = 1; dx < w - 1; dx++) {
-            if (![2, 3].includes(dx) && ![3, 4, 7, 8].includes(dy)) continue
-            if (solid[at(x + dx, y + dy)]) continue
-            terrain[at(x + dx, y + dy)] = 1024
-            roads[at(x + dx, y + dy)] = true
-        }
+        objects[index] = tiles[0]
+        solid[index] = 1
+        if (piece.kind !== 'headstone') continue
+        recordProp(ctx, px, py, 1, 1, tiles, 'grave_decoration')
+        ctx.propPlacements.at(-1).semanticId =
+            `novogorod:cemetery:headstone-${grave}`
+        anchors.push(cityAnchor(nextId(), `spawn.grave-${grave++}`, px, py + 1))
+    }
     anchors.push({
         id: nextId(),
-        name: 'Кладбище часовни',
+        name: chapelCemetery.name,
         type: 'city_area',
         x: x * 16,
         y: y * 16,
@@ -87,7 +73,11 @@ export function drawCemetery(ctx, plot, nextId) {
         visible: false,
         properties: [stringProperty('anchorId', 'cemetery')],
     })
-    return { anchors, entrance: [x + 2, y + h], bounds: { x, y, w, h } }
+    return {
+        anchors,
+        entrance: [x + cemeteryGateX, y + h],
+        bounds: { x, y, w, h },
+    }
 }
 export function addCityResources(ctx) {
     const { at, objects, solid } = ctx

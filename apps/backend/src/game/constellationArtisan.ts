@@ -22,7 +22,11 @@ import {
     herbalismStars,
     herbalismTemplatePositions,
 } from './constellationHerbalism'
-
+import {
+    buildingBranch,
+    constructionStars,
+    planningBranch,
+} from './constructionStars'
 export const artisanPath = {
     id: 'artisan' as const,
     name: MASTERY_NAMES.artisan,
@@ -155,6 +159,10 @@ export const artisanStars = [
     ...herbalismStars,
 ]
 
+export const artisanConstructionStars = [
+    ...branchStars(planningBranch),
+    ...branchStars(buildingBranch),
+].map((node) => ({ ...node, minimumLevel: 0 }))
 export const artisanEnglishText: Readonly<Record<string, StarText>> = {
     [root]: [
         'Artisan',
@@ -164,13 +172,16 @@ export const artisanEnglishText: Readonly<Record<string, StarText>> = {
     ...farmingEnglishText,
     ...cookingEnglishText,
     ...Object.fromEntries(
-        [...lumberjack, ...miner].map(({ id, english }) => [id, english])
+        [...lumberjack, ...miner, ...constructionStars].map(
+            ({ id, english }) => [id, english]
+        )
     ),
 }
 
 export const artisanTemplatePositions: Readonly<Record<string, SkyPoint>> = {
     [root]: { x: 0, y: 0 },
     ...herbalismTemplatePositions,
+    ...Object.fromEntries(constructionStars.map((s) => [s.id, s.position])),
     ...farmingTemplatePositions,
     ...cookingTemplatePositions,
     [hand]: { x: 200, y: -190 },

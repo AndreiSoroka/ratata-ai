@@ -140,6 +140,7 @@ export function advanceRoomSimulation(context: SimulationContext): void {
     )
     resolveWorldCombatAndLife(context)
     room.cartography.field.advance(now)
+    room.construction.advance(now)
     stops?.apply()
     room.refreshPrayerAuraEnvironment()
     context.world.updateChestViews(characters, now)

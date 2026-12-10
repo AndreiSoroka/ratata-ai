@@ -46,6 +46,8 @@ export const adventureNoticeLines = {
     'world.pond': ['Вода у берега', 'Water at the shore'],
     'world.bell': ['Колокол памяти', 'Bell of Memory'],
     'world.door': ['Дверь', 'Door'],
+    'world.plotSign': ['Табличка', 'Sign'],
+    'world.plotOven': ['Хлебная печь', 'Baking oven'],
     'world.herbalistHouse': ['Дом травницы', 'Herbalist’s House'],
     'world.bakerHouse': ['Дом пекаря', 'Baker’s House'],
     'world.cartographerHouse': ['Дом картографа', 'Cartographer’s House'],
@@ -104,6 +106,21 @@ export const adventureNoticeLines = {
         'The door cannot close while someone is in the doorway.',
     ],
     'world.doorLocked': ['Дверь заперта.', 'The door is locked.'],
+    'world.keyRequired': ['Нужен подходящий ключ.', 'You need a matching key.'],
+    'world.deedRequired': [
+        'Для первого ключа нужна грамота на этот участок.',
+        'The first key requires the deed to this plot.',
+    ],
+    'world.keyIssued': ['Ключ положен в сумку.', 'The key is in your bag.'],
+    'world.lockChanged': [
+        'Замок заменён. Новый ключ в сумке.',
+        'Lock changed. The new key is in your bag.',
+    ],
+    'world.insideRequired': [
+        'Сменить замок можно только изнутри дома.',
+        'You can only change the lock from inside the house.',
+    ],
+    'world.ironRequired': ['Нужно одно железо.', 'You need one iron.'],
     'world.outOfReach': [
         'Подойди ближе к предмету: через стену взаимодействовать нельзя.',
         'Move closer. You cannot interact through a wall.',

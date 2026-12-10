@@ -19,6 +19,7 @@ import { verifyDungeonPartition, verifyDungeonWallStrips } from './dungeonPartit
 import { verifyDungeonSideStairs } from './dungeonSideStairsProbe'
 import { verifyDungeonMasonryEdges, verifyDungeonWallJunctions } from './dungeonWallJunctionProbe'
 import { verifyCancellation, verifyReentry, verifyStartupFailures } from './lifecycleProbe'
+import { verifyPlotStages } from './plotStagesProbe'
 import {
     verifyAshExhaustionRendering,
     verifyHolyImpactRendering,
@@ -31,6 +32,7 @@ import {
 } from './waterRenderingProbe'
 
 interface EngineHarness {
+    plotStages: typeof verifyPlotStages
     render: () => ReturnType<typeof verifyRendering>
     ashExhaustion: () => ReturnType<typeof verifyAshExhaustionRendering>
     holyImpact: () => ReturnType<typeof verifyHolyImpactRendering>
@@ -91,6 +93,7 @@ unlock.addEventListener(
 )
 
 window.engineHarness = {
+    plotStages: () => audioReady.promise.then(verifyPlotStages),
     render: () => audioReady.promise.then(verifyRendering),
     ashExhaustion: () => audioReady.promise.then(verifyAshExhaustionRendering),
     holyImpact: () => audioReady.promise.then(verifyHolyImpactRendering),

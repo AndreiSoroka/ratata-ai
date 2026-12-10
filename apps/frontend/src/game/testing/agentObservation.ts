@@ -174,7 +174,7 @@ function targetObserved(
         return false
     if (target.details.kind === 'door' && target.bounds) {
         const state = target.details.state === 'locked' ? 'locked' : 'open'
-        return doorApproachPoints(target.bounds, state).some(
+        return doorApproachPoints(target.bounds, state, target.details.plot === true).some(
             (point) =>
                 (visibility.isInteractionVisible?.(point, undefined, Infinity) ??
                     visibility.isPositionVisible?.(point)) !== false

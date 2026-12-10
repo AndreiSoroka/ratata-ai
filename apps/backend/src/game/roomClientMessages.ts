@@ -2,6 +2,7 @@ import {
     authoredPhrase,
     type AutomationCommand,
     type ClientMessage,
+    isPlotCommand,
 } from '@my-game-ratata/contracts'
 
 import type { AdventureService } from './adventure'
@@ -56,7 +57,7 @@ export function handleCharacterMessage(
     if (room.social.exchanges.isPaused(player.id)) {
         return
     }
-    if (handleCartographyCommand(room, player, message, now)) {
+    if (handleProfessionCommand(room, player, message, now)) {
         return
     }
     if (handleAutomation(player, message, room, now)) {
@@ -98,12 +99,22 @@ export function handleCharacterMessage(
     })
 }
 
-function handleCartographyCommand(
+function handleProfessionCommand(
     room: GameRoom,
     player: GameCharacter,
     message: ClientMessage,
     now: number
 ): boolean {
+    if (isPlotCommand(message)) {
+        if (message.type === 'plot_work') {
+            room.scenarios.pause(player)
+        }
+        room.construction.handle(player, message, now)
+        return true
+    }
+    if (isMovementOrder(message) || manualScenarioOverride(message)) {
+        room.construction.stop(player)
+    }
     if (message.type !== 'cartography') {
         if (isMovementOrder(message)) {
             room.cartography.field.interrupt(player)

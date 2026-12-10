@@ -14,6 +14,7 @@ import type { CityWorldState } from './cityWorldState'
 import { useDebugMasteryStone } from './debugMasteryStone'
 import type { NavigationService } from './navigation'
 import { setAuthoredNotice, setNotice } from './notices'
+import { snapshotDoor } from './plotDoors'
 import { nextSpeechId } from './speechReceipts'
 import { parkCart } from './worldCart'
 import { loadWorldObjects, type WorldObjectDefinition } from './worldObjectData'
@@ -26,6 +27,7 @@ import { takeWallTorch } from './worldTorch'
 import { drinkWater } from './worldWater'
 
 export class WorldObjects {
+    public readonly constructed = new Map<string, WorldObjectDefinition>()
     private readonly drinkAllowedAt = new Map<string, number>()
     private readonly takenTorches = new Set<string>()
 
@@ -75,7 +77,8 @@ export class WorldObjects {
         workstationStatus: (
             object: WorldObjectDefinition
         ) => Pick<WorldObjectSnapshot, 'furnace' | 'oven'> = ({ kind }) =>
-            kind === 'furnace' ? { furnace: { status: 'idle' } } : {}
+            kind === 'furnace' ? { furnace: { status: 'idle' } } : {},
+        viewer?: GameCharacter
     ): WorldObjectSnapshot[] {
         const navigation = this.navigationForLocation?.(locationId)
         return this.inLocation(locationId)
@@ -109,15 +112,7 @@ export class WorldObjects {
                       }
                     : { position: worldObjectCenter(object.bounds) }),
                 depleted: this.takenTorches.has(object.id),
-                ...(object.doorState === undefined
-                    ? {}
-                    : {
-                          door: {
-                              state:
-                                  navigation?.door(object.id)?.state ??
-                                  object.doorState,
-                          },
-                      }),
+                ...snapshotDoor(object, navigation, viewer),
                 ...this.bellSnapshot(object),
                 ...workstationStatus(object),
                 ...(object.masteryStone === undefined
@@ -134,7 +129,9 @@ export class WorldObjects {
         return this.inLocation(locationId).find(
             (object) =>
                 object.kind === kind &&
-                (objectId === undefined || object.id === objectId)
+                (objectId === undefined
+                    ? !this.constructed.has(object.id)
+                    : object.id === objectId)
         )
     }
 
@@ -267,7 +264,7 @@ export class WorldObjects {
 
     private inLocation(locationId: string): WorldObjectDefinition[] {
         const objects = this.definitions ?? loadWorldObjects(locationId)
-        return objects.filter(
+        return [...objects, ...this.constructed.values()].filter(
             (object) =>
                 object.locationId === locationId &&
                 (this.debugMasteryStones || object.kind !== 'mastery_stone')

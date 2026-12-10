@@ -78,3 +78,19 @@ it('localizes cooking practice gates and the automatic Artisan unlock', () => {
         setGameLocale(previousLocale)
     }
 })
+
+it('counts construction milestones and pieces independently of Artisan XP', () => {
+    const previousLocale = gameLocale.value
+    try {
+        setGameLocale('ru')
+        const planner = describeConstellationUnlock('artisan.planner.3')
+        expect(planner.conditions.join(' ')).toContain('по вашим чертежам должно достичь 6')
+        expect(planner.conditions.join(' ')).not.toContain('уровень не ниже')
+        setGameLocale('en')
+        const builder = describeConstellationUnlock('artisan.builder.4')
+        expect(builder.conditions.join(' ')).toContain('Build 60 pieces')
+        expect(builder.chanceBoosts).toEqual([])
+    } finally {
+        setGameLocale(previousLocale)
+    }
+})

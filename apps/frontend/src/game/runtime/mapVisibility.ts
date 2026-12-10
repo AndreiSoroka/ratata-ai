@@ -1,11 +1,12 @@
 import type {
     AdventureResourceNode,
+    PlotSnapshot,
     Vector2,
     ViewportBounds,
     WorldObjectBounds,
     WorldObjectSnapshot,
 } from '@my-game-ratata/contracts'
-import { interactionApproachPoints } from '@my-game-ratata/contracts'
+import { interactionApproachPoints, plotCatalog } from '@my-game-ratata/contracts'
 
 import type { DungeonRaisedSurface } from './mapDungeonArt'
 import type { DungeonMasonry } from './mapDungeonMasonry'
@@ -70,7 +71,8 @@ export function updateObstacleVisibility(
     map: MapVisibility,
     nodes: readonly AdventureResourceNode[],
     viewBounds?: ViewportBounds,
-    objects: readonly WorldObjectSnapshot[] = []
+    objects: readonly WorldObjectSnapshot[] = [],
+    plots: readonly PlotSnapshot[] = []
 ): boolean {
     map.resourceInterest ??= new WorldInterestCache<AdventureResourceNode>()
     const sources = map.resourceInterest.update(
@@ -83,6 +85,7 @@ export function updateObstacleVisibility(
     const signature = JSON.stringify([
         sources.map((node) => [node.id, node.phase, node.collisionBounds]),
         blockedDoors.map((door) => door.bounds),
+        plots.map((plot) => [plot.id, plot.revision, plot.built.length]),
     ])
     if (signature === map.obstacleSignature) return false
     map.obstacleSignature = signature
@@ -92,6 +95,18 @@ export function updateObstacleVisibility(
         if (node.collisionBounds) markObstacle(map, node.collisionBounds)
     }
     for (const door of blockedDoors) markObstacle(map, door.bounds)
+    for (const plot of plots) {
+        for (const piece of plot.built) {
+            const { solid, width, height } = plotCatalog[piece.kind]
+            if (solid)
+                markObstacle(map, {
+                    x: (plot.x + piece.x) * map.tileWidth,
+                    y: (plot.y + piece.y) * map.tileHeight,
+                    width: width * map.tileWidth,
+                    height: height * map.tileHeight,
+                })
+        }
+    }
     return true
 }
 

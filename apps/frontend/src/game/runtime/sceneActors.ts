@@ -13,7 +13,6 @@ import { BoundingBox, Engine, type ImageSource, type SpriteSheet } from 'excalib
 
 import type { CharacterId } from '../assets/characterCatalog'
 import { AutoActionView } from './autoActionView'
-import { BuildingViews } from './buildingViews'
 import { CombatEffects } from './combatEffects'
 import { CorpseViews } from './corpseViews'
 import { DepthPropViews } from './depthPropViews'
@@ -27,6 +26,7 @@ import {
     updateObstacleVisibility,
 } from './mapVisibility'
 import type { MotionTiming } from './ownerMotionLead'
+import { PlotViews } from './plotViews'
 import type { PrayerAreaViews } from './prayerAreaViews'
 import type { PrayerPreviewHighlight } from './prayerPreviewPresentation'
 import { isLocalDeath } from './runtimeEventFeedback'
@@ -42,7 +42,7 @@ import { WorldSceneActors, type WorldSceneImages } from './worldSceneActors'
 export class SceneActors {
     private readonly characters: SceneCharacterViews
     private gravePositions = new Map<string, Vector2>()
-    private readonly buildingViews: BuildingViews
+    private readonly plots: PlotViews
     private readonly interactionObjects: InteractionObjectViews
     private readonly depthProps: DepthPropViews
     private readonly corpseViews: CorpseViews
@@ -81,7 +81,7 @@ export class SceneActors {
             (id) => this.interactionObjects.nameAnchor(id)
         )
         this.locationMarkers = new SceneLocationMarkers(engine)
-        this.buildingViews = new BuildingViews(engine)
+        this.plots = new PlotViews(engine)
         this.depthProps = new DepthPropViews(engine)
         this.corpseViews = new CorpseViews(engine, sheets)
         this.worldActors = new WorldSceneActors(engine, itemImages, images, this.characterPosition)
@@ -121,6 +121,7 @@ export class SceneActors {
         this.footsteps.clear()
     }
     public dispose(): void {
+        this.plots.dispose()
         this.interactionObjects.dispose()
         this.mapView.dispose()
         this.guides.dispose()
@@ -166,7 +167,7 @@ export class SceneActors {
         this.mapView.setMap(map)
         const { depthProps, harvestGraphics, dungeonMasonryColumns } = map
         this.depthProps.setProps(depthProps, harvestGraphics, dungeonMasonryColumns?.props)
-        this.buildingViews.setBuildings(map.buildings)
+        this.plots.setMap(map)
     }
 
     public update(
@@ -179,7 +180,7 @@ export class SceneActors {
         this.updateResourceViews(snapshot)
         const player = snapshot.characters.find((character) => character.id === localPlayerId)
         this.updateObserver(player, snapshot)
-        this.buildingViews.update(player?.position)
+        this.plots.update(player?.position, snapshot.plots)
         this.locationMarkers.update(snapshot, player, this.isPositionVisible)
         this.magicViews.sync(snapshot, this.isPositionVisible)
         this.interactionObjects.update(snapshot, player, this.isPositionVisible, (point) =>
@@ -223,7 +224,7 @@ export class SceneActors {
         this.mapView.updateLighting(snapshot.characters, localPlayerId)
     }
 
-    public readonly buildingCoverStates = () => this.buildingViews.coverStates()
+    public readonly buildingCoverStates = () => this.plots.buildings.coverStates()
     public readonly displayedTargetName = () => this.combatTarget.visibleName
     public readonly prayerAreaStates = () => this.prayerAreas.states()
     public readonly heardFootstepIds = () => this.footsteps.ids()
@@ -249,17 +250,18 @@ export class SceneActors {
     public readonly cancelStop = () => this.characters.cancelStop()
 
     private updateResourceViews(snapshot: WorldSnapshot): void {
-        const { adventure, graves, serverTime, viewBounds } = snapshot
+        const { adventure, graves, serverTime, viewBounds, plots } = snapshot
+        const objects = adventure?.worldObjects
         const terrainChanged = this.mapView.revealDungeon(snapshot.dungeonReveals)
         if (terrainChanged) this.depthProps.syncMasonryColumns()
-        this.mapView.syncDungeonFixtures(serverTime, adventure?.worldObjects)
+        this.mapView.syncDungeonFixtures(serverTime, objects)
         this.gravePositions = new Map((graves ?? []).map((grave) => [grave.id, grave.position]))
         const nodes = adventure?.resourceNodes ?? []
         this.depthProps.updateResources(nodes, viewBounds)
         this.depthProps.updateGraves(graves ?? [], viewBounds)
         const obstaclesChanged =
             this.mapVisibility &&
-            updateObstacleVisibility(this.mapVisibility, nodes, viewBounds, adventure?.worldObjects)
+            updateObstacleVisibility(this.mapVisibility, nodes, viewBounds, objects, plots)
         if (terrainChanged || obstaclesChanged) this.mapView.refreshDungeonOcclusion()
     }
 
@@ -288,7 +290,7 @@ export class SceneActors {
     }
 
     public readonly isPositionVisible = (position: Vector2): boolean =>
-        !this.buildingViews.hidesCharacter(position)
+        !this.plots.buildings.hidesCharacter(position)
 
     public isInteractionVisible(
         position: Vector2,

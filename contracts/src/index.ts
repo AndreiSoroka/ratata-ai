@@ -90,6 +90,8 @@ export * from './magic'
 import type { AdventureClientMessage } from './adventure'
 export * from './adventure'
 export * from './cartography'
+export * from './cityPlots'
+export * from './construction'
 export * from './cooking'
 export * from './environment'
 export * from './farming'
@@ -97,6 +99,7 @@ export * from './farms'
 export * from './furnace'
 export * from './graves'
 export { overlaps } from './mapTilePlacement'
+export * from './plotArt'
 import type { HealthSnapshot } from './health'
 export * from './health'
 import type {
@@ -246,18 +249,6 @@ export interface CharacterSnapshot
     visualId: CharacterVisualId
 }
 
-export interface MapSummary {
-    asset: { url: string; revision: string }
-    height: number
-    id: string
-    solidLayerNames: string[]
-    tileHeight: number
-    tileWidth: number
-    width: number
-    worldHeight: number
-    worldWidth: number
-}
-
 export interface AttackClientMessage {
     type: 'attack'
     targetId?: string
@@ -296,6 +287,7 @@ export type ClientMessage =
     | ExchangeClientMessage
     | NpcQuestClientMessage
     | PlantTreePreviewCommand
+    | import('./construction').PlotCommand
     | AutomationCommand
     | CharacterControlCommand
     | AbilityClientMessage

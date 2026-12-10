@@ -21,7 +21,29 @@ export type WorldObjectKind =
     | 'mastery_stone'
 export type WaterSource = 'pond' | 'clean' | 'spring'
 export type DoorState = 'open' | 'closed' | 'locked'
-export type DoorAction = 'open' | 'close' | 'knock'
+export const DOOR_ACTIONS = [
+    'open',
+    'close',
+    'knock',
+    'lock',
+    'unlock',
+    'claim_key',
+    'copy_key',
+    'change_lock',
+] as const
+export type DoorAction = (typeof DOOR_ACTIONS)[number]
+
+export interface DoorSnapshot {
+    state: DoorState
+    plot?: true
+    lock?: {
+        plotId: string
+        issued: boolean
+        hasKey: boolean
+        hasDeed: boolean
+        inside: boolean
+    }
+}
 
 export const DOOR_INTERACTION_RANGE = 48
 export const WORLD_OBJECT_INTERACTION_RANGE = 48
@@ -35,7 +57,7 @@ export interface WorldObjectBounds {
 
 export interface WorldObjectSnapshot {
     bell?: { state: import('./cityState').CityBellState; activationId?: string }
-    door?: { state: DoorState }
+    door?: DoorSnapshot
     furnace?: FurnaceSnapshot
     oven?: OvenSnapshot
     masteryStone?: { constellationId: ConstellationId; color: string }
@@ -71,6 +93,7 @@ export interface WorldObjectClientMessage {
     type: 'world_interact'
     objectId: string
     doorAction?: DoorAction
+    requestId?: string
 }
 
 export function doorActionForState(state: DoorState): DoorAction {
@@ -83,9 +106,22 @@ export function doorActionForState(state: DoorState): DoorAction {
 /** Authored entrances face south, with an interior approach for unlocked doors. */
 export function doorApproachPoints(
     bounds: WorldObjectBounds,
-    state: DoorState
+    state: DoorState,
+    plot = false
 ) {
     const x = bounds.x + bounds.width / 2
     const outside = { x, y: bounds.y + bounds.height + 1 }
-    return state === 'locked' ? [outside] : [outside, { x, y: bounds.y - 1 }]
+    const inside = { x, y: bounds.y - 1 }
+    if (!plot) {
+        return state === 'locked' ? [outside] : [outside, inside]
+    }
+    const y = bounds.y + bounds.height / 2
+    return state === 'locked'
+        ? [outside, inside]
+        : [
+              outside,
+              inside,
+              { x: bounds.x - 1, y },
+              { x: bounds.x + bounds.width + 1, y },
+          ]
 }

@@ -43,6 +43,7 @@ export interface TiledMap {
 }
 
 export interface RenderedTiledMap {
+    plotTilesets?: readonly LoadedTileset[]
     ambientTerrain?: AmbientTerrain
     animatedWater?: AnimatedWater
     animatedWaterRocks?: AnimatedWaterRocks
@@ -108,6 +109,7 @@ export async function loadRenderedTiledMap(
             mapName === 'map1.json' ? CENTER_LOCATION_ID : mapName.replace(/\.json$/, '')
         ),
         bitmap,
+        plotTilesets: tilesets,
         ...decorations,
         harvestGraphics: readHarvestGraphics(map, tilesets, woodObjectsFirstGid),
         ...terrain,

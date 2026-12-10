@@ -34,7 +34,7 @@ export interface WorkerSettlementProfile {
 
 /** An authored worksite remains fixed throughout retries of its incident. */
 export interface WorkerWorkTarget {
-    kind: 'farm' | 'resource'
+    kind: 'farm' | 'resource' | 'construction'
     sourceId: string | null
     locationId: string
     position: Vector2

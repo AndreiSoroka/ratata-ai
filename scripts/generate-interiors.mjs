@@ -1,9 +1,11 @@
+import { compilePlot, plotCatalog } from '../contracts/src/construction.ts'
+import {
+    plotCoverArt,
+    plotGround,
+    plotPieceArt,
+} from '../contracts/src/plotArt.ts'
 import { recordProp } from './generate-depth.mjs'
-import { doorwayGid, pavingGid, woodenFloorGid } from './generate-ground.mjs'
 import { mapMessageText, mapTextProperties } from './generate-sign-text.mjs'
-
-const town = 512
-const furnishings = 198
 
 export function doorInteraction(
     id,
@@ -45,122 +47,108 @@ export function doorInteraction(
     }
 }
 
-// A building is ordinary map geometry. Its roof/facade is a removable visual cover.
+// The Tiled export is just another projection of the same local plot as a live build.
 export function addInteriorBuilding(ctx, definition) {
     const { at, terrain, plants, structures, objects, solid, covers } = ctx
-    const {
-        id,
-        nameKey,
-        kind,
-        x,
-        y,
-        w,
-        h,
-        red = false,
-        stone = false,
-        occupant,
-    } = definition
-    const roof = red ? 52 : 48
-    const wall = stone ? 76 : 72
-    const roofRows = Math.max(3, Math.floor(h * 0.55))
-    const door = Math.floor(w / 2)
-    const doorTile = stone ? 78 : 74
-    for (let dy = 0; dy < h; dy += 1)
-        for (let dx = 0; dx < w; dx += 1) {
-            const i = at(x + dx, y + dy)
-            const side = dx === 0 ? 0 : dx === w - 1 ? 2 : 1
-            const perimeter =
-                dx === 0 || dx === w - 1 || dy === 0 || dy === h - 1
-            const entry = dy === h - 1 && dx === door
-            let tile =
-                dy < roofRows
-                    ? roof + (dy === 0 ? 0 : 12) + side
-                    : wall + (side === 2 ? 3 : side)
-            if (dy === roofRows - 1 && dx === door) tile = red ? 67 : 63
-            if (dy === h - 2 && dx > 0 && dx < w - 1 && dx % 3 === 1)
-                tile = stone ? 88 : 84
-            if (entry) tile = doorTile
-            covers[i] = town + tile
-            terrain[i] = entry ? doorwayGid : stone ? pavingGid : woodenFloorGid
-            structures[i] = perimeter
-                ? town + (entry ? doorTile : wall + (side === 2 ? 3 : side))
-                : 0
-            plants[i] = 0
-            objects[i] = 0
-            solid[i] = perimeter && !entry ? 1 : 0
-        }
-    const furnace = kind === 'smithy' ? [x + w - 3, y + h - 3] : undefined
-    const oven = definition.oven ? [x + w - 3, y + h - 3] : undefined
-    const approach = oven === undefined ? [] : [[oven[0], oven[1] + 1]]
-    const protectedTiles = [
-        occupant,
-        ...(definition.extraOccupants ?? []),
-        ...approach,
-    ]
-    const workstation = furnace ?? oven
-    if (workstation) {
-        const [fx, fy] = workstation
-        solid[at(fx, fy)] = 1
-        solid[at(fx + 1, fy)] = 1
+    const { id, nameKey, kind, blueprint, decorations } = definition
+    const { house } = blueprint
+    const point = ([x, y]) => [definition.x + x, definition.y + y]
+    const [x, y] = point([house.x, house.y])
+    const { width: w, height: h, stone } = house
+    const door = house.doorX - house.x
+    const occupant = point(definition.service)
+    const guest = definition.guest && point(definition.guest)
+    const threshold = [x + door, y + h - 1]
+    const destinations = [threshold, occupant]
+    if (guest) destinations.push(guest)
+    const cover = plotCoverArt(blueprint, true)
+    for (let index = 0; index < cover.length; index++) {
+        const i = at(x + (index % w), y + Math.floor(index / w))
+        covers[i] = cover[index]
+        terrain[i] = stone ? plotGround.stone : plotGround.wood
+        structures[i] = plants[i] = objects[i] = solid[i] = 0
     }
-    function furniture(
-        dx,
-        dy,
-        columns,
-        rows,
-        tiles,
-        speechTransparent = false
-    ) {
-        for (let row = 0; row < rows; row += 1)
-            for (let column = 0; column < columns; column += 1) {
-                const px = x + dx + column,
-                    py = y + dy + row
-                if (
-                    dx + column === door ||
-                    dx + column < 1 ||
-                    dx + column >= w - 1 ||
-                    dy + row < 1 ||
-                    dy + row >= h - 1 ||
-                    protectedTiles.some(([tx, ty]) => tx === px && ty === py) ||
-                    solid[at(px, py)]
+
+    const fittings = new Map()
+    const stations = {}
+    for (const piece of compilePlot(blueprint)) {
+        const { kind } = piece
+        const [px, py] = point([piece.x, piece.y])
+        const i = at(px, py)
+        if (kind === 'foundation' || kind === 'roof' || kind === 'floor')
+            continue
+        if (kind === 'oven' || kind === 'furnace') {
+            stations[kind] = [px, py]
+            for (let dx = 0; dx < plotCatalog[kind].width; dx++)
+                solid[at(px + dx, py)] = 1
+            if (kind === 'oven') destinations.push([px, py + 1])
+            continue
+        }
+        const art = plotPieceArt(piece, blueprint)
+        if (
+            [
+                'wall',
+                'entrance',
+                'window',
+                'partition',
+                'door',
+                'passage',
+            ].includes(kind)
+        ) {
+            structures[i] = art.tiles[0]
+            solid[i] = Number(plotCatalog[kind].solid)
+            if (!solid[i]) terrain[i] = plotGround.threshold
+        } else {
+            fittings.set(piece.id, { kind, px, py, ...art })
+        }
+    }
+    // Maintain authored depth order even though construction works by stage.
+    const furnishings = blueprint.pieces.flatMap(({ id }) =>
+        fittings.has(id) ? [fittings.get(id)] : []
+    )
+    // Decorations consume space like furniture but never grant an inventory or quest.
+    for (const decoration of decorations) {
+        const [px, py] = point([decoration.x, decoration.y])
+        furnishings.splice(decoration.index, 0, {
+            kind: decoration.kind,
+            px,
+            py,
+            columns: 1,
+            tiles: [decoration.kind === 'plant' ? 240 : 204],
+        })
+    }
+    for (const { kind, px, py, columns, tiles } of furnishings) {
+        if (!tiles.length)
+            throw new Error(`Unsupported settlement fixture: ${kind}`)
+        for (const [index, gid] of tiles.entries()) {
+            const tx = px + (index % columns),
+                ty = py + Math.floor(index / columns)
+            const i = at(tx, ty)
+            if (
+                tx <= x ||
+                tx >= x + w - 1 ||
+                ty <= y ||
+                ty >= y + h - 1 ||
+                solid[i] ||
+                destinations.some(([dx, dy]) => dx === tx && dy === ty)
+            )
+                throw new Error(
+                    `Blocked furnishing in ${definition.key}: ${kind}`
                 )
-                    return false
-            }
-        const gids = tiles.map((tile) => furnishings + tile)
-        for (let row = 0; row < rows; row += 1)
-            for (let column = 0; column < columns; column += 1) {
-                const i = at(x + dx + column, y + dy + row)
-                objects[i] = gids[row * columns + column]
-                solid[i] = 1
-            }
+            objects[i] = gid
+            solid[i] = 1
+        }
         recordProp(
             ctx,
-            x + dx,
-            y + dy,
+            px,
+            py,
             columns,
-            rows,
-            gids,
+            tiles.length / columns,
+            tiles,
             'furniture',
             undefined,
-            speechTransparent
+            kind === 'table' || kind === 'bench'
         )
-        return true
-    }
-    // Stamp complete assets atomically. A narrow room gets the complete two-tile
-    // bench rather than a three-tile table with its central segment cut away.
-    furniture(1, 1, 1, 2, [44, 60])
-    if (!furniture(1, 3, 3, 1, [9, 10, 11], true))
-        furniture(1, 3, 2, 1, [19, 20], true)
-    if (['inn', 'home'].includes(kind)) {
-        furniture(w - 2, 1, 1, 2, [43, 59])
-    } else if (kind === 'library') {
-        furniture(w - 2, 1, 1, 2, [44, 60])
-    } else {
-        furniture(w - 2, 1, 1, 1, [kind === 'chapel' ? 6 : 2])
-        furniture(w - 2, 2, 1, 1, [3])
-    }
-    if (!workstation) {
-        furniture(w - 2, h - 3, 1, 1, [42])
     }
     return {
         object: {
@@ -176,8 +164,8 @@ export function addInteriorBuilding(ctx, definition) {
             properties: [
                 { name: 'kind', type: 'string', value: kind },
                 ...mapTextProperties({ nameKey }),
-                { name: 'entryX', type: 'float', value: (x + door) * 16 + 8 },
-                { name: 'entryY', type: 'float', value: (y + h - 1) * 16 + 8 },
+                { name: 'entryX', type: 'float', value: threshold[0] * 16 + 8 },
+                { name: 'entryY', type: 'float', value: threshold[1] * 16 + 8 },
                 {
                     name: 'interiorX',
                     type: 'float',
@@ -190,10 +178,11 @@ export function addInteriorBuilding(ctx, definition) {
                 },
             ],
         },
-        threshold: [x + door, y + h - 1],
+        threshold,
+        occupant,
+        guest,
         front: [x + door, y + h],
-        destinations: [[x + door, y + h - 1], ...protectedTiles],
-        furnace,
-        oven,
+        destinations,
+        ...stations,
     }
 }

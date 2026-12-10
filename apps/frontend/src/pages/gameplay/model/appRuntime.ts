@@ -4,6 +4,7 @@ import type {
     HeroClass,
     WorldSnapshot,
 } from '@my-game-ratata/contracts'
+import { plotText } from '@my-game-ratata/contracts'
 import { nextTick, type Ref, toRaw } from 'vue'
 
 import { gameLocale, tGame } from '@/shared/lib/i18n'
@@ -90,6 +91,7 @@ function createNoticeObserver(options: Pick<AppRuntimeOptions, 'game' | 'notices
         )
         if (!masteryStoneUsed) options.notices.observe('adventure', adventure)
         options.notices.observe('party', snapshot.party)
+        observeConstruction(snapshot, options.notices)
         const cartography = snapshot.cartography?.notice
         if (cartography) {
             options.notices.observeReceipt(
@@ -107,6 +109,15 @@ function createNoticeObserver(options: Pick<AppRuntimeOptions, 'game' | 'notices
         // Show the stone result when the same snapshot also contains a star discovery.
         if (masteryStoneUsed) options.notices.observe('adventure', adventure)
         if (outcome?.sound) options.game.value?.playUiSound(outcome.sound)
+    }
+}
+
+function observeConstruction(snapshot: WorldSnapshot, notices: AppRuntimeOptions['notices']) {
+    const result = snapshot.construction?.feedback
+    if (result && !result.requestId.startsWith('preview-')) {
+        notices.observeReceipt('construction', result.requestId, () =>
+            plotText(result.message, gameLocale.value)
+        )
     }
 }
 

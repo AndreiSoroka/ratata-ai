@@ -5,6 +5,7 @@ import { BAKED_ITEM_DEFINITIONS, BAKED_ITEM_IDS } from './cooking'
 import type { CharacterArchetype } from './creatures'
 import { HERB_ITEM_DEFINITIONS } from './herbs'
 import type { ItemInstanceSnapshot } from './index'
+import { PLOT_ITEM_IDS, PLOT_ITEMS } from './plotItems'
 import { PORTABLE_LIGHT_ITEMS } from './portableLights'
 import { TROPHY_ITEM_DEFINITIONS } from './questTrophies'
 
@@ -43,6 +44,7 @@ export const itemIds = [
     'spoiled_food',
     ...CARTOGRAPHY_SUPPLY_IDS,
     'cartographic_map',
+    ...PLOT_ITEM_IDS,
 ] as const
 
 export type ItemId = (typeof itemIds)[number] | 'unknown_herb'
@@ -125,6 +127,7 @@ export const ITEM_DEFINITIONS: Record<ItemId, ItemDefinition> = {
     ...PORTABLE_LIGHT_ITEMS,
     ...TROPHY_ITEM_DEFINITIONS,
     ...CARTOGRAPHY_ITEMS,
+    ...PLOT_ITEMS,
     lich_heart: {
         id: 'lich_heart',
         name: 'Сердце лича',

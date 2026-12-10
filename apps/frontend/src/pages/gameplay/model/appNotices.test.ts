@@ -50,6 +50,45 @@ afterEach(() => {
     runtime.playUiSound.mockClear()
 })
 
+it('keeps plot checks silent and expires work failures and proposal replies by receipt', async () => {
+    const wrapper = mount(App)
+    try {
+        await wrapper.get('#nickname').setValue('BuilderHero')
+        await wrapper.get('form').trigger('submit')
+        await flushPromises()
+        vi.useFakeTimers()
+        const player = characterFixture('builder')
+        const initial = worldFixture([player])
+        async function receive(requestId: string, message: string) {
+            runtime.snapshot?.(
+                {
+                    ...initial,
+                    construction: {
+                        plannerLevel: 0,
+                        builderLevel: 0,
+                        planning: 0,
+                        building: 0,
+                        feedback: { requestId, message, ok: false },
+                    },
+                },
+                player.id
+            )
+            await nextTick()
+        }
+        await receive('preview-check', 'Место подходит.')
+        expect(wrapper.find('.game-notice').exists()).toBe(false)
+        await receive('work', 'Не хватает сил.')
+        expect(wrapper.get('.game-notice').text()).toContain('Не хватает сил.')
+        vi.advanceTimersByTime(5_000)
+        await receive('work', 'Не хватает сил.')
+        expect(wrapper.find('.game-notice').exists()).toBe(false)
+        await receive('reply', 'Заказчик отказался.')
+        expect(wrapper.get('.game-notice').text()).toContain('Заказчик отказался.')
+    } finally {
+        wrapper.unmount()
+    }
+})
+
 describe('action notice integration', () => {
     it('renders one temporary toast despite recurring snapshots and replays a fresh same-text action', async () => {
         const wrapper = mount(App)

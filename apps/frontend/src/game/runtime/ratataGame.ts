@@ -236,7 +236,9 @@ export class RatataGame {
     }
 
     public readonly getBuildings = (): BuildingEntrance[] =>
-        this.isMapReady ? this.world.entrances.read(this.snapshot?.location?.id) : []
+        this.isMapReady
+            ? this.world.entrances.read(this.snapshot?.location?.id, this.snapshot?.plots)
+            : []
 
     public sendCommand(message: ClientMessage): void {
         this.movement.sendCommand(message)

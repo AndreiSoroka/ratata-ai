@@ -62,6 +62,7 @@ export function createRoomSnapshotter(
                     now,
                     snapshot.automation.markers
                 )
+                Object.assign(snapshot, room.construction.view(observer, now))
                 const work = snapshotProfessionAction(observer, now)
                 if (work !== undefined) {
                     snapshot.professionAction = work

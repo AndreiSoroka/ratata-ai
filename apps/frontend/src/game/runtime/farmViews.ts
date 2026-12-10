@@ -3,6 +3,8 @@ import { Actor, Color, Engine, Font, ImageSource, Label, SpriteSheet, vec } from
 
 import { tGame } from '@/shared/lib/i18n'
 
+import { positionFixture } from './fixturePosition'
+
 interface FarmView {
     actor: Actor
     label: Label
@@ -31,6 +33,9 @@ export class FarmViews {
         }
         for (const plot of plots) {
             const view = this.views.get(plot.id) ?? this.createView(plot)
+            const { x, y } = plot.position
+            positionFixture(view.actor, x, y, y)
+            positionFixture(view.label, x - 21, y - 18, y + 1)
             const remaining = Math.max(0, plot.readyAt - serverTime)
             const tile = plot.phase === 'ripe' ? 68 : remaining <= FARM_GROW_MS / 2 ? 66 : 65
             view.actor.graphics.use(this.sheet.getSprite(tile % 12, Math.floor(tile / 12)))

@@ -15,6 +15,7 @@ import { parseEconomyCommand } from './economyCommands'
 import { isGatherOperation } from './forestCommands'
 import type { ParseResult } from './messages'
 import { parseMindCommand } from './mindCommands'
+import { parseWorldInteraction } from './worldInteractionCommand'
 
 export function isAdventureCommand(message: {
     type: string
@@ -57,7 +58,7 @@ export function parseExtraCommand(
         return parseMovementMode(record)
     }
     if (type === 'world_interact') {
-        return parseWorldInteraction(record['objectId'], record['doorAction'])
+        return parseWorldInteraction(record)
     }
     const targetId = record['targetId']
     const choiceId = record['choiceId']
@@ -160,30 +161,6 @@ function parseFurnaceInput(value: unknown): FurnaceInput | undefined {
         validId(value.instanceId)
         ? { kind: 'item', instanceId: value.instanceId }
         : undefined
-}
-
-function parseWorldInteraction(
-    objectId: unknown,
-    doorAction: unknown
-): ParseResult {
-    if (!validId(objectId)) {
-        return { error: 'Invalid world interaction target.' }
-    }
-    if (
-        doorAction !== undefined &&
-        doorAction !== 'open' &&
-        doorAction !== 'close' &&
-        doorAction !== 'knock'
-    ) {
-        return { error: 'Invalid door action.' }
-    }
-    return {
-        message: {
-            type: 'world_interact',
-            objectId,
-            ...(doorAction === undefined ? {} : { doorAction }),
-        },
-    }
 }
 
 function parseDialogueChoice(

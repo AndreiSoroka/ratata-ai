@@ -794,3 +794,109 @@ test('the farm barn and a knockable solid farmhouse have distinct accessible doo
         }
     }
 })
+
+test('every settlement plan round-trips through the public blueprint model and emits the same complete parts', async () => {
+    const { barnPlot, cityPlots } =
+        await import('../contracts/src/cityPlots.ts')
+    const { compilePlot, plotError, readPlotBlueprint } =
+        await import('../contracts/src/construction.ts')
+    const { plotCoverArt, plotPieceArt } =
+        await import('../contracts/src/plotArt.ts')
+    const map = generateCity('plot-geometry', 'organic')
+    const props = layer(map, 'Depth props').objects
+    const covers = layer(map, 'Building covers').data
+    const collision = layer(map, 'Collision').data
+    assert.equal(cityPlots.length, 11)
+    for (const { key, blueprint } of [...cityPlots, barnPlot]) {
+        assert.equal(plotError(blueprint), undefined, key)
+        const decoded = readPlotBlueprint(JSON.parse(JSON.stringify(blueprint)))
+        assert.deepEqual(decoded, blueprint, key)
+        const parts = compilePlot(decoded)
+        assert.equal(
+            parts.filter(({ kind }) => kind === 'entrance').length,
+            1,
+            key
+        )
+        if (key === 'farm') continue
+        const building = layer(map, 'Buildings').objects.find(
+            (entry) => value(entry, 'semanticId') === `novogorod.${key}`
+        )
+        const { x, y } = tileRect(building)
+        const originX = x - blueprint.house.x,
+            originY = y - blueprint.house.y
+        const expected = plotCoverArt(blueprint, true)
+        const width = blueprint.house.width
+        for (const [i, gid] of expected.entries()) {
+            assert.equal(
+                covers[
+                    (y + Math.floor(i / width)) * map.width + x + (i % width)
+                ],
+                gid,
+                key
+            )
+        }
+        for (const piece of blueprint.pieces) {
+            const { tiles, columns } = plotPieceArt(piece, blueprint)
+            if (!tiles.length) continue
+            const px = originX + piece.x,
+                py = originY + piece.y
+            const prop = props.find(
+                (item) => item.x === px * 16 && item.y === py * 16
+            )
+            assert.ok(prop, piece.id)
+            assert.deepEqual(JSON.parse(value(prop, 'tiles')), tiles, piece.id)
+            for (const [i] of tiles.entries()) {
+                const cell =
+                    (py + Math.floor(i / columns)) * map.width +
+                    px +
+                    (i % columns)
+                assert.equal(collision[cell], 1, piece.id)
+            }
+        }
+    }
+})
+
+test('the editable chapel has the original paths, fenced yard and six ordinary headstones', async () => {
+    const { cityPlots, editableCityBlueprint } =
+        await import('../contracts/src/cityPlots.ts')
+    const { plotCatalog, plotError, readPlotBlueprint } =
+        await import('../contracts/src/construction.ts')
+    const { plotPieceArt } = await import('../contracts/src/plotArt.ts')
+    const chapel = cityPlots.find((plot) => plot.key === 'chapel')
+    const plan = editableCityBlueprint(chapel)
+    assert.equal(plotError(plan), undefined)
+    assert.deepEqual(readPlotBlueprint(plan), plan)
+    assert.notEqual(plan.house, chapel.blueprint.house)
+    assert.notEqual(plan.pieces[0], chapel.blueprint.pieces[0])
+    const yard = plan.pieces.slice(chapel.blueprint.pieces.length)
+    for (const [kind, count] of [
+        ['headstone', 6],
+        ['fence', 36],
+        ['path', 44],
+    ]) {
+        assert.equal(yard.filter((piece) => piece.kind === kind).length, count)
+    }
+    const map = generateCity('chapel-template', 'ring')
+    const building = layer(map, 'Buildings').objects.find(
+        (entry) => value(entry, 'semanticId') === 'novogorod.chapel'
+    )
+    const mapProps = layer(map, 'Depth props').objects
+    for (const piece of yard) {
+        const x = building.x / 16 - plan.house.x + piece.x
+        const y = building.y / 16 - plan.house.y + piece.y
+        const index = y * map.width + x
+        assert.equal(
+            layer(map, 'Collision').data[index],
+            Number(plotCatalog[piece.kind].solid)
+        )
+        const { tiles } = plotPieceArt(piece, plan)
+        if (piece.kind === 'path') {
+            assert.equal(layer(map, 'Paths and ponds').data[index], tiles[0])
+        } else {
+            const item = mapProps.find(
+                (prop) => prop.x === x * 16 && prop.y === y * 16
+            )
+            assert.deepEqual(JSON.parse(value(item, 'tiles')), tiles, piece.id)
+        }
+    }
+})
