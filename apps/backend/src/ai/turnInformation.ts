@@ -13,6 +13,7 @@ import type {
 } from './types'
 
 export interface TurnInformation {
+    trace?: import('./adminTurnTrace').NpcTurnTrace | undefined
     validateReply?: (reply: NpcAiReply) => NpcReplyProblem | undefined
     commitReply?: (reply: NpcAiReply) => Promise<NpcReplyProblem | undefined>
     refreshContext?: () => NpcAiContext
@@ -129,6 +130,7 @@ export async function correctReply(
     if (issue === undefined) {
         return reply
     }
+    information.trace?.event('draft_rejected', undefined, issue.code)
     assertCurrent(information)
     if (information.reserveCall?.() !== true) {
         throw new NpcReplyRejected(issue.code)

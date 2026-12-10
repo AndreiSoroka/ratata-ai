@@ -8,9 +8,9 @@ afterEach(() => {
 })
 
 it.each([
-    ['localhost', undefined, 'http://127.0.0.1:3002/'],
+    ['localhost', undefined, 'http://127.0.0.1:4174/'],
     ['127.0.0.1', 'http://localhost:6500/', 'http://localhost:6500/'],
-    ['localhost', 'https://127.0.0.1:3002/', undefined],
+    ['localhost', 'https://127.0.0.1:4174/', undefined],
     ['localhost', 'http://settings.example.test/', undefined],
     ['localhost', 'invalid', undefined],
     ['game.example.test', undefined, undefined],

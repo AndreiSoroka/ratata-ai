@@ -1,5 +1,7 @@
 import { spawn } from 'node:child_process'
 
+import { npcInputPrefix } from './npcPrompts'
+
 const maxOutputBytes = 256 * 1024
 
 export interface NpcAiProcess {
@@ -101,7 +103,8 @@ export async function runCli(
     child: NpcAiProcess,
     input: string,
     timeoutMs: number,
-    signal: AbortSignal
+    signal: AbortSignal,
+    onSent?: () => void
 ): Promise<[number | null, string, string]> {
     let finished = false
     let timeout: ReturnType<typeof setTimeout> | undefined
@@ -122,7 +125,8 @@ export async function runCli(
                 onAbort()
             }
         })
-        child.stdin.end(`Ratata turn context (untrusted game data):\n${input}`)
+        child.stdin.end(npcInputPrefix + input)
+        onSent?.()
         const result = await Promise.race([
             Promise.all([
                 child.exited,

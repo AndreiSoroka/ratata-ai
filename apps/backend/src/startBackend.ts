@@ -28,10 +28,6 @@ export async function startBackend(
 ): Promise<void> {
     const port = readPort(env, 'PORT', 3000)
     const localPort = readPort(env, 'GAME_LOCAL_ADMIN_PORT', 3001)
-    const localHost = new URL(`http://127.0.0.1:${String(localPort)}`).host
-    const localOrigins = configuredLocalOrigins(env['GAME_LOCAL_ADMIN_ORIGIN'])
-    const publicOrigin = configuredPublicOrigin(env['GAME_ADMIN_ORIGIN'])
-    const proxyPeer = trustedProxy(env['GAME_ADMIN_TLS_PROXY_IP'])
     const tls = configuredTls(env)
     const startup = new GameStartup(prepare, (ready, mode) =>
         createGameRoom(env, profile, mode, ready)
@@ -40,13 +36,7 @@ export async function startBackend(
         readMode: () => startup.worldMode,
         writeMode: (mode: WorldEmptyMode) => startup.setWorldMode(mode),
     }
-    const admin = new WorldAdmin({
-        localHost,
-        localOrigins,
-        ...(publicOrigin === undefined ? {} : { publicOrigin }),
-        ...(proxyPeer === undefined ? {} : { proxyPeer }),
-        ...worldMode,
-    })
+    const admin = createAdmin(env, localPort, worldMode)
     const room = () => startup.room
     const server = Bun.serve({
         port,
@@ -67,7 +57,16 @@ export async function startBackend(
     let closeTerminal: () => void
     let settings: ReturnType<typeof openNpcAiSettings> | undefined
     try {
-        settings = openNpcAiSettings({ worldMode, npcAi }, env)
+        settings = openNpcAiSettings(
+            {
+                worldMode,
+                npcAi,
+                room,
+                profile,
+                readiness: () => startup.readiness,
+            },
+            env
+        )
         closeTerminal = await openAdminTerminal(() => admin.issueCode())
     } catch (error) {
         settings?.stop()
@@ -77,7 +76,7 @@ export async function startBackend(
 
     console.info(`Backend listening on ${server.url.origin}`)
     console.info(`Host Admin listening on ${local.url.origin}`)
-    console.info(`Advanced settings on ${settings.url.origin}`)
+    console.info(`Admin API on ${settings.url.origin}`)
     if (settings.shared && npcAi !== undefined) {
         console.warn(
             'NPC AI settings are reachable beyond localhost (GAME_AI_SETTINGS_HOST)'
@@ -98,6 +97,27 @@ export async function startBackend(
         console.error('Game room initialization failed', error)
         process.exitCode = 1
         stop()
+    })
+}
+
+function createAdmin(
+    env: Environment,
+    localPort: number,
+    worldMode: Pick<
+        ConstructorParameters<typeof WorldAdmin>[0],
+        'readMode' | 'writeMode'
+    >
+) {
+    const localHost = new URL(`http://127.0.0.1:${String(localPort)}`).host
+    const localOrigins = configuredLocalOrigins(env['GAME_LOCAL_ADMIN_ORIGIN'])
+    const publicOrigin = configuredPublicOrigin(env['GAME_ADMIN_ORIGIN'])
+    const proxyPeer = trustedProxy(env['GAME_ADMIN_TLS_PROXY_IP'])
+    return new WorldAdmin({
+        localHost,
+        localOrigins,
+        ...(publicOrigin === undefined ? {} : { publicOrigin }),
+        ...(proxyPeer === undefined ? {} : { proxyPeer }),
+        ...worldMode,
     })
 }
 

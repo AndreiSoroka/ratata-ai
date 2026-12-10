@@ -75,16 +75,18 @@ export class AmbientConversationMemory {
         return job !== undefined && this.fresh(job, wall)
     }
 
-    public complete(work: AmbientRecallRequest, result: unknown): void {
+    public complete(work: AmbientRecallRequest, result: unknown): boolean {
         const job = this.find(work)
         if (job?.state !== 'running') {
-            return
+            return false
         }
         job.state = 'complete'
         try {
             job.reply = parseAmbientMemory(result, job.lines.length)
+            return true
         } catch {
             // Keep the existing summary and the attributed raw lines.
+            return false
         }
     }
 

@@ -22,7 +22,7 @@ export async function getGameReadiness(signal: AbortSignal): Promise<GameReadine
 
 export function advancedSettingsUrl(): string | undefined {
     if (!loopbackHosts.includes(window.location.hostname)) return undefined
-    const configured = import.meta.env.VITE_NPC_AI_SETTINGS_URL || 'http://127.0.0.1:3002/'
+    const configured = import.meta.env.VITE_NPC_AI_SETTINGS_URL || 'http://127.0.0.1:4174/'
     if (!URL.canParse(configured)) return undefined
     const url = new URL(configured)
     if (!loopbackHosts.includes(url.hostname) || url.protocol !== 'http:') return undefined

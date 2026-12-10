@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 
+import { getNpcRecorder } from '../src/ai/adminTurns'
 import { parseNpcAiConfig } from '../src/ai/config'
 import { parseNecromancerDecision } from '../src/ai/necromancerProtocol'
 import type { NpcAiProvider } from '../src/ai/types'
@@ -103,7 +104,9 @@ function fixture(
 }
 
 it('keeps the local route moving during advice, then applies the selected plan and records it', async () => {
-    const { advance, savva, visitor, turns, speech } = fixture()
+    const { advance, game, savva, visitor, turns, speech } = fixture()
+    const recorder = getNpcRecorder(game)
+    recorder.setRecording(true)
     const start = { ...savva.position }
     await advance(150)
     expect(turns).toHaveLength(1)
@@ -134,6 +137,14 @@ it('keeps the local route moving during advice, then applies the selected plan a
             note: 'Вернусь к надгробной плите позже.',
         }),
     ])
+    const advice = recorder.list(savva.id).items[0]
+    expect(advice).toMatchObject({ kind: 'necromancer', status: 'accepted' })
+    expect(
+        recorder.detail(savva.id, advice?.id ?? '')?.events.at(-1)
+    ).toMatchObject({
+        category: 'advice_accepted',
+        reason: 'rest',
+    })
     expect(savva.soul.controlSource).toBe('script')
 })
 

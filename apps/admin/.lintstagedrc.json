@@ -1,0 +1,4 @@
+{
+    "*": "prettier --check --ignore-unknown --ignore-path ../../.gitignore --ignore-path ../../.prettierignore",
+    "*.{js,ts,vue}": "eslint --max-warnings=0 --no-warn-ignored"
+}

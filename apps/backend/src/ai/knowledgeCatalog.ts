@@ -7,7 +7,7 @@ import {
 
 import type { GameCharacter } from '../game/character'
 import { companionProfiles } from '../game/companionProfiles'
-import { snapshotConstellations } from '../game/constellationSnapshot'
+import { learnedConstellationTexts } from '../game/constellationSnapshot'
 import type { NavigationService } from '../game/navigation'
 import { prepareConstellationLayout } from '../game/personalConstellationSky'
 import {
@@ -29,6 +29,7 @@ export interface KnowledgeEntry {
     extends?: string
 }
 export interface CharacterKnowledgeContext {
+    readOnly?: boolean
     residentExists?: (id: string) => boolean
 }
 /** Knowledge grants describe learned information, never controller privileges or powers. */
@@ -67,6 +68,9 @@ export function characterKnowledge(
             source: 'authored:profile',
             text: profile.personality,
         })
+    }
+    if (context.readOnly !== true) {
+        prepareConstellationLayout(actor)
     }
     entries.push(...discoveredKnowledge(actor))
     return entries
@@ -111,15 +115,7 @@ export function knowledgeDirection(dx: number, dy: number): string {
 }
 function discoveredKnowledge(actor: GameCharacter): KnowledgeEntry[] {
     const entries: KnowledgeEntry[] = []
-    prepareConstellationLayout(actor)
-    for (const node of snapshotConstellations(actor).nodes) {
-        if (
-            !node.unlocked ||
-            node.name === undefined ||
-            node.description === undefined
-        ) {
-            continue
-        }
+    for (const node of learnedConstellationTexts(actor)) {
         entries.push({
             id: `own-star:${actor.id}:${node.id}`,
             group: 'personal.discovered',

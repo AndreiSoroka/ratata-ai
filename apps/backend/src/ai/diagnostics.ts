@@ -63,7 +63,23 @@ export class NpcAiDiagnostics {
         this.maxDedupEntries = boundedLimit(options.maxDedupEntries, 2_048)
     }
 
+    private observer: ((record: NpcAiDiagnosticRecord) => void) | undefined
+
+    public observeCommit(
+        observer: (record: NpcAiDiagnosticRecord) => void,
+        apply: () => void
+    ): void {
+        const previous = this.observer
+        this.observer = observer
+        try {
+            apply()
+        } finally {
+            this.observer = previous
+        }
+    }
+
     public record(record: NpcAiDiagnosticRecord): void {
+        this.observer?.(record)
         const entry = diagnosticEntry(record)
         const key = JSON.stringify(
             Object.fromEntries(

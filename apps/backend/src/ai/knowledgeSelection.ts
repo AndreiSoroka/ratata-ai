@@ -160,6 +160,7 @@ function boundedPassages(
 }
 
 interface SelectionInput {
+    onScore?: (id: string, lexical: number) => void
     initial: readonly KnowledgeEntry[]
     current: readonly KnowledgeEntry[]
     scores: ReadonlyMap<string, number>
@@ -184,6 +185,9 @@ export function selectKnowledgePassages(
             (entities?.get(entry.id) ?? 0),
         semanticScore: input.scores.get(entry.id) ?? 0,
     }))
+    for (const { entry, lexicalScore } of allScores) {
+        input.onScore?.(entry.id, lexicalScore)
+    }
     const namedSemanticFloor = Math.max(
         MIN_SEMANTIC_RELEVANCE,
         ...allScores

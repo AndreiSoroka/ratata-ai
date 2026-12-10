@@ -3,6 +3,7 @@ import type { CompanionService } from '../game/companions'
 import type { GameRoom } from '../game/room'
 import { npcActionPaused } from './actionPause'
 import { npcAiActionReceipt } from './actions'
+import { resolveAdminAction } from './adminTurnResults'
 import { reconcileNpcAiAttack } from './attackResolution'
 import { advanceNpcCart } from './cartTask'
 import type { NpcAiDiagnostics } from './diagnostics'
@@ -32,8 +33,10 @@ export function reconcileNpcAction(
         const alreadyHitched = state.cartTask.attached !== undefined
         const result = advanceNpcCart(room, companions, state, actor, now)
         if (result === 'arrived') {
+            resolveAdminAction(state, 'completed', result)
             sessions.finish(state, now, 0)
         } else if (result !== undefined) {
+            resolveAdminAction(state, 'failed', result)
             sessions.finishWithNotice(state, result, now)
         } else if (!alreadyHitched && state.cartTask.attached !== undefined) {
             reportNpcRequestStatus(room, diagnostics, state, 'started', now)
@@ -223,6 +226,7 @@ function recordActionReceipt(
     result: ActionReceipt,
     now: number
 ): void {
+    resolveAdminAction(state, result.status, result.reason, result.id)
     diagnostics.record({
         actorId: actor.id,
         taskId: state.task?.id ?? '',

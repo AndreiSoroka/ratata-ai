@@ -60,7 +60,7 @@ for (const { name, width, height, selectionKey, nextMode } of viewports) {
         const modes = settings.getByRole('group', { name: 'Когда в мире нет игроков' })
         const selected = modes.getByRole('radio', { checked: true })
         const save = settings.getByRole('button', { name: 'Сохранить', exact: true })
-        const modeUrl = new URL('/api/world-mode', settingsUrl).href
+        const modeUrl = new URL('/api/world-mode', String(info.config.metadata['settingsApi'])).href
         const initial = await page.request.get(modeUrl)
         await expect(initial).toBeOK()
         expect(await initial.json()).toEqual({ mode: DEFAULT_WORLD_EMPTY_MODE })

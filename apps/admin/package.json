@@ -1,0 +1,38 @@
+{
+    "name": "@my-game-ratata/admin",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "vite --host 127.0.0.1 --port 4174 --strictPort",
+        "build": "vite build",
+        "preview": "vite preview --host 127.0.0.1 --port 4174 --strictPort",
+        "type-check": "vue-tsc -p tsconfig.json --noEmit",
+        "test": "vitest run",
+        "lint": "eslint . --max-warnings=0 && CHOKIDAR_USEPOLLING=1 steiger ./src --config ./steiger.config.js"
+    },
+    "dependencies": {
+        "@my-game-ratata/contracts": "workspace:*",
+        "vue": "^3.5.46"
+    },
+    "devDependencies": {
+        "@feature-sliced/steiger-plugin": "0.8.2",
+        "@types/node": "^26.6.6",
+        "@vitejs/plugin-vue": "^6.0.10",
+        "@vue/eslint-config-typescript": "^14.9.0",
+        "@vue/test-utils": "^2.5.1",
+        "@vue/tsconfig": "^0.9.1",
+        "eslint": "^10.14.0",
+        "eslint-config-prettier": "^10.1.8",
+        "eslint-plugin-simple-import-sort": "^14.0.0",
+        "eslint-plugin-vue": "~10.12.0",
+        "jiti": "^2.7.0",
+        "jsdom": "^31.0.0",
+        "steiger": "0.10.0",
+        "typescript": "npm:@typescript/typescript6@^6.0.2",
+        "vite": "^8.4.0",
+        "vitest": "^5.1.2",
+        "vue-eslint-parser": "^10.4.2",
+        "vue-tsc": "^3.3.14"
+    }
+}

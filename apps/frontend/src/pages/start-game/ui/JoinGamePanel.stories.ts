@@ -80,7 +80,7 @@ const meta = {
                             },
                             {
                                 settings: storySlot(settings, 'Дополнительные настройки', () =>
-                                    h(StartGameSettings, { href: 'http://127.0.0.1:3002/' })
+                                    h(StartGameSettings, { href: 'http://127.0.0.1:4174/' })
                                 ),
                                 readiness: storySlot(readiness, 'Мир готов', () =>
                                     h(StartGameReadiness, { status: 'ready' })

@@ -26,7 +26,7 @@
         "type-check:backend": "bun run --cwd apps/backend type-check",
         "type-check:contracts": "bunx tsc -p contracts/tsconfig.json --noEmit",
         "type-check:frontend": "bun run --cwd apps/frontend type-check",
-        "lint": "run-s lint:workspace lint:frontend",
+        "lint": "run-s lint:workspace lint:frontend lint:admin",
         "lint:workspace": "eslint apps/backend contracts --max-warnings=0",
         "lint:frontend": "bun run --cwd apps/frontend lint",
         "lint:fsd": "bun run --cwd apps/frontend lint:fsd",
@@ -35,7 +35,7 @@
         "lint:fix:frontend": "bun run --cwd apps/frontend lint:fix",
         "format": "prettier . --check",
         "format:fix": "prettier . --write",
-        "test": "run-s test:backend test:frontend test:agent test:world",
+        "test": "run-s test:backend test:frontend test:agent test:world test:admin",
         "test:backend": "bun run --cwd apps/backend test",
         "test:frontend": "bun run --cwd apps/frontend test:unit",
         "test:e2e": "bun run --cwd apps/frontend test:e2e",
@@ -61,7 +61,12 @@
         "npc:style:dialogue": "bun scripts/npc-style-dialogue-check.ts",
         "npc:scout:dialogue": "bun scripts/npc-scout-dialogue-check.ts",
         "npc:offers:dialogue": "bun scripts/npc-offer-dialogue-check.ts",
-        "npc:city:dialogue": "bun scripts/npc-city-dialogue-check.ts"
+        "npc:city:dialogue": "bun scripts/npc-city-dialogue-check.ts",
+        "build:admin": "bun run --cwd apps/admin build",
+        "type-check:admin": "bun run --cwd apps/admin type-check",
+        "lint:admin": "bun run --cwd apps/admin lint",
+        "test:admin": "bun run --cwd apps/admin test",
+        "dev:admin": "bun scripts/start-game.ts dev:admin"
     },
     "devDependencies": {
         "@eslint/js": "^10.0.1",

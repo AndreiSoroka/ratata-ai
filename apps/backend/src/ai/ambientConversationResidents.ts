@@ -16,7 +16,10 @@ import {
     canHearNearbySpeech,
     speechAvailable,
 } from '../game/socialSpeech'
-import type { NpcAmbientParticipant } from './ambientConversationProtocol'
+import type {
+    NpcAmbientConversationContext,
+    NpcAmbientParticipant,
+} from './ambientConversationProtocol'
 import { npcSpeechContext } from './npcSpeechInstructions'
 
 export interface AmbientPair {
@@ -110,6 +113,17 @@ export function sameLife(
         actor.deathSequence === deathSequence &&
         speechAvailable(actor)
     )
+}
+
+export function ambientConversationContext(
+    pair: AmbientPair
+): NpcAmbientConversationContext {
+    const [first, second] = pair.actors
+    return {
+        actorId: first.id,
+        participants: [publicResident(first), publicResident(second)],
+        publicFacts: ambientCityFacts,
+    }
 }
 
 export function publicResident(actor: GameCharacter): NpcAmbientParticipant {

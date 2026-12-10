@@ -13,6 +13,7 @@ export class CodexCliProvider extends NpcCliProvider {
     public constructor(options: NpcCliProviderOptions = {}) {
         super(
             {
+                name: 'codex',
                 environment: () =>
                     cliEnvironment([
                         'CODEX_HOME',

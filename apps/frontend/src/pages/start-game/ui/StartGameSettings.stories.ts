@@ -7,7 +7,7 @@ import StartGameSettings from './StartGameSettings.vue'
 type StoryArgs = InstanceType<typeof StartGameSettings>['$props']
 const meta = {
     title: 'Pages/StartGame/StartGameSettings',
-    args: { href: 'http://127.0.0.1:3002/' },
+    args: { href: 'http://127.0.0.1:4174/' },
     argTypes: { href: { control: 'text' } },
     render: (args) => renderVueStory(StartGameSettings, { ...args }, { background: '#172820' }),
 } satisfies Meta<StoryArgs>

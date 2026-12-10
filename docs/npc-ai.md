@@ -35,9 +35,9 @@ Codex passes and Claude otherwise. Set `GAME_AI_PROVIDER=codex` or
 
 ### Choosing providers, models and reasoning
 
-The backend serves **Дополнительные настройки** at <http://127.0.0.1:3002/>.
+The separate Vue admin app serves **Дополнительные настройки** at <http://127.0.0.1:4174/>.
 The entrance screen links directly to the page when the game is opened on
-localhost. The **ИИ для NPC** section lists both CLIs with their check status. Each one
+localhost. The **Настройки ИИ** section lists both CLIs with their check status. Each one
 can be switched on, given a model and a reasoning effort. **Как в конфигурации
 NPC** keeps each NPC's authored effort, such as the necromancer's fast `low`.
 With several providers on, NPCs are split between them in roster order, so one
@@ -47,11 +47,21 @@ and is saved to `.cache/ratata-npc-ai/selection.json`
 (`GAME_AI_SELECTION_FILE` overrides the path). A provider whose check fails gets
 no NPCs while another enabled provider works.
 
-The page binds to `127.0.0.1` and refuses foreign `Host` headers and cross-site
-writes. `GAME_AI_SETTINGS_PORT` changes the port. To serve it on another
-interface, set `GAME_AI_SETTINGS_HOST`, for example `0.0.0.0`; it has no login,
-so anyone who reaches that address can change the models. When the port differs,
-set `VITE_NPC_AI_SETTINGS_URL` for the entrance-screen link. During startup the
+The admin app and API bind to `127.0.0.1` by default. Start everything with
+`bun run start`. For separate development use `bun run dev:admin` and
+`bun run dev:backend`. Keep `GAME_ADMIN_UI_PORT` (default `4174`) and
+`GAME_AI_SETTINGS_PORT` (default `3002`) consistent across commands.
+`--admin-port` overrides the UI port. The API root redirects to the UI.
+The game and Host Admin API keep their own ports.
+
+To share provider settings on a trusted network, explicitly set
+`GAME_AI_SETTINGS_HOST=0.0.0.0` and visit the host's LAN address on the UI
+port. Anyone who can reach this address can change provider settings.
+`--local-only` disables sharing. World controls and inspection require a
+direct loopback connection and local Host. The diagnostics API also requires
+the exact admin Origin, including the configured port.
+
+During startup the
 entrance screen shows the check in progress or **ИИ недоступен**. The backend
 retries a failed check after 30 seconds and allows players to join when the checks
 succeed.
@@ -59,6 +69,34 @@ succeed.
 The CLI signs in through its own authentication flow on the backend machine.
 For hosted use of Claude Code, Anthropic requires players to authenticate with
 their own eligible credentials. [Anthropic's terms for running Claude Code in a product](https://code.claude.com/docs/en/legal-and-compliance#can-customers-offer-claude-code-in-their-products).
+
+### Inspecting NPC decisions
+
+1. Open [Персонажи](http://127.0.0.1:4174/#/characters) and find a resident
+   or mob by name or server ID. The URL identifies the NPC and tab. Pausing
+   automatic refresh only affects the display.
+2. Use **Знания** to read the permitted catalog. **Проверить, что найдёт ИИ**
+   runs the game's passage and memory ranking in a disposable index. It
+   shows lexical and available local semantic scores without calling a
+   dialogue provider, changing memory or spending a turn. The catalog
+   includes material that may never have been sent to a model.
+3. Choose **Начать запись** before speaking to a character in the ordinary
+   world. **История решений** shows the captured input, retries, structured
+   replies and server outcomes. **Промпт** separates the current instructions
+   from each recorded call. The scripted proving ground (`--debug`) has
+   no model calls.
+4. In [Матрица отношений](http://127.0.0.1:4174/#/relationships), rows are
+   observers and columns are subjects. Choose a cell to read both directions,
+   known incidents and links to the NPCs' conversations.
+
+Recording starts off. The world retains up to 50 turns per NPC within a
+shared 32 MiB in-memory limit, evicting the oldest entries first. Stopping
+prevents new turns from being recorded. Already recorded turns can still
+receive the server outcome of an action in progress. Clearing the log leaves
+game memory intact. Restarting the world discards all recordings. Recorded input and memory can contain
+private in-game conversations. Keep copied JSON private.
+
+### Talking to NPCs
 
 Speak within 80 world units and line of sight. Selection addresses one character, and
 a name without selection addresses everyone nearby with that name. Use the fuller

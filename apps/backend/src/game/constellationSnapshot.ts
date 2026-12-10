@@ -177,6 +177,17 @@ function disclosedText(text: string): LocalizedMessage {
     return { key: DISCLOSED_AUTHORED_TEXT_KEY, params: { text } }
 }
 
+/** Knowledge only needs learned text, never the private randomized sky layout. */
+export function learnedConstellationTexts(actor: GameCharacter) {
+    return constellationCatalogFor(actor.archetype)
+        .filter((node) => unlocked(actor, node))
+        .map((node) => ({
+            id: constellationWireId(node.id),
+            name: node.name,
+            description: node.description,
+        }))
+}
+
 function unlocked(actor: GameCharacter, node: ConstellationStar): boolean {
     if (node.id === 'magic.fireball') {
         return actor.abilities.known.has('fireball')

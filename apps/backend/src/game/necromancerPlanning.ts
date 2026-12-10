@@ -1,3 +1,4 @@
+import { resolveNpcAdvice } from '../ai/adminTurnResults'
 import type { GameCharacter } from './character'
 import { observeForeignHealth } from './combatObservation'
 import { distance } from './math'
@@ -156,6 +157,7 @@ export class NecromancerPlanning {
     }
 
     public discardPendingAdvice(): void {
+        resolveNpcAdvice(this.pending?.offer, 'cancelled')
         this.pending = undefined
     }
 
@@ -175,6 +177,7 @@ export class NecromancerPlanning {
             pending === undefined ||
             !this.currentOffer(pending.offer, actor, scene, now)
         ) {
+            resolveNpcAdvice(pending?.offer, 'cancelled', 'stale_offer')
             return
         }
         const { offer, reply } = pending
@@ -189,8 +192,10 @@ export class NecromancerPlanning {
                     current.targetId === option.targetId
             )
         ) {
+            resolveNpcAdvice(offer, 'rejected', 'option_unavailable')
             return
         }
+        resolveNpcAdvice(offer, 'accepted', option.tactic)
         const note =
             typeof reply.note === 'string'
                 ? reply.note.replace(/\s+/gu, ' ').trim().slice(0, 140)

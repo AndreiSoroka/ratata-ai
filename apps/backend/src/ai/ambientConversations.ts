@@ -2,6 +2,7 @@ import type { GameCharacter } from '../game/character'
 import type { GameRoom } from '../game/room'
 import type { BusyResident } from '../game/roomRumorMeetings'
 import { createAmbientConversationSpeech } from '../game/speechReceipts'
+import type { NpcTurnTrace } from './adminTurnTrace'
 import {
     AmbientConversationMemory,
     type AmbientRecallRequest,
@@ -14,13 +15,13 @@ import {
     parseAmbientConversation,
 } from './ambientConversationProtocol'
 import {
-    ambientCityFacts,
+    ambientConversationContext,
     type AmbientPair,
     ambientPairAvailable,
     ambientPairCurrent,
-    publicResident,
     selectAmbientPair,
 } from './ambientConversationResidents'
+import { AmbientConversationTrace } from './ambientConversationTrace'
 import { publishedSpeechMemoryId } from './memoryObservation'
 
 const firstConversationMs = 30_000
@@ -39,6 +40,7 @@ export type AmbientWorkResult =
     NpcAmbientConversationReply | NpcAmbientMemoryReply
 
 interface Draft {
+    trace?: AmbientConversationTrace
     pair: AmbientPair
     work: DraftRequest
     state: 'queued' | 'running' | 'complete'
@@ -47,6 +49,7 @@ interface Draft {
 }
 
 interface Scene {
+    trace: AmbientConversationTrace | undefined
     pair: AmbientPair
     lines: NpcAmbientLine[]
     heard: [string[], string[]]
@@ -143,25 +146,33 @@ export class AmbientConversations {
 
     public complete(
         work: AmbientWork,
-        result: AmbientWorkResult | undefined
-    ): void {
+        result: AmbientWorkResult | undefined,
+        trace?: NpcTurnTrace
+    ): boolean {
         if (work.kind === 'memory') {
-            this.memory.complete(work, result)
-            return
+            return this.memory.complete(work, result)
         }
         const draft = this.draft
         if (draft?.work !== work || draft.state !== 'running') {
-            return
+            return false
         }
         if (!this.valid(work)) {
-            this.draft = undefined
-            return
+            this.discardDraft()
+            return false
         }
         draft.state = 'complete'
         try {
             draft.reply = parseAmbientConversation(result)
+            if (trace !== undefined) {
+                draft.trace = new AmbientConversationTrace(
+                    trace,
+                    draft.reply.lines.length
+                )
+            }
+            return true
         } catch {
             // Invalid or unavailable drafts never become speech.
+            return false
         }
     }
 
@@ -169,13 +180,13 @@ export class AmbientConversations {
         if (work.kind === 'memory') {
             this.memory.interrupt(work)
         } else if (this.draft?.work === work) {
-            this.draft = undefined
+            this.discardDraft()
         }
     }
 
     public interruptForActor(actorId: string): void {
         if (this.draft?.work.actorIds.includes(actorId) === true) {
-            this.draft = undefined
+            this.discardDraft()
         }
         if (
             this.scene?.pair.actors.some((actor) => actor.id === actorId) ===
@@ -187,17 +198,23 @@ export class AmbientConversations {
 
     public suspend(): void {
         this.enabled = false
-        this.draft = undefined
+        this.discardDraft()
         this.finishScene(this.room.realNow())
     }
 
     public cancel(): void {
         this.enabled = false
-        this.draft = undefined
+        this.discardDraft()
+        this.scene?.trace?.finish()
         this.scene = undefined
         this.memory.clear()
         this.nextAttemptAt = undefined
         this.recentPairs.clear()
+    }
+
+    private discardDraft(): void {
+        this.draft?.trace?.finish()
+        this.draft = undefined
     }
 
     private advanceDraft(now: number, wall: number): void {
@@ -209,11 +226,12 @@ export class AmbientConversations {
             draft.expiresAt <= wall ||
             (draft.state !== 'running' && !this.pairAvailable(draft.pair, now))
         ) {
-            this.draft = undefined
+            this.discardDraft()
         } else if (draft.state === 'complete') {
             this.draft = undefined
             if (draft.reply !== undefined) {
                 this.scene = {
+                    trace: draft.trace,
                     pair: draft.pair,
                     lines: draft.reply.lines,
                     heard: [[], []],
@@ -246,9 +264,9 @@ export class AmbientConversations {
             line.text
         )
         this.room.publishEvents([event])
-        scene.heard[listenerIndex].push(
-            publishedSpeechMemoryId(speaker, event.speechId)
-        )
+        const receipt = publishedSpeechMemoryId(speaker, event.speechId)
+        scene.heard[listenerIndex].push(receipt)
+        scene.trace?.published(listener, receipt)
         scene.next++
         scene.nextAt =
             now +
@@ -262,6 +280,7 @@ export class AmbientConversations {
         const scene = this.scene
         this.scene = undefined
         if (scene !== undefined) {
+            scene.trace?.finish()
             this.memory.prepare(scene.pair, scene.heard, wall)
         }
     }
@@ -290,14 +309,7 @@ export class AmbientConversations {
             work: {
                 kind: 'conversation',
                 actorIds: [first.id, second.id],
-                context: {
-                    actorId: first.id,
-                    participants: [
-                        publicResident(first),
-                        publicResident(second),
-                    ],
-                    publicFacts: ambientCityFacts,
-                },
+                context: ambientConversationContext(pair),
             },
             state: 'queued',
             expiresAt: wall + draftLifetimeMs,

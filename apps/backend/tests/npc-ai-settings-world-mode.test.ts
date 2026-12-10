@@ -46,9 +46,8 @@ it('serves and saves the authoritative mode even without NPC AI', async () => {
         new Request(origin, { headers: { host: authority } }),
         '127.0.0.1'
     )
-    const html = await page.text()
-    expect(html).toContain('/world-mode.js')
-    expect(html).not.toContain('/settings.js')
+    expect(page.status).toBe(302)
+    expect(page.headers.get('location')).toBe('http://127.0.0.1:4174/')
     for (const path of ['/settings.js', '/api/state']) {
         const response = await handle(
             new Request(`${origin}${path}`, {
@@ -63,7 +62,7 @@ it('serves and saves the authoritative mode even without NPC AI', async () => {
     expect(initial.status).toBe(200)
     expect(initial.headers.get('cache-control')).toBe('no-store')
     expect(initial.headers.get('content-security-policy')).toContain(
-        "connect-src 'self'"
+        "default-src 'none'"
     )
     expect(await initial.json()).toEqual({ mode: DEFAULT_WORLD_EMPTY_MODE })
 
@@ -110,9 +109,18 @@ it('keeps the existing provider page available on shared bindings without exposi
         new Request(sharedOrigin, { headers: { host: sharedHost } }),
         peer
     )
-    const html = await page.text()
-    expect(html).toContain('/settings.js')
-    expect(html).not.toContain('/world-mode.js')
+    expect(page.status).toBe(302)
+    expect(page.headers.get('location')).toBe('http://192.168.10.3:4174/')
+    const capabilities = await handle(
+        new Request(`${sharedOrigin}/api/capabilities`, {
+            headers: { host: sharedHost, origin: 'http://192.168.10.3:4174' },
+        }),
+        peer
+    )
+    expect(await capabilities.json()).toMatchObject({
+        local: false,
+        providers: true,
+    })
     const worldScript = await handle(
         new Request(`${sharedOrigin}/world-mode.js`, {
             headers: { host: sharedHost },
