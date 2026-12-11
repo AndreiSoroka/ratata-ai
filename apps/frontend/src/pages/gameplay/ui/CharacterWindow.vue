@@ -95,7 +95,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', toggleKey, true))
                 :snapshot="snapshot"
                 :player="player"
                 @command="emit('command', $event)"
-                @sketch="emit('close')"
             />
             <template v-else-if="snapshot?.adventure">
                 <ConstructionEntry

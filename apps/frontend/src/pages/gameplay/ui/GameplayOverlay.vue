@@ -72,6 +72,7 @@ const {
     interact: (id) => emit('interact', id),
 })
 const pendingControl = computed(() => {
+    if (props.snapshot.professionAction?.kind === 'cartography') return true
     if (hotbar.value?.hasTriageRepeat()) return true
     const key = focusedTarget.value?.key
     return key !== undefined && hotbar.value?.hasPendingAttack(key) === true

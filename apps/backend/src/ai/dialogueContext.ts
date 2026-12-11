@@ -8,7 +8,7 @@ import { npcCombatReactionContext } from './combatReactions'
 import { projectContracts } from './contractProjection'
 import type { NpcAiDialogue } from './dialogue'
 import { dialogueConversationKey, taskConversationKey } from './dialogueMemory'
-import { hasTaskContext } from './dialogueResult'
+import { dialogueContextInput, hasTaskContext } from './dialogueResult'
 import { npcCityStoryContext } from './npcCityStoryContext'
 import { npcIdentityContext } from './npcIdentityInstructions'
 import { greetingOpportunity } from './npcInitiative'
@@ -21,7 +21,7 @@ import type { NpcAiActorState } from './runtimeState'
 import { savvaDialogueFacts } from './savvaDialogue'
 import { npcTemperamentContext } from './socialContext'
 import { npcTaskConsent } from './taskConsent'
-import type { NpcAiContext, NpcAiEvent } from './types'
+import type { NpcAiContext } from './types'
 
 export function npcDialogueContext(
     room: GameRoom,
@@ -113,7 +113,7 @@ function conversationalContext(
         task: taskContext ? state.task : null,
         taskConsent: npcTaskConsent(room, state),
         ...(commandCapabilities === undefined ? {} : { commandCapabilities }),
-        events: contextEvents(state, dialogueService),
+        ...dialogueContextInput(state, dialogueService),
         memory: dialogueMemory(state, key),
         facts: taskContext ? state.facts : [],
         observation,
@@ -138,17 +138,6 @@ function personalContext(
         ...(speechStyle === undefined ? {} : { speechStyle }),
         ...(selfIdentity === undefined ? {} : { selfIdentity }),
     }
-}
-function contextEvents(
-    state: NpcAiActorState,
-    service: NpcAiDialogue
-): NpcAiEvent[] {
-    const event = state.dialogue
-    if (event === undefined) {
-        return state.events
-    }
-    const claimedBy = service.claimedBy(event.id)
-    return [{ ...event, ...(claimedBy === undefined ? {} : { claimedBy }) }]
 }
 function filterSocialContext(
     room: GameRoom,

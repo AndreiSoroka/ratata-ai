@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 
-import { abandonGuildContract, openObservedWorkerOffer } from './worker-contract-helpers'
+import { abandonGuildContract, whisperQuestRequest } from './worker-contract-helpers'
 
 test.describe('AI player interface', () => {
     test.setTimeout(120_000)
@@ -77,7 +77,7 @@ test.describe('AI player interface', () => {
             })
             await expect(page.getByRole('dialog', { name: 'Разговор: Mira' })).toHaveCount(0)
 
-            const instanceId = await acceptObservedWorkerContract(page, miraId)
+            const instanceId = await acceptGuildContract(page, miraId)
             try {
                 const departed = await page.evaluate(() =>
                     window.__ratataTest!.travel('south', { timeoutMs: 30_000 })
@@ -101,15 +101,16 @@ test.describe('AI player interface', () => {
                 })
                 expect(final.player?.alive).toBe(true)
             } finally {
-                // Release the real incident so the next viewport can inspect it.
                 await abandonGuildContract(page, instanceId)
             }
         })
     }
 })
 
-async function acceptObservedWorkerContract(page: Page, clerkId: string): Promise<string> {
-    await openObservedWorkerOffer(page, clerkId)
+async function acceptGuildContract(page: Page, clerkId: string): Promise<string> {
+    await whisperQuestRequest(page, clerkId, 'Хочу взять «Зачистка троп»')
+    const offer = page.getByRole('dialog', { name: 'Предложение поручения', exact: true })
+    await expect(offer.getByRole('heading', { name: 'Зачистка троп', exact: true })).toBeVisible()
     await page.evaluate(() => {
         const api = window.__ratataTest!
         const offer = api.getState().snapshot!.social!.questOffer!
@@ -122,11 +123,12 @@ async function acceptObservedWorkerContract(page: Page, clerkId: string): Promis
     })
     await expect
         .poll(() =>
-            page.evaluate(
-                () => window.__ratataTest!.getState().snapshot?.party?.activeJobs[0]?.status
-            )
+            page.evaluate(() => window.__ratataTest!.getState().snapshot?.party?.activeJobs[0])
         )
-        .toBe('active')
+        .toMatchObject({ id: 'slime_hunt', status: 'active' })
+    const whisper = page.getByRole('dialog', { name: 'Шёпот: Mira', exact: true })
+    await whisper.getByRole('button', { name: 'Закрыть: Шёпот: Mira', exact: true }).click()
+    await expect(whisper).toBeHidden()
     return page.evaluate(
         () => window.__ratataTest!.getState().snapshot!.party!.activeJobs[0]!.instanceId
     )

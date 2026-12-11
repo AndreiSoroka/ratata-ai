@@ -38,6 +38,8 @@ Click a hotbar slot to use its action, click an empty slot or right-click a slot
 
 Approach a character and use `F` to open their actions. Choose **Whisper** for a private conversation when available.
 
+To address one NPC in **Nearby** chat, select them or start the message with their name. An insult, sincere thanks or an apology for a recent insult can affect that NPC’s personal opinion of you.
+
 - Use `↑`/`↓` or `W`/`S` to choose a reply. Confirm with `F`, `Enter` or `Space`.
 - Use `Page Up`/`Page Down` to focus and scroll the speech bubble. `Tab` and `Shift+Tab` move between the dialogue choices and the bubble.
 - Press `Esc` to close the dialogue. If you have opened the shop, `Esc` returns to the conversation first.

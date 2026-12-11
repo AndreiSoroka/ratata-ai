@@ -60,9 +60,9 @@ export class CartographyField {
         this.routes = new CartographyRoutes(maps?.epoch)
     }
 
-    public view(actor: GameCharacter, now: number): CartographySnapshot {
+    public view(actor: GameCharacter): CartographySnapshot {
         const location = this.location(actor.locationId)
-        return fieldView(actor, location, now, this.maps?.epoch, () =>
+        return fieldView(actor, location, this.maps?.epoch, () =>
             this.survey.visiblePoints(actor, location)
         )
     }

@@ -16,6 +16,7 @@ import {
 import { canWitnessCombatant } from './combatWitnesses'
 import { available } from './crimeRules'
 import { hasDeclaredHostility, setDeclaredHostility } from './personalHostility'
+import { holdsProfessionAction } from './professionAction'
 import type { GameRoom } from './room'
 import { parkCart } from './worldCart'
 export function handleRoomControl(
@@ -142,6 +143,12 @@ function interruptsWork(
     }
     if (message.type === 'move_to') {
         return sowing(actor, room)
+    }
+    if (
+        message.type === 'movement_mode' &&
+        holdsProfessionAction(actor, 'cartography')
+    ) {
+        return false
     }
     return !['chat', 'plant_tree_preview', 'join'].includes(message.type)
 }

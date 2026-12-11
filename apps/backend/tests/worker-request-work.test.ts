@@ -429,6 +429,7 @@ describe('trial safety and production pacing', () => {
             test.commands.filter((entry) => entry.message.type === 'gather')
         ).toHaveLength(1)
         test.enemy.alive = true
+        test.attack()
         test.until(() => test.requests.snapshot('worker-request-1') !== null)
         test.enemy.alive = false
         test.until(() => test.requests.list().length === 1)

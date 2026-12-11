@@ -11,14 +11,12 @@ import { consumeInventoryItems } from './inventory'
 import { resetMartyrStreak } from './martyr'
 import type { GameRoom } from './room'
 import { canPerformSkillAction } from './skillProgression'
-import { stop } from './workerNavigation'
 import {
     completeWorkerRequest,
     reconcileWorkerIncident,
     releaseWorkerClaim,
     releaseWorkerGroup,
 } from './workerRequestClaims'
-import { createWorkerIncident } from './workerRequestCreation'
 import {
     constructionTrialId,
     openIncident,
@@ -28,6 +26,7 @@ import {
     type WorkerIncident,
     type WorkerProductionCommand,
 } from './workerRequestData'
+import { WorkerRequestIncidents } from './workerRequestIncidents'
 import { advanceWorkerIncident } from './workerRequestPolicy'
 import { WorkerRequestProduction } from './workerRequestProduction'
 import { atClerk, unsafeWorkPoint } from './workerRequestSafety'
@@ -35,27 +34,29 @@ import { WORKER_WORK_ADAPTERS } from './workerRequestWork'
 
 /** Session-owned incidents survive controller replacement and never mint production. */
 export class WorkerRequestService {
-    private readonly requests = new Map<string, WorkerIncident>()
-    private readonly byWorker = new Map<string, WorkerIncident>()
+    private readonly incidents: WorkerRequestIncidents
+    public readonly observeSkeletonAttacks: WorkerRequestIncidents['observeSkeletonAttacks']
     private readonly production = new WorkerRequestProduction()
     private characters: ReadonlyMap<string, GameCharacter> = new Map()
-    private nextId = 1
 
     public constructor(
-        private readonly profiles: readonly WorkerSettlementProfile[] = WORKER_SETTLEMENT_PROFILES,
-        private readonly adapters = WORKER_WORK_ADAPTERS
-    ) {}
+        profiles: readonly WorkerSettlementProfile[] = WORKER_SETTLEMENT_PROFILES,
+        adapters = WORKER_WORK_ADAPTERS
+    ) {
+        this.incidents = new WorkerRequestIncidents(profiles, adapters)
+        this.observeSkeletonAttacks = this.incidents.observeSkeletonAttacks
+    }
 
     public list(cityId?: string): WorkRequestSnapshot[] {
-        return publishedWorkerViews(this.requests.values(), cityId)
+        return publishedWorkerViews(this.incidents.requests.values(), cityId)
     }
 
     public snapshot(requestId: string): WorkRequestSnapshot | null {
-        return viewWorkerIncident(this.requests.get(requestId))
+        return viewWorkerIncident(this.incidents.requests.get(requestId))
     }
 
     public forWorker(actorId: string): WorkRequestSnapshot | null {
-        return viewWorkerIncident(this.byWorker.get(actorId))
+        return viewWorkerIncident(this.incidents.byWorker.get(actorId))
     }
 
     public active(
@@ -73,7 +74,7 @@ export class WorkerRequestService {
         now: number
     ): string | null {
         this.reconcile(characters, now)
-        const request = this.requests.get(requestId)
+        const request = this.incidents.requests.get(requestId)
         if (
             request === undefined ||
             !request.published ||
@@ -198,7 +199,7 @@ export class WorkerRequestService {
     }
 
     public moveGroup(from: string, to: string): void {
-        for (const request of this.requests.values()) {
+        for (const request of this.incidents.requests.values()) {
             if (request.claim?.key === from) {
                 request.claim.key = to
             }
@@ -209,7 +210,7 @@ export class WorkerRequestService {
         groupKey: string,
         members: ReadonlySet<string>
     ): void {
-        for (const request of this.requests.values()) {
+        for (const request of this.incidents.requests.values()) {
             if (request.claim?.key === groupKey) {
                 request.claim.members = new Set(members)
             }
@@ -218,7 +219,7 @@ export class WorkerRequestService {
 
     public releaseGroup(groupKey: string, now: number): void {
         releaseWorkerGroup(
-            this.requests.values(),
+            this.incidents.requests.values(),
             this.characters,
             groupKey,
             now
@@ -230,13 +231,13 @@ export class WorkerRequestService {
         now: number
     ): void {
         this.characters = characters
-        for (const request of this.requests.values()) {
+        for (const request of this.incidents.requests.values()) {
             reconcileWorkerIncident(request, characters, now)
         }
     }
 
     public constructionTrial(actorId: string, siteId: string) {
-        return constructionTrialId(this.byWorker.get(actorId), siteId)
+        return constructionTrialId(this.incidents.byWorker.get(actorId), siteId)
     }
 
     public allowsWork(
@@ -246,7 +247,7 @@ export class WorkerRequestService {
         now?: number
     ): boolean {
         return this.production.allows(
-            this.byWorker.get(actorId),
+            this.incidents.byWorker.get(actorId),
             actorId,
             message,
             continuation,
@@ -262,29 +263,16 @@ export class WorkerRequestService {
         target?: WorkerWorkTarget,
         onWork?: (message: AdventureClientMessage) => void
     ): boolean {
-        let request = this.byWorker.get(actor.id)
-        if (request === undefined || !openIncident(request)) {
-            request = createWorkerIncident(
-                `worker-request-${String(this.nextId)}`,
-                actor,
-                job,
-                room,
-                now,
-                this.profiles,
-                this.adapters,
-                target
-            )
-            if (request !== undefined) {
-                this.nextId += 1
-                stop(actor)
-                this.requests.set(request.view.id, request)
-                this.byWorker.set(actor.id, request)
-            }
-        }
-        if (request === undefined || !openIncident(request)) {
+        const incident = this.incidents.openForWork(
+            actor,
+            job,
+            room,
+            now,
+            target
+        )
+        if (incident === undefined) {
             return false
         }
-        const incident = request
         advanceWorkerIncident(
             incident,
             actor,
@@ -309,7 +297,7 @@ export class WorkerRequestService {
     }
 
     private claimed(id: string, key: string): WorkerIncident | undefined {
-        const request = this.requests.get(id)
+        const request = this.incidents.requests.get(id)
         return request?.claim?.key === key && openIncident(request)
             ? request
             : undefined

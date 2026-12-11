@@ -1,7 +1,9 @@
 import type { GameCharacter } from '../game/character'
 import { currentCityStatusSpeech } from '../game/citySafetySpeech'
 import type { CompanionService } from '../game/companions'
+import { recordContextualRelationship } from '../game/contextualNpcRelationships'
 import type { GameRoom } from '../game/room'
+import type { NpcRelationshipSignal } from '../game/socialHistoryTypes'
 import { canHearSpeech } from '../game/socialSpeech'
 import { createSpeechEvent } from '../game/speechReceipts'
 import { recordAdminSpeech } from './adminTurnResults'
@@ -13,6 +15,10 @@ import type { NpcAiActorState } from './runtimeState'
 import type { NpcAiEvent, NpcAiReply } from './types'
 
 type Heard = Extract<NpcAiEvent, { kind: 'message' }>
+interface DialogueDeliveryOptions {
+    offerHerbalism: boolean
+    relationshipSignal: NpcRelationshipSignal | null | undefined
+}
 
 export function publishNpcReplySpeech(
     room: GameRoom,
@@ -26,6 +32,14 @@ export function publishNpcReplySpeech(
 ): void {
     const text = replySpeech(reply)
     const service = reply.offerService
+    const signal = reply.relationshipSignal
+    if (
+        text === null &&
+        signal != null &&
+        room.social.npcSpeech.turns.available(actor, event, now)
+    ) {
+        recordContextualRelationship(room, actor, event, signal)
+    }
     if (text !== null) {
         speakNpcDialogue(
             room,
@@ -35,7 +49,10 @@ export function publishNpcReplySpeech(
             event,
             text,
             now,
-            service === 'herbalism'
+            {
+                offerHerbalism: service === 'herbalism',
+                relationshipSignal: signal,
+            }
         )
     } else if (
         reply.decision !== null ||
@@ -59,12 +76,12 @@ export function speakNpcDialogue(
     event: Heard,
     draft: string,
     now: number,
-    offerHerbalism = false
+    options?: DialogueDeliveryOptions
 ): void {
     const actor = state.actor
     if (
         actor !== undefined &&
-        handledByDialogueTurn(room, actor, event, draft, now, offerHerbalism)
+        handledByDialogueTurn(room, actor, event, draft, now, options)
     ) {
         return
     }
@@ -132,7 +149,7 @@ function handledByDialogueTurn(
     event: Heard,
     text: string,
     now: number,
-    offerHerbalism: boolean
+    options?: DialogueDeliveryOptions
 ): boolean {
     if (
         room.social.society.warnings.suppressModelReply(actor, event, text, now)
@@ -147,9 +164,17 @@ function handledByDialogueTurn(
         event,
         text,
         now,
-        offerHerbalism
+        options?.offerHerbalism
     )
     recordDeliveredDialogue(room, actor, event, text, delivered, now)
+    if (delivered && options?.relationshipSignal != null) {
+        recordContextualRelationship(
+            room,
+            actor,
+            event,
+            options.relationshipSignal
+        )
+    }
     return true
 }
 

@@ -107,13 +107,11 @@ describe('reachable wilderness encounters', () => {
                 heroClass: 'vanguard',
             })
         )
+        const initialResidents = room.snapshot().characters
         expect(
-            room
-                .snapshot()
-                .characters.some(
-                    (character) => character.nickname === 'Camp visitor'
-                )
+            initialResidents.some(({ nickname }) => nickname === 'Camp visitor')
         ).toBe(true)
+        let cityHealth = new Map(initialResidents.map(({ id }) => [id, 100]))
         room.start()
         try {
             for (let second = 0; second < 60; second += 1) {
@@ -129,13 +127,24 @@ describe('reachable wilderness encounters', () => {
                         (character) => character.faction === 'monsters'
                     )
                 ).toBe(false)
+                const nextHealth = new Map<string, number>()
                 for (const resident of city.characters) {
                     expect(resident.alive).toBe(true)
-                    expect(resident.health).toEqual({
-                        kind: 'percent',
-                        percent: 100,
-                    })
+                    const { id, health } = resident
+                    expect(health.kind, id).toBe('percent')
+                    if (health.kind !== 'percent') {
+                        continue
+                    }
+                    // A worker can return to the city already hurt from work outside it.
+                    const previous = cityHealth.get(id)
+                    if (previous !== undefined) {
+                        expect(health.percent, id).toBeGreaterThanOrEqual(
+                            previous
+                        )
+                    }
+                    nextHealth.set(id, health.percent)
                 }
+                cityHealth = nextHealth
             }
         } finally {
             room.stop()

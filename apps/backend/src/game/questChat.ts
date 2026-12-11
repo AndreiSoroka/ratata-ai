@@ -17,11 +17,7 @@ import {
 import { QuestChatOrders } from './questChatOrders'
 import { QuestChatReplies, type QuestQuestion } from './questChatReplies'
 import { QuestChatTurnIns } from './questChatTurnIns'
-import {
-    asksToHandIn,
-    questSpeech,
-    workerReportSubject,
-} from './questChatWords'
+import { questSpeech, workerReportSubject } from './questChatWords'
 import { questConversationJobs } from './questConversation'
 import { type QuestTurnInEnvironment, turnInContact } from './questTurnInRules'
 
@@ -173,15 +169,15 @@ export class QuestChat {
         if (topic !== undefined) {
             return this.turnIns.selectForSubmit(request, [topic])
         }
-        const direct =
-            jobs.length === 0 || asksToHandIn(text)
-                ? orders
-                      .filter((order) =>
-                          this.catalog.directPreviewable(player, order, now)
-                      )
-                      .map(boardQuestChoice)
-                : []
-        return this.turnIns.selectForSubmit(request, [...jobs, ...direct])
+        if (jobs.length > 0) {
+            return this.turnIns.selectForSubmit(request, jobs)
+        }
+        const direct = orders
+            .filter((order) =>
+                this.catalog.directPreviewable(player, order, now)
+            )
+            .map(boardQuestChoice)
+        return this.turnIns.selectForSubmit(request, direct)
     }
 
     private clarify(

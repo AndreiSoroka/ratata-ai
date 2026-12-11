@@ -7,7 +7,7 @@ import {
 
 import type { GameCharacter } from './character'
 import type { GameRoom } from './room'
-import { WORKER_REQUEST_RADIUS, type WorkerIncident } from './workerRequestData'
+import type { WorkerIncident } from './workerRequestData'
 import type { WorkerWorkAdapter } from './workerRequestWork'
 import { WorkerStoneFallback } from './workerStoneFallback'
 
@@ -19,28 +19,29 @@ export function createWorkerIncident(
     now: number,
     profiles: readonly WorkerSettlementProfile[],
     adapters: ReadonlyMap<string, WorkerWorkAdapter>,
-    target?: WorkerWorkTarget
+    threat: GameCharacter,
+    target?: WorkerWorkTarget,
+    attackPoint?: WorkerIncident['attackPoint']
 ): WorkerIncident | undefined {
-    if (!actor.alive || actor.tags.has('state.retired')) {
+    if (
+        (!actor.alive && attackPoint === undefined) ||
+        actor.tags.has('state.retired')
+    ) {
         return undefined
     }
     const adapter = adapters.get(job)
-    const threat = room.findVisibleTarget(actor, WORKER_REQUEST_RADIUS, now)
-    const trophy =
-        threat === undefined
-            ? undefined
-            : HOSTILE_TROPHY_ITEMS[threat.archetype]
+    const trophy = HOSTILE_TROPHY_ITEMS[threat.archetype]
     const profile = profiles.find((entry) =>
         actor.tags.has(`worker.city.${entry.cityId}`)
     )
     if (
         adapter === undefined ||
-        threat === undefined ||
         trophy === undefined ||
         profile === undefined
     ) {
         return undefined
     }
+    const point = attackPoint ?? actor
     const worksite = requestWorksite(actor, adapter, room, now, target)
     const stoneFallback = minerStoneFallback(actor, job, room, threat, target)
     return {
@@ -54,7 +55,9 @@ export function createWorkerIncident(
             locationName:
                 getWorldLocationDefinition(worksite.locationId)?.name ??
                 worksite.locationId,
-            ...reportedDangerLocation(stoneFallback, threat, worksite),
+            ...(point.locationId === worksite.locationId
+                ? {}
+                : { dangerLocationId: point.locationId }),
             enemyName: threat.nickname,
             requiredTrophyItemId: trophy,
             proofAccepted: false,
@@ -65,8 +68,8 @@ export function createWorkerIncident(
         clerkId: profile.clerkId,
         target: structuredClone(worksite),
         attackPoint: {
-            locationId: actor.locationId,
-            position: { ...actor.position },
+            locationId: point.locationId,
+            position: { ...point.position },
         },
         trialPoint: null,
         threatId: threat.id,
@@ -78,16 +81,6 @@ export function createWorkerIncident(
         ...(stoneFallback === undefined ? {} : { stoneFallback }),
         threatObservedAt: now,
     }
-}
-
-function reportedDangerLocation(
-    fallback: WorkerStoneFallback | undefined,
-    threat: GameCharacter,
-    worksite: WorkerWorkTarget
-): { dangerLocationId?: string } {
-    return fallback !== undefined && threat.locationId !== worksite.locationId
-        ? { dangerLocationId: threat.locationId }
-        : {}
 }
 
 function requestWorksite(

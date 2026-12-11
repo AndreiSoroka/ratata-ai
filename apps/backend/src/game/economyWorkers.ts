@@ -36,7 +36,7 @@ export class EconomyWorkerController implements CharacterController {
     private requestIndex = 0
     private readonly supplier: WorkerFieldSupplier | undefined
 
-    public constructor(private readonly job: WorkerJob) {
+    public constructor(public readonly job: WorkerJob) {
         this.supplier =
             job === 'farmer' ? undefined : new WorkerFieldSupplier(job)
     }
@@ -233,18 +233,20 @@ export class EconomyWorkerController implements CharacterController {
         if (this.job === 'farmer') {
             room.adventureForWorkers().farmSupply.reconcile(actor)
         }
-        const target =
-            this.supplier === undefined
-                ? this.farming.target
-                : resourceWorkTarget(this.supplier.selected)
         return room.workerRequests.updateWorker(
             actor,
             this.job,
             room,
             now,
-            target,
+            this.incidentTarget,
             () => this.supplier?.clearWorksite()
         )
+    }
+
+    public get incidentTarget() {
+        return this.supplier === undefined
+            ? this.farming.target
+            : resourceWorkTarget(this.supplier.selected)
     }
 
     private interrupted(
@@ -291,7 +293,7 @@ export class EconomyWorkerController implements CharacterController {
             )
             return true
         }
-        const fleeing = fleeWorker(actor, room, now)
+        const fleeing = fleeWorker(actor, room, now, false)
         if (fleeing) {
             recordWorkerActivity(
                 actor,

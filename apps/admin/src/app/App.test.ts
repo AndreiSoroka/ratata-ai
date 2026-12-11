@@ -114,6 +114,12 @@ it('pauses polling, performs manual refresh and discards late profile responses 
         locationId: 'town',
         at: 1,
         alive: true,
+        vitals: {
+            health: { current: 64, max: 100 },
+            energy: { current: 0, max: 70 },
+            mana: { current: 0, max: 0 },
+            satiety: null,
+        },
     })
     window.history.replaceState(null, '', '#/characters/a/overview')
     vi.stubGlobal(
@@ -155,6 +161,13 @@ it('pauses polling, performs manual refresh and discards late profile responses 
         window.dispatchEvent(new HashChangeEvent('hashchange'))
         await flushPromises()
         expect(app.get('article h2').text()).toBe('second')
+        expect(app.get('[aria-label="Ресурсы NPC"]').text()).toContain(
+            '64 / 100'
+        )
+        expect(app.get('[aria-label="Ресурсы NPC"]').text()).toContain('0 / 70')
+        expect(app.get('[aria-label="Ресурсы NPC"]').text()).toContain(
+            'Не применяется'
+        )
         deliver(Response.json(fixture('stale')))
         await flushPromises()
         expect(app.get('article h2').text()).toBe('second')

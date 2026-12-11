@@ -23,6 +23,23 @@ const reply: NpcAiReply = {
     waitMs: 0,
 }
 
+it('accepts only the closed set of relationship signals', () => {
+    for (const relationshipSignal of ['insult', 'praise', 'apology', null]) {
+        expect(
+            parseNpcAiReply({ ...reply, relationshipSignal }).relationshipSignal
+        ).toBe(relationshipSignal)
+    }
+    expect(() =>
+        parseNpcAiReply({ ...reply, relationshipSignal: 'threat' })
+    ).toThrow()
+    expect(() =>
+        parseNpcAiReply({
+            ...reply,
+            relationshipSignal: { kind: 'praise', amount: 10 },
+        })
+    ).toThrow()
+})
+
 // The provider treats observations as opaque JSON; game projection is tested separately.
 const context = {
     actorId: 'npc_magic_slime_1',

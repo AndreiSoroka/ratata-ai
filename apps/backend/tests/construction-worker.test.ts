@@ -74,6 +74,7 @@ it('retains a dangerous construction site, blocks production and requires one fi
         0
     )
     expect(view().construction.working).toBe(plot.id)
+    sim.attack()
     sim.tick()
     construction.advance(sim.now)
     expect(requests.allowsWork(worker.id, 'construction')).toBe(false)

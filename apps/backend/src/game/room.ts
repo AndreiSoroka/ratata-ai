@@ -88,6 +88,7 @@ export class GameRoom {
         const session = createRoomServices({
             room: this,
             characters: this.characters,
+            controllers: this.controllers,
             connections: this.connections,
             world: () => this.world,
             companions: this.companions,
@@ -316,7 +317,7 @@ export class GameRoom {
             theft: this.theft,
             nicknames: this.playerIdsByNickname,
             life: this.life,
-            onEvents: this.publishEvents.bind(this),
+            onEvents: this.publishEvents,
             parties: this.parties,
             room: this,
             snapshot: this.snapshot,
@@ -324,7 +325,6 @@ export class GameRoom {
         }
     }
 
-    public publishEvents(events: GameEventPayload[]): void {
+    public readonly publishEvents = (events: GameEventPayload[]): void =>
         this.events.publish(events)
-    }
 }

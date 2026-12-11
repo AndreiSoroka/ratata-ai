@@ -110,11 +110,8 @@ it('accepts exchanged hearts without a separate Bell contract while the hunt sta
     f.talk('Я готова сдать квест')
     await f.advance()
     expect(clientView(f).social?.questTurnIn).toBeNull()
-    expect(clientView(f).social?.whisper?.messages.at(-1)?.text).toContain(
-        'Зачистка троп'
-    )
-    expect(clientView(f).social?.whisper?.messages.at(-1)?.text).toContain(
-        'Сердца для колокола памяти'
+    expect(clientView(f).social?.whisper?.messages.at(-1)?.text).toMatch(
+        /^«Зачистка троп» пока не готово к сдаче/u
     )
 
     f.talk('Хочу сдать «Сердца для колокола памяти».')

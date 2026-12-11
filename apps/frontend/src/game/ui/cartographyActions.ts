@@ -1,10 +1,11 @@
 import type {
     CartographyCommand,
     CharacterSnapshot,
+    Vector2,
     WorldSnapshot,
 } from '@my-game-ratata/contracts'
 
-import { tGame } from '@/shared/lib/i18n'
+import { cartographyName, tGame } from '@/shared/lib/i18n'
 
 import { interactionDistance } from './interactionTargets'
 
@@ -18,60 +19,81 @@ export function cartographyFieldMaps(snapshot: WorldSnapshot) {
     )
 }
 
-export function canWriteCartography(snapshot: WorldSnapshot, player: CharacterSnapshot) {
-    return (
-        player.alive &&
-        snapshot.cartography?.learned &&
-        (cartographyFieldMaps(snapshot).length > 0 ||
-            player.inventory.some(({ itemId }) => itemId === 'map_paper'))
-    )
-}
-
-export function cartographySurveyRange(snapshot: WorldSnapshot) {
+function cartographySurveyRange(snapshot: WorldSnapshot) {
     return (snapshot.location?.map.tileWidth ?? 16) * 2
 }
 
-export function sketchCartographyCommand(
-    snapshot: WorldSnapshot,
-    player: CharacterSnapshot
-): CartographyCommand | undefined {
-    if (!snapshot.cartography?.canSketchRoom || !canWriteCartography(snapshot, player)) return
-    const mapId = cartographyFieldMaps(snapshot)[0]?.instanceId
-    if (mapId && snapshot.cartography.sketchedOn?.includes(mapId)) return
-    return { type: 'cartography', action: 'sketch', ...(mapId && { mapId }) }
+export function hasCartographyPaper(player: CharacterSnapshot) {
+    return player.inventory.some(({ itemId }) => itemId === 'map_paper')
 }
 
-export function availableCartographySurveys(snapshot: WorldSnapshot) {
+export const cartographyFlag = { width: 20, height: 24, offset: 7 }
+
+export function cartographyFlagBounds({ x, y }: Vector2) {
+    const { width, height, offset } = cartographyFlag
+    return { x: x - width / 2, y: y - offset - height, width, height }
+}
+
+export function availableCartographySurveys(snapshot: WorldSnapshot, player: CharacterSnapshot) {
     const view = snapshot.cartography
-    if (!view?.learned) return []
-    const sheet = cartographyFieldMaps(snapshot)[0]
-    if (!sheet) return view.surveys
-    if (sheet.areas.some(({ id }) => id === snapshot.location?.id)) return []
-    return view.surveys.filter(({ recordedOn }) => !recordedOn?.includes(sheet.instanceId))
+    if (!view?.learned || !player.alive || player.tags.includes('offline')) return []
+    const sheets = cartographyFieldMaps(snapshot)
+    if (sheets.length === 0 || hasCartographyPaper(player)) return view.surveys
+    return view.surveys.filter(({ recordedOn }) =>
+        sheets.some(({ instanceId }) => !recordedOn?.includes(instanceId))
+    )
 }
 
 export function nearbyCartographyTargets(snapshot: WorldSnapshot, player: CharacterSnapshot) {
-    if (!canWriteCartography(snapshot, player)) return []
+    if (snapshot.professionAction?.kind === 'cartography') return []
     const range = cartographySurveyRange(snapshot)
-    const mapId = cartographyFieldMaps(snapshot)[0]?.instanceId
-    return availableCartographySurveys(snapshot)
+    const sheets = cartographyFieldMaps(snapshot)
+    const hasPaper = hasCartographyPaper(player)
+    const action = snapshot.location?.biome === 'dungeon' ? 'sketch' : 'survey'
+    const actionLabel = tGame(
+        action === 'sketch' ? 'game.cartography.sketch' : 'game.cartography.survey'
+    )
+    return availableCartographySurveys(snapshot, player)
         .filter((point) => interactionDistance(player, point) <= range)
-        .map((point) => ({
-            key: `survey:${point.id}`,
-            name: tGame('game.cartography.vantage'),
-            position: point.position,
-            range,
-            actions: [
-                {
-                    id: 'cartography-survey',
-                    label: tGame('game.cartography.survey'),
+        .map((point) => {
+            const options = sheets
+                .filter(({ instanceId }) => !point.recordedOn?.includes(instanceId))
+                .map((sheet) => ({
+                    id: `cartography-sheet:${sheet.instanceId}`,
+                    label: `${cartographyName(sheet)} · ${sheet.coverage} · ${sheet.author}`,
+                    mapId: sheet.instanceId,
+                }))
+            const choices = hasPaper
+                ? [
+                      ...options,
+                      {
+                          id: 'cartography-new-sheet',
+                          label: tGame('game.cartography.newSheet'),
+                          mapId: undefined,
+                      },
+                  ]
+                : options
+            const labels = new Map<string, number>()
+            for (const { label } of choices) labels.set(label, (labels.get(label) ?? 0) + 1)
+            return {
+                key: `survey:${point.id}`,
+                name: tGame('game.cartography.vantage'),
+                position: point.position,
+                range,
+                actions: choices.map(({ id, label, mapId }, index) => ({
+                    id,
+                    label: choices.length === 1 ? actionLabel : choiceLabel(label, labels, index),
                     command: {
                         type: 'cartography',
-                        action: 'survey',
+                        action,
                         pointId: point.id,
                         ...(mapId && { mapId }),
                     } satisfies CartographyCommand,
-                },
-            ],
-        }))
+                })),
+            }
+        })
+}
+
+function choiceLabel(label: string, labels: ReadonlyMap<string, number>, index: number) {
+    return (labels.get(label) ?? 0) > 1 ? `${label} · ${index + 1}` : label
 }

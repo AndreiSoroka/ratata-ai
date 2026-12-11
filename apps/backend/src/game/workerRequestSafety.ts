@@ -3,8 +3,29 @@ import type { Vector2 } from '@my-game-ratata/contracts'
 import type { GameCharacter } from './character'
 import { canTargetByFaction } from './factions'
 import { distance } from './math'
+import { findVisibleTarget } from './queries'
 import type { GameRoom } from './room'
 import { WORKER_REQUEST_RADIUS } from './workerRequestData'
+
+export function visibleNonSkeletonWorkThreat(
+    worker: GameCharacter,
+    room: GameRoom,
+    now: number
+): GameCharacter | undefined {
+    const nearest = room.findVisibleTarget(worker, WORKER_REQUEST_RADIUS, now)
+    if (nearest?.archetype !== 'skeleton') {
+        return nearest
+    }
+    return findVisibleTarget(
+        room
+            .charactersFor(worker)
+            .filter(({ archetype }) => archetype !== 'skeleton'),
+        room.navigationFor(worker),
+        worker,
+        WORKER_REQUEST_RADIUS,
+        now
+    )
+}
 
 export function unsafeWorkPoint(
     worker: GameCharacter,

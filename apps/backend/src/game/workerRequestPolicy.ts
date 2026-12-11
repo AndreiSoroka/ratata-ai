@@ -151,15 +151,7 @@ function advanceTrial(
     if (
         room.findVisibleTarget(actor, WORKER_REQUEST_RADIUS, now) !== undefined
     ) {
-        incident.threatObservedAt = now
-        incident.activityReason = 'threat'
-        incident.view.stage = 'returning'
-        incident.view.reason =
-            'Опасность осталась: работник возвращается за помощью.'
-        incident.returnReady = false
-        incident.trialPoint = null
-        delete incident.seedVisit
-        delete incident.farmSowing
+        interruptWorkerTrial(incident, now)
         returnToClerk(incident, actor, room, now)
         return
     }
@@ -210,6 +202,21 @@ function advanceTrial(
             ? incident.adapter.advance(actor, room, target, now, command)
             : advanceOriginalOreTrial(actor, room, target, now, command)
     applyTrialStep(incident, actor, result)
+}
+
+export function interruptWorkerTrial(
+    incident: WorkerIncident,
+    now: number
+): void {
+    incident.threatObservedAt = now
+    incident.activityReason = 'threat'
+    incident.view.stage = 'returning'
+    incident.view.reason =
+        'Опасность осталась: работник возвращается за помощью.'
+    incident.returnReady = false
+    incident.trialPoint = null
+    delete incident.seedVisit
+    delete incident.farmSowing
 }
 
 function applyTrialStep(

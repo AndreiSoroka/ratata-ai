@@ -47,6 +47,40 @@ test('opens the market on selling when Mira is asked privately and then returns 
     await expect(input).toBeFocused()
 })
 
+test('shows Mira’s whispered quest reply above her only for its recipient', async ({
+    page,
+    context,
+}) => {
+    test.setTimeout(90_000)
+    const neighbor = await context.newPage()
+    try {
+        await joinSocial(neighbor, 'quest-whisper-neighbor')
+        await approachMerchant(neighbor, miraId, 'Гильдия искателей')
+        await joinSocial(page, 'quest-whisper-recipient')
+        await approachMerchant(page, miraId, 'Гильдия искателей')
+        await page.evaluate(
+            ({ targetId, text }) => window.__ratataTest!.send({ type: 'chat', targetId, text }),
+            { targetId: miraId, text: 'Какие у меня активные квесты?' }
+        )
+        const reply = 'У тебя нет активных поручений от меня.'
+        const bubble = (client: Page) => client.locator('.speech-bubble').filter({ hasText: reply })
+        await expect(bubble(page)).toBeVisible()
+        await expect(bubble(neighbor)).toHaveCount(0)
+        const heardByNeighbor = await neighbor.evaluate(
+            (text) =>
+                window
+                    .__ratataTest!.getState()
+                    .snapshot?.social?.privateMessages?.some((message) => message.text === text) ??
+                false,
+            reply
+        )
+        expect(heardByNeighbor).toBe(false)
+        await expect(bubble(page)).toHaveCount(0, { timeout: 9000 })
+    } finally {
+        await neighbor.close()
+    }
+})
+
 for (const mobile of [false, true]) {
     test(`keeps private whisper and direct merchant services (${mobile ? 'mobile' : 'desktop'})`, async ({
         page,

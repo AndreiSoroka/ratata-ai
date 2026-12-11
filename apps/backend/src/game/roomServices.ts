@@ -4,6 +4,7 @@ import { AdventureService } from './adventure'
 import { adventureWorldOptions } from './adventureWorld'
 import type { GameCharacter } from './character'
 import type { CompanionService } from './companions'
+import type { CharacterController } from './controllers'
 import { createRoomScavenger } from './mobScavenging'
 import { NpcConflict } from './npcConflict'
 import type { GameRoom } from './room'
@@ -28,6 +29,7 @@ import type { WorldMaps } from './worldMaps'
 interface Options {
     room: GameRoom
     characters: Map<string, GameCharacter>
+    controllers: ReadonlyMap<string, CharacterController>
     connections: Map<RoomSocket, string | undefined>
     world: () => WorldLocations
     companions: CompanionService
@@ -185,7 +187,7 @@ function createRoomAdventure(
 }
 
 function createCombatObserver(options: Options, social: RoomSocial) {
-    const { room, theft, characters, ai, companions } = options
+    const { room, theft, characters, ai, companions, controllers } = options
     const conflict = new NpcConflict(
         room,
         theft,
@@ -216,6 +218,12 @@ function createCombatObserver(options: Options, social: RoomSocial) {
     theft.reconsider = conflict.reconsider
     theft.onAbsolved = conflict.clearEvidence
     return (events: Parameters<NpcConflict['onCombat']>[0], now: number) => {
+        room.workerRequests.observeSkeletonAttacks(
+            events,
+            room,
+            now,
+            (worker) => controllers.get(worker.id)
+        )
         const fresh = conflict.onCombat(events, now)
         ai()?.observeCombat(fresh, now)
     }

@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 
-import { socialMenu } from './social-helpers'
+import { selectSocialTarget } from './social-helpers'
 
 /** Wait for a worker's real report, then ask the clerk for that named order. */
 export async function openObservedWorkerOffer(page: Page, clerkId: string): Promise<void> {
@@ -15,14 +15,11 @@ export async function openObservedWorkerOffer(page: Page, clerkId: string): Prom
                     )?.title,
             clerkId
         )
-    await expect.poll(currentOrder, { timeout: 60_000 }).toBeTruthy()
+    await expect.poll(currentOrder, { timeout: 105_000 }).toBeTruthy()
     const title = await currentOrder()
     await whisperQuestRequest(page, clerkId, `Хочу взять «${title}»`)
-    await expect
-        .poll(() =>
-            page.evaluate(() => window.__ratataTest!.getState().snapshot?.social?.questOffer?.id)
-        )
-        .toBeTruthy()
+    const offer = page.getByRole('dialog', { name: 'Предложение поручения', exact: true })
+    await expect(offer.getByRole('heading', { name: title, exact: true })).toBeVisible()
 }
 
 export async function whisperQuestRequest(
@@ -31,7 +28,13 @@ export async function whisperQuestRequest(
     text: string
 ): Promise<void> {
     const whisper = page.getByRole('dialog', { name: /^Шёпот:/u })
-    if (!(await whisper.isVisible())) await socialMenu(page, clerkId, /^Шёпот:/u)
+    if (!(await whisper.isVisible())) {
+        await approachClerk(page, clerkId)
+        await selectSocialTarget(page, clerkId)
+        await page.keyboard.press('KeyF')
+        await page.getByRole('menuitem', { name: /^Шёпот:/u }).press('Enter', { timeout: 8_000 })
+        await expect(whisper).toBeVisible()
+    }
     const input = whisper.getByRole('textbox', { name: 'Сказать шёпотом' })
     await input.fill(text)
     await input.press('Enter')
@@ -53,4 +56,45 @@ export async function abandonGuildContract(page: Page, instanceId: string): Prom
             )
         )
         .toBe(false)
+}
+
+export async function approachMira(page: Page): Promise<string> {
+    await page.waitForFunction(() =>
+        window
+            .__ratataTest!.observe()
+            .targets.some(({ kind, name }) => kind === 'building' && name === 'Гильдия искателей')
+    )
+    const entered = await page.evaluate(() => {
+        const api = window.__ratataTest!
+        const guild = api
+            .observe()
+            .targets.find(({ kind, name }) => kind === 'building' && name === 'Гильдия искателей')!
+        return api.navigate({ targetKey: guild.key }, { timeoutMs: 30_000 })
+    })
+    expect(entered.status, entered.reason).toBe('arrived')
+    await page.waitForFunction(() =>
+        window
+            .__ratataTest!.observe()
+            .targets.some(({ kind, name }) => kind === 'character' && name === 'Mira')
+    )
+    const id = await page.evaluate(
+        () =>
+            window
+                .__ratataTest!.observe()
+                .targets.find(({ kind, name }) => kind === 'character' && name === 'Mira')!.id
+    )
+    await approachClerk(page, id)
+    return id
+}
+
+async function approachClerk(page: Page, id: string): Promise<void> {
+    const approach = await page.evaluate(
+        (id) =>
+            window.__ratataTest!.navigate(
+                { targetKey: `character:${id}` },
+                { timeoutMs: 15_000, tolerance: 24 }
+            ),
+        id
+    )
+    expect(approach.status, approach.reason).toBe('arrived')
 }

@@ -1,4 +1,4 @@
-import { CENTER_LOCATION_ID } from '@my-game-ratata/contracts'
+import { CENTER_LOCATION_ID, MAX_SATIETY } from '@my-game-ratata/contracts'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import {
@@ -16,6 +16,10 @@ import {
 } from '../src/ai/characterMinds'
 import { npcIdentityContext } from '../src/ai/npcIdentityInstructions'
 import { npcSpeechContext } from '../src/ai/npcSpeechInstructions'
+import {
+    effectiveMaxEnergy,
+    effectiveMaxMana,
+} from '../src/game/effectiveResources'
 import { GameRoom } from '../src/game/room'
 import { createCityTestRoom } from './cityRoomFixture'
 import { existingNpc } from './npcAiRoomHelpers'
@@ -80,6 +84,9 @@ it('reads existing actors across the region without initializing a mind, waking 
         emotions: actor.temperament.emotions.snapshot(at),
     })
     expect(profile?.selfIdentity).not.toHaveProperty('backstories')
+    expect(roster.actors.find(({ id }) => id === actor.id)).not.toHaveProperty(
+        'vitals'
+    )
     expect(adminMemory(room, actor.id)).toMatchObject({
         conversationId: null,
         messages: [],
@@ -92,6 +99,21 @@ it('reads existing actors across the region without initializing a mind, waking 
     vi.setSystemTime(60000)
     expect(adminRoster(room)).toEqual(roster)
     expect(room.gameplayNow()).toBe(at)
+})
+
+it('projects authoritative NPC resource values, including depleted pools', () => {
+    room = createCityTestRoom()
+    const actor = existingNpc(room, miraId)
+    actor.hp = 42.5
+    actor.energy = 17
+    actor.mana = 0
+    actor.satietyReserveMs = 0
+    expect(adminCharacter(room, actor.id)?.vitals).toEqual({
+        health: { current: 42.5, max: actor.maxHp },
+        energy: { current: 17, max: effectiveMaxEnergy(actor) },
+        mana: { current: 0, max: effectiveMaxMana(actor) },
+        satiety: { current: 0, max: MAX_SATIETY },
+    })
 })
 
 it('shows only committed dialogue in the right mind and never drives a pending turn', async () => {

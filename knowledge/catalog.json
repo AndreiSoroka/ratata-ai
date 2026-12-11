@@ -1536,16 +1536,21 @@
                 "шёпот",
                 "подслушать",
                 "знакомство",
-                "память"
+                "память",
+                "оскорбление",
+                "отношение",
+                "извинение"
             ],
             "sources": [
                 "apps/backend/src/game/socialSpeech.ts",
                 "apps/backend/src/game/whispers.ts",
+                "apps/backend/src/game/contextualNpcRelationships.ts",
                 "apps/backend/src/ai/characterMemory.ts"
             ],
             "checks": [
                 "apps/backend/tests/whispers.test.ts",
                 "apps/backend/tests/npc-memory-hearing.test.ts",
+                "apps/backend/tests/npc-relationship-dialogue.test.ts",
                 "apps/backend/tests/conversation-meeting.test.ts"
             ],
             "facts": {}

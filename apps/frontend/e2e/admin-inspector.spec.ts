@@ -13,6 +13,26 @@ async function fitsViewport(page: Page, width: number) {
     )
 }
 
+test('shows NPC resources on the relationships tab at both viewport sizes', async ({
+    page,
+}, info) => {
+    const ui = String(info.config.metadata['settingsUrl'])
+    await page.goto(ui + '#/characters/' + mira + '/relationships')
+    const vitals = page.locator('dl[aria-label="Ресурсы NPC"]')
+    for (const [width, height] of [
+        [1280, 800],
+        [390, 844],
+    ] as const) {
+        await page.setViewportSize({ width, height })
+        for (const label of ['Здоровье', 'Энергия', 'Мана', 'Сытость']) {
+            await expect(vitals.getByText(label, { exact: true })).toBeVisible()
+        }
+        await expect(vitals.locator('dd')).toHaveCount(4)
+        await expect(vitals.locator('dd').first()).toHaveText(/\d+\s*\/\s*\d+/u)
+        await fitsViewport(page, width)
+    }
+})
+
 for (const { name, width, height } of [
     { name: 'desktop', width: 1280, height: 800 },
     { name: 'mobile', width: 390, height: 844 },

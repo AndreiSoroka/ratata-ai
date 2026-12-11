@@ -74,9 +74,20 @@ export interface AdminNpcSpeechTrait {
     instruction: string
 }
 
+interface AdminNpcResource {
+    current: number
+    max: number
+}
+
 export interface AdminNpcProfile extends AdminNpcRow {
     settings: AdminModelSettings | null
     at: number
+    vitals: {
+        health: AdminNpcResource
+        energy: AdminNpcResource
+        mana: AdminNpcResource
+        satiety: AdminNpcResource | null
+    }
     personality: string
     selfIdentity: {
         name: string

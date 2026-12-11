@@ -49,7 +49,7 @@ export function useWorldTargetSelection(props: SelectionProps, effects: Selectio
         if (!state.canSelect(key)) return false
         if (key !== selectedKey.value && !effects.hasTriageRepeat()) {
             const target = state.candidates.value.find((candidate) => candidate.key === key)
-            if (!attacks.retargetManualAttack(target)) effects.cancel()
+            if (target?.kind !== 'survey' && !attacks.retargetManualAttack(target)) effects.cancel()
         }
         setSelection(key, 'manual')
         return true

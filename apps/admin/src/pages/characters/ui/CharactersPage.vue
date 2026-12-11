@@ -4,7 +4,7 @@ import { computed, ref, watch } from 'vue'
 
 import { debugPath, useResource } from '@/shared/api'
 import { type AdminRoute, characterHref, sectionNames } from '@/shared/config'
-import { contains } from '@/shared/lib'
+import { contains, number } from '@/shared/lib'
 import { LoadNotice } from '@/shared/ui'
 
 import { modes, type Profile, role } from '../model/labels'
@@ -72,6 +72,18 @@ const {
     selected.value ? debugPath('npcs', { actorId: selected.value }) : undefined
 )
 const listOpen = ref(!props.route.actorId)
+const vitalLabels = {
+    health: 'Здоровье',
+    energy: 'Энергия',
+    mana: 'Мана',
+    satiety: 'Сытость',
+} as const
+
+function vitalText(vital: Profile['vitals'][keyof Profile['vitals']]) {
+    return vital === null
+        ? 'Не применяется'
+        : `${number(vital.current)} / ${number(vital.max)}`
+}
 </script>
 <template>
     <div class="characters">
@@ -192,6 +204,12 @@ const listOpen = ref(!props.route.actorId)
                         >{{ role(profile) }} · {{ profile.locationName }} ·
                         <code>{{ profile.id }}</code></small
                     >
+                    <dl class="vitals" aria-label="Ресурсы NPC">
+                        <div v-for="(label, key) in vitalLabels" :key="key">
+                            <dt>{{ label }}</dt>
+                            <dd>{{ vitalText(profile.vitals[key]) }}</dd>
+                        </div>
+                    </dl>
                 </header>
                 <nav class="tabs" aria-label="Карточка NPC">
                     <a
@@ -244,6 +262,20 @@ const listOpen = ref(!props.route.actorId)
     </div>
 </template>
 <style scoped>
+.vitals {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    margin: 4px 0 0;
+}
+.vitals dt {
+    color: var(--muted);
+    font-size: 0.875rem;
+}
+.vitals dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+}
 .characters {
     display: grid;
     grid-template-columns: minmax(245px, 24%) minmax(0, 1fr);

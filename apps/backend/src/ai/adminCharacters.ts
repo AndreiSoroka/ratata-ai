@@ -6,8 +6,14 @@ import type {
     AdminNpcRoster,
     AdminNpcRow,
 } from '@my-game-ratata/contracts'
+import { MAX_SATIETY } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from '../game/character'
+import { satietyPoints, usesSatiety } from '../game/characterHunger'
+import {
+    effectiveMaxEnergy,
+    effectiveMaxMana,
+} from '../game/effectiveResources'
 import { npcAiRoster } from '../game/npcRoster'
 import type { GameRoom } from '../game/room'
 import { adminActor, adminNames } from './adminActor'
@@ -64,6 +70,14 @@ export function adminCharacter(
     return {
         ...row(room, actor),
         at,
+        vitals: {
+            health: { current: actor.hp, max: actor.maxHp },
+            energy: { current: actor.energy, max: effectiveMaxEnergy(actor) },
+            mana: { current: actor.mana, max: effectiveMaxMana(actor) },
+            satiety: usesSatiety(actor)
+                ? { current: satietyPoints(actor), max: MAX_SATIETY }
+                : null,
+        },
         settings: adminPrompts(room, actor.id).settings,
         personality: actor.soul.personality,
         selfIdentity: npcIdentityContext(actor) ?? null,

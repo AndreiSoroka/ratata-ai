@@ -2,11 +2,32 @@ import type { AgentDecision } from '@my-game-ratata/contracts'
 
 import type { AgentDecisionResult } from '../game/agentDecisions'
 import type { GameCharacter } from '../game/character'
+import { canClassifyRelationshipSpeech } from '../game/contextualNpcRelationships'
 import { stopNpcCart } from './cartTask'
 import type { NpcAiDiagnostics } from './diagnostics'
+import type { NpcAiDialogue } from './dialogue'
 import type { NpcAiActorState } from './runtimeState'
-import type { NpcAiEvent, NpcAiReply } from './types'
+import type { NpcAiContext, NpcAiEvent, NpcAiReply } from './types'
 type Heard = Extract<NpcAiEvent, { kind: 'message' }>
+
+export function dialogueContextInput(
+    state: NpcAiActorState,
+    service: NpcAiDialogue
+): Pick<NpcAiContext, 'events' | 'relationshipUtteranceId'> {
+    const event = state.dialogue
+    if (event === undefined) {
+        return { events: state.events }
+    }
+    const claimedBy = service.claimedBy(event.id)
+    return {
+        events: [
+            { ...event, ...(claimedBy === undefined ? {} : { claimedBy }) },
+        ],
+        ...(canClassifyRelationshipSpeech(event)
+            ? { relationshipUtteranceId: event.id }
+            : {}),
+    }
+}
 
 export function recordDialogueAction(
     log: NpcAiDiagnostics,

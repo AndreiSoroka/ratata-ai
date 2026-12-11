@@ -2,7 +2,6 @@ import type { GameCharacter } from './character'
 import { advanceCharacterControl } from './characterControl'
 import type { CharacterController } from './controllers'
 import { EchoController } from './echoController'
-import { EconomyWorkerController } from './economyWorkers'
 import { equipmentChangeFor } from './equipmentChange'
 import { canYieldWhileIdle, isNpcIdle } from './idleNpcSpacing'
 import { tryUseNpcLoot } from './npcLootPolicy'
@@ -10,6 +9,7 @@ import type { GameRoom } from './room'
 import type { SimulationContext } from './roomSimulation'
 import { slimeFeedingFor } from './roomSlimeFeeding'
 import { pauseWorkerActivity } from './workerActivityState'
+import { economyWorkerController } from './workerRequestIncidents'
 
 export function advanceControllers(
     context: SimulationContext,
@@ -132,9 +132,12 @@ function scenarioOwnsTick(
 ): boolean {
     if (
         !conversing &&
-        controller instanceof EconomyWorkerController &&
         room.scenarios.busy(actor.id) &&
-        controller.advanceIncident(actor, room, now)
+        economyWorkerController(controller)?.advanceIncident(
+            actor,
+            room,
+            now
+        ) === true
     ) {
         room.scenarios.defer(actor.id, now)
         return true

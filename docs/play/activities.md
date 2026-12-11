@@ -66,9 +66,12 @@ before the baker’s reservation runs out. After that, anyone nearby can take th
   bell. Go into the chapel and use **Awaken** on the bell to open city trade, repairs and artisan
   orders. [Bell of Memory](../../knowledge/quests/bell.md)
 - For an ordinary contract, choose the reward split before accepting. Follow it in **P → Quests**.
-  When ready, return to the quest giver, say “quest complete” and confirm **Turn in**. For a worker
-  request, choose **Hand in a trophy and report**, then return for the reward once the worker has
-  checked the worksite and come back. [Rewards](../../knowledge/quests/rewards.md) · [Worker requests](../../knowledge/work/requests.md)
+  When ready, return to the quest giver, say “quest complete” and confirm **Turn in**. If you have
+  several accepted contracts with the same giver, name the one you want to submit. Name a board
+  delivery to submit it alongside an active contract. A worker reports a skeleton after it attacks
+  them. A hit, a targeted miss, a dodge or a parry all count. Choose **Hand in a trophy and report**,
+  then return for the reward once the worker has checked the original worksite and come back.
+  [Rewards](../../knowledge/quests/rewards.md) · [Worker requests](../../knowledge/work/requests.md)
 - At a merchant, choose **Show me your wares**. Artisans take orders with a deposit and the balance
   due on pickup. Ignat also repairs equipment. [Trade](../../knowledge/economy/trade.md) · [Artisan orders](../../knowledge/crafting/orders.md)
 

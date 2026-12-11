@@ -18,10 +18,7 @@ import {
 } from './cartographyPractice'
 import { planCartographySupplies } from './cartographySupplies'
 import type { CartographyNotice } from './cartographySurvey'
-import {
-    cartographyRoomAt,
-    type CartographySurveyPoint,
-} from './cartographyWorld'
+import type { CartographySurveyPoint } from './cartographyWorld'
 import type { GameCharacter } from './character'
 import { addInventoryItems, type InventoryItemInstance } from './inventory'
 import { availableInventoryQuantity } from './rewardReservations'
@@ -58,7 +55,6 @@ export function replaceInventory(
 export function fieldView(
     actor: GameCharacter,
     location: LocationState,
-    now: number,
     epoch: string | undefined,
     visiblePoints: () => CartographySurveyPoint[]
 ): CartographySnapshot {
@@ -76,7 +72,7 @@ export function fieldView(
         columns: location.description.columns,
         rows: location.description.rows,
         maps,
-        ...localDrawingView(actor, location, now, epoch, ready, visiblePoints),
+        ...localDrawingView(actor, location, epoch, ready, visiblePoints),
         ...(ready
             ? {
                   pose: {
@@ -183,18 +179,14 @@ function coverageSignature(map: MapDocument): string {
 function localDrawingView(
     actor: GameCharacter,
     location: LocationState,
-    now: number,
     epoch: string | undefined,
     ready: boolean,
     visiblePoints: () => CartographySurveyPoint[]
-): Pick<
-    CartographySnapshot,
-    'surveys' | 'surveyRequired' | 'canSketchRoom' | 'sketchedOn'
-> {
+): Pick<CartographySnapshot, 'surveys' | 'surveyRequired'> {
     if (!ready) {
-        return { surveys: [], canSketchRoom: false }
+        return { surveys: [] }
     }
-    const current = location.description.id
+    const { id, dungeonId } = location.description
     const sheets = actor.inventory.flatMap((item) =>
         item.mapDocument?.epoch === epoch && item.mapDocument !== undefined
             ? [{ instanceId: item.instanceId, document: item.mapDocument }]
@@ -202,33 +194,25 @@ function localDrawingView(
     )
     const pointSheets = (point: CartographySurveyPoint) =>
         sheets
-            .filter(
-                ({ document }) =>
-                    document.surveys[current]?.includes(point.id) === true ||
-                    document.areas.some(({ id }) => id === current)
+            .filter(({ document }) =>
+                dungeonId === undefined
+                    ? document.surveys[id]?.includes(point.id) === true ||
+                      document.areas.some((area) => area.id === id)
+                    : document.floors.some(
+                          (floor) =>
+                              floor.id === id &&
+                              floor.rooms.some((room) => room.id === point.id)
+                      )
             )
             .map(({ instanceId }) => instanceId)
-    const room = cartographyRoomAt(location, actor.position)
     return {
         surveys: visiblePoints().map((point) => ({
             ...point,
             recordedOn: pointSheets(point),
         })),
-        surveyRequired: requiredViews(actor),
-        canSketchRoom: room !== undefined && canPerformSkillAction(actor, now),
-        ...(room === undefined
-            ? {}
-            : {
-                  sketchedOn: sheets
-                      .filter(({ document }) =>
-                          document.floors.some(
-                              ({ id, rooms }) =>
-                                  id === current &&
-                                  rooms.some(({ id }) => id === room.id)
-                          )
-                      )
-                      .map(({ instanceId }) => instanceId),
-              }),
+        ...(dungeonId === undefined
+            ? { surveyRequired: requiredViews(actor) }
+            : {}),
     }
 }
 

@@ -1,7 +1,7 @@
 import type { CharacterSnapshot, Vector2, WorldSnapshot } from '@my-game-ratata/contracts'
 import { Actor, Canvas, type Engine, vec } from 'excalibur'
 
-import { availableCartographySurveys } from '../ui/cartographyActions'
+import { availableCartographySurveys, cartographyFlag } from '../ui/cartographyActions'
 
 export class CartographySurveyViews {
     private readonly markers = new Map<string, Actor>()
@@ -14,10 +14,7 @@ export class CartographySurveyViews {
         player: CharacterSnapshot | undefined,
         visible: (position: Vector2) => boolean
     ): void {
-        const points =
-            player?.alive && !player.tags.includes('offline')
-                ? availableCartographySurveys(snapshot)
-                : []
+        const points = player ? availableCartographySurveys(snapshot, player) : []
         const live = new Set(points.map(({ id }) => id))
         for (const [id, marker] of this.markers) {
             if (live.has(id)) continue
@@ -26,14 +23,15 @@ export class CartographySurveyViews {
         }
         for (const { id, position } of points) {
             const marker = this.markers.get(id) ?? this.create(id)
-            marker.pos = vec(position.x, position.y - 7)
+            marker.pos = vec(position.x, position.y - cartographyFlag.offset)
             marker.z = position.y + 10
             marker.graphics.isVisible = visible(position)
         }
     }
 
     private create(id: string): Actor {
-        const marker = new Actor({ width: 20, height: 24, anchor: vec(0.5, 1) })
+        const { width, height } = cartographyFlag
+        const marker = new Actor({ width, height, anchor: vec(0.5, 1) })
         this.graphic ??= viewpointSymbol()
         marker.graphics.use(this.graphic)
         this.engine.add(marker)
@@ -52,8 +50,8 @@ function viewpointSymbol(): Canvas {
     const paper = theme.getPropertyValue('--ui-cartography-paper').trim()
     const ink = theme.getPropertyValue('--ui-cartography-ink').trim()
     return new Canvas({
-        width: 20,
-        height: 24,
+        width: cartographyFlag.width,
+        height: cartographyFlag.height,
         cache: true,
         smoothing: false,
         draw(context) {

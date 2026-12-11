@@ -390,6 +390,7 @@ function openOreRequest({
         y: f.worker.position.y - 48,
     }
     f.enemy.alive = true
+    f.attack()
     f.until(() => f.requests.forWorker(f.worker.id) !== null)
     expect(f.current().stage).toBe('reporting')
     expect(f.requests.list()).toEqual([])

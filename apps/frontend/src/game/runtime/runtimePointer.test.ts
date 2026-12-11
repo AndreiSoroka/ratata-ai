@@ -4,11 +4,13 @@ import type {
     WorldObjectSnapshot,
     WorldSnapshot,
 } from '@my-game-ratata/contracts'
-import { PointerButton, type PointerEvent } from 'excalibur'
+import { type Engine, GlobalCoordinates, PointerButton, type PointerEvent, vec } from 'excalibur'
 import { describe, expect, it, vi } from 'vitest'
 
+import { atlasFixture } from '../testing/cartographyFixtures'
 import { adventureFixture, characterFixture, worldFixture } from '../testing/characterFixture'
-import { handleRuntimePointer } from './runtimePointer'
+import { RuntimeChatInput } from './runtimeChatInput'
+import { createRuntimePointerHandlers, handleRuntimePointer } from './runtimePointer'
 
 function pointer(shiftKey = false, button = PointerButton.Left): PointerEvent {
     return {
@@ -70,6 +72,63 @@ describe('click route modifiers', () => {
             dialog.remove()
         }
     })
+})
+
+it('targets the visible flag above its feet and keeps modified clicks as movement', () => {
+    const { player, snapshot } = atlasFixture()
+    snapshot.cartography!.surveys = [{ id: 'flag', position: { x: 100, y: 170 } }]
+    const context = {
+        ...setup(),
+        snapshot,
+        playerId: player.id,
+        selectCartographyPoint: vi.fn<(key: string) => boolean>(() => true),
+    }
+    handleRuntimePointer(pointer(), context)
+    expect(context.selectCartographyPoint).toHaveBeenCalledExactlyOnceWith('survey:flag')
+    expect(context.send).not.toHaveBeenCalled()
+    handleRuntimePointer(pointer(true), context)
+    expect(context.send).toHaveBeenCalledExactlyOnceWith({
+        type: 'move_to',
+        target: { x: 100, y: 150 },
+        append: true,
+    })
+})
+
+it('does not open a character under the flag on the native double-click', () => {
+    const { player, snapshot } = atlasFixture()
+    snapshot.cartography!.surveys = [{ id: 'flag', position: { x: 100, y: 170 } }]
+    snapshot.characters.push(characterFixture('resident', { position: { x: 100, y: 155 } }))
+    const point = vec(100, 150)
+    const coordinates = vi
+        .spyOn(GlobalCoordinates, 'fromPagePosition')
+        .mockReturnValue(new GlobalCoordinates(point, point, point))
+    const onCharacterDoubleClick = vi.fn<(id: string) => void>()
+    const handlers = createRuntimePointerHandlers(() => ({
+        snapshot,
+        playerId: player.id,
+        engine: {} as Engine,
+        mapReady: true,
+        canSelect: () => true,
+        chat: new RuntimeChatInput(() => undefined),
+        plant: () => false,
+        resourceVisible: () => true,
+        send: vi.fn<(command: ClientMessage) => void>(),
+        options: {
+            onCartographyPointClick: vi.fn<(key: string) => void>(),
+            onCharacterDoubleClick,
+        },
+    }))
+    try {
+        handlers.click(new MouseEvent('click', { detail: 1 }))
+        handlers.click(new MouseEvent('click', { detail: 2 }))
+        expect(onCharacterDoubleClick).not.toHaveBeenCalled()
+        snapshot.cartography!.surveys = []
+        handlers.click(new MouseEvent('click', { detail: 1 }))
+        handlers.click(new MouseEvent('click', { detail: 2 }))
+        expect(onCharacterDoubleClick).toHaveBeenCalledExactlyOnceWith('resident')
+    } finally {
+        coordinates.mockRestore()
+    }
 })
 
 it('lets a debug slime eat a visible unidentified herb within reach', () => {

@@ -3,9 +3,14 @@ import process from 'node:process'
 import { ITEM_DEFINITIONS } from '@my-game-ratata/contracts'
 import { expect, type Locator, type Page, test, type ViewportSize } from '@playwright/test'
 
-import { joinSocial, selectSocialTarget, socialMenu } from './social-helpers'
-import { abandonGuildContract, whisperQuestRequest } from './worker-contract-helpers'
-import { approachBuilding, enterBuilding, walkTo } from './world-navigation'
+import { joinSocial, selectSocialTarget } from './social-helpers'
+import {
+    abandonGuildContract,
+    approachMira,
+    openObservedWorkerOffer,
+    whisperQuestRequest,
+} from './worker-contract-helpers'
+import { approachBuilding } from './world-navigation'
 
 const scenarios = [
     {
@@ -121,81 +126,85 @@ for (const scenario of scenarios) {
         })
     }
 
-    test(`fixes worker and guild reward sharing through ordinary UI (${scenario.name})`, async ({
+    // This seed produces a real skeleton attack and a worker report.
+    if (process.env['GAME_WORLD_SEED'] === 'worker-contact-1') {
+        test(`accepts a worker order and opens turn-in through ordinary UI (${scenario.name})`, async ({
+            page,
+        }, info) => {
+            test.setTimeout(180_000)
+            await page.setViewportSize({ width: 1280, height: 800 })
+            await joinSocial(page, `worker-${scenario.name}-${Date.now().toString(36)}`)
+            const miraId = await approachMira(page)
+            await page.setViewportSize(scenario.viewport)
+            const { workerMode } = scenario
+            await openObservedWorkerOffer(page, miraId)
+            const offer = page.getByRole('dialog', { name: 'Предложение поручения', exact: true })
+            await expect(offer).toBeVisible()
+            await expect(offer.getByText('из городского фонда')).toBeVisible()
+            await assertCenteredViewport(offer)
+            await verifyWorkerObjective(page, offer)
+            await verifyFramedRewardChoice(offer)
+            await verifyQuestWhisper(
+                page,
+                offer,
+                info.outputPath(`quest-offer-whisper-${scenario.name}.png`)
+            )
+            await verifyScrollHint(page, offer, scenario.viewport)
+            await expect(offer.getByRole('radio', { name: 'Поровну группе' })).toBeChecked()
+            await offer.getByRole('radio', { name: scenario.workerLabel }).focus()
+            await page.keyboard.press('KeyF')
+            await expect(offer.locator(`input[value="${workerMode}"]`)).toBeChecked()
+            // WASD changes the reward option when a radio has focus.
+            await offer.getByRole('button', { name: 'Взять', exact: true }).focus()
+            await expectStationaryWithKey(page, 'KeyD')
+            await expect(offer.locator(`input[value="${workerMode}"]`)).toBeChecked()
+            await offer.getByRole('button', { name: 'Взять', exact: true }).focus()
+            await page.keyboard.press('Enter')
+            await expect
+                .poll(() =>
+                    page.evaluate(
+                        () => window.__ratataTest!.getState().snapshot?.party?.activeJobs[0]
+                    )
+                )
+                .toMatchObject({ status: 'active', rewardMode: workerMode })
+            await expect(offer).toBeHidden()
+            await expect(page.locator('canvas[data-game-canvas=true]')).toBeFocused()
+            const workerInstance = await page.evaluate(
+                () => window.__ratataTest!.getState().snapshot!.party!.activeJobs[0]!.instanceId
+            )
+            try {
+                await verifyWorkerShortage(page, miraId)
+                const character = await openQuestJournal(page)
+                const journal = character.getByRole('region', { name: 'Активные квесты' })
+                await expect(journal).toBeVisible()
+                await expect(journal).toContainText(scenario.workerLabel)
+                await expect(journal.getByRole('radio')).toHaveCount(0)
+                await assertFitsViewport(character)
+                await page.screenshot({
+                    path: info.outputPath(`worker-rewards-${scenario.name}.png`),
+                })
+                await page.keyboard.press('Escape')
+                await expect(journal).toBeHidden()
+            } finally {
+                await abandonGuildContract(page, workerInstance)
+            }
+        })
+    }
+
+    test(`fixes guild reward sharing through ordinary UI (${scenario.name})`, async ({
         page,
     }, info) => {
-        test.setTimeout(180_000)
-        // Wait at the city spawn for a worker to travel and report.
-        await page.setViewportSize({ width: 390, height: 844 })
-        await page.goto('/?test=1')
-        await page.waitForFunction(() => Boolean(window.__ratataTest))
-        await page.evaluate(
-            (name) => window.__ratataTest!.join(name, 'ranger'),
-            `qr-${info.workerIndex}-${scenario.name[0]}-${Date.now().toString(36)}`
-        )
-        const workerName = await waitForWorkerOrder(page)
+        test.setTimeout(90_000)
         await page.setViewportSize(scenario.viewport)
+        await joinSocial(page, `guild-${scenario.name}-${Date.now().toString(36)}`)
         const board = await readQuestBoard(page)
         await expect(board.getByText('Зачистка троп', { exact: true })).toBeVisible()
         await expect(board.getByRole('button', { name: 'Взять', exact: true })).toHaveCount(0)
         await page.keyboard.press('Escape')
         await expect(board).toBeHidden()
         const miraId = await approachMira(page)
-        const { workerMode, guildMode } = scenario
-        await socialMenu(page, miraId, /^Городские дела$/u)
-        const cityAffairs = page.getByRole('dialog', { name: 'Разговор: Mira' })
-        await cityAffairs.getByRole('button', { name: 'Что нужно городу? Спрос и запасы' }).click()
-        await expect(
-            cityAffairs.getByRole('heading', { name: 'Спрос города', exact: true })
-        ).toBeVisible()
-        await page.keyboard.press('Escape')
-        await page.keyboard.press('Escape')
-        await expect(cityAffairs).toHaveCount(0)
-        await openContextualWorkerOffer(page, miraId, workerName)
+        const { guildMode } = scenario
         const offer = page.getByRole('dialog', { name: 'Предложение поручения', exact: true })
-        await expect(offer).toBeVisible()
-        await expect(offer.getByText('из городского фонда')).toBeVisible()
-        await assertCenteredViewport(offer)
-        await verifyWorkerObjective(page, offer)
-        await verifyFramedRewardChoice(offer)
-        await verifyQuestWhisper(offer, info.outputPath(`quest-offer-whisper-${scenario.name}.png`))
-        await verifyScrollHint(page, offer, scenario.viewport)
-        await expect(offer.getByRole('radio', { name: 'Поровну группе' })).toBeChecked()
-        await offer.getByRole('radio', { name: scenario.workerLabel }).focus()
-        await page.keyboard.press('KeyF')
-        await expect(offer.locator(`input[value="${workerMode}"]`)).toBeChecked()
-        // WASD changes the reward option when a radio has focus.
-        await offer.getByRole('button', { name: 'Взять', exact: true }).focus()
-        await expectStationaryWithKey(page, 'KeyD')
-        await expect(offer.locator(`input[value="${workerMode}"]`)).toBeChecked()
-        await offer.getByRole('button', { name: 'Взять', exact: true }).focus()
-        await page.keyboard.press('Enter')
-        await expect
-            .poll(() =>
-                page.evaluate(() => window.__ratataTest!.getState().snapshot?.party?.activeJobs[0])
-            )
-            .toMatchObject({ status: 'active', rewardMode: workerMode })
-        await expect(offer).toBeHidden()
-        await expect(page.locator('canvas[data-game-canvas=true]')).toBeFocused()
-        const workerInstance = await page.evaluate(
-            () => window.__ratataTest!.getState().snapshot!.party!.activeJobs[0]!.instanceId
-        )
-        try {
-            await verifyWorkerShortage(page, miraId)
-            const character = await openQuestJournal(page)
-            const journal = character.getByRole('region', { name: 'Активные квесты' })
-            await expect(journal).toBeVisible()
-            await expect(journal).toContainText(scenario.workerLabel)
-            await expect(journal.getByRole('radio')).toHaveCount(0)
-            await assertFitsViewport(character)
-            await page.screenshot({
-                path: info.outputPath(`worker-rewards-${scenario.name}.png`),
-            })
-            await page.keyboard.press('Escape')
-            await expect(journal).toBeHidden()
-        } finally {
-            await abandonGuildContract(page, workerInstance)
-        }
         const reviewGuildOffer = () =>
             whisperQuestRequest(page, miraId, 'Хочу взять «Зачистка троп»')
         await whisperQuestRequest(page, miraId, 'Дай что-нибудь простое')
@@ -280,36 +289,8 @@ test('accepts and tracks two guild quests through Mira independently', async ({ 
     await abandonGuildContract(page, skeletons!.instanceId)
 })
 
-async function waitForWorkerOrder(page: Page): Promise<string> {
-    const workerName = () =>
-        page.evaluate(
-            () =>
-                window
-                    .__ratataTest!.getState()
-                    .snapshot?.party?.jobs.find(
-                        ({ workRequest }) => workRequest?.stage === 'waiting'
-                    )?.workRequest?.workerName
-        )
-    await expect.poll(workerName, { timeout: 125_000 }).toBeTruthy()
-    return (await workerName())!
-}
-
-async function openContextualWorkerOffer(
-    page: Page,
-    miraId: string,
-    workerName: string
-): Promise<void> {
-    const name = workerName.split(' ').at(-1)!
-    await whisperQuestRequest(page, miraId, 'Давай я возьму этот квест')
-    const whisper = page.getByRole('dialog', { name: /^Шёпот:/u })
-    await expect(whisper.getByText(/Какой заказ\?/u)).toBeVisible()
-    await whisperQuestRequest(page, miraId, `Заказ ${name}`)
-    const offer = page.getByRole('dialog', { name: 'Предложение поручения', exact: true })
-    await expect(offer.getByRole('heading', { name: new RegExp(name, 'u') })).toBeVisible()
-}
-
 async function verifyWorkerShortage(page: Page, miraId: string): Promise<void> {
-    await whisperQuestRequest(page, miraId, 'Я сделал задание')
+    await whisperQuestRequest(page, miraId, 'сделал квест, готов сдать')
     const turnIn = page.getByRole('dialog', { name: 'Сдать поручение', exact: true })
     await expect(turnIn.getByText(/доступно 0 из 1 · не хватает 1/u)).toBeVisible()
     await expect(turnIn.getByRole('button', { name: 'Передать трофей и доложить' })).toBeDisabled()
@@ -404,7 +385,11 @@ async function verifyScrollHint(page: Page, offer: Locator, viewport: ViewportSi
     }
 }
 
-async function verifyQuestWhisper(offer: Locator, screenshotPath: string): Promise<void> {
+async function verifyQuestWhisper(
+    page: Page,
+    offer: Locator,
+    screenshotPath: string
+): Promise<void> {
     const questFrame = offer.locator('.quest-decision')
     const whisper = offer.getByRole('region', { name: 'Приватный разговор' })
     await expect(questFrame.getByRole('region', { name: 'Приватный разговор' })).toHaveCount(0)
@@ -423,7 +408,7 @@ async function verifyQuestWhisper(offer: Locator, screenshotPath: string): Promi
     await expect(whisperInput).toBeFocused()
     await expect(whisperInput).toHaveValue('')
     await expect(offer).toBeVisible()
-    await offer.screenshot({ path: screenshotPath })
+    await page.screenshot({ path: screenshotPath })
 }
 
 async function openQuestJournal(page: Page): Promise<Locator> {
@@ -455,26 +440,6 @@ async function readQuestBoard(page: Page): Promise<Locator> {
     const board = page.getByRole('dialog', { name: 'Доска заказов', exact: true })
     await expect(board).toBeVisible()
     return board
-}
-
-async function approachMira(page: Page): Promise<string> {
-    await enterBuilding(page, 'Гильдия искателей')
-    await expect
-        .poll(() =>
-            page.evaluate(() =>
-                window
-                    .__ratataTest!.observe()
-                    .targets.some((target) => target.kind === 'character' && target.name === 'Mira')
-            )
-        )
-        .toBe(true)
-    const mira = await page.evaluate(() =>
-        window
-            .__ratataTest!.observe()
-            .targets.find((target) => target.kind === 'character' && target.name === 'Mira')!
-    )
-    await walkTo(page, mira.position, 32)
-    return mira.id
 }
 
 async function expectStationaryWithKey(page: Page, code: string): Promise<void> {

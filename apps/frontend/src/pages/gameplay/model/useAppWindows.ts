@@ -22,7 +22,9 @@ interface AppWindowsOptions {
     status: Ref<string>
     defeated: Ref<boolean>
     snapshot: Ref<WorldSnapshot | undefined>
-    gameplay: Ref<{ select: (id: string) => boolean | void } | undefined>
+    gameplay: Ref<
+        { select: (id: string) => boolean | void; selectKey: (key: string) => boolean } | undefined
+    >
     interaction: Ref<{ openMenu: (expectedKey?: string, forceMenu?: boolean) => void } | undefined>
     social?: Ref<{ hasOpenWindow: boolean } | undefined>
     closeInventory: () => void
@@ -112,9 +114,24 @@ export function useAppWindows(options: AppWindowsOptions) {
             openNearbyMenu
         ),
         openNearbyMenu,
+        openCartographyPoint: cartographyPointOpener(options, worldInputBlocked),
         ...inventory,
         prepareAutomationWindow,
         openAutomation,
+    }
+}
+
+function cartographyPointOpener(options: AppWindowsOptions, worldInputBlocked: Ref<boolean>) {
+    return (key: string) => {
+        if (
+            worldInputBlocked.value ||
+            options.planting.value ||
+            options.chestPending.value ||
+            options.snapshot.value?.professionAction?.kind === 'cartography' ||
+            options.gameplay.value?.selectKey(key) !== true
+        )
+            return
+        void nextTick(() => options.interaction.value?.openMenu(key))
     }
 }
 

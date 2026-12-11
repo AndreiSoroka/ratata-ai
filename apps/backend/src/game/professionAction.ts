@@ -35,20 +35,35 @@ export function snapshotProfessionAction(
     actor: GameCharacter,
     now: number
 ): ProfessionActionSnapshot | undefined {
+    const action = currentProfessionAction(actor)
+    if (action === undefined || now >= action.completesAt) {
+        return undefined
+    }
+    const { kind, startedAt, completesAt } = action
+    return { kind, startedAt, completesAt }
+}
+
+export function holdsProfessionAction(
+    actor: GameCharacter,
+    kind: ProfessionActionSnapshot['kind']
+): boolean {
+    return currentProfessionAction(actor)?.kind === kind
+}
+
+function currentProfessionAction(actor: GameCharacter) {
     const action = activeActions.get(actor)
     if (action === undefined) {
         return undefined
     }
-    const { kind, startedAt, completesAt, locationId, deathSequence } = action
+    const { completesAt, locationId, deathSequence } = action
     if (
         !actor.alive ||
         actor.tags.has('offline') ||
         actor.locationId !== locationId ||
         actor.deathSequence !== deathSequence ||
-        actor.actionLockUntil !== completesAt ||
-        now >= completesAt
+        actor.actionLockUntil !== completesAt
     ) {
         return undefined
     }
-    return { kind, startedAt, completesAt }
+    return action
 }

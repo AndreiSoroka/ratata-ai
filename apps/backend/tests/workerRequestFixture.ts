@@ -41,6 +41,7 @@ export class WorkerSimulation {
     public readonly worksite: WorkerWorkTarget
     public readonly room: GameRoom
     public movedPixels = 0
+    private nextAttack = 0
     public readonly reports: GameEventPayload[] = []
     public readonly commands: Array<{
         message: AdventureClientMessage
@@ -185,6 +186,7 @@ export class WorkerSimulation {
     private createRoom(): GameRoom {
         return {
             workerRequests: this.requests,
+            construction: { activeTarget: () => undefined },
             adventureForWorkers: () => this.adventure,
             navigationFor: ({
                 locationId,
@@ -356,9 +358,33 @@ export class WorkerSimulation {
     }
 
     public publish(): void {
+        this.attack()
         this.tick()
         this.enemy.alive = false
         this.until(() => this.requests.list().length === 1)
+    }
+
+    public attack(
+        attacker = this.enemy,
+        worker = this.worker
+    ): GameEventPayload {
+        const event: GameEventPayload = {
+            kind: 'miss',
+            actionId: `${attacker.id}-attack-${String(++this.nextAttack)}`,
+            actorId: attacker.id,
+            targetId: worker.id,
+        }
+        this.observeCombat(event)
+        return event
+    }
+
+    public observeCombat(...events: GameEventPayload[]): void {
+        this.requests.observeSkeletonAttacks(
+            events,
+            this.room,
+            this.now,
+            (actor) => this.controllers.get(actor)
+        )
     }
 
     public accept(): void {

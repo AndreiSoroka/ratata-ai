@@ -57,6 +57,58 @@ it('resolves a farmer clarification among active orders for the same issuer', ()
     })
 })
 
+it('uses the single accepted worker order when asked to turn in alongside board deliveries', () => {
+    const f = new WorkerSimulation('farmer')
+    f.adventure.initializeCities({
+        seed: 'worker-dialogue',
+        initialBellState: 'silent',
+    })
+    f.publish()
+    const { parties, quests, turns, whispers } = workerConversation(f)
+    const active = required(acceptWorkerOffer(f, parties, quests))
+    expect(
+        quests.decide(
+            f.clerk,
+            {
+                type: 'quest_board_publish',
+                draft: {
+                    title: 'Хворост для городского склада',
+                    description: 'Принеси хворост распорядителю.',
+                    funding: 'city',
+                    rewardGold: 10,
+                    rewardItems: [],
+                    objectives: [
+                        {
+                            kind: 'deliver',
+                            itemId: 'brushwood',
+                            quantity: 1,
+                            recipientId: f.clerk.id,
+                        },
+                    ],
+                },
+            },
+            f.now,
+            { cityReviewIntervalMs: 60_000 }
+        ).accepted
+    ).toBe(true)
+    expect(
+        turns.catalog
+            .available(f.player, f.now)
+            .filter((order) =>
+                turns.catalog.directPreviewable(f.player, order, f.now)
+            )
+    ).toHaveLength(2)
+
+    expect(
+        turns.heard(f.player, f.clerk, 'сделал квест, готов сдать', f.now)
+    ).toBe(true)
+    expect(turns.snapshot(f.player, f.now)).toMatchObject({
+        instanceId: active.instanceId,
+        action: 'report',
+    })
+    expect(whispers.heardMessages(f.player.id)).toEqual([])
+})
+
 it.each([
     {
         locale: 'ru',

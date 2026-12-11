@@ -6,6 +6,7 @@ import {
 import { beforeAll, expect, it } from 'vitest'
 
 import { CartographyField } from '../src/game/cartographyField'
+import { cartographyRoomViewpoint } from '../src/game/cartographyWorld'
 import { GameCharacter } from '../src/game/character'
 import {
     createItemInstance,
@@ -13,6 +14,9 @@ import {
 } from '../src/game/inventory'
 import { parseClientMessage } from '../src/game/messages'
 import { snapshotProfessionAction } from '../src/game/professionAction'
+import type { GameRoom } from '../src/game/room'
+import { handleRoomControl } from '../src/game/roomControl'
+import { type ScenarioAccess, ScenarioService } from '../src/game/scenarios'
 import { WorldLocations } from '../src/game/worldLocations'
 import { WorldMaps } from '../src/game/worldMaps'
 
@@ -104,24 +108,24 @@ it('records distinct surveys, uses physical supplies and gives the sheet to its 
     }
     const actor = actorAt(CENTER_LOCATION_ID, first.position)
     equipSupplies(actor)
-    expect(service.view(actor, 0)).toMatchObject({
+    expect(service.view(actor)).toMatchObject({
         learned: false,
         maps: [],
         surveys: [],
     })
-    expect(service.view(actor, 0).pose).toBeUndefined()
+    expect(service.view(actor).pose).toBeUndefined()
     expect(survey(service, actor, first, undefined, 0)).toBeUndefined()
     service.learn(actor)
     const sheet = survey(service, actor, first, undefined, 4000)
     if (sheet === undefined) {
         throw new Error('Expected blank sheet to be converted')
     }
-    expect(service.view(actor, 7000).maps[0]).toMatchObject({
+    expect(service.view(actor).maps[0]).toMatchObject({
         coverage: 0,
         observations: { [CENTER_LOCATION_ID]: 1 },
     })
     expect(
-        service.view(actor, 7000).surveys.find(({ id }) => id === first.id)
+        service.view(actor).surveys.find(({ id }) => id === first.id)
             ?.recordedOn
     ).toEqual([sheet])
 
@@ -130,7 +134,7 @@ it('records distinct surveys, uses physical supplies and gives the sheet to its 
     expect(actor.inventory).toEqual(bag)
     survey(service, actor, second, sheet, 12_000)
     survey(service, actor, third, sheet, 16_000)
-    expect(service.view(actor, 19_000).maps[0]).toMatchObject({
+    expect(service.view(actor).maps[0]).toMatchObject({
         coverage: 1,
         areas: [{ id: CENTER_LOCATION_ID }],
     })
@@ -139,12 +143,12 @@ it('records distinct surveys, uses physical supplies and gives the sheet to its 
         transferInventoryItem(actor.inventory, reader.inventory, sheet)
             ?.instanceId
     ).toBe(sheet)
-    expect(service.view(actor, 19_100).maps).toEqual([])
-    expect(service.view(reader, 19_100).maps[0]).toMatchObject({
+    expect(service.view(actor).maps).toEqual([])
+    expect(service.view(reader).maps[0]).toMatchObject({
         instanceId: sheet,
         coverage: 1,
     })
-    expect(service.view(reader, 19_100).pose).toBeUndefined()
+    expect(service.view(reader).pose).toBeUndefined()
 })
 
 it('interrupts active work on movement, damage and departure without charging', () => {
@@ -176,6 +180,42 @@ it('interrupts active work on movement, damage and departure without charging', 
     expect(actor.inventory).toEqual(bag)
 })
 
+it('keeps a survey when inputs release or update their movement mode', () => {
+    const service = field()
+    const point = maps.cartographySurface(CENTER_LOCATION_ID)?.points[0]
+    if (point === undefined) {
+        throw new Error('Expected a viewpoint')
+    }
+    const actor = actorAt(CENTER_LOCATION_ID, point.position)
+    const room = { cartography: { field: service } } as GameRoom
+    const scenarios = new ScenarioService({} as ScenarioAccess)
+    equipSupplies(actor)
+    service.learn(actor)
+    service.start(
+        actor,
+        { type: 'cartography', action: 'survey', pointId: point.id },
+        1000
+    )
+    handleRoomControl(
+        actor,
+        { type: 'movement_mode', mode: 'sneaking' },
+        room,
+        1100
+    )
+    handleRoomControl(
+        actor,
+        { type: 'move_input', axis: { x: 0, y: 0 } },
+        room,
+        1200
+    )
+    scenarios.handle(actor, { type: 'release_input' }, room, 1300)
+    expect(snapshotProfessionAction(actor, 1301)?.kind).toBe('cartography')
+    service.advance(4000)
+    expect(service.view(actor).maps[0]?.observations[CENTER_LOCATION_ID]).toBe(
+        1
+    )
+})
+
 it('opens stars through distinct fieldwork and keeps a copy independent of the original', () => {
     const service = field()
     const actor = actorAt(CENTER_LOCATION_ID, { x: 0, y: 0 })
@@ -186,15 +226,15 @@ it('opens stars through distinct fieldwork and keeps a copy independent of the o
         throw new Error('Expected a surveyed sheet')
     }
     completeArea(service, actor, 'map-2-1', sheet, 12_000)
-    expect(service.view(actor, 22_000).canCopy).toBe(false)
+    expect(service.view(actor).canCopy).toBe(false)
     expect(
         actor.progression.constellations.opened.has(CARTOGRAPHY_STARS.fast)
     ).toBe(true)
     completeArea(service, actor, 'map-2-0', sheet, 24_000)
-    expect(service.view(actor, 34_000).canCopy).toBe(true)
+    expect(service.view(actor).canCopy).toBe(true)
     service.reproduce(actor, [sheet], false, 35_000)
     completeArea(service, actor, 'map-1-2', sheet, 36_000)
-    const [original, copy] = service.view(actor, 47_000).maps
+    const [original, copy] = service.view(actor).maps
     expect(original?.coverage).toBe(4)
     expect(copy?.coverage).toBe(3)
     expect(copy?.instanceId).not.toBe(original?.instanceId)
@@ -203,6 +243,11 @@ it('opens stars through distinct fieldwork and keeps a copy independent of the o
 it('validates request IDs and quantities at the socket boundary', () => {
     const parse = (payload: object) =>
         parseClientMessage(JSON.stringify({ type: 'cartography', ...payload }))
+    expect(parse({ action: 'sketch' }).message).toBeUndefined()
+    expect(parse({ action: 'sketch', pointId: 'room' }).message).toMatchObject({
+        action: 'sketch',
+        pointId: 'room',
+    })
     expect(
         parse({ action: 'merge', mapIds: ['a', 'a'] }).message
     ).toBeUndefined()
@@ -230,7 +275,7 @@ it('validates request IDs and quantities at the socket boundary', () => {
     ).toMatchObject({ action: 'buy_supply', itemId: 'map_paper', quantity: 2 })
 })
 
-it('sketches an occupied dungeon room in one second and opens the dungeon branch', () => {
+it('sketches a dungeon room at its own flag and opens the dungeon branch', () => {
     const service = field()
     const floor = maps.dungeons[0]
     if (floor === undefined) {
@@ -243,31 +288,36 @@ it('sketches an occupied dungeon room in one second and opens the dungeon branch
     if (room === undefined) {
         throw new Error('Expected a normal room')
     }
-    const { bounds } = room
-    const navigation = location.navigation
-    const tiles = Array.from(
-        { length: bounds.width * bounds.height },
-        (_, index) => ({
-            x: bounds.x + (index % bounds.width),
-            y: bounds.y + Math.floor(index / bounds.width),
-        })
-    )
-    const walkable = tiles.find((tile) => !navigation.isSolidTile(tile))
-    if (walkable === undefined) {
-        throw new Error('Expected a walkable room tile')
+    const flag = cartographyRoomViewpoint(location, room)
+    if (flag === undefined) {
+        throw new Error('Expected a flag on a walkable room tile')
     }
-    const actor = actorAt(floor.id, navigation.tileToWorld(walkable))
+    const actor = actorAt(floor.id, flag.position)
     equipSupplies(actor)
     service.learn(actor)
-    service.start(actor, { type: 'cartography', action: 'sketch' }, 1000)
+    expect(service.view(actor).surveys).toEqual([{ ...flag, recordedOn: [] }])
+    service.start(
+        actor,
+        { type: 'cartography', action: 'sketch', pointId: 'other-room' },
+        1000
+    )
+    expect(snapshotProfessionAction(actor, 1000)).toBeUndefined()
+    service.start(
+        actor,
+        { type: 'cartography', action: 'sketch', pointId: flag.id },
+        1000
+    )
     service.advance(1999)
-    expect(service.view(actor, 1999).maps).toEqual([])
+    expect(service.view(actor).maps).toEqual([])
     service.advance(2000)
-    expect(service.view(actor, 2000).maps[0]).toMatchObject({
+    expect(service.view(actor).maps[0]).toMatchObject({
         coverage: 1,
         kind: 'dungeon',
         floors: [{ floor: floor.floor, rooms: [{ id: room.id }] }],
     })
+    expect(service.view(actor).surveys[0]?.recordedOn).toEqual([
+        service.view(actor).maps[0]?.instanceId,
+    ])
     expect(
         actor.progression.constellations.opened.has(CARTOGRAPHY_STARS.dungeon)
     ).toBe(true)
@@ -294,7 +344,7 @@ it('merges compatible original sheets into a single new copy and retains the ori
     expect(first.inventory).toEqual(before)
     first.progression.constellations.opened.add(CARTOGRAPHY_STARS.merge)
     service.reproduce(first, [a, b], true, 12_000)
-    const [left, right, merged] = service.view(first, 12_000).maps
+    const [left, right, merged] = service.view(first).maps
     expect(left).toMatchObject({ instanceId: a, coverage: 1 })
     expect(right).toMatchObject({ instanceId: b, coverage: 1 })
     expect(merged).toMatchObject({

@@ -49,6 +49,7 @@ const dialogueProbeReply = {
     informationRequest: null,
     personMemoryUpdate: null,
     offerService: null,
+    relationshipSignal: null,
 }
 const necromancerProbeReply = {
     choice: 0,

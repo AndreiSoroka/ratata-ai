@@ -3,13 +3,9 @@ import { expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 
 import { atlasFixture, sampleDungeon } from '@/game/testing/cartographyFixtures'
+import { nearbyCartographyTargets } from '@/game/ui/cartographyActions'
 
-import {
-    detailedMapMarkers,
-    positionForMap,
-    surveyInRange,
-    useCartographyShortcut,
-} from './cartographyView'
+import { detailedMapMarkers, positionForMap, useCartographyShortcut } from './cartographyView'
 
 it('only plots the holder’s position with cartographic training and the matching sheet', () => {
     const { snapshot } = atlasFixture()
@@ -21,15 +17,37 @@ it('only plots the holder’s position with cartographic training and the matchi
     ).toBeUndefined()
 })
 
-it('offers a different viewpoint once the selected sheet records the closest one', () => {
+it('offers only unused compatible sheets and paper at the flag', () => {
     const { player, snapshot } = atlasFixture()
+    const first = snapshot.cartography!.maps[0]!
+    snapshot.cartography!.maps.push({ ...first, instanceId: 'sheet-2' })
+    player.inventory.push({ instanceId: 'paper', itemId: 'map_paper' })
     snapshot.cartography!.surveys = [
         { id: 'outside', position: { x: 40, y: 0 } },
         { id: 'used', position: { x: 10, y: 0 }, recordedOn: ['sheet-1'] },
         { id: 'next', position: { x: 24, y: 5 } },
     ]
-    expect(surveyInRange(snapshot, player, 'sheet-1')?.id).toBe('next')
-    expect(surveyInRange(snapshot, player)?.id).toBe('used')
+    const points = nearbyCartographyTargets(snapshot, player)
+    expect(points.map(({ key }) => key)).toEqual(['survey:used', 'survey:next'])
+    expect(points[1]?.actions.slice(0, 2).map(({ label }) => label)).toEqual([
+        expect.stringMatching(/ · 1$/u),
+        expect.stringMatching(/ · 2$/u),
+    ])
+    expect(points[0]?.actions.map(({ command }) => command)).toEqual([
+        { type: 'cartography', action: 'survey', pointId: 'used', mapId: 'sheet-2' },
+        { type: 'cartography', action: 'survey', pointId: 'used' },
+    ])
+    snapshot.location = {
+        ...snapshot.location!,
+        id: sampleDungeon.id,
+        biome: 'dungeon',
+        dungeonId: 'dungeon',
+    }
+    expect(nearbyCartographyTargets(snapshot, player)[0]?.actions[0]?.command).toEqual({
+        type: 'cartography',
+        action: 'sketch',
+        pointId: 'used',
+    })
 })
 
 it('keeps M with text editors and existing modal windows, and ignores repeats', async () => {

@@ -9,6 +9,7 @@ import { requiredViews } from './cartographyPractice'
 import { findCartographyItem } from './cartographySheets'
 import {
     cartographyRoomAt,
+    cartographyRoomViewpoint,
     type CartographySurveyPoint,
 } from './cartographyWorld'
 import type { GameCharacter } from './character'
@@ -73,7 +74,7 @@ export class CartographySurvey {
         const discovery =
             message.action === 'survey'
                 ? this.survey(actor, location, map, message.pointId)
-                : this.sketch(actor, location, map)
+                : this.sketch(actor, location, map, message.pointId)
         return finishDraft(map, item, discovery)
     }
 
@@ -123,14 +124,23 @@ export class CartographySurvey {
     private sketch(
         actor: GameCharacter,
         location: LocationState,
-        map: MapDocument
+        map: MapDocument,
+        pointId: string
     ): FinishedSheet['discovery'] | false {
         const room = cartographyRoomAt(location, actor.position)
-        if (room === undefined) {
+        const point =
+            room?.id === pointId
+                ? cartographyRoomViewpoint(location, room)
+                : undefined
+        if (
+            room === undefined ||
+            point === undefined ||
+            !pointInReach(actor, location, point, 2)
+        ) {
             this.notice(
                 actor,
-                'Для наброска зайди в комнату.',
-                'Enter a room to sketch it.'
+                'Подойди ближе к точке обзора в комнате.',
+                'Approach the viewpoint inside the room.'
             )
             return false
         }
@@ -161,6 +171,17 @@ export class CartographySurvey {
         actor: GameCharacter,
         location: LocationState
     ): CartographySurveyPoint[] {
+        if (location.description.dungeonId !== undefined) {
+            const room = cartographyRoomAt(location, actor.position)
+            const point =
+                room === undefined
+                    ? undefined
+                    : cartographyRoomViewpoint(location, room)
+            return point !== undefined &&
+                pointInReach(actor, location, point, 8)
+                ? [point]
+                : []
+        }
         return (
             this.maps
                 ?.cartographySurface(location.description.id)

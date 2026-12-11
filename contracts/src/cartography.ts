@@ -125,10 +125,8 @@ export interface CartographySnapshot {
     maps: CartographyMapSnapshot[]
     surveys: Array<{ id: string; position: Vector2; recordedOn?: string[] }>
     surveyRequired?: number
-    sketchedOn?: string[]
     /** Owner-only scenario markers, converted to tile coordinates for atlas drawings. */
     personalMarkers?: MarkerDefinition[]
-    canSketchRoom: boolean
     pose?: { locationId: string; position: Vector2 }
     nestor?: CartographyNestorSnapshot
     notice?: { id: number; text: { ru: string; en: string } }
@@ -136,8 +134,7 @@ export interface CartographySnapshot {
 
 export type CartographyCommand = { type: 'cartography' } & (
     | { action: 'open' | 'close' | 'learn' }
-    | { action: 'survey'; pointId: string; mapId?: string }
-    | { action: 'sketch'; mapId?: string }
+    | { action: 'survey' | 'sketch'; pointId: string; mapId?: string }
     | { action: 'copy' | 'quote'; mapId: string }
     | { action: 'merge'; mapIds: string[] }
     | ({ requestId: string } & (

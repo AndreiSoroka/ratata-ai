@@ -44,10 +44,7 @@ function parseField(
         return undefined
     }
     const target = mapId === undefined ? {} : { mapId }
-    if (action === 'sketch') {
-        return { type, action, ...target }
-    }
-    return action === 'survey' && id(pointId)
+    return (action === 'survey' || action === 'sketch') && id(pointId)
         ? { type, action, pointId, ...target }
         : undefined
 }

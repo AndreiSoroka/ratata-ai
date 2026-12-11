@@ -36,8 +36,26 @@ export function parseNpcAiReply(input: unknown): NpcAiReply {
         ...social,
         ...parseInformation(input),
         ...(offerService === undefined ? {} : { offerService }),
+        ...parseRelationshipSignal(input['relationshipSignal']),
         ...(diagnostics === undefined ? {} : { diagnostics }),
     }
+}
+
+function parseRelationshipSignal(
+    input: unknown
+): Pick<NpcAiReply, 'relationshipSignal'> {
+    if (input === undefined) {
+        return {}
+    }
+    if (
+        input === null ||
+        input === 'insult' ||
+        input === 'praise' ||
+        input === 'apology'
+    ) {
+        return { relationshipSignal: input }
+    }
+    throw new Error('Invalid NPC AI relationship signal')
 }
 
 function parseNpcDecision(input: unknown): NpcAiReply['decision'] | undefined {
@@ -202,6 +220,7 @@ const replyFields = new Set([
     'informationRequest',
     'personMemoryUpdate',
     'offerService',
+    'relationshipSignal',
 ])
 
 const allowedDecisionTypes = new Set([

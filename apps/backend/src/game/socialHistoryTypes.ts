@@ -1,9 +1,14 @@
 import type { ReactionRequest, ReactionResult } from './characterReactions'
 
+export type NpcRelationshipSignal = 'insult' | 'praise' | 'apology'
+
 export type SocialIncidentKind =
     | 'introduction'
     | 'request'
     | 'insult'
+    | 'contextual_insult'
+    | 'praise'
+    | 'apology'
     | 'threat'
     | 'theft'
     | 'attack'

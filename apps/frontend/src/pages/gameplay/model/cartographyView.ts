@@ -1,12 +1,6 @@
-import type {
-    CartographyMapSnapshot,
-    CharacterSnapshot,
-    WorldSnapshot,
-} from '@my-game-ratata/contracts'
+import type { CartographyMapSnapshot, WorldSnapshot } from '@my-game-ratata/contracts'
 import { onBeforeUnmount, onMounted } from 'vue'
 
-import { cartographySurveyRange } from '@/game/ui/cartographyActions'
-import { interactionDistance } from '@/game/ui/interactionTargets'
 import { gameKeyBlocked } from '@/game/ui/keyboardOwnership'
 
 export type CartographyView = NonNullable<WorldSnapshot['cartography']>
@@ -59,23 +53,6 @@ export function areaForLocation(map: CartographyMapSnapshot | undefined, locatio
 
 export function floorForLocation(map: CartographyMapSnapshot | undefined, locationId?: string) {
     return map?.floors.find(({ id }) => id === locationId)
-}
-
-export function hasPaper(player: CharacterSnapshot) {
-    return player.inventory.some(({ itemId }) => itemId === 'map_paper')
-}
-
-export function surveyInRange(
-    snapshot: WorldSnapshot | undefined,
-    player: CharacterSnapshot,
-    mapId?: string
-) {
-    if (!snapshot) return
-    const range = cartographySurveyRange(snapshot)
-    return [...(snapshot.cartography?.surveys ?? [])]
-        .filter((point) => !mapId || !point.recordedOn?.includes(mapId))
-        .sort((a, b) => interactionDistance(player, a) - interactionDistance(player, b))
-        .find((point) => interactionDistance(player, point) <= range)
 }
 
 export function useCartographyShortcut(open: () => void, available: () => boolean): void {

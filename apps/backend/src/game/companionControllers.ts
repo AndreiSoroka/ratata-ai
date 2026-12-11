@@ -16,7 +16,7 @@ export class CompanionController implements CharacterController {
 export class PolicyController implements CharacterController {
     public constructor(
         private readonly service: CompanionService,
-        private readonly fallback: CharacterController
+        public readonly fallback: CharacterController
     ) {}
 
     public update(character: GameCharacter, room: GameRoom, now: number): void {

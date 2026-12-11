@@ -9,6 +9,7 @@ import {
     type CartographySurface,
     createCartographySurface,
 } from './cartographySurface'
+import type { CartographySurveyPoint } from './cartographyViewpoints'
 export { cartographyCell } from './cartographySurface'
 export type { CartographySurveyPoint } from './cartographyViewpoints'
 import type { DungeonSecretDefinition } from './dungeonSecretData'
@@ -141,4 +142,36 @@ export function cartographyRoomAt(
     }
     const { id, bounds, secret } = room
     return { id, bounds, ...(secret === undefined ? {} : { secret }) }
+}
+
+export function cartographyRoomViewpoint(
+    location: LocationState,
+    room: CartographyRoom
+): CartographySurveyPoint | undefined {
+    const { navigation } = location
+    const { grid } = navigation
+    const { x, y, width, height } = room.bounds
+    const centerX = x + (width - 1) / 2
+    const centerY = y + (height - 1) / 2
+    let bestDistance = Infinity
+    let viewpoint: CartographySurveyPoint | undefined
+    for (let row = Math.ceil(y); row < y + height; row++) {
+        for (let column = Math.ceil(x); column < x + width; column++) {
+            const distance = (column - centerX) ** 2 + (row - centerY) ** 2
+            const cell = row * grid.width + column
+            if (
+                distance >= bestDistance ||
+                grid.dungeonHazardCells?.has(cell) === true ||
+                grid.openDungeonHoles?.has(cell) === true
+            ) {
+                continue
+            }
+            const position = navigation.tileToWorld({ x: column, y: row })
+            if (cartographyRoomAt(location, position)?.id === room.id) {
+                bestDistance = distance
+                viewpoint = { id: room.id, position }
+            }
+        }
+    }
+    return viewpoint
 }

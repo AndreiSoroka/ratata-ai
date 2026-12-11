@@ -5,12 +5,16 @@ import type {
     ReactionTrigger,
 } from './characterReactions'
 import type { NpcConflict } from './npcConflict'
-import { afterNpcSpokenName } from './npcSpeechNames'
 import type { GameRoom } from './room'
 import type { NpcHeardSpeech } from './roomNpcConversations'
 import { savvaHumanTrust } from './savvaTerritory'
 import type { SocialHistory } from './socialHistory'
 import { canHearSpeech } from './socialSpeech'
+import {
+    addressedWords,
+    type RecentSpeechScene,
+    rememberSpeechScene,
+} from './societySpeechScenes'
 
 export interface HeardSocialReaction {
     trigger: ReactionTrigger
@@ -21,15 +25,6 @@ export type SpeechConflicts = Pick<
     NpcConflict,
     'apply' | 'availableForSpeech' | 'hasPhysicalReaction'
 >
-const minorSpeechWindowMs = 30_000
-interface RecentSpeechScene {
-    incidentId: string
-    until: number
-}
-const recentSpeechScenes = new WeakMap<
-    GameCharacter,
-    Map<string, RecentSpeechScene>
->()
 
 interface SpeechScene {
     npc: GameCharacter
@@ -113,7 +108,7 @@ export function chooseHeardSocialReaction(
         speaker.id
     )
     const request: ReactionRequest = {
-        incidentId: priorScene ?? incidentId,
+        incidentId: priorScene?.incidentId ?? incidentId,
         trigger,
         sourceId: speaker.id,
         severity: trigger === 'insult' ? 20 : 55,
@@ -136,16 +131,16 @@ function recordRepeatedProvocation(
     room: GameRoom,
     history: SocialHistory,
     scene: SpeechScene,
-    priorScene: string | undefined
+    priorScene: RecentSpeechScene | undefined
 ): boolean {
     const { npc, speaker, event, trigger, incidentId } = scene
     if (priorScene === undefined || trigger === 'request') {
         return false
     }
-    if (isPublicSpeech(event)) {
+    if (isPublicSpeech(event) && !priorScene.contextual) {
         recordSpeechIncident(room, history, {
             ...scene,
-            incidentId: priorScene,
+            incidentId: priorScene.incidentId,
         })
     }
     npc.temperament.emotions.observe(
@@ -154,50 +149,6 @@ function recordRepeatedProvocation(
         event.at
     )
     return true
-}
-
-function rememberSpeechScene(
-    npc: GameCharacter,
-    event: NpcHeardSpeech,
-    trigger: ReactionTrigger,
-    incidentId: string
-): string | undefined {
-    if (trigger !== 'insult' && trigger !== 'threat' && trigger !== 'request') {
-        return undefined
-    }
-    const now = event.at
-    const recently =
-        recentSpeechScenes.get(npc) ?? new Map<string, RecentSpeechScene>()
-    const key = JSON.stringify([
-        event.senderId,
-        event.locationId,
-        trigger,
-        trigger === 'request'
-            ? [requestWords(npc, event), event.focus?.key]
-            : undefined,
-    ])
-    const prior = recently.get(key)
-    if (prior !== undefined && prior.until > now) {
-        return prior.incidentId
-    }
-    for (const [source, { until }] of recently) {
-        if (until <= now) {
-            recently.delete(source)
-        }
-    }
-    recently.set(key, { incidentId, until: now + minorSpeechWindowMs })
-    recentSpeechScenes.set(npc, recently)
-    return undefined
-}
-
-function requestWords(npc: GameCharacter, event: NpcHeardSpeech): string {
-    return addressedWords(npc, event.text)
-        .normalize('NFC')
-        .trim()
-        .toLowerCase()
-        .replaceAll('ё', 'е')
-        .replace(/[.!?…]+$/u, '')
-        .replace(/\s+/gu, ' ')
 }
 
 function isCharacterizedSpeech(
@@ -211,15 +162,6 @@ function isCharacterizedSpeech(
         event.ambiguous !== true &&
         event.legacy !== true &&
         !event.id.startsWith('request:')
-    )
-}
-
-function addressedWords(npc: GameCharacter, speech: string): string {
-    return (
-        afterNpcSpokenName(npc.id, npc.nickname, speech)?.replace(
-            /^[\s,!?:.…—-]+/u,
-            ''
-        ) ?? speech
     )
 }
 

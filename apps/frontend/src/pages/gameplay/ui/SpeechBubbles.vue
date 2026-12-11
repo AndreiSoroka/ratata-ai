@@ -2,10 +2,7 @@
 import type {
     CharacterSnapshot,
     GameEventPayload,
-    GameLocale,
-    LocalizedMessage,
     SpeechTranslationServerMessage,
-    WorkerActivitySnapshot,
     WorldSnapshot,
 } from '@my-game-ratata/contracts'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
@@ -19,22 +16,13 @@ import type { RatataGame } from '../../../game/runtime/ratataGame'
 import { returnFromSpeech } from '../model/dialogueSpeechKeys'
 import { speechBubbleId } from '../model/speechReceipts'
 import { useEscapeOwner } from '../model/uiEscapeOwners'
+import { type BubbleSpeech, incomingWhisperBubble } from '../model/whisperBubbles'
 const props = defineProps<{
     game?: Pick<RatataGame, 'projectCharacter'>
     snapshot?: WorldSnapshot
     player: CharacterSnapshot
 }>()
-const ambient = ref<
-    {
-        id: string
-        receipt: string | number
-        text: string
-        until: number
-        language?: GameLocale | undefined
-        textMessage?: LocalizedMessage
-        workerActivity?: WorkerActivitySnapshot
-    }[]
->([])
+const ambient = ref<BubbleSpeech[]>([])
 const frame = ref(0)
 const heights = ref(new Map<string, number>())
 const elements = new Map<string, HTMLElement>()
@@ -84,8 +72,10 @@ onBeforeUnmount(() => window.clearInterval(timer))
 const dialogue = computed(() => props.snapshot?.adventure?.dialogue)
 let fallbackReceipt = 0
 const received = new Map<string, number>()
+const receivedWhispers = new Set<string>()
 watch([() => props.snapshot?.serverEpoch, () => props.player.id], () => {
     received.clear()
+    receivedWhispers.clear()
     clear()
 })
 watch(
@@ -94,6 +84,13 @@ watch(
         ambient.value = ambient.value.filter((entry) => entry.id !== dialogue.value?.npcId)
         if (dialogue.value?.speechId !== undefined)
             received.set(dialogue.value.npcId, dialogue.value.speechId)
+    },
+    { immediate: true }
+)
+watch(
+    () => props.snapshot?.social?.privateMessages,
+    () => {
+        if (props.snapshot) receiveWhispers(props.snapshot)
     },
     { immediate: true }
 )
@@ -131,13 +128,13 @@ const bubbles = computed(() => {
                 : { workerActivity: conversation.workerActivity }),
         })
     return entries
-        .filter(({ id }) => !pendingNpcReplies.value.has(id))
+        .filter(({ id, whisper }) => whisper || !pendingNpcReplies.value.has(id))
         .flatMap((entry) => {
             const anchor = props.game?.projectCharacter(entry.id)
             const character = props.snapshot?.characters.find(
                 (candidate) => candidate.id === entry.id
             )
-            if (!anchor || !character) return []
+            if (!anchor || !character || (entry.whisper && !character.alive)) return []
             const width = Math.min(360, anchor.width - 24)
             const x = Math.max(12, Math.min(anchor.width - width - 12, anchor.x - width / 2))
             const height = heights.value.get(speechBubbleId(entry.id, entry.receipt)) ?? 0
@@ -153,7 +150,7 @@ const bubbles = computed(() => {
                 {
                     ...entry,
                     text: speechDisplayText(entry),
-                    language: entry.textMessage === undefined ? entry.language : gameLocale.value,
+                    language: bubbleLanguage(entry),
                     name: characterName(character.id, character.nickname),
                     active: entry.id === conversation?.npcId,
                     below,
@@ -167,6 +164,12 @@ const bubbles = computed(() => {
             ]
         })
 })
+function bubbleLanguage(entry: BubbleSpeech) {
+    return (
+        entry.translation?.locale ??
+        (entry.textMessage === undefined ? entry.language : gameLocale.value)
+    )
+}
 const typing = computed(() => {
     void frame.value
     const speaking = new Set(bubbles.value.map((bubble) => bubble.id))
@@ -192,18 +195,31 @@ function receive(event: GameEventPayload): void {
     if (event.targetId && event.targetId !== props.player.id) return
     if (!acceptReceipt(event.actorId, event.speechId)) return
     if (dialogue.value?.npcId === event.actorId) return
-    ambient.value = [
-        ...ambient.value.filter((entry) => entry.id !== event.actorId),
-        {
-            id: event.actorId,
-            receipt: event.speechId ?? `local-${++fallbackReceipt}`,
-            text: event.text,
-            until: Date.now() + chatDuration(event.text),
-            language: event.language,
-            ...(event.textMessage === undefined ? {} : { textMessage: event.textMessage }),
-            ...(event.workerActivity === undefined ? {} : { workerActivity: event.workerActivity }),
-        },
-    ].slice(-8)
+    showAmbient({
+        id: event.actorId,
+        receipt: event.speechId ?? `local-${++fallbackReceipt}`,
+        text: event.text,
+        until: Date.now() + chatDuration(event.text),
+        language: event.language,
+        ...(event.textMessage === undefined ? {} : { textMessage: event.textMessage }),
+        ...(event.workerActivity === undefined ? {} : { workerActivity: event.workerActivity }),
+    })
+}
+function showAmbient(speech: BubbleSpeech): void {
+    ambient.value = [...ambient.value.filter((entry) => entry.id !== speech.id), speech].slice(-8)
+}
+function receiveWhispers(world: WorldSnapshot): void {
+    if (!props.player.alive) return
+    for (const message of world.social?.privateMessages ?? []) {
+        if (message.senderId === props.player.id) continue
+        const speech = incomingWhisperBubble(message, receivedWhispers, world)
+        if (speech && speech.id !== dialogue.value?.npcId) showAmbient(speech)
+        if (!message.translation) continue
+        const existing = ambient.value.find(
+            ({ whisper, receipt }) => whisper && receipt === message.id
+        )
+        if (existing) existing.translation = message.translation
+    }
 }
 function translate({ actorId, speechId, locale, text }: SpeechTranslationServerMessage): void {
     const entry = ambient.value.find(

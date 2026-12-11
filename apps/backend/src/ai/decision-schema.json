@@ -13,7 +13,8 @@
         "companionOrder",
         "waitMode",
         "informationRequest",
-        "personMemoryUpdate"
+        "personMemoryUpdate",
+        "relationshipSignal"
     ],
     "properties": {
         "offerService": {
@@ -1080,6 +1081,10 @@
                     }
                 }
             ]
+        },
+        "relationshipSignal": {
+            "type": ["string", "null"],
+            "enum": ["insult", "praise", "apology", null]
         }
     },
     "$defs": {

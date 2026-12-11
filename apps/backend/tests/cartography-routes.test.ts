@@ -12,7 +12,10 @@ import { expect, it } from 'vitest'
 import { emptyCartographyMap } from '../src/game/cartographyDocument'
 import { CartographyField } from '../src/game/cartographyField'
 import { CartographyTrail } from '../src/game/cartographyTrail'
-import { cartographyRoomAt } from '../src/game/cartographyWorld'
+import {
+    cartographyRoomAt,
+    cartographyRoomViewpoint,
+} from '../src/game/cartographyWorld'
 import { createItemInstance } from '../src/game/inventory'
 import { WorldLocations } from '../src/game/worldLocations'
 import type { LocationState } from '../src/game/worldLocationState'
@@ -58,15 +61,24 @@ it.each([false, true])(
         )
 
         field.learn(actor)
+        actor.position = location.navigation.tileToWorld({
+            x: hidden.bounds.x + Math.floor(hidden.bounds.width / 2),
+            y: hidden.bounds.y + Math.floor(hidden.bounds.height / 2),
+        })
+        expect(field.view(actor).surveys).toEqual([])
         actor.position = roomPoint(location, ordinary.id)
-        field.start(actor, { type: 'cartography', action: 'sketch' }, 1000)
+        field.start(
+            actor,
+            { type: 'cartography', action: 'sketch', pointId: ordinary.id },
+            1000
+        )
         field.advance(2000)
         expect(
             actor.progression.constellations.opened.has(
                 CARTOGRAPHY_STARS.dungeon
             )
         ).toBe(true)
-        const sheet = field.view(actor, 2000).maps[0]
+        const sheet = field.view(actor).maps[0]
         assert(sheet !== undefined)
         expect(sheet.floors[0]?.rooms.map(({ id }) => id)).toEqual([
             ordinary.id,
@@ -85,16 +97,22 @@ it.each([false, true])(
                 field.routes.travelTrail(actor, location, [{ from, to }])
             }
         }
-        expect(field.view(actor, 3000).maps[0]?.floors[0]).toEqual(
-            sheet.floors[0]
-        )
+        expect(field.view(actor).maps[0]?.floors[0]).toEqual(sheet.floors[0])
+        expect(field.view(actor).surveys).toEqual([
+            { id: hidden.id, position: target, recordedOn: [] },
+        ])
         field.start(
             actor,
-            { type: 'cartography', action: 'sketch', mapId: sheet.instanceId },
+            {
+                type: 'cartography',
+                action: 'sketch',
+                pointId: hidden.id,
+                mapId: sheet.instanceId,
+            },
             3000
         )
         field.advance(4000)
-        const floor = field.view(actor, 4000).maps[0]?.floors[0]
+        const floor = field.view(actor).maps[0]?.floors[0]
         assert(floor !== undefined)
         expect(floor.roomCount).toBe(2)
         expect(floor.rooms).toHaveLength(2)
@@ -176,15 +194,7 @@ function drawnFloor(
 function roomPoint(location: LocationState, roomId: string): Vector2 {
     const room = location.cartographyRooms?.find(({ id }) => id === roomId)
     assert(room !== undefined)
-    const { x, y, width, height } = room.bounds
-    const { navigation } = location
-    for (let row = y; row < y + height; row++) {
-        for (let column = x; column < x + width; column++) {
-            const point = navigation.tileToWorld({ x: column, y: row })
-            if (cartographyRoomAt(location, point)?.id === roomId) {
-                return point
-            }
-        }
-    }
-    throw new Error(`No walkable tile in ${roomId}`)
+    const flag = cartographyRoomViewpoint(location, room)
+    assert(flag !== undefined)
+    return flag.position
 }

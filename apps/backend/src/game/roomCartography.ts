@@ -67,7 +67,7 @@ export class RoomCartography {
         now: number,
         markers: readonly MarkerDefinition[]
     ): CartographySnapshot {
-        const field = this.field.view(actor, now)
+        const field = this.field.view(actor)
         const nestor = this.currentNestor(actor, now)
         const notice = this.notices.get(actor)
         const personalMarkers = field.learned

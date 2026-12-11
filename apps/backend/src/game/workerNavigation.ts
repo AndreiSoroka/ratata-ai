@@ -15,6 +15,7 @@ import { resourceReachable } from './resourcePlacement'
 import type { GameRoom } from './room'
 import { navigateScenario } from './scenarioNavigation'
 import { stepState } from './scenarioState'
+import { visibleNonSkeletonWorkThreat } from './workerRequestSafety'
 import type { WorldObjectDefinition } from './worldObjectData'
 
 /** Professions prefer a known worksite, then use the same route as scenario steps. */
@@ -91,9 +92,12 @@ export function stop(actor: GameCharacter): void {
 export function fleeWorker(
     actor: GameCharacter,
     room: GameRoom,
-    now: number
+    now: number,
+    includeSkeletons = true
 ): boolean {
-    const threat = room.findVisibleTarget(actor, 160, now)
+    const threat = includeSkeletons
+        ? room.findVisibleTarget(actor, 160, now)
+        : visibleNonSkeletonWorkThreat(actor, room, now)
     if (threat === undefined) {
         return false
     }

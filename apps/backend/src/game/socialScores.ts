@@ -28,6 +28,9 @@ const relationshipChanges: Partial<
 > = {
     introduction: { liking: 3, trust: 1, respect: 1, grudge: 0 },
     insult: { liking: -4, trust: -1, respect: -3, grudge: 5 },
+    contextual_insult: { liking: -2, trust: 0, respect: -1, grudge: 3 },
+    praise: { liking: 1, trust: 0, respect: 0, grudge: 0 },
+    apology: { liking: 0, trust: 0, respect: 0, grudge: -1 },
     threat: { liking: -5, trust: -5, respect: -2, grudge: 7 },
     theft: { liking: -5, trust: -10, respect: -4, grudge: 8 },
     attack: { liking: -7, trust: -6, respect: -3, grudge: 10 },

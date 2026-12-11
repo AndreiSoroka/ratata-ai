@@ -175,12 +175,6 @@ export function refersToQuestInContext(text: string): boolean {
     )
 }
 
-export function asksToHandIn(text: string): boolean {
-    return /(?:^| )(?:сдать|сдаю|отчитаться|turn in|hand in|submit)(?: |$)/u.test(
-        withoutMira(text)
-    )
-}
-
 export function reportsDelivery(text: string): boolean {
     return /^(?:(?:я )?принес(?:ла|ли)?(?: (?:три |3 )?(?:сердца|сердец))?|i brought (?:it|(?:three |3 )?slime hearts))$/u.test(
         withoutMira(text)

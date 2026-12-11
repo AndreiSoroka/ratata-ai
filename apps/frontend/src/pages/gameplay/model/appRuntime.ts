@@ -42,6 +42,7 @@ interface AppRuntimeOptions {
     hotbarSession?: { clear: () => void }
     cleanupFailedJoin: () => void
     openNearbyMenu: (id?: string) => void
+    openCartographyPoint: (key: string) => void
     characterApproach?: ReturnType<typeof import('./useCharacterApproach').useCharacterApproach>
     toggleInventory: () => void
     toggleCharacter?: () => void
@@ -174,6 +175,7 @@ function createAppRuntime(options: AppRuntimeOptions, container: HTMLElement): R
             gameplay?.select(id)
         },
         onCharacterDoubleClick: (id) => void options.characterApproach?.begin(id),
+        onCartographyPointClick: options.openCartographyPoint,
         onCommand: options.characterApproach?.command,
         onEvent: (event) => {
             options.chatHistory?.event(event)

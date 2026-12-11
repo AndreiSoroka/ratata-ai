@@ -96,7 +96,7 @@ export function worldTargetCandidates(
     return [
         ...characterCandidates(characters, player),
         ...portalTargets(snapshot, onLocation),
-        ...cartographyTargets(snapshot),
+        ...cartographyTargets(snapshot, player),
         ...plotMarkers(snapshot),
         ...graves.map((grave): WorldSelectionTarget => ({
             key: `grave:${grave.id}`,
@@ -225,8 +225,11 @@ function containerCandidates(
         }))
 }
 
-function cartographyTargets(snapshot: WorldSnapshot): WorldSelectionTarget[] {
-    return availableCartographySurveys(snapshot).map(({ id, position }) => ({
+function cartographyTargets(
+    snapshot: WorldSnapshot,
+    player: CharacterSnapshot
+): WorldSelectionTarget[] {
+    return availableCartographySurveys(snapshot, player).map(({ id, position }) => ({
         key: `survey:${id}`,
         id,
         kind: 'survey',

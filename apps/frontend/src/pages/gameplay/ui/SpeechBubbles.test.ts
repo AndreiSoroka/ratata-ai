@@ -1,12 +1,85 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 
+import { chatDuration } from '../../../game/runtime/chatInput'
 import {
     adventureFixture,
     characterFixture,
     worldFixture,
 } from '../../../game/testing/characterFixture'
 import SpeechBubbles from './SpeechBubbles.vue'
+
+it('shows only fresh incoming NPC whispers and translates a receipt without restarting it', async () => {
+    vi.useFakeTimers()
+    const player = characterFixture('self')
+    const mira = characterFixture('mira', { controllerKind: 'scripted' })
+    const peer = characterFixture('peer')
+    const now = 100_000
+    const world = worldFixture([player, mira, peer], now)
+    const message = {
+        id: 'whisper:5',
+        senderId: mira.id,
+        senderName: 'Mira',
+        partnerId: mira.id,
+        partnerName: 'Mira',
+        text: 'Какой заказ? Назови его.',
+        at: now - 300,
+        language: 'ru' as const,
+    }
+    const snapshot = {
+        ...world,
+        social: {
+            privateMessages: [
+                { ...message, id: 'whisper:1', at: now - 10_000 },
+                { ...message, id: 'whisper:2', senderId: player.id },
+                { ...message, id: 'whisper:3', senderId: peer.id, partnerId: peer.id },
+                message,
+            ],
+        },
+    }
+    const game = {
+        projectCharacter: () => ({ x: 100, y: 200, lowerY: 235, width: 390, height: 700 }),
+    }
+    const wrapper = mount(SpeechBubbles, { props: { game, snapshot, player } })
+    try {
+        const bubble = wrapper.get('.speech-bubble').element
+        expect(wrapper.findAll('.speech-bubble')).toHaveLength(1)
+        expect(wrapper.get('.speech-text').text()).toBe(message.text)
+        vi.advanceTimersByTime(900)
+        const translated = {
+            ...world,
+            social: {
+                privateMessages: [
+                    { ...message, translation: { locale: 'en' as const, text: 'Which order?' } },
+                ],
+            },
+        }
+        await wrapper.setProps({ snapshot: translated })
+        expect(wrapper.get('.speech-bubble').element).toBe(bubble)
+        expect(wrapper.get('.speech-text').text()).toBe('Which order?')
+        expect(wrapper.get('.speech-text').attributes('lang')).toBe('en')
+        vi.advanceTimersByTime(chatDuration(message.text) - 1150)
+        await wrapper.vm.$nextTick()
+        expect(wrapper.find('.speech-bubble').exists()).toBe(false)
+        await wrapper.setProps({
+            snapshot: { ...translated, social: { privateMessages: [message] } },
+        })
+        expect(wrapper.find('.speech-bubble').exists()).toBe(false)
+        const nextAt = now + chatDuration(message.text)
+        await wrapper.setProps({
+            snapshot: {
+                ...world,
+                serverTime: nextAt,
+                social: { privateMessages: [message, { ...message, id: 'whisper:6', at: nextAt }] },
+            },
+        })
+        expect(wrapper.get('.speech-text').text()).toBe(message.text)
+        expect(wrapper.get('.speech-bubble').element).not.toBe(bubble)
+    } finally {
+        wrapper.unmount()
+        vi.useRealTimers()
+    }
+})
 
 describe('single full conversation bubble', () => {
     it('keeps full dialogue visible beyond ambient expiry and clears transient speech', async () => {

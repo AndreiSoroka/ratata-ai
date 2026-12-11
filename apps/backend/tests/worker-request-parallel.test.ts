@@ -12,6 +12,8 @@ it('keeps concurrent worker claims, trophy reports and completion separate for o
         test.requests.report(id, groupKey, test.player, test.room, test.now)
     const active = (id: string) => test.requests.active(groupKey, id)
 
+    test.attack()
+    test.attack(test.enemy, second)
     test.tick()
     expect(test.requests.forWorker(second.id)?.stage).toBe('reporting')
     test.enemy.alive = false

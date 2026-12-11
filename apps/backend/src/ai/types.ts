@@ -11,6 +11,7 @@ import type {
     NecromancerModelDecision,
 } from '../game/necromancerTactics'
 import type { NpcConversationFeedback } from '../game/roomConversationDepartures'
+import type { NpcRelationshipSignal } from '../game/socialHistoryTypes'
 import type {
     NpcAmbientConversationContext,
     NpcAmbientConversationReply,
@@ -181,6 +182,7 @@ export interface NpcAiContext extends NpcConversationFeedback {
     questOfferLanguage?: GameLocale
     task: NpcAiTask | null
     events: NpcAiEvent[]
+    relationshipUtteranceId?: string
     memory: string
     facts: NpcAiFact[]
     observation: NpcAiObservation
@@ -240,6 +242,7 @@ export type SavvaPersuasionContext =
     | { stage: 'unavailable' }
 
 export interface NpcAiReply {
+    relationshipSignal?: NpcRelationshipSignal | null
     offerService?: import('../game/npcRoster').NpcServiceOffer | null
     informationRequest?: NpcInformationRequest | null
     personMemoryUpdate?: import('./characterMemory').PersonMemoryUpdate | null

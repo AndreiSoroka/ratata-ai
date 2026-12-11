@@ -120,7 +120,6 @@ export function atlasFixture(learned = true) {
             rows: 5,
             maps: [sheet],
             surveys: [],
-            canSketchRoom: false,
             ...(learned && { pose: { locationId: 'map-2-2', position: { x: 16, y: 15 } } }),
         },
     }

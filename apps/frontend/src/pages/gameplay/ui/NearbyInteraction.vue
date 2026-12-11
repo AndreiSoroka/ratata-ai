@@ -10,7 +10,6 @@ import { computed, inject, onBeforeUnmount, ref, watch, watchEffect } from 'vue'
 
 import type { DialogueNeighbors } from '@/entities/dialogues'
 import { GraveDetails } from '@/entities/graves'
-import { sketchCartographyCommand } from '@/game/ui/cartographyActions'
 import { tGame } from '@/shared/lib/i18n'
 
 import type { TargetHighlight } from '../../../game/runtime/interactionTargetViews'
@@ -120,8 +119,12 @@ function dismissMenu(): void {
     closeMenu()
     playUiSound?.('uiClose')
 }
-function stopMovement(player: CharacterSnapshot): void {
-    if (target.value?.key === `world:${player.control?.furnace?.id ?? ''}`) return
+function stopMovement(player: CharacterSnapshot, key: string, direct: boolean): void {
+    if (key.startsWith('survey:')) {
+        if (!direct) emit('command', { type: 'release_input' })
+        return
+    }
+    if (key === `world:${player.control?.furnace?.id ?? ''}`) return
     if (player.control && player.control.mode !== 'none')
         emit('command', { type: 'cancel_control' })
     else if (player.path.length > 0)
@@ -129,15 +132,9 @@ function stopMovement(player: CharacterSnapshot): void {
     emit('command', { type: 'move_input', axis: { x: 0, y: 0 } })
 }
 const readyToOpen = computed(() => !opened.value && !props.blocked && Boolean(props.player?.alive))
-const quickSketch = computed(() =>
-    readyToOpen.value && !target.value && !selectionKey.value && props.snapshot && props.player
-        ? sketchCartographyCommand(props.snapshot, props.player)
-        : undefined
-)
 const canOpen = computed(() => readyToOpen.value && target.value !== undefined)
 const prompt = computed(() => {
     const selected = target.value
-    if (quickSketch.value) return `F ${tGame('game.cartography.sketch')}`
     if (!canOpen.value || !selected) return undefined
     const targetLabel = `F ${selected.name}`
     if (grave.value && selected.actions.length === 0) return targetLabel
@@ -179,7 +176,7 @@ function openMenu(expectedKey?: string, forceMenu = false): void {
     if (!player) return
     const forcedCharacter = forceMenu && expectedKey !== undefined
     const selected = resolveMenuTarget(expectedKey, forcedCharacter)
-    if (!selected) return openWithoutTarget(player, expectedKey)
+    if (!selected) return
     const explicit = selected.key === selectionKey.value
     const direct = directActionForMenu(forceMenu, forcedCharacter)
     if (selected.actions.some(({ command }) => matchesGatherCommand(activeGather.value, command))) {
@@ -187,15 +184,10 @@ function openMenu(expectedKey?: string, forceMenu = false): void {
         return
     }
     if (!direct && !selectMenuTarget(selected, explicit)) return
-    stopMovement(player)
+    stopMovement(player, selected.key, Boolean(direct))
     if (direct) return performDirect(direct.command)
     pinTarget(selected, player.id, explicit || forcedCharacter)
     playUiSound?.('uiOpen')
-}
-function openWithoutTarget(player: CharacterSnapshot, expectedKey?: string): void {
-    if (expectedKey !== undefined || !quickSketch.value) return
-    stopMovement(player)
-    performDirect(quickSketch.value)
 }
 function performDirect(command: ClientMessage): void {
     emit('command', command)

@@ -20,6 +20,7 @@ export interface RatataGameOptions {
     archetype?: CharacterArchetype
     onCharacterClick?: (id: string) => void
     onCharacterDoubleClick?: (id: string) => void
+    onCartographyPointClick?: (key: string) => void
     onCommand?: (message: ClientMessage) => void
     onEvent?: (event: GameEventPayload) => void
     onSpeechTranslation?: (translation: SpeechTranslationServerMessage) => void

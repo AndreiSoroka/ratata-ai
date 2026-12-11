@@ -22,6 +22,7 @@ it('abandons a threatened sow, repeats an Agafya trial on one bone, and resumes 
     f.worker.inventory.push(createItemInstance('wheat_seed', 3))
     f.characters.delete(f.enemy.id)
     const initial = addSkeleton(f, 'initial')
+    f.attack(initial)
     f.tick()
     expect(f.current()).toMatchObject({
         stage: 'reporting',
@@ -54,6 +55,7 @@ it('abandons a threatened sow, repeats an Agafya trial on one bone, and resumes 
 
     f.until(() => f.now === sow.completesAt - 50)
     const returningThreat = addSkeleton(f, 'returning')
+    f.attack(returningThreat)
     f.tick()
     expect(sow.state).toBe('interrupted')
     expect(countInventoryItem(f.worker.inventory, 'wheat_seed')).toBe(3)

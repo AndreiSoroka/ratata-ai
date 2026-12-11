@@ -81,12 +81,28 @@ describe('Danila gathers medicinal herbs on a timber trip', () => {
         expect(gathered(test)).toEqual([])
         expect(readWorkerActivity(test.worker)?.reason).toBe('stock_sufficient')
     })
+
+    it.each(['before departure', 'during the detour'] as const)(
+        'gathers the herb while a skeleton is visible %s',
+        (timing) => {
+            const test = trip([herb('healing', detourPlant)])
+            if (timing === 'during the detour') {
+                waitForDetour(test)
+            }
+            addThreat(test, 'skeleton')
+
+            advanceUntil(test, () => test.remaining(healingId) === 0)
+            advanceUntil(test, () => test.remaining(timberId) === 0, 15_000)
+
+            expect(gathered(test).slice(0, 2)).toEqual([healingId, timberId])
+        }
+    )
 })
 
 describe('Danila abandons unsafe or unavailable plants', () => {
-    it('does not detour when a visible hostile is present before departure', () => {
+    it('does not detour when a hostile slime is visible before departure', () => {
         const test = trip([herb('healing', detourPlant)])
-        addThreat(test)
+        addThreat(test, 'slime')
         test.run(2_000)
 
         expect(readWorkerActivity(test.worker)?.reason).toBe('threat')
@@ -94,10 +110,10 @@ describe('Danila abandons unsafe or unavailable plants', () => {
         expect(gathered(test)).not.toContain(healingId)
     })
 
-    it('drops the herb goal before collecting when a hostile becomes visible during the detour', () => {
+    it('drops the herb goal before collecting when a hostile slime appears during the detour', () => {
         const test = trip([herb('healing', detourPlant)])
         waitForDetour(test)
-        addThreat(test)
+        addThreat(test, 'slime')
         advanceUntil(
             test,
             () => readWorkerActivity(test.worker)?.reason === 'threat'
@@ -214,17 +230,19 @@ function waitForDetour(test: Trip): void {
     advanceUntil(test, () => (test.worker.path.at(-1)?.y ?? 0) >= 88)
 }
 
-function addThreat(test: Trip): void {
+function addThreat(test: Trip, archetype: 'skeleton' | 'slime'): void {
     const { x, y } = test.worker.position
-    test.characters.push(
-        new GameCharacter({
-            id: 'hostile',
-            nickname: 'Скелет',
-            archetype: 'skeleton',
-            controllerKind: 'scripted',
-            faction: 'monsters',
-            spawnPosition: { x: x + 32, y },
-        })
+    const threat = new GameCharacter({
+        id: `hostile-${archetype}`,
+        nickname: archetype === 'skeleton' ? 'Скелет' : 'Слизень',
+        archetype,
+        controllerKind: 'scripted',
+        faction: 'monsters',
+        spawnPosition: { x: x + 32, y },
+    })
+    test.characters.push(threat)
+    expect(test.room.findVisibleTarget(test.worker, 160, test.now())).toBe(
+        threat
     )
 }
 

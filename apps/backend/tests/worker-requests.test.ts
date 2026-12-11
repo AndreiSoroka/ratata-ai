@@ -11,6 +11,7 @@ import { WorkerSimulation } from './workerRequestFixture'
 describe('shared worker incidents', () => {
     it('walks to the clerk before publication and remains blocked after the threat disappears', () => {
         const test = new WorkerSimulation('lumberjack')
+        test.attack()
         test.tick()
         expect(test.requests.list()).toEqual([])
         expect(test.current().stage).toBe('reporting')
@@ -105,7 +106,7 @@ describe('ordinary worker verification trips', () => {
                     targetId: test.clerk.id,
                 }),
             ])
-            expect(test.reports[0]?.text).toContain('замечена опасность')
+            expect(test.reports[0]?.text).toContain('напал скелет')
             expect(test.reports[1]?.text).toContain('проверка прошла успешно')
             expect(
                 test.requests.checkTurnIn(
@@ -252,6 +253,7 @@ describe('worker trial failures stay distinct from hostile danger', () => {
     it('does not publish an incident while its clerk is absent', () => {
         const test = new WorkerSimulation('miner')
         test.characters.delete(test.clerk.id)
+        test.attack()
         test.tick()
         expect(test.current()).toMatchObject({
             stage: 'reporting',

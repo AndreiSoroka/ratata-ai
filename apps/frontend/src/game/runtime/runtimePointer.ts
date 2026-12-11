@@ -15,6 +15,7 @@ import {
     PointerType,
 } from 'excalibur'
 
+import { availableCartographySurveys, cartographyFlagBounds } from '../ui/cartographyActions'
 import { focusWorldInput, worldPointerBlocked } from '../ui/keyboardOwnership'
 import { slimeEatHerbCommand } from '../ui/nearbyMaterialActions'
 import { characterAt } from './runtimeCharacterTargets'
@@ -27,6 +28,7 @@ interface PointerContext {
     characterPosition?: (id: string) => Vector2 | undefined
     masteryStoneReachable?: (object: WorldObjectSnapshot) => boolean
     resourceVisible?: (node: AdventureResourceNode) => boolean
+    selectCartographyPoint?: (key: string) => boolean
     plant: (point: Vector2) => boolean
     select: (id: string) => void
     send: (command: ClientMessage) => void
@@ -42,7 +44,10 @@ interface RuntimePointerSource extends Pick<
     chat: RuntimeChatInput
     plant: PointerContext['plant']
     resourceVisible: (node: AdventureResourceNode) => boolean
-    options: Pick<RatataGameOptions, 'onCharacterClick' | 'onCharacterDoubleClick'>
+    options: Pick<
+        RatataGameOptions,
+        'onCharacterClick' | 'onCharacterDoubleClick' | 'onCartographyPointClick'
+    >
     send: PointerContext['send']
 }
 
@@ -62,22 +67,20 @@ export function createRuntimePointerHandlers(read: () => RuntimePointerSource) {
                     source.canSelect(`resource:${node.id}`) && source.resourceVisible(node),
                 plant: source.plant,
                 select: (id) => source.options.onCharacterClick?.(id),
+                selectCartographyPoint: (key) => {
+                    if (!source.options.onCartographyPointClick || !source.canSelect(key))
+                        return false
+                    source.options.onCartographyPointClick(key)
+                    return true
+                },
                 send: source.send,
             })
         },
         click(event: MouseEvent): void {
             const previous = lastClickedCharacter
             lastClickedCharacter = undefined
-            const {
-                engine,
-                mapReady,
-                chat,
-                snapshot,
-                playerId,
-                canSelect,
-                options,
-                characterPosition,
-            } = read()
+            const source = read()
+            const { engine, mapReady, chat, options } = source
             if (!engine || !mapReady || chat.isActive || worldPointerBlocked()) return
             if (!isUnmodifiedPrimaryClick(event)) return
             const point = GlobalCoordinates.fromPagePosition(
@@ -85,17 +88,24 @@ export function createRuntimePointerHandlers(read: () => RuntimePointerSource) {
                 event.pageY,
                 engine
             ).worldPos
-            const id = characterAt(
-                snapshot,
-                playerId,
-                point,
-                (actorId) => canSelect(`character:${actorId}`),
-                characterPosition
-            )
+            const id = nativeCharacterAt(source, point)
             if (event.detail === 1) lastClickedCharacter = id
             if (event.detail === 2 && id && id === previous) options.onCharacterDoubleClick?.(id)
         },
     }
+}
+
+function nativeCharacterAt(source: RuntimePointerSource, point: Vector2) {
+    const { snapshot, playerId, options, canSelect, characterPosition } = source
+    const flag = cartographyPointAt(snapshot, playerId, point)
+    if (flag && options.onCartographyPointClick && canSelect(flag)) return
+    return characterAt(
+        snapshot,
+        playerId,
+        point,
+        (id) => canSelect(`character:${id}`),
+        characterPosition
+    )
 }
 
 function isUnmodifiedPrimaryClick(event: MouseEvent): boolean {
@@ -121,6 +131,7 @@ export function handleRuntimePointer(event: PointerEvent, context: PointerContex
     if (event.button === PointerButton.Right || worldPointerBlocked()) return
     const target = { x: event.worldPos.x, y: event.worldPos.y }
     if (context.plant(target)) return
+    if (clickCartographyPoint(event, target, context)) return
     const id = characterAt(
         context.snapshot,
         context.playerId,
@@ -144,6 +155,27 @@ export function handleRuntimePointer(event: PointerEvent, context: PointerContex
     }
     const append = event.nativeEvent instanceof MouseEvent && event.nativeEvent.shiftKey
     context.send({ type: 'move_to', target, ...(append ? { append: true } : {}) })
+}
+
+function clickCartographyPoint(event: PointerEvent, target: Vector2, context: PointerContext) {
+    if (event.button !== PointerButton.Left && event.pointerType !== PointerType.Touch) return false
+    if (event.nativeEvent instanceof MouseEvent && !isUnmodifiedPrimaryClick(event.nativeEvent))
+        return false
+    const key = cartographyPointAt(context.snapshot, context.playerId, target)
+    return key !== undefined && context.selectCartographyPoint?.(key) === true
+}
+
+function cartographyPointAt(
+    snapshot: WorldSnapshot | undefined,
+    playerId: string | undefined,
+    point: Vector2
+) {
+    const player = snapshot?.characters.find(({ id }) => id === playerId)
+    if (!snapshot || !player) return
+    const flag = availableCartographySurveys(snapshot, player).find(({ position }) =>
+        containsPosition(cartographyFlagBounds(position), point)
+    )
+    return flag && `survey:${flag.id}`
 }
 
 function clickedResourceCommand(
