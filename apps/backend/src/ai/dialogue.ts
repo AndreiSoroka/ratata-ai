@@ -161,18 +161,27 @@ export class NpcAiDialogue {
             return true
         }
         if (!isNpcSelfDecision(reply.decision)) {
+            const status = wantsTask
+                ? 'accepted'
+                : reply.taskAcceptance === 'decline'
+                  ? 'declined'
+                  : 'completed'
             reportNpcRequestStatus(
                 this.room,
                 this.diagnostics,
                 state,
-                wantsTask
-                    ? 'accepted'
-                    : reply.taskAcceptance === 'decline'
-                      ? 'declined'
-                      : 'completed',
+                status,
                 now,
                 undefined,
-                event
+                event,
+                {
+                    notifyPlayer:
+                        status !== 'completed' ||
+                        reply.offerService != null ||
+                        reply.companionOrder != null ||
+                        (reply.decision !== null &&
+                            reply.decision.type !== 'speak'),
+                }
             )
         }
         rememberDialogueReply(state, event, reply)

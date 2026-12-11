@@ -4,11 +4,41 @@ import type { GameCharacter } from '../game/character'
 import type { GameRoom } from '../game/room'
 import { canHearNearbySpeech, canHearSpeech } from '../game/socialSpeech'
 import { memoryForCharacter } from './characterMinds'
-import { addressedSpeechPartner } from './memorySpeechAttribution'
+import {
+    addressedSpeechPartner,
+    npcReplyToMessage,
+} from './memorySpeechAttribution'
 import type { NpcAiActorState } from './runtimeState'
-import type { NpcAiEvent } from './types'
+import type { NpcAiContext, NpcAiEvent } from './types'
 
 type Heard = Extract<NpcAiEvent, { kind: 'message' }>
+
+export function nearbyReplyContext(
+    state: NpcAiActorState
+): Pick<NpcAiContext, 'nearbyReplies'> {
+    const { dialogue, mind } = state
+    if (dialogue?.nearby !== 'broadcast') {
+        return {}
+    }
+    const nearbyReplies = mind
+        .entries()
+        .filter(
+            (entry) =>
+                entry.replyToMessageId === dialogue.id &&
+                entry.locationId === dialogue.locationId &&
+                entry.channel === 'say' &&
+                entry.source === 'heard' &&
+                entry.senderId !== mind.ownerId &&
+                mind.isActiveMessage(entry)
+        )
+        .slice(-3)
+        .map(({ senderId, senderName, text }) => ({
+            speakerId: senderId,
+            speakerName: senderName,
+            text,
+        }))
+    return nearbyReplies.length === 0 ? {} : { nearbyReplies }
+}
 
 /** Hearing records do not start model turns; NPCs can hear each other without a response loop. */
 export function rememberHeardSpeech(
@@ -125,6 +155,12 @@ function eventMemory(
     at: number
 ): import('./characterMemory').MemoryMessage {
     const partnerId = addressedSpeechPartner(event)
+    const privateSpeech =
+        event.targetId !== undefined || event.audienceIds !== undefined
+    const replyToMessageId =
+        event.channel === 'say' && !privateSpeech
+            ? npcReplyToMessage(event)
+            : undefined
     return {
         id: publishedSpeechMemoryId(speaker, speechId),
         senderId: speaker.id,
@@ -135,11 +171,9 @@ function eventMemory(
         ...(partnerId === undefined
             ? {}
             : { conversationPartnerId: partnerId }),
+        ...(replyToMessageId === undefined ? {} : { replyToMessageId }),
         text,
-        channel:
-            event.targetId !== undefined || event.audienceIds !== undefined
-                ? 'whisper'
-                : 'say',
+        channel: privateSpeech ? 'whisper' : 'say',
         source: 'heard',
         at,
         locationId: speaker.locationId,

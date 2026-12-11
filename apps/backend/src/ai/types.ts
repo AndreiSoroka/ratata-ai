@@ -189,6 +189,7 @@ export interface NpcAiContext extends NpcConversationFeedback {
     conversation?: ReturnType<
         import('./characterMemory').CharacterMemory['context']
     >
+    nearbyReplies?: Array<import('./characterMemoryTypes').NearbyReply>
     knowledgeScope?: import('./knowledgeScope').NpcKnowledgeScope
     knowledge?: import('./characterKnowledge').KnowledgeResult & {
         query?: string

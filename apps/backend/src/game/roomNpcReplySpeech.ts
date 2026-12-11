@@ -76,7 +76,8 @@ export function createNpcReplyPublisher({
         source: NpcConversationSource,
         text: string,
         now: number,
-        language?: GameLocale
+        language?: GameLocale,
+        replyToMessageId?: string
     ): boolean => {
         const locale = language ?? room.localeFor(recipient.id)
         const line = currentCityStatusSpeech(room, npc, text, locale, now)
@@ -107,7 +108,7 @@ export function createNpcReplyPublisher({
         }
         if (language !== undefined) {
             event.language = language
-            attributeNpcSpeech(event, recipient.id)
+            attributeNpcSpeech(event, recipient.id, replyToMessageId)
         }
         const dialogue = adventure.walletFor(recipient.id).dialogue
         if (source === 'panel' && dialogue?.npcId === npc.id) {

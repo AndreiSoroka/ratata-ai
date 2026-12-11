@@ -8,7 +8,7 @@ import {
     npcReply,
     npcRuntimeFixture,
 } from './npcAiRuntimeFixture'
-import { nearbyScenarioPoint } from './scenarioRoomHelpers'
+import { joinScenarioRoom, nearbyScenarioPoint } from './scenarioRoomHelpers'
 
 const fixtures: Array<ReturnType<typeof npcRuntimeFixture>> = []
 function required<T>(value: T | undefined): T {
@@ -40,11 +40,75 @@ function setup(includeMira = false, maxDecisionsPerTask = 12) {
     return { ...fixture, provider }
 }
 
+it.each([
+    {
+        name: 'ordinary speech',
+        reply: npcReply(null, { speech: 'Буль, привет.' }),
+    },
+    { name: 'silence', reply: npcReply(null, { speech: null }) },
+    {
+        name: 'legacy speak decision',
+        reply: npcReply({ type: 'speak', text: 'Буль, привет.' }),
+    },
+])(
+    'keeps completion of $name out of the player’s request statuses',
+    async ({ reply }) => {
+        const f = setup()
+        const question = 'Капля, как дела?'
+        f.alice.send({ type: 'chat', targetId: kaplyaId, text: question })
+        await f.advance()
+        required(f.provider.turns[0]).resolve({
+            ...reply,
+            taskAcceptance: 'none',
+        })
+        await f.advance()
+        await f.diagnostics.flush()
+
+        const completion = {
+            npcId: kaplyaId,
+            state: 'completed',
+            request: question,
+        }
+        const statuses = f.alice.sent.flatMap((message) =>
+            message.type === 'event' &&
+            message.event.requestStatus !== undefined
+                ? [message.event.requestStatus]
+                : []
+        )
+        expect(statuses).not.toContainEqual(expect.objectContaining(completion))
+        const { actor } = f.alice
+        const snapshot = f.room.snapshot(
+            f.room.gameplayNow(),
+            actor.locationId,
+            actor.id
+        )
+        expect(snapshot.social?.requestStatuses).not.toContainEqual(
+            expect.objectContaining(completion)
+        )
+        const expectedSpeech =
+            reply.speech ??
+            (reply.decision?.type === 'speak' ? reply.decision.text : null)
+        expect(f.speech().map(({ text }) => text)).toEqual(
+            expectedSpeech === null ? [] : [expectedSpeech]
+        )
+        expect(f.entries()).toContainEqual(
+            expect.objectContaining({
+                actorId: kaplyaId,
+                category: 'request_status',
+                reason: 'completed',
+                request: question,
+            })
+        )
+    }
+)
+
 it('claims one ambiguous source before publishing acceptance and refuses a second acceptance', async () => {
     const f = setup(true)
     const mira = required(f.room.getCharacter(miraId))
     // Unit setup puts both possible listeners together; all subsequent actions use normal commands.
     mira.position = { ...f.actor.position }
+    const bob = joinScenarioRoom(f.room, 'Nearby audience')
+    bob.actor.position = { ...f.alice.actor.position }
     f.alice.send({ type: 'chat', text: 'Сходи к торговцу и вернись.' })
     await f.advance()
     const first = required(f.provider.turns[0])
@@ -103,6 +167,21 @@ it('claims one ambiguous source before publishing acceptance and refuses a secon
                 message.event.requestStatus.state === 'declined'
         )
     ).toBe(true)
+    expect(
+        bob.sent.some(
+            (message) =>
+                message.type === 'event' &&
+                message.event.kind === 'chat' &&
+                message.event.text === 'Буль, схожу. Жди здесь.'
+        )
+    ).toBe(true)
+    expect(
+        bob.sent.some(
+            (message) =>
+                message.type === 'event' &&
+                message.event.kind === 'npc_request_status'
+        )
+    ).toBe(false)
 })
 
 it('answers small talk during a real route without spending its task decision budget or cancelling it', async () => {
@@ -153,6 +232,15 @@ it('answers small talk during a real route without spending its task decision bu
     ).toBe(false)
     continuation.resolve(npcReply())
     await f.advance()
+    const states = f.alice.sent.flatMap((message) =>
+        message.type === 'event' &&
+        message.event.requestStatus?.request === 'Сходи к торговцу.'
+            ? [message.event.requestStatus.state]
+            : []
+    )
+    expect(states).toEqual(
+        expect.arrayContaining(['accepted', 'started', 'completed'])
+    )
 })
 
 it('lets one NPC remember its own whispers in public dialogue while command scope follows the speaker', async () => {

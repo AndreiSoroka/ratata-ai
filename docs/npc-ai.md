@@ -463,6 +463,8 @@ Terminal guide timeouts finish the old task; successful guides allow one closing
 reply and cannot restart under the same request. Private request statuses identify
 the original request to its author.
 
+For a Nearby broadcast, the model also receives up to three public replies to that same message, in the order it heard them. Each reply names its speaker. A later listener can add a new observation, ask a question or leave the answer to someone else.
+
 Each speaking NPC receives a server-only [speech profile](npc-speech-styles.md)
 once per world: one to three compatible traits and a tone. `GAME_NPC_SPEECH_SEED`
 makes the choice reproducible. It affects phrasing without granting knowledge,
@@ -474,12 +476,14 @@ Manual checks, excluded from automatic suites:
 
 ```sh
 bun run npc:style:dialogue
+bun run npc:city:dialogue --case=shortage
+bun run npc:city:dialogue --case=shortage-starvation
 bun run npc:scout:dialogue
 bun run npc:offers:dialogue --wait-ms=180000
 bun run npc:navigation:dialogue
 ```
 
-The style check applies no decisions. The scout check starts an isolated world,
+The style and city dialogue checks apply no model decisions. The city shortage cases run in isolated rooms and print Mira’s and Leia’s replies for review. Check that they speak from their own knowledge and that any later reply adds something to the exchange. The scout check starts an isolated world,
 joins through the ordinary player protocol, walks to Kaplya and asks him to inspect
 the tavern and return. All movement and observations use shared validated rules;
 it does not teleport characters or alter the running local world.

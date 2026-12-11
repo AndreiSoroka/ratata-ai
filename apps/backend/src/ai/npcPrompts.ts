@@ -19,7 +19,10 @@ import {
     npcSocialInstructions,
 } from './npcInstructions'
 import { npcQuestInvitationInstructions } from './npcQuestInvitationInstructions'
-import { npcSpeechInstructions } from './npcSpeechInstructions'
+import {
+    npcNearbyReplyInstructions,
+    npcSpeechInstructions,
+} from './npcSpeechInstructions'
 import type { NpcAiModelSettings } from './types'
 const systemInstructions = [
     npcAiInstructions,
@@ -30,6 +33,7 @@ const systemInstructions = [
     npcIdentityInstructions,
     npcQuestInvitationInstructions,
     npcCityStoryInstructions,
+    npcNearbyReplyInstructions,
 ].join('\n')
 const decisionSchemaJson = JSON.stringify(decisionSchema)
 

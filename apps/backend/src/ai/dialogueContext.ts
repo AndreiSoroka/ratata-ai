@@ -9,6 +9,7 @@ import { projectContracts } from './contractProjection'
 import type { NpcAiDialogue } from './dialogue'
 import { dialogueConversationKey, taskConversationKey } from './dialogueMemory'
 import { dialogueContextInput, hasTaskContext } from './dialogueResult'
+import { nearbyReplyContext } from './memoryObservation'
 import { npcCityStoryContext } from './npcCityStoryContext'
 import { npcIdentityContext } from './npcIdentityInstructions'
 import { greetingOpportunity } from './npcInitiative'
@@ -121,6 +122,7 @@ function conversationalContext(
             currentPerson(state),
             currentQuery(state)
         ),
+        ...nearbyReplyContext(state),
     })
 }
 
@@ -231,29 +233,6 @@ function collectItemIds(value: unknown, ids: Set<ItemId>): void {
         } else {
             collectItemIds(item, ids)
         }
-    }
-}
-export function boundedNpcContext(context: NpcAiContext): NpcAiContext {
-    const bounded = structuredClone(context)
-    if (bounded.conversation !== undefined) {
-        trimContext(bounded, bounded.conversation.recent)
-        trimContext(bounded, bounded.conversation.relevant)
-    }
-    if (bounded.knowledge !== undefined) {
-        trimContext(bounded, bounded.knowledge.memories)
-        trimContext(bounded, bounded.knowledge.entries)
-    }
-    if (bounded.informationResults !== undefined) {
-        trimContext(bounded, bounded.informationResults.messages ?? [])
-    }
-    return bounded
-}
-function trimContext(context: NpcAiContext, items: unknown[]): void {
-    while (
-        Buffer.byteLength(JSON.stringify(context)) > 62 * 1024 &&
-        items.length > 0
-    ) {
-        items.pop()
     }
 }
 function refreshRequester(

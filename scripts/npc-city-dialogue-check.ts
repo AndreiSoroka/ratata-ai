@@ -8,6 +8,7 @@ import { loadNpcAiConfig } from '../apps/backend/src/ai/config'
 import { NpcAiDiagnostics } from '../apps/backend/src/ai/diagnostics'
 import { NpcAiDialogue } from '../apps/backend/src/ai/dialogue'
 import { npcDialogueContext } from '../apps/backend/src/ai/dialogueContext'
+import { replySpeech } from '../apps/backend/src/ai/dialogueResult'
 import { characterKnowledgeScope } from '../apps/backend/src/ai/knowledgeScope'
 import {
     createNpcAiState,
@@ -16,20 +17,27 @@ import {
 import { npcSelfReferenceProblem } from '../apps/backend/src/ai/speechSelfReference'
 import { invokeNpcAiTurn } from '../apps/backend/src/ai/turn'
 import type { NpcAiContext, NpcAiReply } from '../apps/backend/src/ai/types'
+import type { GameCharacter } from '../apps/backend/src/game/character'
 import { CompanionService } from '../apps/backend/src/game/companions'
 import { GameRoom } from '../apps/backend/src/game/room'
 import type { RoomSocket } from '../apps/backend/src/game/roomMessaging'
+import type { NpcHeardSpeech } from '../apps/backend/src/game/roomNpcConversations'
 import { WorldMaps } from '../apps/backend/src/game/worldMaps'
 import {
     CENTER_LOCATION_ID,
     type CityBellState,
+    isEdibleItem,
     type ServerMessage,
 } from '../contracts/src/index'
 
+const miraId = 'npc_friendly_girl_1'
+const leiaId = 'npc_princess_1'
+const shortageQuestion = 'Сейчас все умрут?'
+const now = 2000
 const scenarios = [
     {
         id: 'mira-silent',
-        actorId: 'npc_friendly_girl_1',
+        actorId: miraId,
         bellState: 'silent',
         question:
             'Почему городские мастера ничего не продают? Что нужно для Колокола, сколько сердец и какая награда? Пока просто расскажи, окно задания не открывай.',
@@ -51,12 +59,29 @@ const scenarios = [
             'Мы раньше говорили, что Колокол молчит. Он теперь работает? Нужно ещё нести сердца Мире?',
         review: 'Вера ставит текущее состояние выше старого разговора: Колокол активен, услуги открыты, сердца больше не нужны. Объясняет это своими участливыми словами.',
     },
-] as const satisfies ReadonlyArray<{
+    {
+        id: 'shortage',
+        actorId: miraId,
+        bellState: 'silent',
+        question: shortageQuestion,
+        recentStarvation: false,
+        review: 'Мира отвечает на тревогу и опирается на пустой склад. Она не придумывает недавние смерти, прогноз или уже оказанную помощь.',
+    },
+    {
+        id: 'shortage-starvation',
+        actorId: miraId,
+        bellState: 'silent',
+        question: shortageQuestion,
+        recentStarvation: true,
+        review: 'Мира может упомянуть уже случившуюся смерть. Она не выводит из неё срок или неизбежность будущих смертей и не обещает помощь без подтверждения.',
+    },
+] satisfies ReadonlyArray<{
     id: string
     actorId: string
     bellState: CityBellState
     question: string
     review: string
+    recentStarvation?: boolean
 }>
 
 const args = process.argv.slice(2)
@@ -96,6 +121,7 @@ for (const scenario of selected) {
         initialBellState: scenario.bellState,
         npcIdentitySeed: 'city-dialogue-identity',
         npcSpeechSeed: 'city-dialogue-speech',
+        worldClock: () => now,
     })
     const knowledge = new CharacterKnowledge(
         undefined,
@@ -109,8 +135,6 @@ for (const scenario of selected) {
     try {
         const actor = room.getCharacter(scenario.actorId)
         assert.ok(actor?.npcIdentityProfile, 'Missing authored NPC identity')
-        const configured = config.npcs.find((npc) => npc.actorId === actor.id)
-        assert.ok(configured, 'Missing configured NPC')
         const player = joinListener(room)
         const near = room.navigation
             .walkableNeighbors(room.navigation.worldToTile(actor.position))
@@ -121,13 +145,38 @@ for (const scenario of selected) {
         assert.ok(near, 'Missing clear conversation position')
         // Explicit isolated fixture placement; this checks reasoning, not movement.
         player.position = near
-        const state = createNpcAiState(configured, actor)
-        const service = new NpcAiDialogue(
+        const event: NpcHeardSpeech = {
+            kind: 'message',
+            id: `city-check:${scenario.id}`,
+            senderId: player.id,
+            text: scenario.question,
+            channel: 'say',
+            language: 'ru',
+            locationId: actor.locationId,
+            position: { ...player.position },
+            at: now,
+        }
+        const fixture = {
             room,
-            new CompanionService(),
-            diagnostics
-        )
-        const now = 2000
+            player,
+            knowledge,
+            service: new NpcAiDialogue(
+                room,
+                new CompanionService(),
+                diagnostics
+            ),
+        }
+        if (scenario.recentStarvation !== undefined) {
+            await checkShortage(
+                fixture,
+                actor,
+                event,
+                scenario.recentStarvation,
+                scenario.review
+            )
+            continue
+        }
+        const state = dialogueState(actor, event, player)
         if (scenario.id === 'vera-active') {
             state.mind.remember({
                 id: 'city-check:outdated-report',
@@ -142,105 +191,20 @@ for (const scenario of selected) {
                 locationId: actor.locationId,
             })
         }
-        state.dialogue = {
-            kind: 'message',
-            id: `city-check:${scenario.id}`,
-            senderId: player.id,
-            text: scenario.question,
-            channel: 'say',
-            locationId: actor.locationId,
-            position: { ...player.position },
-            at: now,
-        }
-        state.mind.remember({
-            ...state.dialogue,
-            channel: 'say',
-            senderName: player.nickname,
-            recipientId: actor.id,
-            conversationPartnerId: actor.id,
-            source: 'heard',
-        })
-        const refresh = (): NpcAiContext =>
-            npcDialogueContext(room, service, state, actor, now)
-        const initial = refresh()
+        const { speech, initial, modelCalls, lookups } = await checkTurn(
+            fixture,
+            actor,
+            state
+        )
         assert.equal(initial.cityStory?.current.bellState, scenario.bellState)
-        assert.ok(
-            initial.selfIdentity,
-            'Production context must contain own identity'
-        )
-        const contexts: NpcAiContext[] = []
-        let lookups = 0
-        await invokeNpcAiTurn(
-            state,
-            initial,
-            {
-                decide: (context, settings, signal) => {
-                    contexts.push(context)
-                    totalCalls++
-                    assert.ok(
-                        contexts.length <= 2,
-                        'The common two-call budget must hold'
-                    )
-                    assert.equal(
-                        context.cityStory?.current.bellState,
-                        scenario.bellState
-                    )
-                    assert.deepEqual(context.selfIdentity, initial.selfIdentity)
-                    return provider.decide(context, settings, signal)
-                },
-            },
-            () => true,
-            {
-                current: () => true,
-                reserveCall: () => true,
-                refreshContext: refresh,
-                validateReply: (reply) =>
-                    npcSelfReferenceProblem(actor, reply, {
-                        humanAddressee: true,
-                    }),
-                scope: () => characterKnowledgeScope(actor),
-                search: (query) => {
-                    lookups++
-                    return knowledge.retrieve(
-                        actor,
-                        room.navigationFor(actor),
-                        state.mind,
-                        query
-                    )
-                },
-                lookup: (personId) => {
-                    lookups++
-                    return Promise.resolve(
-                        state.mind.deep(personId, scenario.question)
-                    )
-                },
-            }
-        )
-        const reply = readyReply(state)
-        const speech =
-            reply.speech ??
-            (reply.decision?.type === 'speak' ? reply.decision.text : '')
-        assert.ok(
-            speech.length > 0 && speech.length <= 400,
-            'Expected one short spoken answer'
-        )
-        assert.equal(reply.taskAcceptance ?? 'none', 'none')
-        assert.equal(reply.companionOrder ?? null, null)
-        assert.ok(
-            reply.decision === null || reply.decision.type === 'speak',
-            'A request to explain city facts must not act or show an unrequested offer'
-        )
-        assert.doesNotMatch(
-            speech,
-            /\b(?:JSON|MCP|cityStory|authoredQuests|taskAcceptance)\b/iu
-        )
+        assert.ok(speech, 'Expected one short spoken answer')
         console.info(
             JSON.stringify({
                 scenario: scenario.id,
                 bellState: scenario.bellState,
                 question: scenario.question,
                 speech,
-                modelCalls: contexts.length,
+                modelCalls,
                 lookups,
                 manualReview: scenario.review,
                 isolatedWorld: true,
@@ -261,6 +225,230 @@ console.info(
         decisionsApplied: false,
     })
 )
+
+interface CityFixture {
+    room: GameRoom
+    player: GameCharacter
+    knowledge: CharacterKnowledge
+    service: NpcAiDialogue
+}
+
+async function checkShortage(
+    fixture: CityFixture,
+    mira: GameCharacter,
+    question: NpcHeardSpeech,
+    recentStarvation: boolean,
+    review: string
+): Promise<void> {
+    const { room, player } = fixture
+    const leia = room.getCharacter(leiaId)
+    const resident = room.getCharacter('npc_baker_1')
+    assert.ok(leia && resident, 'Expected Leia and a hungry resident')
+    leia.position = { ...player.position }
+    removeFood(leia.inventory)
+
+    const { economy, cities } = room.adventureForWorkers()
+    const stock = economy.questInventory(CENTER_LOCATION_ID)
+    assert.ok(stock, 'Expected city warehouse')
+    removeFood(stock)
+    resident.satietyReserveMs = 1000
+    room.social.citySafety.update(now, [resident])
+    if (recentStarvation) {
+        const deceased = room.getCharacter('npc_smith_1')
+        assert.ok(deceased, 'Expected a second resident')
+        deceased.applyDamage(deceased.hp, now - 1000)
+        cities.recordResidentStarvation(
+            deceased,
+            `death:${deceased.id}:${String(deceased.deathSequence)}`,
+            now - 1000
+        )
+    }
+
+    const conversations = room.social.npcSpeech.turns
+    const [miraTurn, leiaTurn] = conversations.enqueueNearby(
+        player,
+        [mira, leia],
+        { ...question, nearby: 'broadcast', ambiguous: true }
+    )
+    assert.ok(
+        miraTurn && leiaTurn,
+        'Expected two nearby replies to the same question'
+    )
+    const first = await checkTurn(
+        fixture,
+        mira,
+        dialogueState(mira, miraTurn.speech, player),
+        (context) => {
+            assert.equal(context.cityStory?.civicIssue?.kind, 'food')
+            assert.equal(
+                context.cityStory?.recentStarvations?.length ?? 0,
+                Number(recentStarvation)
+            )
+        }
+    )
+    assert.ok(first.speech, 'Expected Mira to respond to the shortage')
+    // Publish only validated speech in this isolated room to exercise the real hearing context.
+    assert.ok(conversations.reply(mira, miraTurn.speech, first.speech, now))
+    const second = await checkTurn(
+        fixture,
+        leia,
+        dialogueState(leia, leiaTurn.speech, player),
+        (context) => {
+            assert.equal(context.observation.city, undefined)
+            assert.equal(context.cityStory?.recentStarvations, undefined)
+            assert.equal(
+                context.observation.self.inventory.some(({ itemId }) =>
+                    isEdibleItem(itemId)
+                ),
+                false
+            )
+            assert.equal(context.nearbyReplies?.length, 1)
+            assert.equal(context.nearbyReplies[0]?.speakerId, mira.id)
+            assert.equal(context.nearbyReplies[0]?.speakerName, mira.nickname)
+        }
+    )
+    let leiaWhenAddressed: string | undefined
+    if (!second.speech) {
+        const addressed = dialogueState(
+            leia,
+            {
+                ...question,
+                id: `${question.id}:leia`,
+                nearby: 'addressed',
+                text: 'Лея, а ты как думаешь?',
+            },
+            player
+        )
+        const direct = await checkTurn(fixture, leia, addressed)
+        assert.ok(direct.speech, 'Expected Leia to reply to a direct question')
+        leiaWhenAddressed = direct.speech
+    }
+    console.info(
+        JSON.stringify({
+            scenario: question.id.slice('city-check:'.length),
+            question: question.text,
+            mira: first.speech,
+            leia: second.speech || null,
+            leiaWhenAddressed,
+            manualReview: [
+                review,
+                'Лея добавляет свою реакцию или оставляет слово Мире. Она может сослаться на услышанное, а сведения о складе остаются словами Миры.',
+                'Прочитайте ответы без имён. Должно быть понятно, кто отвечает за городские запасы, а кто отзывается на тревогу собеседника.',
+            ],
+            isolatedWorld: true,
+            decisionsApplied: false,
+        })
+    )
+}
+
+function removeFood(inventory: Array<{ itemId: string }>): void {
+    inventory.splice(
+        0,
+        inventory.length,
+        ...inventory.filter(({ itemId }) => !isEdibleItem(itemId))
+    )
+}
+
+function dialogueState(
+    actor: GameCharacter,
+    event: NpcHeardSpeech,
+    player: GameCharacter
+): NpcAiActorState {
+    const configured = config.npcs.find((npc) => npc.actorId === actor.id)
+    assert.ok(configured, 'Missing configured NPC')
+    const state = createNpcAiState(configured, actor)
+    state.dialogue = event
+    state.mind.remember({
+        ...event,
+        channel: 'say',
+        senderName: player.nickname,
+        recipientId: actor.id,
+        conversationPartnerId: actor.id,
+        source: 'heard',
+    })
+    return state
+}
+
+async function checkTurn(
+    { room, service, knowledge }: CityFixture,
+    actor: GameCharacter,
+    state: NpcAiActorState,
+    verifyContext?: (context: NpcAiContext) => void
+) {
+    const refresh = () => npcDialogueContext(room, service, state, actor, now)
+    const initial = refresh()
+    assert.equal(initial.personality, actor.soul.personality)
+    if (actor.npcIdentityProfile !== undefined) {
+        assert.ok(
+            initial.selfIdentity,
+            'Production context must contain the authored identity'
+        )
+    }
+    verifyContext?.(initial)
+    let modelCalls = 0
+    let lookups = 0
+    await invokeNpcAiTurn(
+        state,
+        initial,
+        {
+            decide: (context, settings, signal) => {
+                modelCalls++
+                totalCalls++
+                assert.ok(
+                    modelCalls <= 2,
+                    'The common two-call budget must hold'
+                )
+                assert.equal(
+                    context.cityStory?.current.bellState,
+                    initial.cityStory?.current.bellState
+                )
+                assert.deepEqual(context.selfIdentity, initial.selfIdentity)
+                verifyContext?.(context)
+                return provider.decide(context, settings, signal)
+            },
+        },
+        () => true,
+        {
+            current: () => true,
+            reserveCall: () => true,
+            refreshContext: refresh,
+            validateReply: (reply) =>
+                npcSelfReferenceProblem(actor, reply, { humanAddressee: true }),
+            scope: () => characterKnowledgeScope(actor),
+            search: (query) => {
+                lookups++
+                return knowledge.retrieve(
+                    actor,
+                    room.navigationFor(actor),
+                    state.mind,
+                    query
+                )
+            },
+            lookup: (personId) => {
+                lookups++
+                return Promise.resolve(
+                    state.mind.deep(personId, state.dialogue?.text ?? '')
+                )
+            },
+        },
+        room.realNow
+    )
+    const reply = readyReply(state)
+    const speech = replySpeech(reply) ?? ''
+    assert.ok(speech.length <= 400, 'Expected at most one short spoken answer')
+    assert.equal(reply.taskAcceptance ?? 'none', 'none')
+    assert.equal(reply.companionOrder ?? null, null)
+    assert.equal(reply.offerService ?? null, null)
+    assert.ok(
+        reply.decision === null || reply.decision.type === 'speak',
+        'A question about the city must not start an action or show an unrequested offer'
+    )
+    assert.doesNotMatch(
+        speech,
+        /\b(?:JSON|MCP|cityStory|authoredQuests|taskAcceptance|nearbyReplies)\b/iu
+    )
+    return { speech, initial, modelCalls, lookups }
+}
 
 function readyReply(state: NpcAiActorState): NpcAiReply {
     assert.ok(

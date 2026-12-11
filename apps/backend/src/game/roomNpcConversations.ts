@@ -236,7 +236,8 @@ export class RoomNpcConversations {
                     turn.source,
                     text,
                     now,
-                    event.language ?? this.room.localeFor(recipient.id)
+                    event.language ?? this.room.localeFor(recipient.id),
+                    event.nearby === 'broadcast' ? event.id : undefined
                 )
                 if (delivered && offerHerbalism) {
                     offerHerbalismInConversation(this.room, npc, recipient, now)

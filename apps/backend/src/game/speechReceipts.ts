@@ -3,27 +3,35 @@ import type { GameEventPayload } from '@my-game-ratata/contracts'
 import type { GameCharacter } from './character'
 
 const serials = new WeakMap<GameCharacter, number>()
-const addressedSpeech = new WeakMap<GameEventPayload, string>()
+const addressedSpeech = new WeakMap<
+    GameEventPayload,
+    { partnerId: string; replyToMessageId: string | undefined }
+>()
 const dialogueSpeech = new WeakSet<GameEventPayload>()
 const ambientConversationSpeech = new WeakSet<GameEventPayload>()
 
 /** Server-only attribution preserves the ordinary public audience. */
 export function attributeNpcSpeech(
     event: GameEventPayload,
-    partnerId: string
+    partnerId: string,
+    replyToMessageId?: string
 ): GameEventPayload {
-    addressedSpeech.set(event, partnerId)
+    addressedSpeech.set(event, { partnerId, replyToMessageId })
     return event
 }
 
 export function addressedSpeechPartner(
     event: GameEventPayload
 ): string | undefined {
-    return addressedSpeech.get(event) ?? event.targetId
+    return npcReplyRecipient(event) ?? event.targetId
 }
 
 export function npcReplyRecipient(event: GameEventPayload): string | undefined {
-    return addressedSpeech.get(event)
+    return addressedSpeech.get(event)?.partnerId
+}
+
+export function npcReplyToMessage(event: GameEventPayload): string | undefined {
+    return addressedSpeech.get(event)?.replyToMessageId
 }
 
 export function nextSpeechId(speaker: GameCharacter): number {

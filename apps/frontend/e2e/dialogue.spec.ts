@@ -125,6 +125,7 @@ for (const mobile of [false, true]) {
         await chat.getByRole('button', { name: 'Личные', exact: true }).click()
         await expect(history).toContainText(question)
         await expect(history).toContainText('Я слушаю. Чем тебе помочь?')
+        await expect(history.locator('.chat-history__status')).toHaveCount(0)
 
         const services = await openMerchantMenu(page, mobile)
         await services.getByRole('menuitem', { name: /^Купить:/u }).click()

@@ -15,27 +15,31 @@ export function reportNpcRequestStatus(
     status: NpcRequestState,
     now: number,
     reason?: string,
-    message?: Extract<NpcAiEvent, { kind: 'message' }>
+    message?: Extract<NpcAiEvent, { kind: 'message' }>,
+    { notifyPlayer = true }: { notifyPlayer?: boolean } = {}
 ): void {
     const request = requestIdentity(state, message)
     if (request === undefined) {
         return
     }
     const { task, requesterId } = request
-    const reasonMessage = npcQuestMessage(reason)
-    room.social.reportNpcRequestStatus(requesterId, {
-        id: task.id,
-        npcId: state.config.actorId,
-        state: status,
-        request: ('text' in task ? task.text : task.request).slice(0, 400),
-        ...(reason === undefined ? {} : { reason }),
-        ...(reasonMessage === undefined ? {} : { reasonMessage }),
-        at: now,
-    })
+    const text = 'text' in task ? task.text : task.request
+    if (notifyPlayer) {
+        const reasonMessage = npcQuestMessage(reason)
+        room.social.reportNpcRequestStatus(requesterId, {
+            id: task.id,
+            npcId: state.config.actorId,
+            state: status,
+            request: text.slice(0, 400),
+            ...(reason === undefined ? {} : { reason }),
+            ...(reasonMessage === undefined ? {} : { reasonMessage }),
+            at: now,
+        })
+    }
     diagnostics.record({
         actorId: state.config.actorId,
         taskId: task.id,
-        request: 'text' in task ? task.text : task.request,
+        request: text,
         category: 'request_status',
         reason: `${status}${reason === undefined ? '' : `:${reason}`}`,
         at: now,

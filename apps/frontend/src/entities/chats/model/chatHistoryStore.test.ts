@@ -157,7 +157,7 @@ it('updates an existing public or private receipt and drops a translation after 
     expect(history.entries.value).toHaveLength(0)
 })
 
-it('names the original errand in task statuses while keeping ordinary replies concise', () => {
+it('keeps task results and names the original errand in progress and failure statuses', () => {
     const history = createChatHistoryStore()
     history.observe(worldFixture([]), 'self')
     history.event({
@@ -191,23 +191,34 @@ it('names the original errand in task statuses while keeping ordinary replies co
     history.event({
         kind: 'npc_request_status',
         requestStatus: {
-            id: 'request-2',
+            id: 'request-1',
             npcId: 'kaplya',
-            state: 'thinking',
-            request: 'иди за мной',
+            state: 'completed',
+            request: 'покажи гильдию',
             at: 3,
         },
     })
-    expect(history.entries.value.at(-1)?.text).toBe('Обдумывает ответ: «иди за мной»')
-    history.event({
-        kind: 'npc_request_status',
-        requestStatus: {
-            id: 'request-2',
-            npcId: 'kaplya',
-            state: 'completed',
-            request: 'привет',
-            at: 4,
-        },
-    })
-    expect(history.entries.value.at(-1)?.text).toBe('Запрос завершён')
+    expect(history.entries.value).toHaveLength(1)
+    expect(history.entries.value[0]?.text).toBe('Запрос завершён')
+})
+
+it('ignores transient NPC statuses in events and snapshots', () => {
+    const history = createChatHistoryStore()
+    const world = worldFixture([])
+    const requestStatuses = (['heard', 'queued', 'thinking'] as const).map((state, index) => ({
+        id: 'dialogue',
+        npcId: 'kaplya',
+        state,
+        request: 'Привет, как дела?',
+        at: index + 1,
+    }))
+
+    history.observe(world, 'self')
+    for (const requestStatus of requestStatuses) {
+        history.event({ kind: 'npc_request_status', requestStatus })
+    }
+    history.observe({ ...world, social: { requestStatuses } }, 'self')
+    history.event({ kind: 'chat', actorId: 'kaplya', speechId: 1, text: 'Буль, всё хорошо.' })
+
+    expect(history.entries.value.map(({ text }) => text)).toEqual(['Буль, всё хорошо.'])
 })

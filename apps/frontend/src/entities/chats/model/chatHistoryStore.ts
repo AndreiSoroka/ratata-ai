@@ -8,14 +8,14 @@ import type {
 } from '@my-game-ratata/contracts'
 import { ref } from 'vue'
 
-import { tGame, tLocalized } from '@/shared/lib/i18n'
+import { type GameMessageKey, tGame, tLocalized } from '@/shared/lib/i18n'
 
 import type { ChatHistoryEntry } from './chatHistory'
 
 const requestLabels = {
-    heard: 'game.chat.statusHeard',
-    queued: 'game.chat.statusQueued',
-    thinking: 'game.chat.statusThinking',
+    heard: null,
+    queued: null,
+    thinking: null,
     accepted: 'game.chat.statusAccepted',
     declined: 'game.chat.statusDeclined',
     started: 'game.chat.statusStarted',
@@ -23,13 +23,11 @@ const requestLabels = {
     failed: 'game.chat.statusFailed',
     undelivered: 'game.chat.statusUndelivered',
     cancelled: 'game.chat.statusCancelled',
-} as const satisfies Record<NpcRequestStatus['state'], string>
+} as const satisfies Record<NpcRequestStatus['state'], GameMessageKey | null>
 
-function requestText(value: NpcRequestStatus): string {
-    const label = tGame(requestLabels[value.state])
-    const named = ['thinking', 'accepted', 'declined', 'started', 'failed', 'cancelled'].includes(
-        value.state
-    )
+function requestText(value: NpcRequestStatus, labelKey: GameMessageKey): string {
+    const label = tGame(labelKey)
+    const named = ['accepted', 'declined', 'started', 'failed', 'cancelled'].includes(value.state)
     const request = named && value.request ? `: «${value.request}»` : ''
     const detail = tLocalized(value.reasonMessage, value.reason ?? '')
     const reason = detail ? `${request ? '. ' : ': '}${detail}` : ''
@@ -84,6 +82,8 @@ class ChatHistory {
         this.playerId = id
     }
     private status(value: NpcRequestStatus, name?: string): void {
+        const labelKey = requestLabels[value.state]
+        if (labelKey === null) return
         this.add({
             id: `status:${value.npcId}:${value.id}:${value.state}:${value.at}`,
             channel: 'status',
@@ -93,7 +93,7 @@ class ChatHistory {
                 name ??
                 this.snapshot?.characters.find((actor) => actor.id === value.npcId)?.nickname ??
                 tGame('game.chat.character'),
-            text: requestText(value),
+            text: requestText(value, labelKey),
             at: value.at,
         })
     }

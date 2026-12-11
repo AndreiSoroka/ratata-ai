@@ -255,6 +255,7 @@ it('routes a shared name to both audible Savvas and a full name to its owner', a
         nearby: 'addressed',
         ambiguous: false,
     })
+    expect(provider.turns[2]?.context.nearbyReplies).toBeUndefined()
 })
 
 it('fans unaddressed Nearby chat out and publishes only each model’s chosen public speech', async () => {
@@ -286,6 +287,7 @@ it('fans unaddressed Nearby chat out and publishes only each model’s chosen pu
         nearby: 'broadcast',
         ambiguous: true,
     })
+    expect(first?.context.nearbyReplies).toBeUndefined()
     expect(merchant.soul).toMatchObject({
         kind: 'spark',
         controlSource: 'model',
@@ -295,6 +297,13 @@ it('fans unaddressed Nearby chat out and publishes only each model’s chosen pu
     const second = provider.turns[1]
     expect(second?.context.actorId).toBe(smithId)
     expect(second?.context.events[0]?.id).toBe(first?.context.events[0]?.id)
+    expect(second?.context.nearbyReplies).toEqual([
+        {
+            speakerId: merchant.id,
+            speakerName: merchant.nickname,
+            text: 'Добрый день!',
+        },
+    ])
     expect(smith.soul).toMatchObject({ kind: 'spark', controlSource: 'model' })
     second?.resolve(npcReply(null, { speech: null }))
     await vi.advanceTimersByTimeAsync(2_100)

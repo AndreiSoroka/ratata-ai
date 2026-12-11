@@ -1,5 +1,4 @@
 import { traceNpcCall } from './adminTurnTrace'
-import { boundedNpcContext } from './dialogueContext'
 import type { NpcAiActorState } from './runtimeState'
 import { NpcReplyRejected } from './taskConsent'
 import {
@@ -10,6 +9,34 @@ import {
     type TurnInformation,
 } from './turnInformation'
 import type { NpcAiContext, NpcAiProvider, NpcAiReply } from './types'
+
+function boundedNpcContext(context: NpcAiContext): NpcAiContext {
+    const bounded = structuredClone(context)
+    if (bounded.conversation !== undefined) {
+        trimContext(bounded, bounded.conversation.recent)
+        trimContext(bounded, bounded.conversation.relevant)
+    }
+    if (bounded.knowledge !== undefined) {
+        trimContext(bounded, bounded.knowledge.memories)
+        trimContext(bounded, bounded.knowledge.entries)
+    }
+    if (bounded.informationResults !== undefined) {
+        trimContext(bounded, bounded.informationResults.messages ?? [])
+    }
+    if (bounded.nearbyReplies !== undefined) {
+        trimContext(bounded, bounded.nearbyReplies)
+    }
+    return bounded
+}
+
+function trimContext(context: NpcAiContext, items: unknown[]): void {
+    while (
+        Buffer.byteLength(JSON.stringify(context)) > 62 * 1024 &&
+        items.length > 0
+    ) {
+        items.pop()
+    }
+}
 
 /** One lookup may augment the original turn; neither lookup nor provider can execute game actions. */
 export async function invokeNpcAiTurn(

@@ -5,11 +5,19 @@ export interface MemoryMessage {
     recipientId?: string
     /** Actual addressed pair, also for public speech; it does not make speech private. */
     conversationPartnerId?: string
+    /** Correlates a heard public reply with its originating Nearby chat message. */
+    replyToMessageId?: string
     text: string
     channel: 'say' | 'whisper'
     source: 'heard' | 'seen' | 'authoritative'
     at: number
     locationId: string
+}
+
+export interface NearbyReply {
+    speakerId: string
+    speakerName: string
+    text: string
 }
 export interface PersonMemoryUpdate {
     personId: string
