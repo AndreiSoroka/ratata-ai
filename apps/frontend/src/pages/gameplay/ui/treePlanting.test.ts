@@ -110,23 +110,23 @@ function setup(frozen = false) {
         pick: (point: Vector2) => pick?.(point),
     }
 }
-it('does not move or cancel planting while chat history owns the key event', async () => {
+it('does not move or cancel planting while a panel owns the key event', async () => {
     const f = setup()
-    const history = document.createElement('aside')
-    history.setAttribute('data-game-input-owner', '')
-    document.body.append(history)
+    const panel = document.createElement('aside')
+    panel.setAttribute('data-game-input-owner', '')
+    document.body.append(panel)
     try {
         f.answer()
         await f.wrapper.vm.$nextTick()
         const before = f.latest()
         for (const code of ['ArrowRight', 'KeyW', 'KeyF'])
-            history.dispatchEvent(
+            panel.dispatchEvent(
                 new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true })
             )
         expect(f.latest()).toEqual(before)
         expect(f.wrapper.emitted('close')).toBeUndefined()
     } finally {
-        history.remove()
+        panel.remove()
         f.wrapper.unmount()
     }
 })

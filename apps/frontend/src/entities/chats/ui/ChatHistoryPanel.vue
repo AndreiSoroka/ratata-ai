@@ -22,10 +22,11 @@ const props = withDefaults(
         filter?: ChatHistoryFilter
         collapsed?: boolean
         listId?: string
+        listTabIndex?: number
         buttonAttrs?: Record<string, unknown>
         privateConversation?: { partnerName: string; available: boolean }
     }>(),
-    { filter: 'all', collapsed: false }
+    { filter: 'all', collapsed: false, listTabIndex: 0 }
 )
 const scroller = useTemplateRef<HTMLOListElement>('scroller')
 const defaultBorder = 'border-006'
@@ -122,7 +123,7 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
                 class="chat-history__entries"
                 :class="{ 'private-conversation__history': privateConversation }"
                 role="list"
-                tabindex="0"
+                :tabindex="listTabIndex"
                 :aria-label="
                     tGame(privateConversation ? 'game.chat.privateHistory' : 'game.chat.heard')
                 "

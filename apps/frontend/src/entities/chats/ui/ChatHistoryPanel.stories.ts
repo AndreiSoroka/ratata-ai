@@ -10,6 +10,7 @@ interface StoryArgs {
     filter: ChatHistoryFilter
     collapsed: boolean
     listId?: string
+    listTabIndex: number
     privateConversation?: { partnerName: string; available: boolean }
 }
 
@@ -28,12 +29,13 @@ const entries = [
 
 const meta = {
     title: 'Entities/chats/ChatHistoryPanel',
-    args: { entries, filter: 'all', collapsed: false },
+    args: { entries, filter: 'all', collapsed: false, listTabIndex: 0 },
     argTypes: {
         entries: { control: 'object' },
         filter: { control: 'inline-radio', options: ['all', 'say', 'whisper'] },
         collapsed: { control: 'boolean' },
         listId: { control: 'text' },
+        listTabIndex: { control: 'inline-radio', options: [0, -1] },
         privateConversation: { control: 'object' },
     },
     render(args) {

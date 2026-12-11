@@ -39,7 +39,7 @@ export function worldPointerBlocked(allowPublicChat = false): boolean {
             : isTextEntry(document.activeElement))
     )
 }
-/** The public draft accepts confirmation from its editor or read-only history. */
+/** The public draft accepts confirmation from its editor and the world. */
 export function publicChatOwnsKey(event: KeyboardEvent): boolean {
     if (
         reservedKey(event) ||
@@ -52,11 +52,7 @@ export function publicChatOwnsKey(event: KeyboardEvent): boolean {
     if (!(target instanceof HTMLElement)) return true
     if (isWorldHudButton(target)) return true
     if (target.closest('button')) return false
-    return (
-        isPublicChatEditor(target) ||
-        target.closest('[data-public-chat-reader]') !== null ||
-        !isOwnedUiTarget(target)
-    )
+    return isPublicChatEditor(target) || !isOwnedUiTarget(target)
 }
 
 /** Explicitly leaving public typing returns to the world without taking a foreign window's focus. */

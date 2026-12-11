@@ -34,7 +34,7 @@ function pointerClick(target: Element): Promise<void> {
     return nextTick()
 }
 
-it('scrolls history with physical W/S and lets pointer-only HUD buttons pass world shortcuts', async () => {
+it('passes game and copy keys through the history and its pointer-only buttons', async () => {
     const wrapper = mount(GameChat, {
         props: { entries: [], state: inactiveDraft },
         attachTo: document.body,
@@ -45,35 +45,30 @@ it('scrolls history with physical W/S and lets pointer-only HUD buttons pass wor
         await pointerClick(wrapper.get('button[aria-expanded]').element)
         const history = wrapper.get('ol').element
         history.focus()
-        history.scrollTop = 80
+        expect(key(history, 'KeyW', 'ц').defaultPrevented).toBe(false)
         expect(key(history, 'ArrowUp').defaultPrevented).toBe(false)
-        expect(key(history, 'KeyW', 'ц').defaultPrevented).toBe(true)
-        expect(history.scrollTop).toBeLessThan(80)
-        expect(key(history, 'KeyS', 'ы').defaultPrevented).toBe(true)
-        expect(history.scrollTop).toBe(80)
-        for (const code of [
-            'KeyA',
-            'KeyD',
-            'ArrowUp',
-            'ArrowDown',
-            'PageUp',
-            'PageDown',
-            'Enter',
-            'KeyQ',
-            'KeyE',
-            'KeyF',
-            'Digit1',
-        ]) {
-            const event = key(history, code)
-            expect(event.defaultPrevented).toBe(false)
-        }
-        expect(heard).not.toHaveBeenCalled()
+        expect(key(history, 'Enter').defaultPrevented).toBe(false)
+        const copy = new KeyboardEvent('keydown', {
+            code: 'KeyC',
+            key: 'c',
+            ctrlKey: true,
+            bubbles: true,
+            cancelable: true,
+        })
+        history.dispatchEvent(copy)
+        expect(copy.defaultPrevented).toBe(false)
         const tab = wrapper.get('button').element
         tab.focus()
         key(tab, 'KeyD', 'в')
-        key(tab, 'Enter', 'Enter')
         key(tab, 'KeyF', 'а')
-        expect(heard.mock.calls.map(([event]) => event.code)).toEqual(['KeyD', 'Enter', 'KeyF'])
+        expect(heard.mock.calls.map(([event]) => event.code)).toEqual([
+            'KeyW',
+            'ArrowUp',
+            'Enter',
+            'KeyC',
+            'KeyD',
+            'KeyF',
+        ])
     } finally {
         window.removeEventListener('keydown', heard)
         wrapper.unmount()
@@ -108,7 +103,7 @@ it('keeps chat buttons out of Tab and activates them only from the pointer', asy
             button.element.dispatchEvent(down)
             expect(down.defaultPrevented).toBe(true)
         }
-        expect(history.attributes('tabindex')).toBe('0')
+        expect(history.attributes('tabindex')).toBe('-1')
         toggle.element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
         await wrapper.vm.$nextTick()
         expect(toggle.attributes('aria-expanded')).toBe('true')
@@ -119,14 +114,14 @@ it('keeps chat buttons out of Tab and activates them only from the pointer', asy
     }
 })
 
-it('finishes a public draft from history focus without moving, then returns to canvas immediately', async () => {
+it('suspends a draft when a history selection ends outside the panel and restores it on Enter', async () => {
     const canvas = document.createElement('canvas')
     canvas.dataset.gameCanvas = 'true'
     canvas.tabIndex = 0
     document.body.append(canvas)
     const wrapper = mount(GameChat, {
         props: { entries: [], state: inactiveDraft },
-        attrs: { onDraft: (text: string) => chat.setDraft(text) },
+        attrs: { onDraft: (text: string) => chat.setDraft(text), onSuspend: () => chat.suspend() },
         attachTo: document.body,
     })
     const send = vi.fn<(command: ClientMessage) => void>()
@@ -169,15 +164,27 @@ it('finishes a public draft from history focus without moving, then returns to c
         expect(chat.isActive).toBe(true)
         expect(send).not.toHaveBeenCalled()
         const history = wrapper.get('ol').element
+        const startSelection = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+        history.dispatchEvent(startSelection)
+        expect(startSelection.defaultPrevented).toBe(false)
         history.focus()
-        key(history, 'KeyW', 'ц')
-        expect(move).not.toHaveBeenCalled()
-        key(history, 'Enter', 'Enter')
+        canvas.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
         await wrapper.vm.$nextTick()
-        expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'chat', text: 'Привет' })
+        expect(chat.isActive).toBe(false)
+        expect(send).not.toHaveBeenCalled()
         expect(document.activeElement).toBe(canvas)
         key(canvas, 'KeyD', 'в')
         expect(move).toHaveBeenCalledExactlyOnceWith('KeyD')
+        send.mockClear()
+        key(canvas, 'Enter', 'Enter')
+        await wrapper.vm.$nextTick()
+        const resumedEditor = wrapper.get<HTMLInputElement>('input[data-public-chat-input]')
+        expect(document.activeElement).toBe(resumedEditor.element)
+        expect(resumedEditor.element.value).toBe('Привет')
+        key(resumedEditor.element, 'Enter', 'Enter')
+        await wrapper.vm.$nextTick()
+        expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'chat', text: 'Привет' })
+        expect(document.activeElement).toBe(canvas)
     } finally {
         window.removeEventListener('keydown', listener)
         chat.cancel()

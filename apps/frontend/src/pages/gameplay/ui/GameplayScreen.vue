@@ -249,6 +249,7 @@ function interact(command: ClientMessage): void {
                     :state="chatInput"
                     :entries="chatHistory.entries.value"
                     @draft="game?.updateChatDraft($event)"
+                    @suspend="game?.suspendChat()"
                 />
                 <MapLoadError
                     v-if="!defeated"

@@ -10,7 +10,7 @@ function keyOn(element: HTMLElement, code: string): KeyboardEvent {
     return event
 }
 describe('HUD and window keyboard ownership', () => {
-    it('gives focused chat history its scroll keys without blocking the unfocused world', () => {
+    it('gives a focused input-owning panel its keys without blocking the unfocused world', () => {
         const panel = document.createElement('aside')
         panel.setAttribute('data-game-input-owner', '')
         const list = document.createElement('ol')
@@ -109,7 +109,7 @@ describe('HUD and window keyboard ownership', () => {
     })
 })
 
-it('passes gameplay keys through focused pointer-only buttons even inside chat history', () => {
+it('passes gameplay keys through focused pointer-only buttons even inside an input-owning panel', () => {
     const panel = document.createElement('aside')
     panel.dataset.gameInputOwner = ''
     const button = document.createElement('button')

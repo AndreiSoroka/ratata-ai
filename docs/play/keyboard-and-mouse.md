@@ -21,6 +21,8 @@
 
 World letter shortcuts use physical key positions. Forward target cycling starts with the nearest eligible target. `F` uses a reachable selected target. With no selection, face the target first. The interaction either runs directly or shows the available actions.
 
+Scroll chat history with the wheel or scrollbar. Drag across a message to select it and press `Ctrl+C` (macOS `Cmd+C`) to copy. You can still move or press `Enter` to open the chat input after selecting text. Clicking the history while typing saves your draft until you press `Enter` again.
+
 `Esc` handles one layer per press, even if you hold the key. It closes the game menu if open. Otherwise it exits active chat or closes the current window. In the world, it cancels an equipment change first if one is underway. It can then interrupt a cast, stop an action repeat or route, pause a running scenario, or clear the target. When nothing remains to close or cancel, `Esc` opens the game menu.
 
 Click empty ground to walk there. `Shift+click` adds a waypoint. Click a visible character to select it or double-click to approach and open its actions when reachable. Click a harvestable resource to approach and start gathering after equipping any required tool. See [routes and scenarios](routes-and-scenarios.md) and [world activities](activities.md).

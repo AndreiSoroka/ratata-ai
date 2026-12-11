@@ -1,17 +1,15 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onBeforeUnmount, ref } from 'vue'
 
 import type { ChatHistoryEntry } from '@/entities/chats'
 import type { ChatInputState } from '@/game/runtime/chatInput'
-import { isWorldHudButton, publicChatOwnsKey } from '@/game/ui/keyboardOwnership'
-import { navigationDirection } from '@/shared/lib/input'
+import { focusWorldInput, publicChatOwnsKey } from '@/game/ui/keyboardOwnership'
 import { ChatWidget } from '@/widgets/chats'
 
-import { useEscapeOwner } from '../model/uiEscapeOwners'
 import { worldHudButtonAttrs } from '../model/uiKeyboard'
 
 const props = defineProps<{ state: ChatInputState; entries: readonly ChatHistoryEntry[] }>()
-const emit = defineEmits<{ draft: [value: string] }>()
+const emit = defineEmits<{ draft: [value: string]; suspend: [] }>()
 const collapsed = ref(true)
 
 function handleChatTab(event: KeyboardEvent): void {
@@ -24,47 +22,22 @@ function handleChatTab(event: KeyboardEvent): void {
     if (editor !== document.activeElement) editor?.focus({ preventScroll: true })
 }
 
-function handleHistoryKey(event: KeyboardEvent): void {
-    if (isWorldHudButton(event.target)) return
-    const target = event.target
-    if (
-        props.state.active &&
-        event.key === 'Enter' &&
-        target instanceof HTMLElement &&
-        target.closest('button') === null
-    )
-        return
-    event.stopPropagation()
-    scrollHistory(event, collapsed.value)
-}
-
-function scrollHistory(event: KeyboardEvent, hidden: boolean): void {
-    if (hidden || event.type !== 'keydown' || !(event.currentTarget instanceof HTMLElement)) return
-    if (event.code !== 'KeyW' && event.code !== 'KeyS') return
-    const direction = navigationDirection(event)
-    if (direction !== 'up' && direction !== 'down') return
-    const history = event.currentTarget.querySelector('ol')
-    if (!history) return
-    event.preventDefault()
-    history.scrollTop += direction === 'up' ? -40 : 40
+function returnToGame(): void {
+    if (props.state.active) emit('suspend')
+    else focusWorldInput()
 }
 
 const historyAttrs = {
-    'data-game-input-owner': '',
-    'data-public-chat-reader': '',
-    onKeydown: handleHistoryKey,
-    onKeyup: handleHistoryKey,
+    listTabIndex: -1,
+    onMousedown(event: MouseEvent): void {
+        if (event.defaultPrevented) return
+        // Let the browser select text first, even if the drag ends outside the history.
+        window.addEventListener('mouseup', returnToGame, { capture: true, once: true })
+    },
 }
 const composerAttrs = { autofocus: true, 'data-public-chat-input': '' }
 
-useEscapeOwner({
-    priority: 10,
-    active: () =>
-        document.activeElement instanceof HTMLElement &&
-        !isWorldHudButton(document.activeElement) &&
-        document.activeElement.closest('[data-public-chat-reader]') !== null,
-    escape: () => document.querySelector<HTMLCanvasElement>('[data-game-canvas]')?.focus(),
-})
+onBeforeUnmount(() => window.removeEventListener('mouseup', returnToGame, true))
 </script>
 <template>
     <ChatWidget

@@ -166,6 +166,8 @@ export class RatataGame {
 
     public readonly cancelChat = (): void => this.chat.cancel()
 
+    public readonly suspendChat = (): void => this.chat.suspend()
+
     public readonly updateChatDraft = (text: string): void => this.chat.setDraft(text)
 
     public readonly releaseUiControls = (): void => this.releaseInputs()

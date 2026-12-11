@@ -33,7 +33,6 @@ watch(collapsed, () => composer.value?.focusAtEnd(), { flush: 'post' })
     <ChatFrame :collapsed="collapsed">
         <template #toolbar>
             <ChatToolbar
-                v-bind="historyAttrs"
                 v-model:filter="filter"
                 v-model:collapsed="collapsed"
                 :history-id="historyId"

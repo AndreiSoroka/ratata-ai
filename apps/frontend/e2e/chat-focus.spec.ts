@@ -20,6 +20,7 @@ interface CityMap {
 
 for (const mobile of [false, true]) {
     test(`returns from chat reading and typing to movement (${mobile ? 'mobile' : 'desktop'})`, async ({
+        browserName,
         page,
     }, info) => {
         test.setTimeout(90_000)
@@ -34,33 +35,27 @@ for (const mobile of [false, true]) {
         const historyPanel = chat.getByRole('complementary', { name: 'История чата' })
         const draft = chat.getByRole('textbox', { name: 'Сообщение в чат' })
         const expand = chat.getByRole('button', { name: 'Развернуть историю чата' })
+        const copyText = 'Копирование'
+        const message = history.getByText(copyText, { exact: true })
         await expect(expand).toHaveAttribute('aria-expanded', 'false')
         await chat.locator('.chat-history__preview').click()
-        await page.keyboard.press('ArrowDown')
-        await expect(historyPanel).toBeFocused()
-        await expect(historyPanel).toHaveCSS('outline-style', 'none')
+        await moveRight(page)
         await expect(history).toBeHidden()
         await expect(toolbar).toBeHidden()
         await expand.click()
-        await history.focus()
-        const atHistory = await position(page)
-        await page.keyboard.down('KeyD')
-        try {
-            await settled(page)
-            expect(await position(page)).toEqual(atHistory)
-        } finally {
-            await page.keyboard.up('KeyD')
-        }
-        await toolbar.getByRole('button', { name: 'Рядом', exact: true }).focus()
+        const nearby = toolbar.getByRole('button', { name: 'Рядом', exact: true })
+        await nearby.click()
+        await expect(nearby).toHaveAttribute('aria-pressed', 'true')
         await moveRight(page)
-        await history.focus()
-        await page.keyboard.press('KeyQ')
-        await page.keyboard.press('KeyF')
-        await page.keyboard.press('Digit1')
-        await expect(selectedWorldTarget(page)).toHaveCount(0)
         await expectHistoryScrolling(page, history)
+        await page.evaluate((text) => window.__ratataTest!.send({ type: 'chat', text }), copyText)
+        await expectChatMessageCopy(page, canvas, message, copyText, browserName)
+        await moveRight(page)
+        await page.keyboard.press('KeyQ')
+        await expect(selectedWorldTarget(page)).toHaveCount(1)
+        await page.keyboard.press('KeyQ')
+        await expect(selectedWorldTarget(page)).toHaveCount(0)
 
-        await canvas.focus()
         const [readingFrame, readingToolbar, readingHistory] = await Promise.all([
             chat.boundingBox(),
             toolbar.boundingBox(),
@@ -111,8 +106,14 @@ for (const mobile of [false, true]) {
         await page.keyboard.press('Enter')
         await expect(draft).toBeFocused()
         await expect(draft).toHaveValue('keep draft')
-        await expectTabKeepsDraft(page, draft, 'keep draft', history)
-        await history.focus()
+        await expectTabKeepsDraft(page, draft, 'keep draft')
+        await selectChatMessage(page, message, copyText)
+        await expect(draft).toHaveCount(0)
+        await expect(canvas).toBeFocused()
+        await moveRight(page)
+        await page.keyboard.press('Enter')
+        await expect(draft).toBeFocused()
+        await expect(draft).toHaveValue('keep draft')
         await page.keyboard.press('Escape')
         await expect(draft).toHaveCount(0)
         await expect(canvas).toBeFocused()
@@ -124,14 +125,34 @@ for (const mobile of [false, true]) {
         await expectCollapsedComposer(page, canvas, chat)
 
         await page.keyboard.press('KeyI')
-        await expect(page.getByRole('dialog', { name: 'Инвентарь и снаряжение' })).toBeVisible()
+        const inventory = page.getByRole('dialog', { name: 'Инвентарь и снаряжение' })
+        await expect(inventory).toBeVisible()
         const modalAt = await position(page)
-        await history.focus()
         await page.keyboard.press('KeyD')
         await settled(page)
         expect(await position(page)).toEqual(modalAt)
         await page.keyboard.press('Escape')
+        await expect(inventory).toHaveCount(0)
     })
+}
+
+async function expectChatMessageCopy(
+    page: Page,
+    canvas: Locator,
+    message: Locator,
+    text: string,
+    browserName: string
+): Promise<void> {
+    if (browserName === 'chromium') {
+        await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+        await page.evaluate(() => navigator.clipboard.writeText(''))
+    }
+    await selectChatMessage(page, message, text)
+    await expect(canvas).toBeFocused()
+    await page.keyboard.press('ControlOrMeta+c')
+    if (browserName === 'chromium') {
+        await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(text)
+    }
 }
 
 async function expectHistoryScrolling(page: Page, history: Locator): Promise<void> {
@@ -144,30 +165,33 @@ async function expectHistoryScrolling(page: Page, history: Locator): Promise<voi
     await expect
         .poll(() => history.evaluate((element) => element.scrollHeight > element.clientHeight))
         .toBe(true)
-    await history.focus()
+    await history.hover()
     const scrollTop = () => history.evaluate((element) => element.scrollTop)
     const scrollBefore = await scrollTop()
     const readingAt = await position(page)
-    await page.keyboard.press('KeyW')
+    await page.mouse.wheel(0, -120)
     await expect.poll(scrollTop).toBeLessThan(scrollBefore)
-    const afterW = await scrollTop()
-    await page.keyboard.press('KeyS')
-    await expect.poll(scrollTop).toBeGreaterThan(afterW)
-    await page.keyboard.press('ArrowUp')
-    await expect.poll(scrollTop).toBeLessThan(scrollBefore)
+    await page.mouse.wheel(0, 120)
+    await expect.poll(scrollTop).toBe(scrollBefore)
     await settled(page)
     expect(await position(page)).toEqual(readingAt)
 }
 
-async function expectTabKeepsDraft(
-    page: Page,
-    draft: Locator,
-    text: string,
-    initialFocus = draft
-): Promise<void> {
+async function selectChatMessage(page: Page, message: Locator, text: string): Promise<void> {
+    await message.scrollIntoViewIfNeeded()
+    const box = (await message.boundingBox())!
+    const y = box.y + box.height / 2
+    await page.mouse.move(box.x + 1, y)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width - 1, y, { steps: 8 })
+    await page.mouse.up()
+    await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe(text)
+}
+
+async function expectTabKeepsDraft(page: Page, draft: Locator, text: string): Promise<void> {
     for (const key of ['Tab', 'Shift+Tab']) {
-        await initialFocus.focus()
-        await expect(initialFocus).toBeFocused()
+        await draft.focus()
+        await expect(draft).toBeFocused()
         await page.keyboard.press(key)
         await expect(draft).toBeFocused()
         await expect(draft).toHaveValue(text)
