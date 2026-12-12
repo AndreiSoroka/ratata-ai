@@ -7,6 +7,13 @@ import {
 
 import type { TileCoordinate } from './navigation'
 
+export const residentWellVisitRules = {
+    cityDelayMinutes: [2, 4],
+    residentDelayMinutes: [5, 8],
+    timeoutMs: 45_000,
+    satietyThreshold: 85,
+} as const
+
 interface CityResident {
     anchorId?: string
     spawnOffset?: { x: number; y: number }

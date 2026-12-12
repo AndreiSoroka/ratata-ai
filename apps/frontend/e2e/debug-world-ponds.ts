@@ -18,10 +18,24 @@ export async function exerciseDebugPonds(
     const [plainPond, livingPond] = ponds
     assert(plainPond && livingPond)
 
+    const fullness = page.locator('[data-player-effect="water-fullness"]')
+    const notice = page.locator('.game-notice')
     await drinkAtPond(page, plainPond, 27)
     await expect.poll(drinkCount).toBe(1)
     const firstDrinkAt = await currentTime(page)
     await drinkAtPond(page, livingPond, 37, firstDrinkAt + 5_000)
+    await expect.poll(drinkCount).toBe(2)
+    await expect(fullness).toHaveCount(0)
+
+    const secondDrinkAt = await currentTime(page)
+    await drinkAtPond(page, livingPond, 37, secondDrinkAt + 5_000)
+    await expect.poll(drinkCount).toBe(3)
+    await expect(fullness).toHaveAccessibleName(/^Переполнение · \d+ с$/)
+    await expect(notice).toContainText('Ты выпил слишком много воды. Движение замедлено.')
+
+    const thirdDrinkAt = await currentTime(page)
+    await drinkAtPond(page, livingPond, 37, thirdDrinkAt + 5_000)
+    await expect(notice).toContainText('Подожди, пока пройдёт переполнение.')
 }
 
 async function drinkAtPond(page: Page, pond: Passage, shoreColumn: number, readyAt = 0) {

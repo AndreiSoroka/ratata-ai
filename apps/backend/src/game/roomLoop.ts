@@ -1,6 +1,7 @@
 import type { NpcAiCoordinator } from '../ai/coordinator'
 import { spoilFoodAfterPause } from './foodSpoilage'
 import { advanceRoomSimulation, type SimulationContext } from './roomSimulation'
+import { forgetWellVisits } from './roomWellVisits'
 import { roomTickMs, type WorldClock } from './worldClock'
 
 export { roomTickMs } from './worldClock'
@@ -33,6 +34,7 @@ export class RoomLoop {
 
     public stop(): void {
         this.ai()?.stop()
+        forgetWellVisits(this.context().room)
         if (this.timer !== undefined) {
             clearInterval(this.timer)
             this.timer = undefined

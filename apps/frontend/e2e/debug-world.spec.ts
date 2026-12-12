@@ -248,7 +248,7 @@ test('collapses fragile floor under a heavy character and carries the fall sound
     await expect.poll(() => collapsePatch(page, id)).toMatchObject({ id })
 })
 
-test('drinks from both small debug lakes through their ordinary shore interactions', async ({
+test('water from both debug lakes counts toward fullness through ordinary shore interactions', async ({
     page,
 }) => {
     const events = recordEvents(page)
@@ -257,7 +257,7 @@ test('drinks from both small debug lakes through their ordinary shore interactio
     const drinkCount = () =>
         events.filter(({ actorId: id, kind }) => id === actorId && kind === 'water_drink').length
     await exerciseDebugPonds(page, await debugMap(page), drinkCount)
-    await expect.poll(drinkCount).toBe(2)
+    expect(drinkCount()).toBe(3)
 })
 
 test('collects four kinds, learns from Zlata and harvests after regrowth', async ({ page }) => {

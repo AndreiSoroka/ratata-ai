@@ -24,11 +24,11 @@ import {
     isWallFixture,
 } from './worldObjectReach'
 import { takeWallTorch } from './worldTorch'
-import { drinkWater } from './worldWater'
+import { WorldWater } from './worldWater'
 
 export class WorldObjects {
     public readonly constructed = new Map<string, WorldObjectDefinition>()
-    private readonly drinkAllowedAt = new Map<string, number>()
+    private readonly water: WorldWater
     private readonly takenTorches = new Set<string>()
 
     public constructor(
@@ -42,12 +42,14 @@ export class WorldObjects {
         private readonly navigationForLocation?: (
             id: string
         ) => NavigationService,
-        private readonly waterRandom: () => number = Math.random,
+        waterRandom: () => number = Math.random,
         private readonly debugMasteryStones = false
-    ) {}
+    ) {
+        this.water = new WorldWater(waterRandom)
+    }
 
     public forgetActor(actorId: string): void {
-        this.drinkAllowedAt.delete(actorId)
+        this.water.forgetActor(actorId)
     }
 
     public open(
@@ -135,6 +137,17 @@ export class WorldObjects {
         )
     }
 
+    public well(locationId: string): WorldObjectDefinition | undefined {
+        return this.inLocation(locationId).find(
+            (object) =>
+                object.kind === 'water' &&
+                object.nameMessage?.key === 'authored.map.well.name' &&
+                (object.waterSource === 'clean' ||
+                    (object.waterSource === undefined &&
+                        object.interactionAreas === undefined))
+        )
+    }
+
     public canReadQuestBoard(
         actor: GameCharacter,
         objectId: string,
@@ -189,7 +202,7 @@ export class WorldObjects {
                           now
                       )
             case 'water':
-                return this.drink(actor, state, object, now)
+                return this.water.drink(actor, state, object, now)
             default:
                 return []
         }
@@ -244,21 +257,6 @@ export class WorldObjects {
         } else {
             setNotice(state, events[0].text, events[0].textMessage)
         }
-        return events
-    }
-
-    private drink(
-        actor: GameCharacter,
-        state: PlayerAdventure,
-        object: WorldObjectDefinition,
-        now: number
-    ): GameEventPayload[] {
-        if (now < (this.drinkAllowedAt.get(actor.id) ?? 0)) {
-            setAuthoredNotice(state, 'world.drinkWait')
-            return []
-        }
-        const events = drinkWater(actor, state, object, now, this.waterRandom)
-        this.drinkAllowedAt.set(actor.id, now + 5_000)
         return events
     }
 

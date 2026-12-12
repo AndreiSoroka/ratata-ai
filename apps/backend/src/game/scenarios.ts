@@ -25,7 +25,7 @@ import {
 } from './scenarioLibrary'
 import { ScenarioPolicies } from './scenarioPolicies'
 import { ScenarioReports } from './scenarioReports'
-import { advanceScenario } from './scenarioRunner'
+import { advanceScenario, isScenarioBusy } from './scenarioRunner'
 import { ScenarioSchedule } from './scenarioSchedule'
 import type { ScenarioRunReview, ScenarioRuntime } from './scenarioState'
 
@@ -112,9 +112,8 @@ export class ScenarioService {
     public running(actorId: string): boolean {
         return this.runs.get(actorId)?.snapshot.status === 'running'
     }
-    public busy(actorId: string): boolean {
-        const status = this.runs.get(actorId)?.snapshot.status
-        return status === 'running' || status === 'paused'
+    public busy(actorId: string, allowBuiltinRest = false): boolean {
+        return isScenarioBusy(this.runs.get(actorId), allowBuiltinRest)
     }
     public ownRunForReview(actorId: string): ScenarioRunReview | undefined {
         const run = this.runs.get(actorId)?.snapshot

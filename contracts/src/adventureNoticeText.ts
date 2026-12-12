@@ -1,3 +1,5 @@
+import { waterNoticeLines } from './waterNoticeText'
+
 export const adventureNoticeLines = {
     'prayer.preview.cannotCleanse': [
         'Эта молитва не очищает могилы.',
@@ -157,27 +159,7 @@ export const adventureNoticeLines = {
         'Колокол памяти зазвучал. Городские мастерские и торговля вновь открыты.',
         'The Bell of Memory is ringing. The city’s workshops and trade have reopened.',
     ],
-    'world.drinkWait': [
-        'Ты только что попил. Подожди немного.',
-        'You just drank. Wait a moment.',
-    ],
-    'world.drinkRestore': [
-        'Прохладная вода освежает. Силы восстановлены.',
-        'The cool water refreshes you. Your energy is restored.',
-    ],
-    'world.drinkFull': [
-        'Ты утолил жажду. Силы уже восстановлены.',
-        'You quenched your thirst. Your energy was already full.',
-    ],
-    'world.drinkSatiety': [
-        'Вода немного утолила голод.',
-        'The water eased your hunger a little.',
-    ],
-    'world.drinkPoison': [
-        'Вода вызвала отравление на пять минут.',
-        'The water poisoned you for five minutes.',
-    ],
-    'world.drinkObserved': ['Пьёт воду.', 'Drinks water.'],
+    ...waterNoticeLines,
     'notice.conversationUnavailable': [
         'Подойди к живому собеседнику.',
         'Approach a living person to speak with them.',

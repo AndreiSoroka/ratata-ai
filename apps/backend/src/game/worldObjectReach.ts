@@ -1,6 +1,7 @@
 import {
     facesWallFixture,
     interactionApproachPoints,
+    type Vector2,
     wallFixtureApproach,
     WORLD_OBJECT_INTERACTION_RANGE,
 } from '@my-game-ratata/contracts'
@@ -28,23 +29,30 @@ export function canInteractWithWorldObject(
     ) {
         return false
     }
+    return withinWorldObjectReach(actor.position, object, navigation)
+}
+
+export function withinWorldObjectReach(
+    position: Vector2,
+    object: WorldObjectDefinition,
+    navigation: NavigationService
+): boolean {
     if (isWallFixture(object)) {
         const approach = wallFixtureApproach(object.bounds)
         return (
-            facesWallFixture(approach, actor.position) &&
-            distance(actor.position, approach) <=
-                WORLD_OBJECT_INTERACTION_RANGE &&
-            navigation.hasLineOfSight(actor.position, approach)
+            facesWallFixture(approach, position) &&
+            distance(position, approach) <= WORLD_OBJECT_INTERACTION_RANGE &&
+            navigation.hasLineOfSight(position, approach)
         )
     }
     const approaches = interactionApproachPoints(
-        actor.position,
+        position,
         object.interactionAreas ?? [object.bounds]
     )
     return approaches.some(
         (point) =>
-            distance(actor.position, point) <= WORLD_OBJECT_INTERACTION_RANGE &&
-            navigation.hasLineOfSight(actor.position, point)
+            distance(position, point) <= WORLD_OBJECT_INTERACTION_RANGE &&
+            navigation.hasLineOfSight(position, point)
     )
 }
 

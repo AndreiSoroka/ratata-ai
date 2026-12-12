@@ -1,3 +1,4 @@
+import { WATER_FULLNESS_RULES } from '@my-game-ratata/contracts'
 import type { Meta, StoryObj } from '@storybook/web-components-vite'
 
 import { renderVueStory } from '@/shared/lib/storybook'
@@ -60,6 +61,10 @@ export const HerbPoisoning: Story = {
 
 export const PondPoisoning: Story = {
     args: { effects: [{ kind: 'herb_poison', remainingMs: 300_000 }] },
+}
+
+export const WaterFullness: Story = {
+    args: { effects: [{ kind: 'water-fullness', remainingMs: WATER_FULLNESS_RULES.durationMs }] },
 }
 
 export const Empty: Story = { args: { effects: [] } }

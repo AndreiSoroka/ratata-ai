@@ -15,6 +15,11 @@ export const worldActionMessages = {
     herbBurden: ['Ядовитые травы в сумке', 'Poisonous herbs in bag'],
     bakedSatiety: ['Сытость', 'Satiety'],
     bakedSatietyDetail: ['Запас сытости не расходуется.', 'Your satiety reserve does not drain.'],
+    waterFullness: ['Переполнение', 'Overfull'],
+    waterFullnessDetail: [
+        'Скорость движения снижена на {percent}%. Пить воду пока нельзя.',
+        'Movement is {percent}% slower. You cannot drink water yet.',
+    ],
     furnace: ['Печь', 'Furnace'],
     furnaceOpen: ['Открыть', 'Open'],
     furnaceInput: ['Сырьё', 'Material'],

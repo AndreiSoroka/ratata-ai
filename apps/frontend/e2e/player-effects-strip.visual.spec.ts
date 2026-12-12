@@ -122,6 +122,23 @@ test('PlayerEffectsStrip shows the three-minute Satiety effect at 320px', async 
     await expect(strip).toHaveScreenshot('player-effects-strip-baked-satiety.png')
 })
 
+test('PlayerEffectsStrip shows the Water fullness timer and details at 320px', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.goto(uiStoryUrl(`${entity}--water-fullness`))
+    const strip = page.locator(stripSelector)
+    const fullness = strip.getByRole('button', { name: 'Переполнение · 30 с' })
+    await expect(fullness).toBeVisible()
+    await fullness.press('Enter')
+    const details = strip.getByRole('region', { name: 'Переполнение' })
+    await expect(details.getByText('30 с', { exact: true })).toBeVisible()
+    await expect(
+        details.getByText('Скорость движения снижена на 20%. Пить воду пока нельзя.')
+    ).toBeVisible()
+    await readyUiStory(page)
+    await expectUiFits(strip, 320)
+    await expect(strip).toHaveScreenshot('player-effects-strip-water-fullness.png')
+})
+
 test('PlayerEffectDetails frames an untimed status without an empty timer at 320px', async ({
     page,
 }) => {

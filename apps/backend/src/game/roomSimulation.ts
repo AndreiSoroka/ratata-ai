@@ -33,6 +33,7 @@ import type { BusyResident } from './roomRumorMeetings'
 import { slimeFeedingFor } from './roomSlimeFeeding'
 import { publishRoomSnapshots } from './roomSnapshotPublication'
 import { prepareRoomStopCorrections } from './roomStopCorrections'
+import { wellVisitsFor } from './roomWellVisits'
 import { advanceSavvaTerritory, SAVVA_ID } from './savvaTerritory'
 import type { TheftService } from './theft'
 import type { WorldLocations } from './worldLocations'
@@ -90,11 +91,13 @@ export function advanceRoomSimulation(context: SimulationContext): void {
     room.scenarios.reconcile(characters, now)
     advanceSavvaTerritory(room, now)
     const conversations = reconcileRoomConversations(context, reacting)
+    const wellVisits = wellVisitsFor(room)
     const busyResident: BusyResident = (actor) =>
         reacting.has(actor.id) ||
         conversations.has(actor.id) ||
         room.social.merchantVisits.has(actor.id) ||
         room.scenarios.busy(actor.id) ||
+        wellVisits.controls(actor) ||
         room.social.exchanges.isPaused(actor.id) ||
         context.companions.blocksScenario(actor, now, room)
     room.social.society.prepareMeetings(now, busyResident)

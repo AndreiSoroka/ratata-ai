@@ -9,8 +9,17 @@ Follow roads to the edge of a location to cross into the next one. Face a road s
 end before the edge. Inside a settlement, walk through a building’s doorway to enter.
 
 Danger increases farther from Novogorod. Some enemies can follow you across a boundary.
-Drink from a well if you need energy. The **Drink** action at a pond can poison you, especially
-if the pond has plants. [Travel](../../knowledge/world/travel.md) · [Dangers](../../knowledge/world/danger.md)
+[Travel](../../knowledge/world/travel.md) · [Dangers](../../knowledge/world/danger.md)
+
+## Drink water
+
+Use **Drink** at a well, a spring, or a reachable pond shore to recover energy and a little
+satiety. Pond water can poison you, especially if the pond has plants. A third drink within
+one minute causes **Overfull** for 30 seconds. You move 20% slower and can drink again when the
+effect ends. The timer appears in the effect strip.
+
+Novogorod residents sometimes take a break to drink once at the town well, then return to
+their work or walk. They visit one at a time. You can still drink while a resident is there.
 
 ## Explore a dungeon
 

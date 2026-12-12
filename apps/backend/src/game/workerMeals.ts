@@ -17,6 +17,13 @@ export class WorkerMeals {
     private reserveOnReturn: number | undefined
     private reserveDuringShortage: number | undefined
 
+    public get tracksMeal(): boolean {
+        return (
+            this.reserveOnReturn !== undefined ||
+            this.reserveDuringShortage !== undefined
+        )
+    }
+
     public advance(actor: GameCharacter, room: GameRoom, now: number): boolean {
         if (!satietyNeedsFood(actor, 35)) {
             this.clearReturn()

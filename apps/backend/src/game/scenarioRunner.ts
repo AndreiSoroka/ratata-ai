@@ -16,6 +16,26 @@ import {
     type ScenarioRuntime,
 } from './scenarioState'
 
+export function isScenarioBusy(
+    run: ScenarioRuntime | undefined,
+    allowBuiltinRest: boolean
+): boolean {
+    if (run?.snapshot.status === 'paused') {
+        return true
+    }
+    return (
+        run?.snapshot.status === 'running' &&
+        !(
+            allowBuiltinRest &&
+            run.builtin &&
+            run.snapshot.interruption === null &&
+            run.reaction === null &&
+            (run.snapshot.phase === 'between_passes' ||
+                currentScenarioStep(run)?.kind === 'wait')
+        )
+    )
+}
+
 /** Advances at most one semantic step; only shared domain services resolve outcomes. */
 export function advanceScenario(
     actor: GameCharacter,

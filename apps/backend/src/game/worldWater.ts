@@ -1,4 +1,5 @@
 import {
+    type AuthoredPhrase,
     authoredPhrase,
     type GameEventPayload,
     WATER_SATIETY,
@@ -8,14 +9,44 @@ import type { PlayerAdventure } from './adventureState'
 import type { GameCharacter } from './character'
 import { restoreSatiety } from './characterHunger'
 import { resetMartyrStreak } from './martyr'
-import { setNotice } from './notices'
+import { setAuthoredNotice, setNotice } from './notices'
 import { tryPondPoison } from './pondPoison'
 import { restoreEnergy } from './resourcePractice'
+import { recordWaterDrink, waterFullnessUntil } from './waterFullness'
 import { parkCart } from './worldCart'
 import type { WorldObjectDefinition } from './worldObjectData'
 import { withWorldSound } from './worldSound'
 
-export function drinkWater(
+export class WorldWater {
+    private readonly drinkAllowedAt = new Map<string, number>()
+
+    public constructor(private readonly random: () => number) {}
+
+    public forgetActor(actorId: string): void {
+        this.drinkAllowedAt.delete(actorId)
+    }
+
+    public drink(
+        actor: GameCharacter,
+        state: PlayerAdventure,
+        object: WorldObjectDefinition,
+        now: number
+    ): GameEventPayload[] {
+        if (waterFullnessUntil(actor, now) !== undefined) {
+            setAuthoredNotice(state, 'world.drinkStillFull')
+            return []
+        }
+        if (now < (this.drinkAllowedAt.get(actor.id) ?? 0)) {
+            setAuthoredNotice(state, 'world.drinkWait')
+            return []
+        }
+        const events = drinkWater(actor, state, object, now, this.random)
+        this.drinkAllowedAt.set(actor.id, now + 5_000)
+        return events
+    }
+}
+
+function drinkWater(
     actor: GameCharacter,
     state: PlayerAdventure,
     object: WorldObjectDefinition,
@@ -26,14 +57,9 @@ export function drinkWater(
     const source =
         object.waterSource ??
         (object.interactionAreas === undefined ? 'clean' : 'pond')
-    const amount =
-        source === 'spring'
-            ? 75
-            : source === 'clean'
-              ? 65
-              : object.pondLife
-                ? 30
-                : 40
+    const amount = { spring: 75, clean: 65, pond: object.pondLife ? 30 : 40 }[
+        source
+    ]
     const { restored, events } = restoreEnergy(actor, amount, now)
     const fed = restoreSatiety(actor, WATER_SATIETY)
     if (restored > 0 || fed) {
@@ -46,18 +72,26 @@ export function drinkWater(
               ? 'world.drinkSatiety'
               : 'world.drinkFull'
     )
+    const warnings: AuthoredPhrase[] = []
     if (
         source === 'pond' &&
         tryPondPoison(actor, object.pondLife === true, now, random)
     ) {
-        const poison = authoredPhrase('world.drinkPoison')
-        setNotice(state, `${recovered.text} ${poison.text}`, {
-            ...recovered.textMessage,
-            following: [poison.textMessage],
-        })
-    } else {
-        setNotice(state, recovered.text, recovered.textMessage)
+        warnings.push(authoredPhrase('world.drinkPoison'))
     }
+    if (recordWaterDrink(actor, now)) {
+        warnings.push(authoredPhrase('world.drinkOverfilled'))
+    }
+    setNotice(
+        state,
+        [recovered, ...warnings].map(({ text }) => text).join(' '),
+        warnings.length === 0
+            ? recovered.textMessage
+            : {
+                  ...recovered.textMessage,
+                  following: warnings.map(({ textMessage }) => textMessage),
+              }
+    )
     return [
         ...events,
         withWorldSound(

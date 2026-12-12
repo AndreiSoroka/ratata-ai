@@ -11,16 +11,22 @@
                 "мана",
                 "восстановиться",
                 "еда",
-                "пить воду"
+                "пить воду",
+                "колодец",
+                "переполнение"
             ],
             "sources": [
                 "apps/backend/src/game/characterRecovery.ts",
                 "apps/backend/src/game/inventory.ts",
+                "apps/backend/src/game/roomWellVisits.ts",
                 "apps/backend/src/game/worldObjects.ts",
+                "contracts/src/satiety.ts",
                 "contracts/src/prayer.ts"
             ],
             "checks": [
                 "apps/backend/tests/pond-interactions.test.ts",
+                "apps/backend/tests/water-fullness.test.ts",
+                "apps/backend/tests/resident-well-visits.test.ts",
                 "apps/backend/tests/effective-resources.test.ts",
                 "apps/backend/tests/inventory-stacks.test.ts"
             ],

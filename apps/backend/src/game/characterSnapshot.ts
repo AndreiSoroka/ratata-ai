@@ -29,6 +29,7 @@ import { snapshotMovement } from './movementActions'
 import { pondPoisonUntil } from './pondPoison'
 import { snapshotProgression } from './progressionObservation'
 import { snapshotSlimeFeeding } from './slimeFeeding'
+import { waterFullnessUntil } from './waterFullness'
 
 export function createCharacterSnapshot(
     character: GameCharacter,
@@ -104,9 +105,11 @@ function snapshotFoodEffects(
     const herbPoison = snapshotHerbPoison(character, now)
     const pondPoison = pondPoisonUntil(character, now)
     const bakedSatiety = bakedSatietyUntil(character, now)
+    const fullness = waterFullnessUntil(character, now)
     return {
         ...(herbPoison === undefined ? {} : { herbPoison }),
         ...(pondPoison === undefined ? {} : { pondPoisonUntil: pondPoison }),
+        ...(fullness === undefined ? {} : { waterFullnessUntil: fullness }),
         ...(bakedSatiety === undefined
             ? {}
             : { bakedSatietyUntil: bakedSatiety }),

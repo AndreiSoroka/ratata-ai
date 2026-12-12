@@ -32,7 +32,7 @@ export class EconomyWorkerController implements CharacterController {
     private nextIncidentAt = 0
     private initialized = false
     private readonly farming = new WorkerFarm()
-    private readonly meals = new WorkerMeals()
+    public readonly meals = new WorkerMeals()
     private requestIndex = 0
     private readonly supplier: WorkerFieldSupplier | undefined
 

@@ -8,6 +8,7 @@ import { tryUseNpcLoot } from './npcLootPolicy'
 import type { GameRoom } from './room'
 import type { SimulationContext } from './roomSimulation'
 import { slimeFeedingFor } from './roomSlimeFeeding'
+import { wellVisitsFor } from './roomWellVisits'
 import { pauseWorkerActivity } from './workerActivityState'
 import { economyWorkerController } from './workerRequestIncidents'
 
@@ -28,28 +29,9 @@ export function advanceControllers(
             controller.update(character, room, now, conversations.has(id))
             continue
         }
-        if (prepareSafetyOrMeal(context, character)) {
-            room.scenarios.defer(id, now)
-            continue
-        }
-        if (room.social.exchanges.isPaused(id)) {
-            pauseWorkerActivity(character, 'exchange', now)
-            room.scenarios.defer(id, now)
-            continue
-        }
-        if (reacting.has(id)) {
-            pauseWorkerActivity(character, 'reaction', now)
-            room.scenarios.defer(id, now)
-            continue
-        }
-        if (context.companions.blocksScenario(character, now, room)) {
-            pauseWorkerActivity(character, 'control', now)
-            room.scenarios.defer(id, now)
-            advanceCharacterControl(character, room, now)
-            continue
-        }
         if (
-            scenarioOwnsTick(
+            priorityOwnsTick(context, character, reacting.has(id)) ||
+            advanceResidentRoutine(
                 controller,
                 character,
                 room,
@@ -59,21 +41,77 @@ export function advanceControllers(
         ) {
             continue
         }
-        if (conversations.has(id)) {
-            pauseWorkerActivity(character, 'conversation', now)
-            continue
-        }
-        if (advanceCharacterControl(character, room, now)) {
-            pauseWorkerActivity(character, 'control', now)
-            continue
-        }
-        if (advanceCivilianController(character, room, now)) {
-            continue
-        }
         room.scenarios.advancePolicy(character, controller, room, now)
         recordIdleYield(character, room, now, yielding)
     }
+    const visitor = wellVisitsFor(room).finishTick(now)
+    if (visitor !== undefined) {
+        yielding.delete(visitor.id)
+    }
     return yielding
+}
+
+function priorityOwnsTick(
+    context: SimulationContext,
+    actor: GameCharacter,
+    reacting: boolean
+): boolean {
+    const { companions, room, now } = context
+    const id = actor.id
+    if (prepareSafetyOrMeal(context, actor)) {
+        room.scenarios.defer(id, now)
+        return true
+    }
+    if (room.social.exchanges.isPaused(id)) {
+        pauseWorkerActivity(actor, 'exchange', now)
+    } else if (reacting) {
+        pauseWorkerActivity(actor, 'reaction', now)
+    } else if (companions.blocksScenario(actor, now, room)) {
+        pauseWorkerActivity(actor, 'control', now)
+        advanceCharacterControl(actor, room, now)
+    } else {
+        return false
+    }
+    room.scenarios.defer(id, now)
+    return true
+}
+
+function advanceResidentRoutine(
+    controller: CharacterController,
+    actor: GameCharacter,
+    room: GameRoom,
+    conversing: boolean,
+    now: number
+): boolean {
+    const { id } = actor
+    const wellVisits = wellVisitsFor(room)
+    if (
+        !conversing &&
+        room.scenarios.busy(id) &&
+        !room.scenarios.busy(id, true) &&
+        wellVisits.advance(actor, controller, now)
+    ) {
+        room.scenarios.defer(id, now)
+        return true
+    }
+    if (scenarioOwnsTick(controller, actor, room, conversing, now)) {
+        return true
+    }
+    if (conversing) {
+        pauseWorkerActivity(actor, 'conversation', now)
+        return true
+    }
+    if (advanceCharacterControl(actor, room, now)) {
+        pauseWorkerActivity(actor, 'control', now)
+        return true
+    }
+    if (advanceCivilianController(actor, room, now)) {
+        return true
+    }
+    if (actor.tags.has('cleric')) {
+        room.scenarios.advancePolicy(actor, controller, room, now)
+    }
+    return wellVisits.advance(actor, controller, now)
 }
 
 function prepareSafetyOrMeal(

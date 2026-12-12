@@ -10,6 +10,7 @@ export type PlayerEffectKind =
     | 'stun'
     | 'barrier'
     | 'baked-satiety'
+    | 'water-fullness'
     | 'chains'
     | 'ash-exhaustion'
     | 'herb_poison'
@@ -40,6 +41,7 @@ export interface PlayerEffectsSnapshot extends Pick<
     | 'herbPoison'
     | 'pondPoisonUntil'
     | 'prayerAuraEffects'
+    | 'waterFullnessUntil'
 > {
     abilities?: Pick<NonNullable<CharacterSnapshot['abilities']>, 'barrier' | 'rootedUntil'>
     cooldowns: Pick<CharacterSnapshot['cooldowns'], 'stunMsLeft'>
@@ -79,6 +81,7 @@ function livingEffects(
         movement,
         pondPoisonUntil,
         prayerAuraEffects,
+        waterFullnessUntil,
     } = character
     const effects: PlayerEffect[] = []
     appendTimed(effects, 'stun', cooldowns.stunMsLeft)
@@ -86,6 +89,7 @@ function livingEffects(
     appendTimed(effects, 'chains', remainingUntil(abilities?.rootedUntil, serverTime))
     appendPoisonEffects(effects, herbPoison, pondPoisonUntil, serverTime)
     appendTimed(effects, 'baked-satiety', remainingUntil(bakedSatietyUntil, serverTime))
+    appendTimed(effects, 'water-fullness', remainingUntil(waterFullnessUntil, serverTime))
     const exhaustionRemaining = remainingUntil(ashExhaustion?.expiresAt, serverTime)
     if (ashExhaustion && exhaustionRemaining > 0) {
         effects.push({

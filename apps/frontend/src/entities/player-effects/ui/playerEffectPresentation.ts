@@ -1,4 +1,4 @@
-import { ASH_RULES, ROAD_PRAYER_RULES } from '@my-game-ratata/contracts'
+import { ASH_RULES, ROAD_PRAYER_RULES, WATER_FULLNESS_RULES } from '@my-game-ratata/contracts'
 
 import { formatGameNumber, tGame } from '@/shared/lib/i18n'
 
@@ -6,7 +6,7 @@ import type { PlayerEffect, PlayerEffectKind } from '../model/playerEffects'
 
 const presentation: Record<
     PlayerEffectKind,
-    { label: string; path: string; tone?: 'warning' | 'positive' }
+    { label: string; path: string; detail?: string; tone?: 'warning' | 'positive' }
 > = {
     'theft-cooldown': {
         get label() {
@@ -46,8 +46,25 @@ const presentation: Record<
         get label() {
             return tGame('game.world.bakedSatiety')
         },
+        get detail() {
+            return tGame('game.world.bakedSatietyDetail')
+        },
         path: 'M6 2h3v1h2v4h-1v1H9v1H7v1H2V9H1V6h1V5h1V4h2V3h1z M7 4v1H6v1h1V5h1V4z M5 6v1H4v1h1V7h1V6z M9 5v1H8v1h1V6h1V5z',
         tone: 'positive',
+    },
+    'water-fullness': {
+        get label() {
+            return tGame('game.world.waterFullness')
+        },
+        get detail() {
+            return tGame('game.world.waterFullnessDetail', {
+                percent: formatGameNumber(
+                    Math.round((1 - WATER_FULLNESS_RULES.movementMultiplier) * 100)
+                ),
+            })
+        },
+        path: 'M4 1h2v1H4z M7 2h2v1H7z M1 2h1v2H1z M10 1h1v2h-1z M1 5h10v2h-1v3H9v1H3v-1H2V7H1z M3 6v2h1v1h4V8h1V6z',
+        tone: 'warning',
     },
     chains: {
         get label() {
@@ -172,7 +189,7 @@ export function presentPlayerEffects(effects: readonly PlayerEffect[]) {
 export type PlayerEffectPresentation = ReturnType<typeof presentPlayerEffect>
 
 function presentPlayerEffect(effect: PlayerEffect) {
-    const { label, path, tone } = presentation[effect.kind]
+    const { detail, label, path, tone } = presentation[effect.kind]
     const stacks =
         effect.stacks !== undefined && effect.stackLimit !== undefined
             ? `${effect.stacks}/${effect.stackLimit}`
@@ -186,10 +203,17 @@ function presentPlayerEffect(effect: PlayerEffect) {
               })
             : undefined
     const summary = [rank, stacks].filter(Boolean).join(' · ')
-    const detail =
-        effect.kind === 'baked-satiety' ? tGame('game.world.bakedSatietyDetail') : summary
     const text = [label, summary, timer].filter(Boolean).join(' · ')
-    return { kind: effect.kind, path, tone, stacks, timer, title: label, detail, text }
+    return {
+        kind: effect.kind,
+        path,
+        tone,
+        stacks,
+        timer,
+        title: label,
+        detail: detail ?? summary,
+        text,
+    }
 }
 
 function effectTimer({ kind, remainingMs }: PlayerEffect): string | undefined {

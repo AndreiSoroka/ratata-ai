@@ -1,4 +1,4 @@
-import type { Vector2 } from '@my-game-ratata/contracts'
+import { type Vector2, WATER_FULLNESS_RULES } from '@my-game-ratata/contracts'
 
 import { towCart } from './cartMovement'
 import { limitMovementByChains, magicRootedUntil } from './magicState'
@@ -24,6 +24,7 @@ import {
     expireTimedWalkingBoost,
     timedWalkingBudget,
 } from './timedMovementBudget'
+import { waterFullnessUntil } from './waterFullness'
 
 export interface ResolvedMovement {
     traveled: number
@@ -49,13 +50,20 @@ export function resolveMovementGeometry(
     const dashMs = dashTime(context)
     const dashUntil = character.movement.dashUntil
     const effects = prayerAuraEffects(character, now)
+    const forced = step.forced !== undefined || effects.feared
+    const fullnessMultiplier =
+        !forced && waterFullnessUntil(character, now) !== undefined
+            ? WATER_FULLNESS_RULES.movementMultiplier
+            : 1
     const slow =
-        effects.slowMultiplier * slimeMovementMultiplier(character, now)
+        effects.slowMultiplier *
+        slimeMovementMultiplier(character, now) *
+        fullnessMultiplier
     const result: ResolvedMovement = {
         traveled: 0,
         facing: zeroVector(),
         dashMs,
-        forced: step.forced !== undefined || effects.feared,
+        forced,
         halted: false,
         clipping: undefined,
         continuationUntil: undefined,
