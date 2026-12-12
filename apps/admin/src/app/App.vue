@@ -7,7 +7,15 @@ import { ProvidersPage } from '@/pages/providers'
 import { RelationshipsPage } from '@/pages/relationships'
 import { WorldPage } from '@/pages/world'
 import { refreshKey, useResource } from '@/shared/api'
-import { characterHref, parseRoute, readinessLabels } from '@/shared/config'
+import { characterHref, parseRoute, readinessLabel } from '@/shared/config'
+import {
+    adminLocale,
+    adminLocaleNames,
+    adminLocales,
+    isAdminLocale,
+    setAdminLocale,
+    tAdmin,
+} from '@/shared/lib/i18n'
 import { LoadNotice } from '@/shared/ui'
 
 import RecordingBar from './RecordingBar.vue'
@@ -34,6 +42,14 @@ function recordingChanged(cleared: boolean) {
 }
 function navigate() {
     route.value = parseRoute(window.location.hash)
+}
+function changeLanguage(event: Event) {
+    const selection = event.currentTarget
+    if (
+        selection instanceof HTMLSelectElement &&
+        isAdminLocale(selection.value)
+    )
+        setAdminLocale(selection.value)
 }
 window.addEventListener('hashchange', navigate)
 const capabilities = useResource<AdminCapabilities>(
@@ -66,25 +82,25 @@ const menu = computed(() =>
     [
         {
             key: 'world',
-            title: 'Обзор мира',
+            title: tAdmin('shell.world'),
             show: access.value?.local,
             icon: 'M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0 -20 M2 12h20 M12 2c-5 6-5 14 0 20c5-6 5-14 0-20',
         },
         {
             key: 'ai',
-            title: 'Настройки ИИ',
+            title: tAdmin('shell.ai'),
             show: access.value?.providers,
             icon: 'M3 7h4m4 0h10M3 17h10m4 0h4 M7 5h4v4H7z M13 15h4v4h-4z',
         },
         {
             key: 'characters',
-            title: 'Персонажи',
+            title: tAdmin('shell.characters'),
             show: access.value?.local,
             icon: 'M10 12a4 4 0 1 0 0-8a4 4 0 1 0 0 8 M3 20v-1c0-6 14-6 14 0v1 M16 4q6 4 0 8 M18 15q4 1 3 5',
         },
         {
             key: 'relationships',
-            title: 'Матрица отношений',
+            title: tAdmin('shell.relationships'),
             show: access.value?.local,
             icon: 'M3 3h18v18H3z M3 9h18M3 15h18M9 3v18M15 3v18',
         },
@@ -115,9 +131,9 @@ const page = computed(
                         d="M14 10h4v4h4v4h-4v4h-4v-4h-4v-4h4z"
                     />
                 </svg>
-                <strong>Ratata</strong><span>Админка</span>
+                <strong>Ratata</strong><span>{{ tAdmin('shell.brand') }}</span>
             </div>
-            <nav aria-label="Разделы">
+            <nav :aria-label="tAdmin('shell.navigation')">
                 <a
                     v-for="item in menu"
                     :key="item.key"
@@ -148,13 +164,24 @@ const page = computed(
                             { on: access.world === 'ready' && !error },
                         ]"
                     ></i
-                    >{{ error ? 'Нет связи' : readinessLabels[access.world] }}
+                    >{{
+                        error
+                            ? tAdmin('shell.disconnected')
+                            : readinessLabel(access.world)
+                    }}
                 </div>
                 <small
                     >{{
-                        access.profile === 'debug' ? 'Полигон' : 'Обычный мир'
+                        tAdmin(
+                            access.profile === 'debug'
+                                ? 'shell.debugWorld'
+                                : 'shell.standardWorld'
+                        )
                     }}
-                    · {{ access.local ? 'Локально' : 'По сети' }}</small
+                    ·
+                    {{
+                        tAdmin(access.local ? 'shell.local' : 'shell.remote')
+                    }}</small
                 >
             </div>
         </aside>
@@ -163,21 +190,39 @@ const page = computed(
                 <h1>
                     {{
                         page?.key === 'world'
-                            ? 'Дополнительные настройки'
-                            : (page?.title ?? 'Дополнительные настройки')
+                            ? tAdmin('shell.advancedSettings')
+                            : (page?.title ?? tAdmin('shell.advancedSettings'))
                     }}
                 </h1>
                 <div class="row">
+                    <select
+                        :aria-label="tAdmin('shell.language')"
+                        :value="adminLocale"
+                        @change="changeLanguage"
+                    >
+                        <option
+                            v-for="locale in adminLocales"
+                            :key="locale"
+                            :lang="locale"
+                            :value="locale"
+                        >
+                            {{ adminLocaleNames[locale] }}
+                        </option>
+                    </select>
                     <button
                         type="button"
                         class="subtle"
                         :aria-pressed="paused"
                         @click="togglePause"
                     >
-                        {{ paused ? '▶ Возобновить' : 'Ⅱ Пауза' }}
-                        <span class="muted">· автообновление</span>
+                        {{ tAdmin(paused ? 'shell.resume' : 'shell.pause') }}
+                        <span class="muted"
+                            >· {{ tAdmin('shell.autoRefresh') }}</span
+                        >
                     </button>
-                    <button type="button" @click="refreshAll">Обновить</button>
+                    <button type="button" @click="refreshAll">
+                        {{ tAdmin('common.refresh') }}
+                    </button>
                 </div>
             </header>
             <LoadNotice :error="error" :loading="!access" @retry="refresh" />
@@ -193,15 +238,15 @@ const page = computed(
                     :local="access.local"
                 />
                 <div v-else-if="!page" class="notice">
-                    Для этого подключения нет доступных разделов.
+                    {{ tAdmin('shell.noAccess') }}
                 </div>
                 <div
                     v-else-if="access.world !== 'ready'"
                     class="notice"
                     role="status"
                 >
-                    {{ readinessLabels[access.world] }}. Данные персонажей
-                    появятся после запуска мира.
+                    {{ readinessLabel(access.world) }}.
+                    {{ tAdmin('shell.charactersNotReady') }}
                 </div>
                 <CharactersPage
                     v-else-if="page.key === 'characters'"

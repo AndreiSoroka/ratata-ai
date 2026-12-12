@@ -1,13 +1,25 @@
 <script setup lang="ts">
-import type { AdminNpcRoster } from '@my-game-ratata/contracts'
+import { type AdminNpcRoster, npcDisplayName } from '@my-game-ratata/contracts'
 import { computed, ref, watch } from 'vue'
 
 import { debugPath, useResource } from '@/shared/api'
-import { type AdminRoute, characterHref, sectionNames } from '@/shared/config'
+import {
+    type AdminRoute,
+    characterHref,
+    sectionLabel,
+    sectionNames,
+} from '@/shared/config'
 import { contains, number } from '@/shared/lib'
+import { adminLocale, adminLocationName, adminNpcName } from '@/shared/lib/i18n'
 import { LoadNotice } from '@/shared/ui'
 
-import { modes, type Profile, role } from '../model/labels'
+import {
+    actorRoleId,
+    actorRoleLabel,
+    modes,
+    type Profile,
+} from '../model/labels'
+import { tCharacters as t } from '../model/messages'
 import CharacterIdentity from './CharacterIdentity.vue'
 import CharacterKnowledge from './CharacterKnowledge.vue'
 import CharacterMemory from './CharacterMemory.vue'
@@ -23,14 +35,17 @@ const {
 } = useResource<AdminNpcRoster>(() => debugPath('npcs'))
 const query = ref('')
 const location = ref('')
-const actorRole = ref('')
+const actorRole = ref<ReturnType<typeof actorRoleId> | ''>('')
 const mode = ref('')
 const actors = computed(() =>
     [...(roster.value?.actors ?? [])].sort(
         (a, b) =>
             Number(b.aiEnabled) - Number(a.aiEnabled) ||
             Number(b.canSpeak) - Number(a.canSpeak) ||
-            a.name.localeCompare(b.name, 'ru')
+            adminNpcName(a.id, a.name).localeCompare(
+                adminNpcName(b.id, b.name),
+                adminLocale.value
+            )
     )
 )
 const locations = computed(
@@ -39,18 +54,19 @@ const locations = computed(
             actors.value.map((actor) => [actor.locationId, actor.locationName])
         )
 )
-const roles = computed(() => new Set(actors.value.map(role)))
+const roles = computed(() => new Set(actors.value.map(actorRoleId)))
 const filtered = computed(() =>
     actors.value.filter(
         (actor) =>
             contains(
                 query.value,
                 actor.name,
+                npcDisplayName(actor.id, 'en') ?? '',
                 actor.id,
                 actor.identityName ?? ''
             ) &&
             (!location.value || actor.locationId === location.value) &&
-            (!actorRole.value || role(actor) === actorRole.value) &&
+            (!actorRole.value || actorRoleId(actor) === actorRole.value) &&
             (!mode.value ||
                 actor.mode === mode.value ||
                 (mode.value === 'model' && actor.controlSource === 'model') ||
@@ -73,15 +89,15 @@ const {
 )
 const listOpen = ref(!props.route.actorId)
 const vitalLabels = {
-    health: 'Здоровье',
-    energy: 'Энергия',
-    mana: 'Мана',
-    satiety: 'Сытость',
+    health: 'health',
+    energy: 'energy',
+    mana: 'mana',
+    satiety: 'satiety',
 } as const
 
 function vitalText(vital: Profile['vitals'][keyof Profile['vitals']]) {
     return vital === null
-        ? 'Не применяется'
+        ? t('notApplicable')
         : `${number(vital.current)} / ${number(vital.max)}`
 }
 </script>
@@ -95,55 +111,65 @@ function vitalText(vital: Profile['vitals'][keyof Profile['vitals']]) {
                 aria-controls="chooser"
                 @click="listOpen = !listOpen"
             >
-                {{ listOpen ? 'Скрыть список' : 'Выбрать персонажа' }}
-                <span> {{ filtered.length }} {{ listOpen ? '⌃' : '⌄' }}</span>
+                {{ listOpen ? t('hideRoster') : t('chooseCharacter') }}
+                <span>
+                    {{ number(filtered.length) }}
+                    {{ listOpen ? '⌃' : '⌄' }}</span
+                >
             </button>
             <div id="chooser" class="stack tight">
                 <div class="spread">
-                    <h2>Список NPC</h2>
-                    <small>{{ filtered.length }} из {{ actors.length }}</small>
+                    <h2>{{ t('npcRoster') }}</h2>
+                    <small>{{
+                        t('countOf', {
+                            shown: number(filtered.length),
+                            total: number(actors.length),
+                        })
+                    }}</small>
                 </div>
                 <input
                     type="search"
                     v-model="query"
-                    placeholder="Имя или ID"
-                    aria-label="Имя или ID"
+                    :placeholder="t('nameOrId')"
+                    :aria-label="t('nameOrId')"
                 />
-                <select aria-label="Локация" v-model="location">
-                    <option value="">Все локации</option>
+                <select :aria-label="t('location')" v-model="location">
+                    <option value="">{{ t('allLocations') }}</option>
                     <option
                         v-for="[id, name] in locations"
                         :key="id"
                         :value="id"
                     >
-                        {{ name }} · {{ id }}
+                        {{ adminLocationName(id, name) }} · {{ id }}
                     </option>
                 </select>
                 <div class="filters">
-                    <select aria-label="Роль" v-model="actorRole">
-                        <option value="">Все роли</option>
+                    <select :aria-label="t('role')" v-model="actorRole">
+                        <option value="">{{ t('allRoles') }}</option>
                         <option
-                            v-for="label in roles"
-                            :key="label"
-                            :value="label"
+                            v-for="roleId in roles"
+                            :key="roleId"
+                            :value="roleId"
                         >
-                            {{ label }}
+                            {{ actorRoleLabel(roleId) }}
                         </option>
                     </select>
-                    <select aria-label="Управление" v-model="mode">
-                        <option value="">Управление</option>
-                        <optgroup label="Режим">
+                    <select :aria-label="t('control')" v-model="mode">
+                        <option value="">{{ t('control') }}</option>
+                        <optgroup :label="t('mode')">
                             <option
                                 v-for="(label, key) in modes"
                                 :key="key"
                                 :value="key"
                             >
-                                {{ label }}
+                                {{ t(label) }}
                             </option>
                         </optgroup>
-                        <optgroup label="Сейчас">
-                            <option value="model">Модель</option>
-                            <option value="script">Сценарий сейчас</option>
+                        <optgroup :label="t('currently')">
+                            <option value="model">{{ t('model') }}</option>
+                            <option value="script">
+                                {{ t('scriptControlling') }}
+                            </option>
                         </optgroup>
                     </select>
                 </div>
@@ -153,9 +179,9 @@ function vitalText(vital: Profile['vitals'][keyof Profile['vitals']]) {
                     @retry="refresh"
                 />
                 <p v-if="roster && !filtered.length" class="notice">
-                    Нет подходящих NPC.
+                    {{ t('noNpcMatch') }}
                 </p>
-                <nav class="people" aria-label="Выбор NPC">
+                <nav class="people" :aria-label="t('selectNpc')">
                     <a
                         v-for="actor in filtered"
                         :key="actor.id"
@@ -166,15 +192,25 @@ function vitalText(vital: Profile['vitals'][keyof Profile['vitals']]) {
                         @click="listOpen = false"
                     >
                         <div class="spread">
-                            <strong>{{ actor.name }}</strong
+                            <strong>{{
+                                adminNpcName(actor.id, actor.name)
+                            }}</strong
                             ><span
                                 class="badge"
                                 :class="{ good: actor.aiEnabled }"
-                                >{{ actor.aiEnabled ? 'ИИ' : 'Сценарий' }}</span
+                                >{{
+                                    actor.aiEnabled ? t('ai') : t('scripted')
+                                }}</span
                             >
                         </div>
                         <small
-                            >{{ role(actor) }} · {{ actor.locationName }}</small
+                            >{{ actorRoleLabel(actorRoleId(actor)) }} ·
+                            {{
+                                adminLocationName(
+                                    actor.locationId,
+                                    actor.locationName
+                                )
+                            }}</small
                         >
                         <code>{{ actor.id }}</code>
                     </a>
@@ -190,30 +226,36 @@ function vitalText(vital: Profile['vitals'][keyof Profile['vitals']]) {
             <template v-if="profile">
                 <header class="stack tight">
                     <div class="row">
-                        <h2>{{ profile.name }}</h2>
+                        <h2>{{ adminNpcName(profile.id, profile.name) }}</h2>
                         <span :class="['badge', { good: profile.alive }]">{{
-                            profile.alive ? 'Жив' : 'Погиб'
+                            profile.alive ? t('alive') : t('dead')
                         }}</span
                         ><span class="badge">{{
                             profile.aiEnabled
-                                ? modes[profile.mode]
-                                : 'Без модели'
+                                ? t(modes[profile.mode])
+                                : t('withoutModel')
                         }}</span>
                     </div>
                     <small
-                        >{{ role(profile) }} · {{ profile.locationName }} ·
-                        <code>{{ profile.id }}</code></small
+                        >{{ actorRoleLabel(actorRoleId(profile)) }} ·
+                        {{
+                            adminLocationName(
+                                profile.locationId,
+                                profile.locationName
+                            )
+                        }}
+                        · <code>{{ profile.id }}</code></small
                     >
-                    <dl class="vitals" aria-label="Ресурсы NPC">
+                    <dl class="vitals" :aria-label="t('npcResources')">
                         <div v-for="(label, key) in vitalLabels" :key="key">
-                            <dt>{{ label }}</dt>
+                            <dt>{{ t(label) }}</dt>
                             <dd>{{ vitalText(profile.vitals[key]) }}</dd>
                         </div>
                     </dl>
                 </header>
-                <nav class="tabs" aria-label="Карточка NPC">
+                <nav class="tabs" :aria-label="t('npcProfile')">
                     <a
-                        v-for="(label, key) in sectionNames"
+                        v-for="(_, key) in sectionNames"
                         :key="key"
                         :aria-current="
                             route.section === key ? 'page' : undefined
@@ -224,7 +266,7 @@ function vitalText(vital: Profile['vitals'][keyof Profile['vitals']]) {
                                 turn: route.turn,
                             })
                         "
-                        >{{ label }}</a
+                        >{{ sectionLabel(key) }}</a
                     >
                 </nav>
                 <div :key="profile.id" class="stack">

@@ -4,13 +4,21 @@ import type {
     AdminRelationshipPerson,
     AdminRelationshipRow,
 } from '@my-game-ratata/contracts'
-import { NPC_NAMES } from '@my-game-ratata/contracts'
+import { NPC_NAMES, npcDisplayName } from '@my-game-ratata/contracts'
 import { computed, ref, watch } from 'vue'
 
 import { debugPath, useResource } from '@/shared/api'
-import { type AdminRoute, matrixHref, metricLabels } from '@/shared/config'
+import {
+    type AdminRoute,
+    matrixHref,
+    metricLabel,
+    metricLabels,
+} from '@/shared/config'
 import { contains, number, time } from '@/shared/lib'
+import { adminLocale, adminLocationName, adminNpcName } from '@/shared/lib/i18n'
 import { LoadNotice, RelationshipPair } from '@/shared/ui'
+
+import { tRelationships as t } from '../model/messages'
 
 const props = defineProps<{ route: AdminRoute }>()
 const { data, error, refresh } = useResource<AdminNpcRelationships>(() =>
@@ -27,6 +35,11 @@ const pageSize = 24
 const locations = computed(
     () => new Set(data.value?.people.map((person) => person.locationId))
 )
+function personName(person: AdminRelationshipPerson) {
+    return person.kind === 'npc'
+        ? adminNpcName(person.id, person.name)
+        : person.name
+}
 function rank(person: AdminRelationshipPerson) {
     return person.kind === 'player'
         ? 0
@@ -44,7 +57,11 @@ const people = computed(
             )
             .sort(
                 (a, b) =>
-                    rank(a) - rank(b) || a.name.localeCompare(b.name, 'ru')
+                    rank(a) - rank(b) ||
+                    personName(a).localeCompare(
+                        personName(b),
+                        adminLocale.value
+                    )
             ) ?? []
 )
 const rows = computed(() =>
@@ -52,6 +69,9 @@ const rows = computed(() =>
         contains(
             rowQuery.value,
             person.name,
+            person.kind === 'npc'
+                ? (npcDisplayName(person.id, 'en') ?? '')
+                : '',
             person.id,
             person.identityName ?? ''
         )
@@ -62,6 +82,9 @@ const columns = computed(() =>
         contains(
             columnQuery.value,
             person.name,
+            person.kind === 'npc'
+                ? (npcDisplayName(person.id, 'en') ?? '')
+                : '',
             person.id,
             person.identityName ?? ''
         )
@@ -106,9 +129,20 @@ function cell(from: AdminRelationshipPerson, to: AdminRelationshipPerson) {
         adjusted > 0 ? 'positive' : adjusted < 0 ? 'negative' : 'neutral'
     const label = known || value !== 0 ? number(value) : '—'
     const title = [
-        from.name + ' (' + from.id + ') → ' + to.name + ' (' + to.id + ')',
-        metricLabels[metric.value] + ' ' + label,
-        row?.acquainted ? 'Знакомы' : known ? 'Есть сведения' : 'Не знакомы',
+        personName(from) +
+            ' (' +
+            from.id +
+            ') → ' +
+            personName(to) +
+            ' (' +
+            to.id +
+            ')',
+        metricLabel(metric.value) + ' ' + label,
+        row?.acquainted
+            ? t('acquainted')
+            : known
+              ? t('informationAvailable')
+              : t('notAcquainted'),
     ].join(' · ')
     return {
         id: to.id,
@@ -139,40 +173,44 @@ const grid = computed(() =>
                 <div class="row">
                     <button
                         type="button"
-                        v-for="(label, key) in metricLabels"
+                        v-for="(_, key) in metricLabels"
                         :key="key"
                         :aria-pressed="metric === key"
                         @click="metric = key"
                     >
-                        {{ label }}
+                        {{ metricLabel(key) }}
                     </button>
                 </div>
-                <small v-if="data"
-                    >{{ data.people.length }} участников ·
-                    {{ time(data.at) }}</small
-                >
+                <small v-if="data">{{
+                    t('peopleCount', {
+                        count: number(data.people.length),
+                        time: time(data.at),
+                    })
+                }}</small>
             </div>
             <div class="filters">
                 <input
                     type="search"
                     v-model="rowQuery"
-                    aria-label="От кого"
-                    placeholder="От кого · имя или ID"
+                    :aria-label="t('from')"
+                    :placeholder="t('fromNameOrId')"
                 />
                 <input
                     type="search"
                     v-model="columnQuery"
-                    aria-label="К кому"
-                    placeholder="К кому · имя или ID"
+                    :aria-label="t('to')"
+                    :placeholder="t('toNameOrId')"
                 />
-                <select v-model="group" aria-label="Участники">
-                    <option value="">NPC и игроки</option>
-                    <option value="npc">Только NPC</option>
-                    <option value="player">Только игроки</option>
+                <select v-model="group" :aria-label="t('people')">
+                    <option value="">{{ t('npcsAndPlayers') }}</option>
+                    <option value="npc">{{ t('npcsOnly') }}</option>
+                    <option value="player">{{ t('playersOnly') }}</option>
                 </select>
-                <select v-model="location" aria-label="Локация">
-                    <option value="">Все локации</option>
-                    <option v-for="id in locations" :key="id">{{ id }}</option>
+                <select v-model="location" :aria-label="t('location')">
+                    <option value="">{{ t('allLocations') }}</option>
+                    <option v-for="id in locations" :key="id" :value="id">
+                        {{ adminLocationName(id) }} · {{ id }}
+                    </option>
                 </select>
             </div>
             <LoadNotice :error="error" :loading="!data" @retry="refresh" />
@@ -188,21 +226,24 @@ const grid = computed(() =>
                     <button
                         type="button"
                         :disabled="!rowPage"
-                        aria-label="Предыдущие строки"
+                        :aria-label="t('previousRows')"
                         @click="rowPage--"
                     >
                         ↑
                     </button>
-                    <small
-                        >Строки {{ rowPage * pageSize + 1 }}–{{
-                            rowPage * pageSize + visibleRows.length
-                        }}
-                        из {{ rows.length }}</small
-                    >
+                    <small>{{
+                        t('rowPageRange', {
+                            first: number(rowPage * pageSize + 1),
+                            last: number(
+                                rowPage * pageSize + visibleRows.length
+                            ),
+                            total: number(rows.length),
+                        })
+                    }}</small>
                     <button
                         type="button"
                         :disabled="(rowPage + 1) * pageSize >= rows.length"
-                        aria-label="Следующие строки"
+                        :aria-label="t('nextRows')"
                         @click="rowPage++"
                     >
                         ↓
@@ -212,23 +253,26 @@ const grid = computed(() =>
                     <button
                         type="button"
                         :disabled="!columnPage"
-                        aria-label="Предыдущие столбцы"
+                        :aria-label="t('previousColumns')"
                         @click="columnPage--"
                     >
                         ←
                     </button>
-                    <small
-                        >Столбцы {{ columnPage * pageSize + 1 }}–{{
-                            columnPage * pageSize + visibleColumns.length
-                        }}
-                        из {{ columns.length }}</small
-                    >
+                    <small>{{
+                        t('columnPageRange', {
+                            first: number(columnPage * pageSize + 1),
+                            last: number(
+                                columnPage * pageSize + visibleColumns.length
+                            ),
+                            total: number(columns.length),
+                        })
+                    }}</small>
                     <button
                         type="button"
                         :disabled="
                             (columnPage + 1) * pageSize >= columns.length
                         "
-                        aria-label="Следующие столбцы"
+                        :aria-label="t('nextColumns')"
                         @click="columnPage++"
                     >
                         →
@@ -239,32 +283,36 @@ const grid = computed(() =>
                 v-if="grid.length && visibleColumns.length"
                 class="matrix"
                 tabindex="0"
-                aria-label="Отношения от строки к столбцу"
+                :aria-label="t('matrixLabel')"
             >
                 <table>
                     <thead>
                         <tr>
-                            <th scope="col">От кого ↓<br />К кому →</th>
+                            <th scope="col">
+                                {{ t('from') }} ↓<br />{{ t('to') }} →
+                            </th>
                             <th
                                 v-for="person in visibleColumns"
                                 :key="person.id"
                                 scope="col"
                                 :title="person.id"
                             >
-                                {{ person.name }}<small>{{ person.id }}</small>
+                                {{ personName(person)
+                                }}<small>{{ person.id }}</small>
                             </th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr v-for="{ person, cells } in grid" :key="person.id">
                             <th scope="row" :title="person.id">
-                                {{ person.name }}<small>{{ person.id }}</small>
+                                {{ personName(person)
+                                }}<small>{{ person.id }}</small>
                             </th>
                             <td v-for="item in cells" :key="item.id">
                                 <span
                                     v-if="person.id === item.id"
                                     class="diagonal"
-                                    aria-label="Сам персонаж"
+                                    :aria-label="t('sameCharacter')"
                                     >×</span
                                 >
                                 <a
@@ -280,17 +328,14 @@ const grid = computed(() =>
                     </tbody>
                 </table>
             </div>
-            <p v-else-if="data" class="muted">Подходящих участников нет.</p>
+            <p v-else-if="data" class="muted">{{ t('noMatchingPeople') }}</p>
             <div class="row">
-                <small>— нет знакомства и сведений</small
-                ><small>· 0 нейтрально</small
-                ><small class="good">· благоприятно</small
-                ><small class="warning">· неблагоприятно</small>
+                <small>{{ t('unknownLegend') }}</small
+                ><small>{{ t('neutralLegend') }}</small
+                ><small class="good">{{ t('positiveLegend') }}</small
+                ><small class="warning">{{ t('negativeLegend') }}</small>
             </div>
-            <small
-                >Выберите ячейку, чтобы посмотреть оба направления связи и
-                источники сведений ниже.</small
-            >
+            <small>{{ t('chooseCell') }}</small>
         </section>
         <RelationshipPair
             v-if="data && route.from && route.to && route.from !== route.to"

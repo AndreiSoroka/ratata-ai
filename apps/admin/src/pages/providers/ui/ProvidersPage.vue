@@ -4,28 +4,25 @@ import type {
     AdminProviderName,
     AdminProviderState,
 } from '@my-game-ratata/contracts'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 
 import { errorText, request, useResource } from '@/shared/api'
-import { characterHref, readinessLabels, roleLabels } from '@/shared/config'
+import { characterHref, readinessLabel, roleLabel } from '@/shared/config'
+import { tAdmin } from '@/shared/lib/i18n'
 import { LoadNotice } from '@/shared/ui'
+
+import { tProviders } from '../model/messages'
+
 defineProps<{ local: boolean }>()
 type Choice = AdminProviderChoice & { name: AdminProviderName }
-const statuses = {
-    ready: 'Работает',
-    missing: 'Недоступен',
-    failed: 'Ошибка проверки',
-    checking: 'Проверяется…',
-}
-const { data, error, refresh, cancel } = useResource<AdminProviderState>(
-    () => '/api/state'
-)
+const { data, error, refresh, cancel, clearError } =
+    useResource<AdminProviderState>(() => '/api/state')
 const choices = ref<Choice[]>([])
 const busy = ref(false)
 const dirty = ref(false)
 let editVersion = 0
-const notice = ref('')
-const problem = ref('')
+const notice = ref<'saved' | 'unsaved'>()
+const problem = shallowRef<{ reason: unknown }>()
 const byName = computed(
     () => new Map(data.value?.providers.map((entry) => [entry.name, entry]))
 )
@@ -39,15 +36,15 @@ watch(data, (state) => {
 function edited() {
     editVersion++
     dirty.value = true
-    notice.value = ''
-    problem.value = ''
+    notice.value = undefined
+    problem.value = undefined
 }
 async function submit(provider?: AdminProviderName) {
     if (busy.value || !data.value || (!provider && !dirty.value)) return
     const submittedVersion = editVersion
     busy.value = true
-    notice.value = ''
-    problem.value = ''
+    notice.value = undefined
+    problem.value = undefined
     cancel()
     try {
         const selection = Object.fromEntries(
@@ -65,15 +62,13 @@ async function submit(provider?: AdminProviderName) {
               })
         if (!provider) {
             dirty.value = submittedVersion !== editVersion
-            notice.value = dirty.value
-                ? 'Есть несохранённые изменения'
-                : 'Сохранено'
+            notice.value = dirty.value ? 'unsaved' : 'saved'
         }
         cancel()
-        error.value = ''
+        clearError()
         data.value = state
     } catch (reason) {
-        problem.value = errorText(reason)
+        problem.value = { reason }
     } finally {
         busy.value = false
     }
@@ -85,17 +80,15 @@ async function submit(provider?: AdminProviderName) {
         <template v-if="data">
             <section class="panel stack" aria-labelledby="provider-heading">
                 <div class="spread">
-                    <h2 id="provider-heading">ИИ для NPC</h2>
+                    <h2 id="provider-heading">{{ tProviders('heading') }}</h2>
                     <span
                         class="badge"
                         :class="{ good: data.world === 'ready' }"
-                        >{{ readinessLabels[data.world] }}</span
+                        >{{ readinessLabel(data.world) }}</span
                     >
                 </div>
                 <p class="muted">
-                    Новый выбор применяется со следующего хода. Если включены
-                    несколько провайдеров, сервер распределяет между ними
-                    персонажей по очереди.
+                    {{ tProviders('intro') }}
                 </p>
                 <form class="stack" @submit.prevent="submit()">
                     <div class="split">
@@ -131,7 +124,7 @@ async function submit(provider?: AdminProviderName) {
                                     "
                                     @click="submit(choice.name)"
                                 >
-                                    Проверить
+                                    {{ tProviders('check') }}
                                 </button>
                             </div>
                             <div
@@ -149,20 +142,33 @@ async function submit(provider?: AdminProviderName) {
                                                     'ready',
                                             }"
                                             >{{
-                                                statuses[provider.status.state]
+                                                tProviders(
+                                                    provider.status.state
+                                                )
                                             }}</span
-                                        ><small v-if="provider.active"
-                                            >В работе</small
-                                        >
+                                        ><small v-if="provider.active">{{
+                                            tProviders('active')
+                                        }}</small>
                                     </div>
                                     <p
-                                        v-if="'reason' in provider.status"
+                                        v-if="
+                                            provider.status.state ===
+                                                'missing' ||
+                                            provider.status.state === 'failed'
+                                        "
                                         class="warning"
                                     >
-                                        {{ provider.status.reason }}
+                                        {{
+                                            tProviders(
+                                                provider.status.state ===
+                                                    'missing'
+                                                    ? 'missingHint'
+                                                    : 'failedHint'
+                                            )
+                                        }}
                                     </p>
                                     <label class="field"
-                                        >Модель
+                                        >{{ tProviders('model') }}
                                         <input
                                             type="text"
                                             v-model="choice.model"
@@ -182,7 +188,7 @@ async function submit(provider?: AdminProviderName) {
                                         />
                                     </datalist>
                                     <label class="field"
-                                        >Reasoning
+                                        >{{ tProviders('reasoning') }}
                                         <select
                                             v-model="choice.reasoningEffort"
                                             @change="edited"
@@ -195,11 +201,7 @@ async function submit(provider?: AdminProviderName) {
                                                 :key="effort"
                                                 :value="effort"
                                             >
-                                                {{
-                                                    effort === 'config'
-                                                        ? 'Как в конфигурации NPC'
-                                                        : effort
-                                                }}
+                                                {{ tProviders(effort) }}
                                             </option>
                                         </select>
                                     </label>
@@ -213,22 +215,28 @@ async function submit(provider?: AdminProviderName) {
                             class="accent"
                             :disabled="busy || !dirty"
                         >
-                            Сохранить</button
+                            {{ tAdmin('common.save') }}</button
                         ><span role="status" :class="{ warning: problem }">{{
-                            problem || notice
+                            problem
+                                ? errorText(problem.reason)
+                                : notice === 'saved'
+                                  ? tAdmin('common.saved')
+                                  : notice === 'unsaved'
+                                    ? tProviders('unsaved')
+                                    : ''
                         }}</span>
                     </div>
                 </form>
             </section>
             <section class="panel stack">
-                <h2>Кто кем управляется</h2>
+                <h2>{{ tProviders('assignments') }}</h2>
                 <div class="table-wrap">
                     <table>
                         <thead>
                             <tr>
                                 <th scope="col">NPC</th>
-                                <th scope="col">Роль</th>
-                                <th scope="col">ИИ</th>
+                                <th scope="col">{{ tProviders('role') }}</th>
+                                <th scope="col">{{ tProviders('ai') }}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -244,7 +252,7 @@ async function submit(provider?: AdminProviderName) {
                                         >{{ row.actorId }}</a
                                     ><code v-else>{{ row.actorId }}</code>
                                 </td>
-                                <td>{{ roleLabels[row.role] }}</td>
+                                <td>{{ roleLabel(row.role) }}</td>
                                 <td>
                                     {{
                                         row.provider
@@ -256,9 +264,9 @@ async function submit(provider?: AdminProviderName) {
                         </tbody>
                     </table>
                 </div>
-                <small v-if="!data.assignments.length"
-                    >Назначений пока нет.</small
-                >
+                <small v-if="!data.assignments.length">{{
+                    tProviders('noAssignments')
+                }}</small>
             </section>
         </template>
     </div>

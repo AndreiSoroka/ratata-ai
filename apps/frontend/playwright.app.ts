@@ -2,6 +2,8 @@ import process from 'node:process'
 
 import { defineConfig, devices } from '@playwright/test'
 
+import { russianGameStorageState } from './e2e/game-locale-fixture'
+
 /** Share browser/server settings while destructive source-lifecycle tests get a fresh world. */
 export function createAppPlaywrightConfig(
     options: { graveOnly?: boolean; portOffset?: number; graveViewport?: 'desktop' | 'mobile' } = {}
@@ -13,6 +15,7 @@ export function createAppPlaywrightConfig(
     const frontendPort = readPortEnv('E2E_FRONTEND_PORT', 5500, offset)
     const settingsPort = readPortEnv('E2E_SETTINGS_PORT', 6500, offset)
     const adminUiPort = readPortEnv('E2E_ADMIN_UI_PORT', 7500, offset)
+    const baseURL = `http://127.0.0.1:${String(frontendPort)}`
     const settingsApi = `http://127.0.0.1:${String(settingsPort)}/`
     const settingsUrl = `http://127.0.0.1:${String(adminUiPort)}/`
     const phase = graveOnly
@@ -44,9 +47,10 @@ export function createAppPlaywrightConfig(
         reporter: [['html', { outputFolder: `playwright-report/${phase}`, open: 'never' }]],
         use: {
             actionTimeout: 0,
-            baseURL: `http://127.0.0.1:${String(frontendPort)}`,
+            baseURL,
             trace: 'on-first-retry',
             headless: true,
+            storageState: russianGameStorageState(baseURL),
         },
         // Grave lifecycle covers desktop/mobile Chromium once in its own fresh world.
         projects: graveOnly ? projects.slice(0, 1) : projects,

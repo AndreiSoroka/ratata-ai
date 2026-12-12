@@ -16,17 +16,50 @@ afterEach(() => {
 })
 
 describe('game locale', () => {
-    it('restores the selected language and updates the document and catalogs live', () => {
-        initializeGameLocale()
-        expect(gameLocale.value).toBe('ru')
-        expect(itemName('food')).toBe('Яблоко')
+    it.each([null, 'fr'])('defaults to English for stored preference %s', (preference) => {
+        if (preference === null) {
+            localStorage.removeItem('ratata.locale')
+        } else {
+            localStorage.setItem('ratata.locale', preference)
+        }
 
-        setGameLocale('en')
         initializeGameLocale()
+        expect(gameLocale.value).toBe('en')
         expect(document.documentElement.lang).toBe('en')
         expect(document.title).toBe('Ratata — Lands of Novogorod')
         expect(itemName('food')).toBe('Apple')
     })
+
+    it('defaults to English when browser storage is blocked', () => {
+        const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+            throw new DOMException('Access denied', 'SecurityError')
+        })
+        try {
+            initializeGameLocale()
+            expect(gameLocale.value).toBe('en')
+            expect(document.documentElement.lang).toBe('en')
+        } finally {
+            getItem.mockRestore()
+        }
+    })
+
+    it.each([
+        { locale: 'ru', title: 'Ratata — Земли Новогорода', apple: 'Яблоко' },
+        { locale: 'en', title: 'Ratata — Lands of Novogorod', apple: 'Apple' },
+    ] as const)(
+        'restores $locale and updates the document and catalogs live',
+        ({ locale, title, apple }) => {
+            setGameLocale(locale)
+            expect(document.documentElement.lang).toBe(locale)
+            expect(document.title).toBe(title)
+            expect(itemName('food')).toBe(apple)
+
+            gameI18n.global.locale.value = locale === 'ru' ? 'en' : 'ru'
+            initializeGameLocale()
+            expect(gameLocale.value).toBe(locale)
+            expect(itemName('food')).toBe(apple)
+        }
+    )
 
     it('selects the three Russian plural forms and the two English forms', () => {
         expect(tGame('game.join.locations', 21)).toBe('21 локация')

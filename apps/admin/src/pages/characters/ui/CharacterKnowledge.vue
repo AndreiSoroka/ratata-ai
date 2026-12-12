@@ -8,9 +8,11 @@ import { computed, onUnmounted, ref, shallowRef } from 'vue'
 
 import { debugPath, errorText, request, useResource } from '@/shared/api'
 import { contains, time } from '@/shared/lib'
+import { formatAdminNumber } from '@/shared/lib/i18n'
 import { LoadNotice } from '@/shared/ui'
 
 import type { Profile } from '../model/labels'
+import { tCharacters as t } from '../model/messages'
 
 const props = defineProps<{ actor: Profile }>()
 const { data, error, refresh } = useResource<AdminKnowledge>(() =>
@@ -21,7 +23,10 @@ const group = ref('')
 const query = ref('')
 const searching = ref(false)
 const result = shallowRef<AdminSearchResult>()
-const problem = ref('')
+const failure = shallowRef<{ reason: unknown }>()
+const problem = computed(() =>
+    failure.value === undefined ? '' : errorText(failure.value.reason)
+)
 const controller = new AbortController()
 onUnmounted(() => controller.abort())
 const groups = computed(
@@ -42,19 +47,21 @@ const entries = computed(
         ) ?? []
 )
 function scores(item: AdminSearchScore) {
-    return (
-        'Итог ' +
-        item.score.toFixed(3) +
-        ' · Лексика ' +
-        item.lexical.toFixed(3) +
-        ' · Семантика ' +
-        (item.semantic?.toFixed(3) ?? '—')
-    )
+    const score = (value: number) =>
+        formatAdminNumber(value, {
+            minimumFractionDigits: 3,
+            maximumFractionDigits: 3,
+        })
+    return t('knowledgeScores', {
+        overall: score(item.score),
+        lexical: score(item.lexical),
+        semantic: item.semantic == null ? '—' : score(item.semantic),
+    })
 }
 async function search() {
     if (!query.value.trim() || searching.value) return
     searching.value = true
-    problem.value = ''
+    failure.value = undefined
     result.value = undefined
     try {
         result.value = await request<AdminSearchResult>(
@@ -64,7 +71,7 @@ async function search() {
             controller.signal
         )
     } catch (reason) {
-        problem.value = errorText(reason)
+        failure.value = { reason }
     } finally {
         searching.value = false
     }
@@ -72,22 +79,22 @@ async function search() {
 </script>
 <template>
     <section class="panel stack">
-        <h3>Проверить, что найдёт ИИ</h3>
+        <h3>{{ t('previewSearch') }}</h3>
         <form class="row" @submit.prevent="search">
             <input
                 v-model="query"
                 type="search"
                 required
                 maxlength="300"
-                placeholder="Например, где купить травы?"
-                aria-label="Запрос для ИИ"
+                :placeholder="t('knowledgeExample')"
+                :aria-label="t('aiQuery')"
             />
             <button
                 class="accent"
                 type="submit"
                 :disabled="!query.trim() || searching"
             >
-                {{ searching ? 'Ищем…' : 'Проверить' }}
+                {{ searching ? t('searching') : t('preview') }}
             </button>
         </form>
         <p v-if="problem" role="alert" class="warning">{{ problem }}</p>
@@ -96,14 +103,16 @@ async function search() {
                 <strong>«{{ result.query }}»</strong
                 ><span class="badge good">{{
                     result.mode === 'hybrid'
-                        ? 'Гибридный поиск'
-                        : 'Лексический поиск'
+                        ? t('hybridSearch')
+                        : t('lexicalSearch')
                 }}</span>
             </div>
-            <small
-                >Статей {{ result.entries.length }} · Воспоминаний
-                {{ result.memories.length }}</small
-            >
+            <small>{{
+                t('knowledgeResultCounts', {
+                    articles: formatAdminNumber(result.entries.length),
+                    memories: formatAdminNumber(result.memories.length),
+                })
+            }}</small>
             <div v-for="entry in result.entries" :key="entry.id" class="entry">
                 <strong>{{ entry.id }}</strong
                 ><small>{{ entry.source }} · {{ entry.group }}</small>
@@ -111,7 +120,9 @@ async function search() {
                 <small class="good">{{ scores(entry) }}</small>
             </div>
             <div v-for="entry in result.memories" :key="entry.id" class="entry">
-                <strong>Воспоминание · {{ time(entry.at) }}</strong
+                <strong>{{
+                    t('memoryResult', { time: time(entry.at) })
+                }}</strong
                 ><small
                     >{{ entry.senderId }} · {{ entry.source }} ·
                     {{ entry.id }}</small
@@ -123,43 +134,41 @@ async function search() {
                 v-if="!result.entries.length && !result.memories.length"
                 class="muted"
             >
-                Совпадений нет.
+                {{ t('noSearchResults') }}
             </p>
         </div>
-        <small
-            >Пробный поиск не вызывает модель и не меняет память
-            персонажа.</small
-        >
+        <small>{{ t('searchPrivacy') }}</small>
     </section>
     <section class="panel stack">
-        <h3>Доступные знания</h3>
+        <h3>{{ t('availableKnowledge') }}</h3>
         <LoadNotice :error="error" :loading="!data" @retry="refresh" />
         <template v-if="data">
             <dl class="meta">
-                <dt>Темы</dt>
+                <dt>{{ t('topics') }}</dt>
                 <dd>{{ data.topics.join(', ') || '—' }}</dd>
-                <dt>Специализация</dt>
+                <dt>{{ t('expertise') }}</dt>
                 <dd>{{ data.expertise.join(', ') || '—' }}</dd>
             </dl>
             <div class="row">
                 <input
                     v-model="filter"
                     type="search"
-                    placeholder="Поиск по каталогу"
-                    aria-label="Поиск по каталогу"
+                    :placeholder="t('searchCatalog')"
+                    :aria-label="t('searchCatalog')"
                 />
-                <select v-model="group" aria-label="Группа знаний">
-                    <option value="">Все группы</option>
+                <select v-model="group" :aria-label="t('knowledgeGroup')">
+                    <option value="">{{ t('allKnowledgeGroups') }}</option>
                     <option v-for="name in groups" :key="name">
                         {{ name }}
                     </option>
                 </select>
             </div>
-            <small
-                >Показано {{ entries.length }} из {{ data.entries.length }}.
-                Статья доступна по запросу. Переданный модели текст можно
-                проверить в истории решений.</small
-            >
+            <small>{{
+                t('knowledgeShown', {
+                    shown: formatAdminNumber(entries.length),
+                    total: formatAdminNumber(data.entries.length),
+                })
+            }}</small>
             <details
                 v-for="entry in entries"
                 :key="entry.id"
@@ -173,14 +182,15 @@ async function search() {
                     <p>{{ entry.text }}</p>
                     <code>{{ entry.id }}</code>
                     <small
-                        >Источник · {{ entry.source }}
+                        >{{ t('source') }} · {{ entry.source }}
                         {{ entry.locationId }}</small
                     >
-                    <small v-if="entry.extends"
-                        >Дополнение к {{ entry.extends }}</small
-                    >
+                    <small v-if="entry.extends">{{
+                        t('knowledgeExtends', { entry: entry.extends })
+                    }}</small>
                     <small v-if="entry.aliases?.length"
-                        >Также · {{ entry.aliases.join(', ') }}</small
+                        >{{ t('knowledgeAliases') }} ·
+                        {{ entry.aliases.join(', ') }}</small
                     >
                 </div>
             </details>

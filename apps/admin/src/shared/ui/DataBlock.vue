@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
+import { type AdminMessageKey, tAdmin } from '@/shared/lib/i18n'
+
 const props = defineProps<{
     title: string
     value: unknown
@@ -11,11 +13,11 @@ const content = computed(() =>
         ? props.value
         : JSON.stringify(props.value, null, 2)
 )
-const message = ref('')
+const message = ref<AdminMessageKey>()
 const open = ref(props.expanded === true)
 function toggle(event: Event) {
     open.value = (event.currentTarget as HTMLDetailsElement).open
-    message.value = ''
+    message.value = undefined
 }
 watch(
     () => props.expanded,
@@ -26,10 +28,9 @@ watch(
 async function copy() {
     try {
         await navigator.clipboard.writeText(content.value)
-        message.value = 'Скопировано'
+        message.value = 'common.copied'
     } catch {
-        message.value =
-            'Браузер не разрешил копирование. Выделите текст вручную.'
+        message.value = 'common.copyFailed'
     }
 }
 </script>
@@ -37,8 +38,9 @@ async function copy() {
     <details class="data-block" :open="open" @toggle="toggle">
         <summary>{{ title }}</summary>
         <div class="row copy" v-if="open">
-            <button type="button" @click="copy">Копировать</button
-            ><small role="status">{{ message }}</small>
+            <button type="button" @click="copy">
+                {{ tAdmin('common.copy') }}</button
+            ><small role="status">{{ message ? tAdmin(message) : '' }}</small>
         </div>
         <pre v-if="open" tabindex="0">{{ content }}</pre>
     </details>

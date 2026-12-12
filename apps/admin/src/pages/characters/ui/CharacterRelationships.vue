@@ -1,18 +1,25 @@
 <script setup lang="ts">
-import type { AdminNpcRelationships } from '@my-game-ratata/contracts'
+import {
+    type AdminNpcRelationships,
+    npcDisplayName,
+} from '@my-game-ratata/contracts'
 import { computed, ref } from 'vue'
 
 import { debugPath, useResource } from '@/shared/api'
 import {
     characterHref,
     matrixHref,
+    metricLabel,
     metricLabels,
+    reputationLabel,
     reputationLabels,
 } from '@/shared/config'
 import { contains, number } from '@/shared/lib'
+import { adminNpcName } from '@/shared/lib/i18n'
 import { LoadNotice, RelationshipPair } from '@/shared/ui'
 
 import type { Profile } from '../model/labels'
+import { tCharacters as t } from '../model/messages'
 
 const props = defineProps<{ actor: Profile; person: string }>()
 const { data, error, refresh } = useResource<AdminNpcRelationships>(() =>
@@ -42,49 +49,60 @@ const visible = computed(() =>
                 contains(
                     query.value,
                     person.name,
+                    person.kind === 'npc'
+                        ? (npcDisplayName(person.id, 'en') ?? '')
+                        : '',
                     person.id,
                     person.identityName ?? ''
                 )
         )
         .map((person) => ({ person, row: rows.value.get(person.id) }))
 )
+
+function personName(person: AdminNpcRelationships['people'][number]) {
+    return person.kind === 'npc'
+        ? adminNpcName(person.id, person.name)
+        : person.name
+}
 </script>
 <template>
     <section class="panel stack">
         <div class="spread">
-            <h3>Отношения с другими</h3>
-            <a :href="matrixHref(actor.id, person)">Матрица отношений →</a>
+            <h3>{{ t('relationshipsWithOthers') }}</h3>
+            <a :href="matrixHref(actor.id, person)">
+                {{ t('relationshipMatrixLink') }}
+            </a>
         </div>
         <LoadNotice :error="error" :loading="!data" @retry="refresh" />
         <input
             type="search"
             v-model="query"
-            aria-label="Искать персонажа для сравнения"
-            placeholder="Найти по имени или ID, включая незнакомцев"
+            :aria-label="t('searchComparison')"
+            :placeholder="t('searchIncludingStrangers')"
         />
         <div
             class="table-wrap"
             v-if="visible.length"
             tabindex="0"
-            aria-label="Отношения и известная репутация"
+            :aria-label="t('relationshipAndReputation')"
         >
             <table>
                 <thead>
                     <tr>
-                        <th scope="col">К кому</th>
+                        <th scope="col">{{ t('to') }}</th>
                         <th
-                            v-for="metric in metricLabels"
-                            :key="metric"
+                            v-for="(_, key) in metricLabels"
+                            :key="key"
                             scope="col"
                         >
-                            {{ metric }}
+                            {{ metricLabel(key) }}
                         </th>
                         <th
-                            v-for="label in reputationLabels"
-                            :key="label"
+                            v-for="(_, key) in reputationLabels"
+                            :key="key"
                             scope="col"
                         >
-                            {{ label }}
+                            {{ reputationLabel(key) }}
                         </th>
                     </tr>
                 </thead>
@@ -101,7 +119,7 @@ const visible = computed(() =>
                                         person: item.person.id,
                                     })
                                 "
-                                >{{ item.person.name }}</a
+                                >{{ personName(item.person) }}</a
                             ><br /><small>{{ item.person.id }}</small>
                         </td>
                         <td v-for="(_, key) in metricLabels" :key="key">
@@ -123,9 +141,7 @@ const visible = computed(() =>
             </table>
         </div>
         <small v-else>{{
-            query
-                ? 'Никого не найдено.'
-                : 'Пока нет известных связей. Для сравнения введите имя или ID.'
+            query ? t('noPersonFound') : t('noKnownRelationships')
         }}</small>
     </section>
     <RelationshipPair

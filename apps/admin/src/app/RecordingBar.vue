@@ -1,21 +1,24 @@
 <script setup lang="ts">
 import type { AdminRecording } from '@my-game-ratata/contracts'
-import { ref } from 'vue'
+import { ref, shallowRef } from 'vue'
 
 import { debugPath, errorText, request, useResource } from '@/shared/api'
 import { number } from '@/shared/lib'
+import { tAdmin } from '@/shared/lib/i18n'
 import { LoadNotice } from '@/shared/ui'
+
+import { tRecording as t } from './recordingMessages'
 
 defineProps<{ scripted: boolean }>()
 const emit = defineEmits<{ change: [cleared: boolean] }>()
 const busy = ref(false)
-const problem = ref('')
+const problem = shallowRef<{ reason: unknown }>()
 const confirmClear = ref(false)
 const { data, error, cancel, refresh } = useResource<AdminRecording>(() =>
     debugPath('recording')
 )
 function retry() {
-    problem.value = ''
+    problem.value = undefined
     void refresh()
 }
 async function write(clear = false) {
@@ -23,7 +26,7 @@ async function write(clear = false) {
     const recording = !data.value.recording
     cancel()
     busy.value = true
-    problem.value = ''
+    problem.value = undefined
     try {
         const result = clear
             ? await request<AdminRecording>(debugPath('turns'), 'DELETE')
@@ -34,7 +37,7 @@ async function write(clear = false) {
         data.value = result
         emit('change', clear)
     } catch (reason) {
-        problem.value = errorText(reason)
+        problem.value = { reason }
     } finally {
         busy.value = false
         confirmClear.value = false
@@ -43,35 +46,43 @@ async function write(clear = false) {
 </script>
 <template>
     <div class="recording">
-        <LoadNotice :error="error || problem" @retry="retry" />
+        <LoadNotice
+            :error="error || (problem ? errorText(problem.reason) : '')"
+            @retry="retry"
+        />
         <template v-if="data">
             <div class="row">
                 <div class="row">
                     <i :class="['dot', { record: data.recording }]"></i
                     ><strong>{{
-                        data.recording ? 'Идёт запись' : 'Запись выключена'
+                        t(data.recording ? 'active' : 'inactive')
                     }}</strong>
                 </div>
                 <small
-                    >Ходов {{ data.count }} ·
-                    {{ number(data.bytes / 1048576) }} из
-                    {{ number(data.maxBytes / 1048576) }} МБ · до
-                    {{ data.maxPerActor }} на NPC</small
+                    >{{ t('turns', { count: number(data.count) }, data.count) }}
+                    ·
+                    {{
+                        t('capacity', {
+                            used: number(data.bytes / 1048576),
+                            total: number(data.maxBytes / 1048576),
+                            limit: number(data.maxPerActor),
+                        })
+                    }}</small
                 >
             </div>
             <div class="row">
                 <template v-if="confirmClear">
-                    <span>Удалить историю всех NPC?</span>
+                    <span>{{ t('confirmClear') }}</span>
                     <button
                         class="danger"
                         type="button"
                         :disabled="busy"
                         @click="write(true)"
                     >
-                        Удалить
+                        {{ tAdmin('common.delete') }}
                     </button>
                     <button type="button" @click="confirmClear = false">
-                        Отмена
+                        {{ tAdmin('common.cancel') }}
                     </button>
                 </template>
                 <template v-else>
@@ -81,7 +92,7 @@ async function write(clear = false) {
                         :disabled="busy || scripted"
                         @click="write()"
                     >
-                        {{ data.recording ? 'Остановить' : 'Начать запись' }}
+                        {{ t(data.recording ? 'stop' : 'start') }}
                     </button>
                     <button
                         type="button"
@@ -89,15 +100,12 @@ async function write(clear = false) {
                         :disabled="busy || data.count === 0"
                         @click="confirmClear = true"
                     >
-                        Очистить историю
+                        {{ t('clear') }}
                     </button>
                 </template>
             </div>
         </template>
-        <small v-if="scripted"
-            >На полигоне действуют только сценарии. Для записи ходов ИИ
-            запустите обычный мир.</small
-        >
+        <small v-if="scripted">{{ t('scripted') }}</small>
     </div>
 </template>
 <style scoped>

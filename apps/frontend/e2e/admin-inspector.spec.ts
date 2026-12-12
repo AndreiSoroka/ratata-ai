@@ -1,11 +1,19 @@
 import type { AdminTurnPage } from '@my-game-ratata/contracts'
-import { expect, type Locator, type Page, test } from '@playwright/test'
+import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test'
 
 import { joinSocial } from './social-helpers'
 import { approachForestMarket } from './starter-market'
 
 const mira = 'npc_friendly_girl_1'
 const merchant = 'npc_merchant_1'
+
+async function useRussianAdmin(context: BrowserContext, url: string) {
+    const origin = new URL(url).origin
+    await context.addInitScript((adminOrigin) => {
+        if (window.location.origin === adminOrigin)
+            localStorage.setItem('ratata.admin.locale', 'ru')
+    }, origin)
+}
 
 async function fitsViewport(page: Page, width: number) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
@@ -17,6 +25,7 @@ test('shows NPC resources on the relationships tab at both viewport sizes', asyn
     page,
 }, info) => {
     const ui = String(info.config.metadata['settingsUrl'])
+    await useRussianAdmin(page.context(), ui)
     await page.goto(ui + '#/characters/' + mira + '/relationships')
     const vitals = page.locator('dl[aria-label="Ресурсы NPC"]')
     for (const [width, height] of [
@@ -41,6 +50,7 @@ for (const { name, width, height } of [
         page,
     }, info) => {
         const ui = String(info.config.metadata['settingsUrl'])
+        await useRussianAdmin(page.context(), ui)
         const errors: string[] = []
         page.on('pageerror', (error) => errors.push(error.message))
         await page.setViewportSize({ width, height })
@@ -93,6 +103,30 @@ for (const { name, width, height } of [
     })
 }
 
+test('keeps the selected NPC and query when switching the inspector language', async ({
+    page,
+}, info) => {
+    const url = String(info.config.metadata['settingsUrl']) + '#/characters/' + mira + '/knowledge'
+    await page.goto(url)
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+    await expect(page.getByRole('heading', { name: 'Characters', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Mira', exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Knowledge', exact: true })).toHaveAttribute(
+        'aria-current',
+        'page'
+    )
+    const query = page.locator('article form').getByRole('searchbox')
+    const raw = 'Что умеет делать кузнец Игнат?'
+    await query.fill(raw)
+    await page.getByLabel('Interface language', { exact: true }).selectOption('ru')
+    await expect(page).toHaveURL(url)
+    await expect(page.getByRole('link', { name: 'Знания', exact: true })).toHaveAttribute(
+        'aria-current',
+        'page'
+    )
+    await expect(query).toHaveValue(raw)
+})
+
 test('records a conversation through normal game commands and retains it on stop', async ({
     page,
     context,
@@ -100,6 +134,7 @@ test('records a conversation through normal game commands and retains it on stop
 }, info) => {
     test.setTimeout(90000)
     const ui = String(info.config.metadata['settingsUrl'])
+    await useRussianAdmin(context, ui)
     const api = new URL('api/debug/', String(info.config.metadata['settingsApi']))
     const headers = { origin: new URL(ui).origin }
     await page.goto(ui + '#/characters/' + merchant + '/turns')

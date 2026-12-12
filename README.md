@@ -31,7 +31,9 @@ The frontend listens on port `4173` and the backend on port `3000`. Both bind to
 
 ## Advanced settings
 
-Open **Дополнительные настройки** on the sign-in screen or visit [the local admin app](http://127.0.0.1:4174/). **Обзор мира** controls the empty-world policy and **Настройки ИИ** manages providers, models and reasoning effort. Use **Персонажи** to read each NPC's knowledge and memory, and **Матрица отношений** to compare how two characters see each other. Start recording before the conversation you want to inspect. See the [NPC AI setup guide](docs/npc-ai.md#inspecting-npc-decisions).
+Open **Advanced settings** on the sign-in screen or visit the local admin app. **World overview** controls the empty-world policy, and **AI settings** manages providers, models and reasoning effort. Use **Characters** to read each NPC's knowledge and memory, and **Relationship matrix** to compare how two characters see each other. Start recording before the conversation you want to inspect. [Local admin app](http://127.0.0.1:4174/) · [NPC AI setup guide](docs/npc-ai.md#inspecting-npc-decisions)
+
+The game and admin app start in English. Each app remembers its own **Interface language** setting.
 
 The admin app runs alongside the game. The Host Admin API stays on port `3001`. The settings and diagnostics API uses port `3002`, whose root redirects to the admin app.
 

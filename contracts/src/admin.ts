@@ -1,4 +1,29 @@
 /** Local admin API. These DTOs are never included in game snapshots. */
+export type AdminApiErrorCode =
+    | 'admin_unavailable'
+    | 'request_failed'
+    | 'cross_site_rejected'
+    | 'method_not_allowed'
+    | 'invalid_world_mode'
+    | 'world_settings_unavailable'
+    | 'invalid_request'
+    | 'unknown_provider'
+    | 'provider_selection_failed'
+    | 'not_found'
+    | 'record_unavailable'
+    | 'invalid_relationship_pair'
+    | 'invalid_recording'
+    | 'invalid_search_query'
+    | 'search_interrupted'
+    | 'search_actor_changed'
+    | 'world_not_ready'
+    | 'search_busy'
+
+export interface AdminApiError {
+    error: string
+    code?: AdminApiErrorCode
+}
+
 export interface AdminCapabilities {
     local: boolean
     providers: boolean

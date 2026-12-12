@@ -8,8 +8,12 @@ import type { Preview } from '@storybook/web-components-vite'
 import { heroClassTheme } from '@/entities/character-window'
 
 import { parseStoryHeroClass } from '../src/game/stories/storyHeroClass'
+import { gameI18n } from '../src/shared/lib/i18n'
 import { withVueStorySetup } from '../src/shared/lib/storybook'
 import { lightUiColors, provideDarkPanelTheme } from '../src/shared/ui/theme'
+
+// Keep existing stories and visual baselines in their authored locale.
+gameI18n.global.locale.value = 'ru'
 
 function canvasColor(reference: string): string {
     const value = getComputedStyle(document.documentElement)

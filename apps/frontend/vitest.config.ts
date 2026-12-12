@@ -13,6 +13,7 @@ export default mergeConfig(
             exclude: [...configDefaults.exclude, 'e2e/**'],
             maxWorkers: Math.min(3, availableParallelism()),
             root: fileURLToPath(new URL('./', import.meta.url)),
+            setupFiles: ['./scripts/game-test-locale.ts'],
         },
     })
 )

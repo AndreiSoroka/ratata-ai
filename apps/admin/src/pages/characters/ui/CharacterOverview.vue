@@ -3,60 +3,75 @@ import { computed } from 'vue'
 
 import { characterHref } from '@/shared/config'
 import { number, time } from '@/shared/lib'
+import { adminLocationName, tAdmin } from '@/shared/lib/i18n'
 
 import { modelText, type Profile } from '../model/labels'
+import { tCharacters as t } from '../model/messages'
 const props = defineProps<{ actor: Profile }>()
 const runtime = computed(() => props.actor.runtime)
 function wait(ms: number | null) {
-    if (ms === null) return 'Без срока'
-    return ms > 0 ? number(ms / 1000) + ' с' : 'Нет'
+    if (ms === null) return t('noDeadline')
+    return ms > 0
+        ? tAdmin('common.seconds', { value: number(ms / 1000) })
+        : t('none')
 }
 </script>
 <template>
     <section class="panel stack">
         <div class="spread">
-            <h3>Состояние</h3>
-            <small>Время мира {{ time(actor.at) }}</small>
+            <h3>{{ t('state') }}</h3>
+            <small>{{ t('worldTime', { time: time(actor.at) }) }}</small>
         </div>
         <dl class="meta">
-            <dt>Локация</dt>
+            <dt>{{ t('location') }}</dt>
             <dd>
-                {{ actor.locationName }} · <code>{{ actor.locationId }}</code>
+                {{ adminLocationName(actor.locationId, actor.locationName) }} ·
+                <code>{{ actor.locationId }}</code>
             </dd>
-            <dt>Сейчас управляет</dt>
+            <dt>{{ t('currentController') }}</dt>
             <dd>
-                {{ actor.controlSource === 'model' ? 'Модель' : 'Сценарий' }}
+                {{
+                    actor.controlSource === 'model' ? t('model') : t('scripted')
+                }}
             </dd>
-            <dt>Речь</dt>
-            <dd>{{ actor.canSpeak ? 'Может говорить' : 'Не говорит' }}</dd>
-            <dt>Тип существа</dt>
-            <dd>{{ actor.creatureType }} · {{ actor.archetype }}</dd>
+            <dt>{{ t('speech') }}</dt>
+            <dd>{{ actor.canSpeak ? t('canSpeak') : t('cannotSpeak') }}</dd>
+            <dt>{{ t('creatureType') }}</dt>
+            <dd>{{ t(actor.creatureType) }} · {{ t(actor.archetype) }}</dd>
             <template v-if="actor.settings">
-                <dt>Настройки ИИ</dt>
+                <dt>{{ t('aiSettings') }}</dt>
                 <dd>{{ modelText(actor.settings) }}</dd>
-                <dt>Тайм-аут</dt>
-                <dd>{{ number(actor.settings.timeoutMs / 1000) }} с</dd>
+                <dt>{{ t('timeout') }}</dt>
+                <dd>
+                    {{
+                        tAdmin('common.seconds', {
+                            value: number(actor.settings.timeoutMs / 1000),
+                        })
+                    }}
+                </dd>
             </template>
         </dl>
         <p v-if="!actor.aiEnabled" class="muted">
-            У персонажа нет собственного модельного контроллера.
+            {{ t('noDedicatedController') }}
         </p>
-        <a v-else :href="characterHref(actor.id, 'turns')">История решений →</a>
+        <a v-else :href="characterHref(actor.id, 'turns')">
+            {{ t('decisionHistoryLink') }}
+        </a>
     </section>
     <template v-if="runtime">
         <section class="panel stack">
             <div class="spread">
-                <h3>Текущая задача</h3>
+                <h3>{{ t('currentTask') }}</h3>
                 <span class="badge" :class="{ good: runtime.thinking }">{{
                     runtime.thinking
-                        ? 'Модель отвечает'
+                        ? t('modelResponding')
                         : runtime.tradePaused
-                          ? 'Пауза на обмен'
+                          ? t('tradePaused')
                           : runtime.awaitingFreshRequest
-                            ? 'Ждёт обращения'
+                            ? t('waitingForRequest')
                             : runtime.active
-                              ? 'Контроллер запущен'
-                              : 'Контроллер выключен'
+                              ? t('controllerRunning')
+                              : t('controllerStopped')
                 }}</span>
             </div>
             <template v-if="runtime.task">
@@ -65,43 +80,47 @@ function wait(ms: number | null) {
                     runtime.task.background
                 }}</small>
                 <dl class="meta">
-                    <dt>ID задачи</dt>
+                    <dt>{{ t('taskId') }}</dt>
                     <dd>{{ runtime.task.id }}</dd>
-                    <dt>От кого</dt>
-                    <dd>{{ runtime.task.requesterId ?? 'Автономно' }}</dd>
-                    <dt>Шаги</dt>
+                    <dt>{{ t('from') }}</dt>
+                    <dd>{{ runtime.task.requesterId ?? t('autonomous') }}</dd>
+                    <dt>{{ t('steps') }}</dt>
                     <dd>
-                        {{ runtime.task.steps }} из
-                        {{ runtime.maxDecisionsPerTask }}
+                        {{
+                            t('countOf', {
+                                shown: number(runtime.task.steps),
+                                total: number(runtime.maxDecisionsPerTask),
+                            })
+                        }}
                     </dd>
                     <template v-if="runtime.task.targetId"
-                        ><dt>Цель</dt>
+                        ><dt>{{ t('target') }}</dt>
                         <dd>{{ runtime.task.targetId }}</dd></template
                     >
                     <template v-if="runtime.task.deadline"
-                        ><dt>Срок</dt>
+                        ><dt>{{ t('deadline') }}</dt>
                         <dd>{{ time(runtime.task.deadline) }}</dd></template
                     >
                 </dl>
             </template>
-            <p v-else class="muted">Нет активной задачи.</p>
+            <p v-else class="muted">{{ t('noActiveTask') }}</p>
             <dl class="meta">
-                <dt>Действие</dt>
-                <dd>{{ runtime.pendingAction ?? 'Нет' }}</dd>
-                <dt>Ожидание</dt>
+                <dt>{{ t('action') }}</dt>
+                <dd>{{ runtime.pendingAction ?? t('none') }}</dd>
+                <dt>{{ t('wait') }}</dt>
                 <dd>{{ wait(runtime.waitMs) }}</dd>
-                <dt>Ожидание из-за лимита</dt>
+                <dt>{{ t('quotaWait') }}</dt>
                 <dd>{{ wait(runtime.budgetWaitMs) }}</dd>
             </dl>
             <div v-if="runtime.budget.length" class="stack tight">
-                <h4>Общие лимиты вызовов</h4>
+                <h4>{{ t('sharedCallLimits') }}</h4>
                 <div class="table-wrap">
                     <table>
                         <thead>
                             <tr>
-                                <th>Интервал</th>
-                                <th>Всего</th>
-                                <th>Фоновые</th>
+                                <th>{{ t('interval') }}</th>
+                                <th>{{ t('total') }}</th>
+                                <th>{{ t('background') }}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -110,7 +129,13 @@ function wait(ms: number | null) {
                                 :key="limit.windowMs"
                             >
                                 <td>
-                                    {{ number(limit.windowMs / 60000) }} мин
+                                    {{
+                                        tAdmin('common.minutes', {
+                                            value: number(
+                                                limit.windowMs / 60000
+                                            ),
+                                        })
+                                    }}
                                 </td>
                                 <td>
                                     {{ limit.calls }} / {{ limit.maxCalls }}
@@ -126,10 +151,10 @@ function wait(ms: number | null) {
             </div>
         </section>
         <section class="panel stack">
-            <h3>Очередь обращений · {{ runtime.inbox.length }}</h3>
+            <h3>{{ t('inbox', { count: number(runtime.inbox.length) }) }}</h3>
             <div v-if="runtime.dialogue" class="stack tight">
                 <small
-                    >В работе · {{ runtime.dialogue.senderId }} ·
+                    >{{ t('inProgress') }} · {{ runtime.dialogue.senderId }} ·
                     {{ time(runtime.dialogue.at) }}</small
                 >
                 <p>{{ runtime.dialogue.text }}</p>
@@ -139,15 +164,17 @@ function wait(ms: number | null) {
                     >{{ time(event.at) }} · {{ event.senderId }} ·
                     {{
                         event.system
-                            ? 'Система'
+                            ? t('system')
                             : event.channel === 'whisper'
-                              ? 'Шёпот'
-                              : 'Вслух'
+                              ? t('whisper')
+                              : t('say')
                     }}</small
                 >
                 <p>{{ event.text }}</p>
             </div>
-            <small v-if="!runtime.inbox.length">Новых обращений нет.</small>
+            <small v-if="!runtime.inbox.length">
+                {{ t('noPendingRequests') }}
+            </small>
         </section>
     </template>
 </template>

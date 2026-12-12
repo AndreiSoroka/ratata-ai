@@ -68,7 +68,9 @@ it('waits for the initial state and keeps the draft after a failed save', async 
     )
     try {
         await flushPromises()
-        expect(page.get('[role="alert"]').text()).toContain('Мир ещё не готов')
+        expect(page.get('[role="alert"]').text()).toContain(
+            'Wait for the world to start.'
+        )
         expect(page.find('form').exists()).toBe(false)
         await poll()
         const model = page.get<HTMLInputElement>('[name="codex.model"]')
@@ -84,7 +86,7 @@ it('waits for the initial state and keeps the draft after a failed save', async 
         expect(model.element.value).toBe('custom')
         await form.trigger('submit')
         await flushPromises()
-        expect(page.get('form [role="status"]').text()).toBe('Сохранено')
+        expect(page.get('form [role="status"]').text()).toBe('Saved')
         expect(calls.slice(2)).toEqual([
             'PUT /api/selection',
             'PUT /api/selection',
@@ -100,7 +102,7 @@ it('refreshes health and assignments without resetting focus, selection or a dra
     const failed = state()
     failed.providers[0]!.status = {
         state: 'failed',
-        reason: 'Провайдер недоступен',
+        reason: 'Проверьте авторизацию, доступность модели и лимиты провайдера.',
     }
     failed.providers[0]!.active = false
     failed.assignments[0]!.provider = null
@@ -118,7 +120,7 @@ it('refreshes health and assignments without resetting focus, selection or a dra
         model.element.focus()
         model.element.setSelectionRange(1, 4)
         await poll()
-        expect(page.text()).toContain('Проверяем ИИ')
+        expect(page.text()).toContain('Checking AI')
         expect(document.activeElement).toBe(model.element)
         expect(model.element.selectionStart).toBe(1)
         expect(model.element.selectionEnd).toBe(4)
@@ -128,11 +130,16 @@ it('refreshes health and assignments without resetting focus, selection or a dra
         await flushPromises()
         expect(calls.at(-1)).toBe('POST /api/check')
         expect(check.element.disabled).toBe(true)
-        expect(page.text()).toContain('Проверяется…')
+        expect(page.text()).toContain('Checking…')
         await poll()
         expect(check.element.disabled).toBe(false)
-        expect(page.text()).toContain('Провайдер недоступен')
-        expect(page.text()).not.toContain('В работе')
+        expect(page.text()).toContain(
+            'Check authentication, model availability, and provider limits.'
+        )
+        expect(page.text()).not.toContain(
+            'Проверьте авторизацию, доступность модели и лимиты провайдера.'
+        )
+        expect(page.text()).not.toContain('Active')
         expect(page.get('tbody').text()).toContain('—')
         expect(model.element.value).toBe('draft')
         expect(effort.element.value).toBe('high')
@@ -172,7 +179,7 @@ it('keeps edits during a save, blocks double submission and ignores a late poll'
         await model.setValue('second')
         firstSave.resolve(Response.json(state('first')))
         await flushPromises()
-        expect(page.text()).toContain('Есть несохранённые изменения')
+        expect(page.text()).toContain('There are unsaved changes')
         expect(document.activeElement).toBe(model.element)
         expect(model.element.value).toBe('second')
         expect(save.element.disabled).toBe(false)
@@ -181,13 +188,13 @@ it('keeps edits during a save, blocks double submission and ignores a late poll'
         expect(writes[1]).toMatchObject({
             selection: { codex: { model: 'second' } },
         })
-        expect(page.get('form [role="status"]').text()).toBe('Сохранено')
+        expect(page.get('form [role="status"]').text()).toBe('Saved')
         oldPoll.resolve(Response.json({ ...state(), world: 'checking' }))
         await flushPromises()
         expect(
             page.get<HTMLInputElement>('[name="codex.model"]').element.value
         ).toBe('second')
-        expect(page.text()).toContain('Мир запущен')
+        expect(page.text()).toContain('World running')
     } finally {
         page.unmount()
     }

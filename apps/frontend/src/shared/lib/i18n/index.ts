@@ -8,6 +8,7 @@ import {
     type GameLocale,
     getWorldLocationDefinition,
     type HeroClass,
+    isGameLocale,
     ITEM_DEFINITIONS,
     type ItemId,
     type LocalizedMessage,
@@ -56,6 +57,7 @@ export type GameMessageKey = {
 type MessageParams = Record<string, string | number>
 
 const preferenceKey = 'ratata.locale'
+const defaultLocale = 'en' as GameLocale
 const messages = {
     ability: abilityMessages,
     automation: automationMessages,
@@ -124,7 +126,7 @@ function russianPlural(
 
 export const gameI18n = createI18n({
     legacy: false,
-    locale: 'ru' as GameLocale,
+    locale: defaultLocale,
     fallbackLocale: false,
     flatJson: true,
     messages: { ru: catalog('ru'), en: catalog('en') },
@@ -245,9 +247,12 @@ function applyGameLocale(locale: GameLocale): void {
 }
 
 export function initializeGameLocale(): void {
-    let locale: GameLocale = 'ru'
+    let locale = defaultLocale
     try {
-        if (window.localStorage.getItem(preferenceKey) === 'en') locale = 'en'
+        const preference = window.localStorage.getItem(preferenceKey)
+        if (isGameLocale(preference)) {
+            locale = preference
+        }
     } catch {
         // Storage may be disabled. The language still works for this session.
     }

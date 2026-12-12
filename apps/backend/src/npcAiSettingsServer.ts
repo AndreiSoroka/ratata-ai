@@ -1,4 +1,6 @@
 import {
+    type AdminApiError,
+    type AdminApiErrorCode,
     type AdminCapabilities,
     type AdminProviderState,
     isWorldEmptyMode,
@@ -64,7 +66,9 @@ export function createNpcAiSettingsHandler(
     return async (request: Request, peer?: string): Promise<Response> => {
         const access = adminAccess(request, peer, address)
         if (access === undefined) {
-            return adminResponse(json({ error: 'Admin unavailable' }, 403))
+            return adminResponse(
+                error('admin_unavailable', 'Admin unavailable', 403)
+            )
         }
         try {
             const url = new URL(request.url)
@@ -77,7 +81,11 @@ export function createNpcAiSettingsHandler(
             return adminResponse(response, access)
         } catch {
             return adminResponse(
-                json({ error: 'Не удалось получить данные сервера.' }, 500),
+                error(
+                    'request_failed',
+                    'Не удалось получить данные сервера.',
+                    500
+                ),
                 access
             )
         }
@@ -86,7 +94,7 @@ export function createNpcAiSettingsHandler(
 
 function preflight(access: AdminAccess): Response {
     if (!access.cors) {
-        return json({ error: 'Cross-site request rejected' }, 403)
+        return error('cross_site_rejected', 'Cross-site request rejected', 403)
     }
     return new Response(null, {
         status: 204,
@@ -132,7 +140,9 @@ async function handleWorldMode(
     request: Request
 ): Promise<Response> {
     if (request.method !== 'GET' && request.method !== 'PUT') {
-        return json({ error: 'Method not allowed' }, 405, { Allow: 'GET, PUT' })
+        return error('method_not_allowed', 'Method not allowed', 405, {
+            Allow: 'GET, PUT',
+        })
     }
     try {
         if (request.method === 'PUT') {
@@ -142,13 +152,17 @@ async function handleWorldMode(
                 Object.keys(body).length !== 1 ||
                 !isWorldEmptyMode(body['mode'])
             ) {
-                return json({ error: 'Invalid world mode' }, 400)
+                return error('invalid_world_mode', 'Invalid world mode', 400)
             }
             control.writeMode(body['mode'])
         }
         return json({ mode: control.readMode() })
     } catch {
-        return json({ error: 'World settings unavailable' }, 500)
+        return error(
+            'world_settings_unavailable',
+            'World settings unavailable',
+            500
+        )
     }
 }
 
@@ -177,21 +191,20 @@ async function writeProvider(
 ): Promise<Response> {
     const body = await readAdminPayload(request, maxBodyBytes)
     if (body === undefined) {
-        return json({ error: 'Invalid request' }, 400)
+        return error('invalid_request', 'Invalid request', 400)
     }
     if (route === 'POST /api/check') {
         const name = body['provider']
         return isNpcAiProviderName(name)
             ? publicState(control.recheck(name))
-            : json({ error: 'Unknown provider' }, 400)
+            : error('unknown_provider', 'Unknown provider', 400)
     }
     try {
         return publicState(await control.update(body['selection']))
     } catch {
-        return json(
-            {
-                error: 'Не удалось сохранить выбор. Проверьте модель и доступность провайдеров.',
-            },
+        return error(
+            'provider_selection_failed',
+            'Не удалось сохранить выбор. Проверьте модель и доступность провайдеров.',
             400
         )
     }
@@ -203,7 +216,7 @@ function handleProvider(
     request: Request
 ): Response | Promise<Response> {
     if (control === undefined) {
-        return json({ error: 'Not found' }, 404)
+        return error('not_found', 'Not found', 404)
     }
     switch (route) {
         case 'GET /api/state':
@@ -214,11 +227,15 @@ function handleProvider(
                 request.headers.get('content-type')?.split(';')[0] !==
                 'application/json'
             ) {
-                return json({ error: 'Cross-site request rejected' }, 403)
+                return error(
+                    'cross_site_rejected',
+                    'Cross-site request rejected',
+                    403
+                )
             }
             return writeProvider(control, route, request)
         default:
-            return json({ error: 'Not found' }, 404)
+            return error('not_found', 'Not found', 404)
     }
 }
 
@@ -246,6 +263,19 @@ export function openNpcAiSettings(
         shared: address.shared,
         stop: () => void server.stop(true),
     }
+}
+
+function error(
+    code: AdminApiErrorCode,
+    message: string,
+    status: number,
+    headers?: Record<string, string>
+): Response {
+    return json(
+        { error: message, code } satisfies AdminApiError,
+        status,
+        headers
+    )
 }
 
 function json(

@@ -8,16 +8,18 @@ import { computed, nextTick, ref, watch } from 'vue'
 
 import { debugPath, useResource } from '@/shared/api'
 import { type AdminRoute, characterHref } from '@/shared/config'
-import { time } from '@/shared/lib'
+import { number, time } from '@/shared/lib'
 import { DataBlock, LoadNotice } from '@/shared/ui'
 
 import { compareContexts } from '../model/compareContexts'
 import {
+    callKinds,
     modelText,
     type Profile,
     promptKinds,
     statusLabels,
 } from '../model/labels'
+import { tCharacters as t } from '../model/messages'
 import TurnAttempt from './TurnAttempt.vue'
 
 const props = defineProps<{ actor: Profile; route: AdminRoute }>()
@@ -121,29 +123,37 @@ function pin(value: number) {
 watch(selected, () => {
     second.value = undefined
 })
-const categories: Record<string, string> = {
-    reply_accepted: 'Ответ принят',
-    draft_rejected: 'Черновик отклонён',
-    action_started: 'Начато действие',
-    action_completed: 'Действие выполнено',
-    action_rejected: 'Действие отклонено',
-    action_failed: 'Ошибка действия',
-    action_cancelled: 'Действие отменено',
-    request_status: 'Состояние обращения',
-    speech_delivered: 'Реплика прозвучала',
-    speech_undelivered: 'Реплика не доставлена',
-    model_feedback: 'Обратная связь модели',
-    draft_queued: 'Черновик в очереди',
-    advice_queued: 'Совет в очереди',
-    advice_accepted: 'Совет принят',
-    advice_rejected: 'Совет отклонён',
-    advice_cancelled: 'Совет отменён',
+const categories = {
+    reply_accepted: 'replyAccepted',
+    draft_rejected: 'draftRejected',
+    action_started: 'actionStarted',
+    action_completed: 'actionCompleted',
+    action_rejected: 'actionRejected',
+    action_failed: 'actionFailed',
+    action_cancelled: 'actionCancelled',
+    provider_error: 'providerError',
+    task_limit: 'taskLimit',
+    request_status: 'requestStatus',
+    speech_delivered: 'speechDelivered',
+    speech_undelivered: 'speechUndelivered',
+    model_feedback: 'modelFeedback',
+    draft_queued: 'draftQueued',
+    advice_queued: 'adviceQueued',
+    advice_accepted: 'adviceAccepted',
+    advice_rejected: 'adviceRejected',
+    advice_cancelled: 'adviceCancelled',
     ...statusLabels,
+} as const
+
+function categoryLabel(category: string) {
+    return Object.hasOwn(categories, category)
+        ? t(categories[category as keyof typeof categories])
+        : category
 }
 </script>
 <template>
     <section class="panel stack" v-if="inPrompt">
-        <h3>Текущий промпт</h3>
+        <h3>{{ t('currentPrompt') }}</h3>
         <LoadNotice
             :error="prompts.error.value"
             :loading="!prompts.data.value"
@@ -156,8 +166,8 @@ const categories: Record<string, string> = {
             <p class="muted" v-if="!prompts.data.value.prompts.length">
                 {{
                     actor.aiEnabled
-                        ? 'Провайдер не предоставляет шаблон CLI.'
-                        : 'Нет собственной модели и промпта.'
+                        ? t('cliTemplateUnsupported')
+                        : t('noOwnPrompt')
                 }}
             </p>
             <div
@@ -165,22 +175,23 @@ const categories: Record<string, string> = {
                 v-for="prompt in prompts.data.value.prompts"
                 :key="prompt.kind"
             >
-                <h4>{{ promptKinds[prompt.kind] }}</h4>
-                <DataBlock title="Инструкции" :value="prompt.instructions" />
+                <h4>{{ t(promptKinds[prompt.kind]) }}</h4>
                 <DataBlock
-                    title="Префикс запроса"
+                    :title="t('instructions')"
+                    :value="prompt.instructions"
+                />
+                <DataBlock
+                    :title="t('requestPrefix')"
                     :value="prompt.inputPrefix"
                 />
-                <DataBlock title="Схема ответа" :value="prompt.schema" />
+                <DataBlock :title="t('replySchema')" :value="prompt.schema" />
             </div>
         </template>
     </section>
     <section class="panel stack">
         <div class="spread">
             <h3>
-                {{
-                    inPrompt ? 'Контекст записанного вызова' : 'История решений'
-                }}
+                {{ inPrompt ? t('recordedCallContext') : t('decisionHistory') }}
             </h3>
             <div
                 class="row"
@@ -192,21 +203,21 @@ const categories: Record<string, string> = {
                     :disabled="!page?.nextBefore"
                     @click="page?.nextBefore && cursors.push(page.nextBefore)"
                 >
-                    Ранее
+                    {{ t('earlier') }}
                 </button>
                 <button
                     v-if="cursors.length"
                     type="button"
                     @click="cursors.pop()"
                 >
-                    Позже
+                    {{ t('later') }}
                 </button>
                 <button
                     v-if="selected || cursors.length"
                     type="button"
                     @click="latest"
                 >
-                    К последним
+                    {{ t('latest') }}
                 </button>
             </div>
         </div>
@@ -214,16 +225,16 @@ const categories: Record<string, string> = {
         <p class="muted" v-if="page && !page.items.length">
             {{
                 cursors.length
-                    ? 'Более ранних записей нет.'
+                    ? t('noEarlierRecords')
                     : actor.aiEnabled
-                      ? 'Записанных ходов пока нет. Включите запись и обратитесь к NPC.'
-                      : 'У сценарного NPC нет собственных вызовов модели. Записанных ходов нет.'
+                      ? t('noRecordedTurns')
+                      : t('noScriptedTurns')
             }}
         </p>
         <nav
             ref="list"
             class="turns"
-            aria-label="Записанные ходы"
+            :aria-label="t('recordedTurns')"
             v-if="page?.items.length"
         >
             <a
@@ -236,25 +247,26 @@ const categories: Record<string, string> = {
             >
                 <span class="row"
                     ><time>{{ time(turn.startedAt) }}</time
-                    ><strong>{{ promptKinds[turn.kind] }}</strong></span
+                    ><strong>{{ t(promptKinds[turn.kind]) }}</strong></span
                 >
                 <small
-                    >{{ turn.model ?? '—' }} · Вызовов
-                    {{ turn.attemptCount }}</small
+                    >{{ turn.model ?? '—' }} ·
+                    {{
+                        t('callCount', { count: number(turn.attemptCount) })
+                    }}</small
                 >
                 <span
                     class="badge"
                     :class="{
                         good: ['accepted', 'completed'].includes(turn.status),
                     }"
-                    >{{ statusLabels[turn.status] }}</span
+                    >{{ t(statusLabels[turn.status]) }}</span
                 >
             </a>
         </nav>
-        <small v-if="page?.items.length && !selected"
-            >Выберите ход для просмотра входных данных, ответа и
-            результата.</small
-        >
+        <small v-if="page?.items.length && !selected">
+            {{ t('inspectTurn') }}
+        </small>
     </section>
     <LoadNotice
         :error="problem"
@@ -265,24 +277,24 @@ const categories: Record<string, string> = {
         <section class="panel stack">
             <div class="spread">
                 <h3>
-                    {{ promptKinds[detail.kind] }} ·
+                    {{ t(promptKinds[detail.kind]) }} ·
                     {{ time(detail.startedAt) }}
                 </h3>
-                <span class="badge">{{ statusLabels[detail.status] }}</span>
+                <span class="badge">{{ t(statusLabels[detail.status]) }}</span>
             </div>
             <dl class="meta">
-                <dt>ID хода</dt>
+                <dt>{{ t('turnId') }}</dt>
                 <dd>{{ detail.id }}</dd>
-                <dt>Источник</dt>
+                <dt>{{ t('source') }}</dt>
                 <dd>{{ detail.sourceId ?? '—' }}</dd>
-                <dt>Задача</dt>
+                <dt>{{ t('task') }}</dt>
                 <dd>{{ detail.taskId ?? '—' }}</dd>
-                <dt>Провайдер</dt>
+                <dt>{{ t('provider') }}</dt>
                 <dd>
                     {{ detail.provider ?? '—' }} · {{ detail.model ?? '—' }}
                 </dd>
             </dl>
-            <DataBlock title="Весь ход · JSON" :value="detail" />
+            <DataBlock :title="t('entireTurnJson')" :value="detail" />
             <a
                 :href="
                     characterHref(actor.id, inPrompt ? 'turns' : 'prompt', {
@@ -291,29 +303,30 @@ const categories: Record<string, string> = {
                 "
                 >{{
                     inPrompt
-                        ? 'Открыть историю решений'
-                        : 'Сопоставить с текущим промптом'
+                        ? t('openDecisionHistory')
+                        : t('compareWithCurrentPrompt')
                 }}
                 →</a
             >
         </section>
         <section class="panel stack" v-if="first">
             <div class="spread">
-                <h3>Сравнение контекстов</h3>
+                <h3>{{ t('compareContexts') }}</h3>
                 <button type="button" @click="first = undefined">
-                    Сбросить
+                    {{ t('reset') }}
                 </button>
             </div>
             <LoadNotice :error="baseError" @retry="retryBase" />
-            <small
-                >Первый вызов ·
-                {{ pinned ? time(pinned.startedAt) : first.turnId }} · №
-                {{ first.number }}</small
-            >
+            <small>{{
+                t('baselineCall', {
+                    turn: pinned ? time(pinned.startedAt) : first.turnId,
+                    number: number(first.number),
+                })
+            }}</small>
             <label class="field"
-                >Сравнить с вызовом выбранного хода
+                >{{ t('compareAgainstSelectedTurn') }}
                 <select v-model="second">
-                    <option :value="undefined">Выберите вызов</option>
+                    <option :value="undefined">{{ t('chooseCall') }}</option>
                     <option
                         v-for="call in detail.attempts"
                         :key="call.number"
@@ -323,24 +336,27 @@ const categories: Record<string, string> = {
                             first.number === call.number
                         "
                     >
-                        № {{ call.number }} · {{ time(call.startedAt) }} ·
-                        {{ call.kind }}
+                        {{
+                            t('callOption', {
+                                number: number(call.number),
+                                time: time(call.startedAt),
+                                kind: t(callKinds[call.kind]),
+                            })
+                        }}
                     </option>
                 </select>
             </label>
-            <small v-if="!second"
-                >Для сравнения с другим ходом выберите его в списке выше.</small
-            >
+            <small v-if="!second">{{ t('compareOtherTurn') }}</small>
             <template v-if="changes">
-                <p v-if="!changes.length">Контексты совпадают.</p>
+                <p v-if="!changes.length">{{ t('contextsMatch') }}</p>
                 <template v-else>
-                    <small
-                        >Отличий {{ changes.length }}. В каждой записи показаны
-                        путь к полю, исходное и новое значения. Отсутствующий
-                        ключ означает, что поля не было.</small
-                    >
+                    <small>{{
+                        t('contextDiffExplanation', {
+                            count: number(changes.length),
+                        })
+                    }}</small>
                     <DataBlock
-                        title="Изменённые поля · JSON"
+                        :title="t('changedFieldsJson')"
                         :value="changes"
                         expanded
                     />
@@ -355,9 +371,9 @@ const categories: Record<string, string> = {
             @compare="pin(call.number)"
         />
         <section class="panel stack" v-if="!inPrompt">
-            <h3>Результат на сервере</h3>
+            <h3>{{ t('serverOutcome') }}</h3>
             <p v-if="!detail.events.length" class="muted">
-                Сервер пока не зафиксировал результат.
+                {{ t('noServerOutcome') }}
             </p>
             <div
                 v-for="(event, i) in detail.events"
@@ -367,13 +383,13 @@ const categories: Record<string, string> = {
                 <div class="row">
                     <small>{{ time(event.at) }}</small
                     ><strong :title="event.category">{{
-                        categories[event.category] ?? event.category
+                        categoryLabel(event.category)
                     }}</strong
                     ><span v-if="event.action">{{ event.action }}</span>
                 </div>
                 <p v-if="event.reason">{{ event.reason }}</p>
                 <code v-if="event.receiptId"
-                    >Подтверждение · {{ event.receiptId }}</code
+                    >{{ t('receipt') }} · {{ event.receiptId }}</code
                 >
             </div>
         </section>

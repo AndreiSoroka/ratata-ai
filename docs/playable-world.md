@@ -5,7 +5,7 @@
 ## Quick start
 
 1. Start the game using the [local launch instructions](../README.md#run-locally) and open it in a browser.
-2. Set **Interface language** to **English** for the labels used here. Enter a **Hero name** or use **Generate another name**, choose a **Hero background**, and select **Enter game**. You wake up beside the chapel in Novogorod.
+2. Enter a **Hero name** or use **Generate another name**, choose a **Hero background**, and select **Enter game**. You wake up beside the chapel in Novogorod.
 3. Try [gathering](play/activities.md#gather-and-plant), visit a [merchant](play/activities.md#trade-and-complete-quests), or ask Mira about the [Bell of Memory](../knowledge/quests/bell.md).
 
 To return to your hero, enter the same name in the same browser before permanent death or a server restart. After you disconnect, the hero stays in the world as a vulnerable Echo and can continue a running scenario. Restarting the server resets the world and its characters.

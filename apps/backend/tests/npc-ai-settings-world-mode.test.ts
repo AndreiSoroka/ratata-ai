@@ -185,6 +185,10 @@ it('rejects unsupported methods and invalid writes without applying the mode', a
     const wrongMethod = await handle(request({ method: 'POST' }), '127.0.0.1')
     expect(wrongMethod.status).toBe(405)
     expect(wrongMethod.headers.get('allow')).toBe('GET, PUT')
+    expect(await wrongMethod.json()).toEqual({
+        code: 'method_not_allowed',
+        error: 'Method not allowed',
+    })
 
     const invalid = [
         request({ method: 'PUT', body: '{' }),
@@ -202,7 +206,12 @@ it('rejects unsupported methods and invalid writes without applying the mode', a
         }),
     ]
     for (const incoming of invalid) {
-        expect((await handle(incoming, '127.0.0.1')).status).toBe(400)
+        const response = await handle(incoming, '127.0.0.1')
+        expect(response.status).toBe(400)
+        expect(await response.json()).toEqual({
+            code: 'invalid_world_mode',
+            error: 'Invalid world mode',
+        })
     }
     expect(world.worldMode.readMode()).toBe(DEFAULT_WORLD_EMPTY_MODE)
 })

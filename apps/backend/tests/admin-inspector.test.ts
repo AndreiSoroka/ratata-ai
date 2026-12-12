@@ -125,7 +125,12 @@ it('reports startup, reads the real room and toggles recording without a provide
     )
     const call = (path: string, method = 'GET', data?: unknown) =>
         api(request(path, method, data), '127.0.0.1')
-    expect((await call('npcs')).status).toBe(503)
+    const unavailable = await call('npcs')
+    expect(unavailable.status).toBe(503)
+    expect(await unavailable.json()).toEqual({
+        code: 'world_not_ready',
+        error: 'Мир ещё не запущен.',
+    })
     active = room
     const index = await call('npcs')
     expect(index.headers.get('access-control-allow-origin')).toBe(origin)
@@ -145,9 +150,12 @@ it('reports startup, reads the real room and toggles recording without a provide
         recording: false,
         count: 0,
     })
-    expect((await call('recording', 'PUT', { recording: 'on' })).status).toBe(
-        400
-    )
+    const invalidRecording = await call('recording', 'PUT', { recording: 'on' })
+    expect(invalidRecording.status).toBe(400)
+    expect(await invalidRecording.json()).toEqual({
+        code: 'invalid_recording',
+        error: 'Неверный режим записи.',
+    })
     expect(
         (await call('recording', 'PUT', { recording: true, actorId: miraId }))
             .status

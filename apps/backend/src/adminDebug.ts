@@ -1,3 +1,8 @@
+import type {
+    AdminApiError,
+    AdminApiErrorCode,
+} from '@my-game-ratata/contracts'
+
 import {
     adminActor,
     adminCharacter,
@@ -11,13 +16,19 @@ import { adminPrompts, getNpcRecorder } from './ai/adminTurns'
 import type { GameRoom } from './game/room'
 import { readAdminPayload } from './worldAdminPayload'
 
-function error(message: string, status = 400) {
-    return Response.json({ error: message }, { status })
+function error(code: AdminApiErrorCode, message: string, status = 400) {
+    return Response.json({ error: message, code } satisfies AdminApiError, {
+        status,
+    })
 }
 
 function found(value: unknown) {
     return value === undefined
-        ? error('Запись или персонаж больше недоступны.', 404)
+        ? error(
+              'record_unavailable',
+              'Запись или персонаж больше недоступны.',
+              404
+          )
         : Response.json(value)
 }
 
@@ -75,7 +86,7 @@ function readRelationships(room: GameRoom, params: URLSearchParams) {
         return found(adminRelationships(room))
     }
     return left === null || right === null || left === right
-        ? error('Выберите двух разных персонажей.')
+        ? error('invalid_relationship_pair', 'Выберите двух разных персонажей.')
         : found(adminPair(room, left, right))
 }
 
@@ -86,7 +97,7 @@ async function updateRecording(request: Request, room: GameRoom) {
         Object.keys(body).length !== 1 ||
         typeof body['recording'] !== 'boolean'
     ) {
-        return error('Неверный режим записи.')
+        return error('invalid_recording', 'Неверный режим записи.')
     }
     return found(getNpcRecorder(room).setRecording(body['recording']))
 }
@@ -110,7 +121,10 @@ function searchParams(body: Record<string, unknown> | undefined) {
 async function search(request: Request, room: GameRoom) {
     const input = searchParams(await readAdminPayload(request))
     if (input === undefined) {
-        return error('Введите запрос длиной от 1 до 300 символов.')
+        return error(
+            'invalid_search_query',
+            'Введите запрос длиной от 1 до 300 символов.'
+        )
     }
     const { actorId, query } = input
     const actor = adminActor(room, actorId)
@@ -123,10 +137,18 @@ async function search(request: Request, room: GameRoom) {
     ])
     const result = await previewKnowledge(room, actor, query, undefined, signal)
     if (signal.aborted) {
-        return error('Пробный поиск прерван. Повторите запрос.', 408)
+        return error(
+            'search_interrupted',
+            'Пробный поиск прерван. Повторите запрос.',
+            408
+        )
     }
     if (result === undefined || adminActor(room, actorId) !== actor) {
-        return error('Состояние персонажа изменилось. Повторите поиск.', 409)
+        return error(
+            'search_actor_changed',
+            'Состояние персонажа изменилось. Повторите поиск.',
+            409
+        )
     }
     return found(result)
 }
@@ -137,7 +159,7 @@ export function createAdminDebugHandler(getRoom?: () => GameRoom | undefined) {
     return async (request: Request, url: URL): Promise<Response> => {
         const room = getRoom?.()
         if (room === undefined) {
-            return error('Мир ещё не запущен.', 503)
+            return error('world_not_ready', 'Мир ещё не запущен.', 503)
         }
         const path = url.pathname.slice('/api/debug/'.length)
         switch (`${request.method} ${path}`) {
@@ -151,7 +173,11 @@ export function createAdminDebugHandler(getRoom?: () => GameRoom | undefined) {
                 return readRelationships(room, url.searchParams)
             case 'POST search':
                 if (searching) {
-                    return error('Другой пробный поиск ещё выполняется.', 429)
+                    return error(
+                        'search_busy',
+                        'Другой пробный поиск ещё выполняется.',
+                        429
+                    )
                 }
                 searching = true
                 try {
@@ -162,7 +188,7 @@ export function createAdminDebugHandler(getRoom?: () => GameRoom | undefined) {
             default:
                 return request.method === 'GET'
                     ? getNpcData(room, path, url.searchParams)
-                    : error('Метод недоступен.', 405)
+                    : error('method_not_allowed', 'Метод недоступен.', 405)
         }
     }
 }

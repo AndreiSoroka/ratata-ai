@@ -3,29 +3,24 @@ import type { AdminTurnAttempt } from '@my-game-ratata/contracts'
 import { computed } from 'vue'
 
 import { number, time } from '@/shared/lib'
+import { tAdmin } from '@/shared/lib/i18n'
 import { DataBlock } from '@/shared/ui'
 
-import { modelText, statusLabels } from '../model/labels'
+import { callKinds, modelText, statusLabels } from '../model/labels'
+import { tCharacters as t } from '../model/messages'
 
 const props = defineProps<{ call: AdminTurnAttempt; inPrompt: boolean }>()
 defineEmits<{ compare: [] }>()
-const kinds = {
-    initial: 'Первый вызов',
-    knowledge_search: 'Поиск знаний',
-    deep_memory: 'Запрос памяти',
-    savva_persuasion: 'Убеждение Саввы',
-    correction: 'Исправление ответа',
-}
-const sections: Record<string, string> = {
-    events: 'Обращение и события',
-    observation: 'Наблюдение',
-    conversation: 'Разговор',
-    informationResults: 'Воспоминания по запросу',
-    knowledge: 'Результаты поиска',
-    replyCorrection: 'Исправление черновика',
-    commandCapabilities: 'Доступные команды',
-    task: 'Задача',
-}
+const sections = {
+    events: 'callEvents',
+    observation: 'observation',
+    conversation: 'conversation',
+    informationResults: 'callMemoryResults',
+    knowledge: 'callKnowledgeResults',
+    replyCorrection: 'draftCorrection',
+    commandCapabilities: 'availableCommands',
+    task: 'task',
+} as const
 const relevant = computed(() =>
     Object.entries(sections).filter(([key]) => props.call.input[key] != null)
 )
@@ -43,29 +38,38 @@ const messages = computed(() => {
 <template>
     <section class="panel stack">
         <div class="spread">
-            <h3>Вызов {{ call.number }} · {{ kinds[call.kind] }}</h3>
+            <h3>
+                {{
+                    t('callHeading', {
+                        number: number(call.number),
+                        kind: t(callKinds[call.kind]),
+                    })
+                }}
+            </h3>
             <button type="button" @click="$emit('compare')">
-                Выбрать для сравнения
+                {{ t('chooseForComparison') }}
             </button>
         </div>
         <div class="row">
             <small>{{ time(call.startedAt) }}</small
-            ><span class="badge">{{ statusLabels[call.status] }}</span>
-            <small v-if="call.durationMs !== null"
-                >{{ number(call.durationMs) }} мс</small
-            >
-            <small v-if="!call.sent" class="caution"
-                >Отправка не подтверждена</small
-            >
+            ><span class="badge">{{ t(statusLabels[call.status]) }}</span>
+            <small v-if="call.durationMs !== null">{{
+                tAdmin('common.milliseconds', {
+                    value: number(call.durationMs),
+                })
+            }}</small>
+            <small v-if="!call.sent" class="caution">
+                {{ t('deliveryUnconfirmed') }}
+            </small>
         </div>
         <p>{{ modelText(call.settings) }}</p>
         <div class="row">
-            <small>Токены</small
+            <small>{{ t('tokens') }}</small
             ><template v-if="call.usage"
                 ><code v-for="(count, key) in call.usage" :key="key"
                     >{{ key }} {{ number(count) }}</code
                 ></template
-            ><small v-else>Провайдер не передал данные</small>
+            ><small v-else>{{ t('providerNoUsage') }}</small>
         </div>
         <p v-if="call.error" class="warning">{{ call.error }}</p>
         <div
@@ -73,40 +77,40 @@ const messages = computed(() => {
             :key="index"
             class="stack tight"
         >
-            <small>Обращение · {{ message.senderId }}</small>
+            <small>{{ t('requestFrom', { sender: message.senderId }) }}</small>
             <p>{{ message.text }}</p>
         </div>
         <template v-if="call.prompt">
             <DataBlock
-                title="Инструкции этого вызова"
+                :title="t('callInstructions')"
                 :value="call.prompt.instructions"
             />
             <DataBlock
-                title="Схема ответа этого вызова"
+                :title="t('callReplySchema')"
                 :value="call.prompt.schema"
             />
             <DataBlock
-                title="Входной текст CLI"
+                :title="t('cliInputText')"
                 :value="call.prompt.inputPrefix + JSON.stringify(call.input)"
             />
         </template>
-        <p v-else class="muted">Шаблон CLI для этого вызова недоступен.</p>
+        <p v-else class="muted">{{ t('callTemplateUnavailable') }}</p>
         <DataBlock
-            title="Контекст вызова · JSON"
+            :title="t('callContextJson')"
             :value="call.input"
             :expanded="inPrompt"
         />
         <DataBlock
             v-for="[key, label] in relevant"
             :key="key"
-            :title="label"
+            :title="t(label)"
             :value="call.input[key]"
         />
         <template v-if="call.reply">
             <p v-if="typeof call.reply['speech'] === 'string'" class="speech">
                 «{{ call.reply['speech'] }}»
             </p>
-            <DataBlock title="Ответ модели · JSON" :value="call.reply" />
+            <DataBlock :title="t('modelReplyJson')" :value="call.reply" />
         </template>
     </section>
 </template>

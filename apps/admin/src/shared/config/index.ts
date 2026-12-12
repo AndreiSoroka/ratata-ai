@@ -1,12 +1,19 @@
+import type {
+    AdminCapabilities,
+    AdminProviderState,
+} from '@my-game-ratata/contracts'
+
+import { type AdminMessageKey, tAdmin } from '@/shared/lib/i18n'
+
 export const sectionNames = {
-    overview: 'Обзор',
-    identity: 'Личность',
-    relationships: 'Отношения',
-    memory: 'Чат и память',
-    knowledge: 'Знания',
-    prompt: 'Промпт',
-    turns: 'История решений',
-} as const
+    overview: 'section.overview',
+    identity: 'section.identity',
+    relationships: 'section.relationships',
+    memory: 'section.memory',
+    knowledge: 'section.knowledge',
+    prompt: 'section.prompt',
+    turns: 'section.turns',
+} as const satisfies Record<string, AdminMessageKey>
 
 export type Section = keyof typeof sectionNames
 
@@ -61,26 +68,26 @@ export function parseRoute(hash: string) {
 
 export type AdminRoute = ReturnType<typeof parseRoute>
 
-export const roleLabels: Record<string, string> = {
-    city_coordinator: 'Координатор города',
-    companion: 'Спутник',
-    advisor: 'Советник',
-    necromancer: 'Некромант',
-}
-
-export const readinessLabels = {
-    ready: 'Мир запущен',
-    checking: 'Проверяем ИИ…',
-    ai_unavailable: 'ИИ недоступен',
-}
 export const metricLabels = {
-    liking: 'Симпатия',
-    trust: 'Доверие',
-    respect: 'Уважение',
-    grudge: 'Обида',
-}
+    liking: 'metric.liking',
+    trust: 'metric.trust',
+    respect: 'metric.respect',
+    grudge: 'metric.grudge',
+} as const satisfies Record<string, AdminMessageKey>
+
 export const reputationLabels = {
-    honesty: 'Честность',
-    usefulness: 'Польза',
-    danger: 'Опасность',
-}
+    honesty: 'reputation.honesty',
+    usefulness: 'reputation.usefulness',
+    danger: 'reputation.danger',
+} as const satisfies Record<string, AdminMessageKey>
+
+export const sectionLabel = (section: Section) => tAdmin(sectionNames[section])
+export const roleLabel = (
+    role: AdminProviderState['assignments'][number]['role']
+) => tAdmin(`role.${role}`)
+export const readinessLabel = (state: AdminCapabilities['world']) =>
+    tAdmin(`readiness.${state}`)
+export const metricLabel = (metric: keyof typeof metricLabels) =>
+    tAdmin(metricLabels[metric])
+export const reputationLabel = (metric: keyof typeof reputationLabels) =>
+    tAdmin(reputationLabels[metric])

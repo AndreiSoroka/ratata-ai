@@ -2,11 +2,14 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { characterHref, matrixHref, parseRoute } from '@/shared/config'
+import { initializeAdminLocale, setAdminLocale } from '@/shared/lib/i18n'
 
 import App from './App.vue'
 
 afterEach(() => {
     window.history.replaceState(null, '', '/')
+    localStorage.removeItem('ratata.admin.locale')
+    initializeAdminLocale()
     vi.unstubAllGlobals()
     vi.useRealTimers()
 })
@@ -75,10 +78,17 @@ it('shows only provider settings for shared visitors, even when opening a debug 
     const app = mount(App)
     try {
         await flushPromises()
-        expect(app.get('nav').text()).toBe('Настройки ИИ')
+        expect(app.get('nav').text()).toBe('AI settings')
         expect(app.find('table a').exists()).toBe(false)
         const field = app.get<HTMLInputElement>('input[name="codex.model"]')
         await field.setValue('draft')
+        await app.get('select[aria-label="Interface language"]').setValue('ru')
+        expect(app.get('nav').text()).toBe('Настройки ИИ')
+        expect(document.documentElement.lang).toBe('ru')
+        expect(document.title).toBe('Ratata · Дополнительные настройки')
+        expect(localStorage.getItem('ratata.admin.locale')).toBe('ru')
+        expect(window.location.hash).toBe('#/characters/guest/turns')
+        expect(field.element.value).toBe('draft')
         await app.get('header button:last-child').trigger('click')
         await flushPromises()
         expect(field.element.value).toBe('draft')
@@ -98,6 +108,7 @@ it('shows only provider settings for shared visitors, even when opening a debug 
 })
 
 it('pauses polling, performs manual refresh and discards late profile responses on navigation', async () => {
+    setAdminLocale('ru')
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     const calls: string[] = []
     let deliver!: (response: Response) => void

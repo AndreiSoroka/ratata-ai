@@ -4,16 +4,18 @@ import { computed, ref, watch } from 'vue'
 
 import { debugPath, useResource } from '@/shared/api'
 import { characterHref, matrixHref } from '@/shared/config'
-import { contains, time } from '@/shared/lib'
+import { contains, number, time } from '@/shared/lib'
+import { adminLocationName, adminNpcName } from '@/shared/lib/i18n'
 import { LoadNotice } from '@/shared/ui'
 
 import type { Profile } from '../model/labels'
+import { tCharacters as t } from '../model/messages'
 const props = defineProps<{ actor: Profile; person: string }>()
 const sourceLabels = {
-    heard: 'Услышано',
-    seen: 'Наблюдение',
-    authoritative: 'Подтверждено сервером',
-}
+    heard: 'sourceHeard',
+    seen: 'observation',
+    authoritative: 'sourceAuthoritative',
+} as const
 const cursors = ref<string[]>([])
 const query = ref('')
 const channel = ref('')
@@ -73,15 +75,15 @@ function selectPerson(event: Event) {
 <template>
     <section class="panel stack">
         <div class="spread">
-            <h3>Чат и память</h3>
-            <a v-if="person" :href="characterHref(actor.id, 'memory')"
-                >Все собеседники</a
-            >
+            <h3>{{ t('chatAndMemory') }}</h3>
+            <a v-if="person" :href="characterHref(actor.id, 'memory')">
+                {{ t('allInterlocutors') }}
+            </a>
         </div>
         <label class="field"
-            >Собеседник
+            >{{ t('interlocutor') }}
             <select :value="person" @change="selectPerson">
-                <option value="">Все собеседники</option>
+                <option value="">{{ t('allInterlocutors') }}</option>
                 <option
                     v-if="
                         person && !people.some((entry) => entry.id === person)
@@ -95,8 +97,10 @@ function selectPerson(event: Event) {
                     :key="entry.id"
                     :value="entry.id"
                 >
-                    {{ entry.name }} · {{ entry.id }}
-                    {{ entry.status === 'archived' ? '· Архив' : '' }}
+                    {{ adminNpcName(entry.id, entry.name) }} · {{ entry.id }}
+                    <template v-if="entry.status === 'archived'"
+                        >· {{ t('archived') }}</template
+                    >
                 </option>
             </select>
         </label>
@@ -107,7 +111,7 @@ function selectPerson(event: Event) {
             type="button"
             @click="cursors = []"
         >
-            К последним сообщениям
+            {{ t('latestMessages') }}
         </button>
         <template v-if="data">
             <p v-if="data.memory">{{ data.memory }}</p>
@@ -117,7 +121,11 @@ function selectPerson(event: Event) {
                 :open="!!person"
             >
                 <summary>
-                    Резюме разговоров · {{ data.conversations.length }}
+                    {{
+                        t('conversationSummaries', {
+                            count: number(data.conversations.length),
+                        })
+                    }}
                 </summary>
                 <div
                     v-for="conversation in data.conversations"
@@ -134,7 +142,11 @@ function selectPerson(event: Event) {
                 :open="!!person"
             >
                 <summary>
-                    Долговременная память · {{ data.people.length }}
+                    {{
+                        t('longTermMemory', {
+                            count: number(data.people.length),
+                        })
+                    }}
                 </summary>
                 <div
                     class="entry stack tight"
@@ -148,12 +160,13 @@ function selectPerson(event: Event) {
                                     person: entry.id,
                                 })
                             "
-                            >{{ entry.name }}</a
+                            >{{ adminNpcName(entry.id, entry.name) }}</a
                         >
                         <code>{{ entry.id }}</code
-                        ><span class="badge" v-if="entry.compacted">Сжато</span
+                        ><span class="badge" v-if="entry.compacted">
+                            {{ t('compacted') }} </span
                         ><span class="badge" v-if="entry.status === 'archived'"
-                            >Архив
+                            >{{ t('archived') }}
                             {{
                                 entry.retiredAt ? time(entry.retiredAt) : ''
                             }}</span
@@ -168,13 +181,14 @@ function selectPerson(event: Event) {
                         >
                     </p>
                     <small v-if="entry.lastSeen"
-                        >Последняя встреча · {{ time(entry.lastSeen.at) }} ·
-                        {{ entry.lastSeen.locationId }} ({{
-                            entry.lastSeen.position.x
-                        }}, {{ entry.lastSeen.position.y }})</small
+                        >{{ t('lastEncounter') }} ·
+                        {{ time(entry.lastSeen.at) }} ·
+                        {{ adminLocationName(entry.lastSeen.locationId) }} ({{
+                            number(entry.lastSeen.position.x)
+                        }}, {{ number(entry.lastSeen.position.y) }})</small
                     >
                     <small v-if="entry.sourceMessageIds.length"
-                        >Источники ·
+                        >{{ t('sources') }} ·
                         {{ entry.sourceMessageIds.join(', ') }}</small
                     >
                     <a
@@ -182,37 +196,38 @@ function selectPerson(event: Event) {
                             entry.status === 'active' && entry.id !== actor.id
                         "
                         :href="matrixHref(actor.id, entry.id)"
-                        >Отношения в обе стороны →</a
                     >
+                        {{ t('bothDirectionsLink') }}
+                    </a>
                 </div>
             </details>
-            <h3>История сообщений</h3>
+            <h3>{{ t('messageHistory') }}</h3>
             <input
                 type="search"
-                aria-label="Поиск по сообщениям"
-                placeholder="Поиск по текущей странице"
+                :aria-label="t('searchMessages')"
+                :placeholder="t('searchThisPage')"
                 v-model="query"
             />
             <div class="filters">
-                <select v-model="channel" aria-label="Канал">
-                    <option value="">Все каналы</option>
-                    <option value="say">Вслух</option>
-                    <option value="whisper">Шёпот</option>
+                <select v-model="channel" :aria-label="t('channel')">
+                    <option value="">{{ t('allChannels') }}</option>
+                    <option value="say">{{ t('say') }}</option>
+                    <option value="whisper">{{ t('whisper') }}</option>
                 </select>
-                <select v-model="source" aria-label="Источник">
-                    <option value="">Все источники</option>
+                <select v-model="source" :aria-label="t('source')">
+                    <option value="">{{ t('allSources') }}</option>
                     <option
                         v-for="(label, key) in sourceLabels"
                         :key="key"
                         :value="key"
                     >
-                        {{ label }}
+                        {{ t(label) }}
                     </option>
                 </select>
-                <select v-model="archive" aria-label="Статус памяти">
-                    <option value="">Вся история</option>
-                    <option value="active">Активные</option>
-                    <option value="archived">Архив</option>
+                <select v-model="archive" :aria-label="t('memoryStatus')">
+                    <option value="">{{ t('allHistory') }}</option>
+                    <option value="active">{{ t('active') }}</option>
+                    <option value="archived">{{ t('archived') }}</option>
                 </select>
             </div>
             <div v-if="data.nextBefore || cursors.length" class="row">
@@ -221,28 +236,28 @@ function selectPerson(event: Event) {
                     :disabled="!data.nextBefore"
                     @click="data.nextBefore && cursors.push(data.nextBefore)"
                 >
-                    Ранее
+                    {{ t('earlier') }}
                 </button>
                 <button
                     type="button"
                     :disabled="!cursors.length"
                     @click="cursors.pop()"
                 >
-                    Позже
+                    {{ t('later') }}
                 </button>
                 <button
                     type="button"
                     v-if="cursors.length > 1"
                     @click="cursors = []"
                 >
-                    К последним
+                    {{ t('latest') }}
                 </button>
             </div>
             <p v-if="!messages.length" class="muted">
                 {{
                     data.messages.length
-                        ? 'Нет совпадений на этой странице.'
-                        : 'Нет сохранённых сообщений.'
+                        ? t('noMatchesOnPage')
+                        : t('noSavedMessages')
                 }}
             </p>
             <div
@@ -256,19 +271,24 @@ function selectPerson(event: Event) {
                         message.senderName
                     }}</strong>
                     <span v-if="message.source !== 'seen'" class="badge">{{
-                        message.channel === 'whisper' ? 'Шёпот' : 'Вслух'
+                        message.channel === 'whisper' ? t('whisper') : t('say')
                     }}</span>
-                    <small>{{ sourceLabels[message.source] }}</small>
-                    <span class="badge" v-if="message.archived">Архив</span>
+                    <small>{{ t(sourceLabels[message.source]) }}</small>
+                    <span class="badge" v-if="message.archived">
+                        {{ t('archived') }}
+                    </span>
                 </div>
                 <p>{{ message.text }}</p>
                 <small
                     >{{ message.senderId }}
                     <template v-if="message.source !== 'seen'"
-                        >→ {{ message.recipientId ?? 'Все рядом' }}</template
+                        >→
+                        {{
+                            message.recipientId ?? t('everyoneNearby')
+                        }}</template
                     >
                     <template v-if="message.conversationPartnerId"
-                        >· Собеседник
+                        >· {{ t('interlocutor') }}
                         {{ message.conversationPartnerId }}</template
                     ></small
                 >

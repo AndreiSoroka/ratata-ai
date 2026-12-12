@@ -4,37 +4,45 @@ import type {
     AdminNpcRow,
 } from '@my-game-ratata/contracts'
 
-import { roleLabels } from '@/shared/config'
+import { roleLabel } from '@/shared/config'
+
+import { tCharacters as t } from './messages'
 
 export type Profile = AdminNpcProfile
 export const modes = {
-    controller: 'Действия и диалог',
-    dialogue_only: 'Только диалог',
-    scripted: 'Сценарий',
+    controller: 'controlAndDialogue',
+    dialogue_only: 'dialogueOnly',
+    scripted: 'scripted',
+} as const
+export function actorRoleId(actor: AdminNpcRow) {
+    return actor.role ?? (actor.canSpeak ? 'resident' : 'creature')
 }
-export function role(actor: AdminNpcRow) {
-    return actor.role
-        ? roleLabels[actor.role]
-        : actor.canSpeak
-          ? 'Житель'
-          : 'Существо'
+export function actorRoleLabel(id: ReturnType<typeof actorRoleId>) {
+    return id === 'resident' || id === 'creature' ? t(id) : roleLabel(id)
 }
 export const promptKinds = {
-    dialogue: 'Диалог и действия',
-    necromancer: 'Тактика некроманта',
-    ambient_conversation: 'Разговор жителей',
-    ambient_memory: 'Итоги беседы',
-}
+    dialogue: 'promptDialogue',
+    necromancer: 'promptNecromancer',
+    ambient_conversation: 'promptAmbientConversation',
+    ambient_memory: 'promptAmbientMemory',
+} as const
 export const statusLabels = {
-    running: 'В процессе',
-    accepted: 'Принято',
-    started: 'Действие начато',
-    completed: 'Завершено',
-    rejected: 'Отклонено',
-    cancelled: 'Отменено',
-    timeout: 'Тайм-аут',
-    failed: 'Ошибка',
-}
+    running: 'statusRunning',
+    accepted: 'statusAccepted',
+    started: 'statusStarted',
+    completed: 'statusCompleted',
+    rejected: 'statusRejected',
+    cancelled: 'statusCancelled',
+    timeout: 'statusTimeout',
+    failed: 'statusFailed',
+} as const
+export const callKinds = {
+    initial: 'firstCallType',
+    knowledge_search: 'knowledgeSearchCall',
+    deep_memory: 'memoryRequestCall',
+    savva_persuasion: 'persuadeSavvaCall',
+    correction: 'replyCorrectionCall',
+} as const
 export function modelText(settings: AdminModelSettings) {
     return [
         settings.provider,

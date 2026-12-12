@@ -1,4 +1,5 @@
 import {
+    computed,
     inject,
     type InjectionKey,
     onScopeDispose,
@@ -7,6 +8,12 @@ import {
     shallowRef,
     watch,
 } from 'vue'
+
+import {
+    type AdminMessageKey,
+    adminServerErrorText,
+    tAdmin,
+} from '@/shared/lib/i18n'
 
 const apiBase = new URL(
     'http://' +
@@ -30,16 +37,26 @@ export function debugPath(
 class ApiError extends Error {
     constructor(
         readonly status: number,
-        message: string
+        message: string,
+        readonly code: string | undefined
     ) {
         super(message)
     }
 }
 
+const statusMessage: Partial<Record<number, AdminMessageKey>> = {
+    403: 'error.admin_unavailable',
+    404: 'error.record_unavailable',
+    503: 'error.world_not_ready',
+}
+
 export function errorText(reason: unknown) {
-    return reason instanceof ApiError
-        ? reason.message
-        : 'Нет ответа от сервера. Проверьте подключение.'
+    if (!(reason instanceof ApiError)) return tAdmin('error.network')
+    return (
+        adminServerErrorText(reason.code) ??
+        (reason.message ||
+            tAdmin(statusMessage[reason.status] ?? 'error.request_failed'))
+    )
 }
 
 export async function request<T>(
@@ -63,19 +80,16 @@ export async function request<T>(
               }),
     })
     if (!response.ok) {
-        const fallback: Record<number, string> = {
-            403: 'Доступ разрешён только на компьютере сервера.',
-            404: 'Запись больше недоступна.',
-            503: 'Мир ещё не готов. Дождитесь запуска.',
-        }
         const problem = (await response.json().catch(() => null)) as {
-            error?: string
+            error?: unknown
+            code?: unknown
         } | null
         throw new ApiError(
             response.status,
-            fallback[response.status] ??
-                problem?.error ??
-                'Не удалось выполнить запрос.'
+            typeof problem?.error === 'string' && problem.error.trim()
+                ? problem.error
+                : '',
+            typeof problem?.code === 'string' ? problem.code : undefined
         )
     }
     return response.json() as Promise<T>
@@ -84,7 +98,10 @@ export async function request<T>(
 /** Preserve the current selection on refresh, discard stale results on navigation. */
 export function useResource<T>(source: () => string | undefined, live = true) {
     const data = shallowRef<T>()
-    const error = ref('')
+    const failure = shallowRef<{ reason: unknown }>()
+    const error = computed(() =>
+        failure.value ? errorText(failure.value.reason) : ''
+    )
     const loading = ref(false)
     const tick = inject(refreshKey, undefined)
     let current: AbortController | undefined
@@ -92,6 +109,9 @@ export function useResource<T>(source: () => string | undefined, live = true) {
         current?.abort()
         current = undefined
         loading.value = false
+    }
+    function clearError() {
+        failure.value = undefined
     }
     async function refresh() {
         const path = source()
@@ -108,7 +128,7 @@ export function useResource<T>(source: () => string | undefined, live = true) {
             )
             if (current === controller) {
                 data.value = value
-                error.value = ''
+                clearError()
             }
         } catch (reason) {
             if (current !== controller) return
@@ -117,7 +137,7 @@ export function useResource<T>(source: () => string | undefined, live = true) {
                 [403, 404, 503].includes(reason.status)
             )
                 data.value = undefined
-            error.value = errorText(reason)
+            failure.value = { reason }
         } finally {
             if (current === controller) {
                 loading.value = false
@@ -130,12 +150,12 @@ export function useResource<T>(source: () => string | undefined, live = true) {
         () => {
             cancel()
             data.value = undefined
-            error.value = ''
+            clearError()
             void refresh()
         },
         { immediate: true }
     )
     if (live && tick) watch(tick, refresh)
     onScopeDispose(cancel)
-    return { data, error, loading, refresh, cancel }
+    return { data, error, loading, refresh, cancel, clearError }
 }

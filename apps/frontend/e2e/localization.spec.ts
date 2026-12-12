@@ -12,6 +12,25 @@ import { approachGiftPartner } from './social-helpers'
 const russian = 'Где находится городской рынок?'
 const english = 'Where is the city gate?'
 
+test.use({ locale: 'ru-RU', storageState: { cookies: [], origins: [] } })
+
+test('starts in English and retains a Russian sign-in preference on reload', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+    await expect(page).toHaveTitle('Ratata — Lands of Novogorod')
+    await expect(page.getByRole('button', { name: 'Enter game', exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Advanced settings', exact: true })).toBeVisible()
+    const language = page.getByLabel('Interface language')
+    await expect(language).toHaveValue('en')
+    await language.selectOption('ru')
+
+    await page.reload()
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ru')
+    await expect(page).toHaveTitle('Ratata — Земли Новогорода')
+    await expect(page.getByLabel('Язык интерфейса')).toHaveValue('ru')
+    await expect(page.getByRole('button', { name: 'Войти', exact: true })).toBeVisible()
+})
+
 for (const locale of ['ru', 'en'] as const) {
     test(`localizes the hotbar and a real brushwood harvest in ${locale}`, async ({ page }) => {
         test.setTimeout(60_000)
@@ -90,14 +109,15 @@ test('shows party acceptance receipts in each player’s own language', async ({
 
 async function openLocalizedGame(page: Page, locale: GameLocale, nickname: string): Promise<void> {
     await page.goto('/?test=1')
-    if (locale === 'en') await page.getByLabel('Язык интерфейса').selectOption('en')
+    if (locale === 'ru') {
+        await page.getByLabel('Interface language').selectOption('ru')
+    }
     await join(page, nickname)
 }
 
 test('shows an English arrival notice after crossing a regional boundary', async ({ page }) => {
     test.setTimeout(55_000)
     await page.goto('/?test=1')
-    await page.getByLabel('Язык интерфейса').selectOption('en')
     await join(page, 'Locale Traveler')
     const [travel] = await Promise.all([
         page.evaluate(() => window.__ratataTest!.travel('north', { timeoutMs: 35_000 })),
@@ -126,8 +146,8 @@ test('chooses a locale and translates the same public chat receipt for each list
         const englishClient = await speechFixture(en, 'en', russian, 'Where is the city market?')
         await ru.goto('/?test=1')
         await en.goto('/?test=1')
+        await ru.getByLabel('Interface language').selectOption('ru')
         await expect(ru.locator('html')).toHaveAttribute('lang', 'ru')
-        await en.getByLabel('Язык интерфейса').selectOption('en')
         await expect(en.locator('html')).toHaveAttribute('lang', 'en')
         await expect(en).toHaveTitle(/Lands of Novogorod/)
         await join(ru, 'Locale Redwood')

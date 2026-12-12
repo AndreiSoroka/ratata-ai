@@ -6,27 +6,21 @@ import {
     type WorldEmptyMode,
     worldEmptyModes,
 } from '@my-game-ratata/contracts'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 
-import { debugPath, request, useResource } from '@/shared/api'
-import { readinessLabels } from '@/shared/config'
+import { debugPath, errorText, request, useResource } from '@/shared/api'
+import { readinessLabel } from '@/shared/config'
+import { formatAdminNumber, tAdmin } from '@/shared/lib/i18n'
 import { LoadNotice } from '@/shared/ui'
 
+import { tWorld } from '../model/messages'
+
 const props = defineProps<{ access: AdminCapabilities }>()
-const labels: Record<WorldEmptyMode, [string, string]> = {
-    online_ai: [
-        'ИИ ждёт игрока',
-        'Игровые действия и таймеры идут. ИИ планирует, пока кто-то в мире.',
-    ],
-    always: [
-        'Мир живёт без игроков',
-        'Игровые действия, таймеры и автономный ИИ продолжаются.',
-    ],
-    paused_when_empty: [
-        'Мир на паузе без игроков',
-        'Симуляция и игровые сроки продолжаются после входа игрока.',
-    ],
-}
+const modeHints = {
+    online_ai: 'onlineAiHint',
+    always: 'alwaysHint',
+    paused_when_empty: 'pausedWhenEmptyHint',
+} as const satisfies Record<WorldEmptyMode, Parameters<typeof tWorld>[0]>
 const {
     data: roster,
     error,
@@ -38,26 +32,28 @@ const stats = computed(() => {
     const actors = roster.value?.actors ?? []
     const model = actors.filter((actor) => actor.aiEnabled).length
     return [
-        ['Всего NPC', actors.length],
-        ['С моделью', model],
-        ['По сценарию', actors.length - model],
+        ['npcCount', actors.length],
+        ['modelCount', model],
+        ['scriptedCount', actors.length - model],
         [
-            'Локаций с NPC',
+            'locationsCount',
             new Set(actors.map((actor) => actor.locationId)).size,
         ],
-    ]
+    ] as const
 })
 const selected = ref<WorldEmptyMode>()
 const saved = ref<WorldEmptyMode>()
-const message = ref('')
+const message = ref<Parameters<typeof tWorld>[0]>()
 const busy = ref(false)
 const failed = ref(false)
+const problem = shallowRef<{ reason: unknown }>()
 watch(
     selected,
     () => {
         if (!busy.value) {
             failed.value = false
-            message.value = ''
+            message.value = undefined
+            problem.value = undefined
         }
     },
     { flush: 'sync' }
@@ -70,22 +66,25 @@ async function sync(save: boolean) {
         return
     busy.value = true
     failed.value = false
-    message.value = save ? 'Сохраняем…' : 'Загружаем режим мира…'
+    problem.value = undefined
+    message.value = save ? 'saving' : 'loading'
     try {
         const result = await request<{ mode: WorldEmptyMode }>(
             '/api/world-mode',
             save ? 'PUT' : 'GET',
             save ? { mode: selected.value } : undefined
         )
-        if (!isWorldEmptyMode(result.mode))
-            throw new Error('Invalid world mode')
+        if (!isWorldEmptyMode(result.mode)) {
+            failed.value = true
+            message.value = save ? 'saveFailed' : 'loadFailed'
+            return
+        }
         selected.value = saved.value = result.mode
-        message.value = save ? 'Сохранено' : ''
-    } catch {
+        message.value = save ? 'saved' : undefined
+    } catch (reason) {
         failed.value = true
-        message.value = save
-            ? 'Не удалось сохранить режим мира.'
-            : 'Не удалось загрузить режим мира.'
+        message.value = undefined
+        problem.value = { reason }
     } finally {
         busy.value = false
     }
@@ -96,36 +95,37 @@ void sync(false)
     <div class="stack">
         <section class="panel stack" aria-labelledby="overview-heading">
             <div class="spread">
-                <h2 id="overview-heading">Обзор мира</h2>
+                <h2 id="overview-heading">{{ tAdmin('shell.world') }}</h2>
                 <span class="badge" :class="{ good: access.world === 'ready' }"
-                    >{{ readinessLabels[access.world] }} ·
+                    >{{ readinessLabel(access.world) }} ·
                     {{
-                        access.profile === 'standard'
-                            ? 'Обычный мир'
-                            : 'Полигон'
+                        tAdmin(
+                            access.profile === 'standard'
+                                ? 'shell.standardWorld'
+                                : 'shell.debugWorld'
+                        )
                     }}</span
                 >
             </div>
             <LoadNotice :error="error" @retry="refresh" />
             <div v-if="roster" class="stats">
                 <div v-for="[label, value] in stats" :key="label">
-                    <small>{{ label }}</small
-                    ><strong>{{ value }}</strong>
+                    <small>{{ tWorld(label) }}</small
+                    ><strong>{{ formatAdminNumber(value) }}</strong>
                 </div>
             </div>
             <p v-else-if="access.world === 'ai_unavailable'" class="muted">
-                Сервер повторит проверку ИИ через 30 секунд. Вы можете изменить
-                выбор провайдеров.
+                {{ tWorld('aiRetry') }}
             </p>
             <div class="row">
-                <a href="#/characters">Открыть персонажей →</a>
+                <a href="#/characters">{{ tWorld('openCharacters') }}</a>
             </div>
         </section>
         <section class="panel stack" aria-labelledby="world-heading">
-            <h2 id="world-heading">Настройки мира</h2>
+            <h2 id="world-heading">{{ tWorld('settings') }}</h2>
             <form class="stack" @submit.prevent="sync(true)">
                 <fieldset :disabled="busy || !saved">
-                    <legend>Когда в мире нет игроков</legend>
+                    <legend>{{ tWorld('emptyWorld') }}</legend>
                     <div
                         v-for="mode in worldEmptyModes"
                         :key="mode"
@@ -140,9 +140,9 @@ void sync(false)
                             :value="mode"
                             :aria-describedby="mode + '-hint'"
                         />
-                        <label :for="mode">{{ labels[mode][0] }}</label>
+                        <label :for="mode">{{ tWorld(mode) }}</label>
                         <small :id="mode + '-hint'">{{
-                            labels[mode][1]
+                            tWorld(modeHints[mode])
                         }}</small>
                     </div>
                 </fieldset>
@@ -152,17 +152,21 @@ void sync(false)
                         class="accent"
                         :disabled="busy || !selected || selected === saved"
                     >
-                        Сохранить
+                        {{ tAdmin('common.save') }}
                     </button>
                     <button
                         v-if="failed && !saved"
                         type="button"
                         @click="sync(false)"
                     >
-                        Повторить
+                        {{ tAdmin('common.retry') }}
                     </button>
                     <span role="status" :class="failed ? 'warning' : 'good'">{{
-                        message
+                        problem
+                            ? errorText(problem.reason)
+                            : message
+                              ? tWorld(message)
+                              : ''
                     }}</span>
                 </div>
             </form>

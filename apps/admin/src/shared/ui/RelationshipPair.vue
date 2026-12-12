@@ -8,6 +8,12 @@ import { computed } from 'vue'
 import { debugPath, useResource } from '@/shared/api'
 import { characterHref, metricLabels, reputationLabels } from '@/shared/config'
 import { number, time } from '@/shared/lib'
+import {
+    adminIncidentLabel,
+    adminLocationName,
+    adminNpcName,
+    tAdmin,
+} from '@/shared/lib/i18n'
 
 import LoadNotice from './LoadNotice.vue'
 
@@ -23,7 +29,9 @@ const names = computed(
     () => new Map(props.people.map((item) => [item.id, item]))
 )
 function name(id: string) {
-    return names.value.get(id)?.name ?? id
+    const person = names.value.get(id)
+    if (person?.kind === 'player') return person.name
+    return adminNpcName(id, person?.name ?? id)
 }
 </script>
 <template>
@@ -41,10 +49,10 @@ function name(id: string) {
                     <div class="row">
                         <span :class="['badge', { good: row.acquainted }]">{{
                             row.acquainted
-                                ? 'Знакомы'
+                                ? tAdmin('relation.acquainted')
                                 : row.known
-                                  ? 'Есть сведения'
-                                  : 'Не знакомы'
+                                  ? tAdmin('relation.known')
+                                  : tAdmin('relation.unknown')
                         }}</span>
                     </div>
                 </div>
@@ -53,25 +61,29 @@ function name(id: string) {
                         v-for="(label, key) in metricLabels"
                         :key="key"
                         class="score"
-                        >{{ label }}
+                        >{{ tAdmin(label) }}
                         <strong>{{
                             number(row.relationship[key])
                         }}</strong></span
                     >
                 </div>
-                <h4>Известная репутация</h4>
+                <h4>{{ tAdmin('relation.knownReputation') }}</h4>
                 <div class="row">
                     <span
                         v-for="(label, key) in reputationLabels"
                         :key="key"
                         class="score"
-                        >{{ label }}
+                        >{{ tAdmin(label) }}
                         <strong>{{ number(row.reputation[key]) }}</strong></span
                     >
                 </div>
                 <details class="data-block" :open="row.incidents.length > 0">
                     <summary>
-                        События и слухи · {{ row.incidents.length }}
+                        {{
+                            tAdmin('relation.incidents', {
+                                count: number(row.incidents.length),
+                            })
+                        }}
                     </summary>
                     <div
                         v-for="entry in row.incidents"
@@ -79,40 +91,58 @@ function name(id: string) {
                         class="incident stack tight"
                     >
                         <div class="row">
-                            <strong>{{ entry.kind }}</strong
+                            <strong :title="entry.kind">{{
+                                adminIncidentLabel(entry.kind)
+                            }}</strong
                             ><span class="badge">{{
-                                entry.firsthand ? 'Очевидец' : 'Слух'
+                                tAdmin(
+                                    entry.firsthand
+                                        ? 'relation.firsthand'
+                                        : 'relation.hearsay'
+                                )
                             }}</span
                             ><small>{{
-                                entry.believed ? 'Верит' : 'Не верит'
+                                tAdmin(
+                                    entry.believed
+                                        ? 'relation.believed'
+                                        : 'relation.disbelieved'
+                                )
                             }}</small>
                         </div>
                         <p>
                             {{ name(entry.actorId) }} →
                             {{ name(entry.targetId) }}
                         </p>
-                        <small
-                            >Событие {{ time(entry.at) }} ·
-                            {{ entry.locationId }} · Узнал
-                            {{ time(entry.learnedAt) }}</small
-                        >
-                        <small
-                            >Свидетель {{ name(entry.witnessId) }} ·
-                            {{ entry.witnessId }}</small
-                        >
-                        <small v-if="entry.heardFromId"
-                            >Источник {{ name(entry.heardFromId) }} ·
-                            {{ entry.heardFromId }}</small
-                        >
-                        <small
-                            >Серьёзность {{ number(entry.severity) }} ·
-                            Уверенность {{ number(entry.confidence) }}</small
-                        >
+                        <small>{{
+                            tAdmin('relation.eventTime', {
+                                at: time(entry.at),
+                                location: adminLocationName(entry.locationId),
+                                learned: time(entry.learnedAt),
+                            })
+                        }}</small>
+                        <small>{{
+                            tAdmin('relation.witness', {
+                                name: name(entry.witnessId),
+                                id: entry.witnessId,
+                            })
+                        }}</small>
+                        <small v-if="entry.heardFromId">{{
+                            tAdmin('relation.source', {
+                                name: name(entry.heardFromId),
+                                id: entry.heardFromId,
+                            })
+                        }}</small>
+                        <small>{{
+                            tAdmin('relation.scores', {
+                                severity: number(entry.severity),
+                                confidence: number(entry.confidence),
+                            })
+                        }}</small>
                         <code>{{ entry.incidentId }}</code>
                     </div>
-                    <small v-if="!row.incidents.length"
-                        >Нет известных событий.</small
-                    >
+                    <small v-if="!row.incidents.length">{{
+                        tAdmin('relation.noIncidents')
+                    }}</small>
                 </details>
                 <a
                     v-if="names.get(row.fromId)?.kind === 'npc'"
@@ -121,7 +151,9 @@ function name(id: string) {
                             person: row.toId,
                         })
                     "
-                    >Чат и память · {{ name(row.fromId) }} →</a
+                    >{{
+                        tAdmin('relation.memoryOf', { name: name(row.fromId) })
+                    }}</a
                 >
             </section>
         </div>

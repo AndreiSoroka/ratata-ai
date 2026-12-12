@@ -1,9 +1,11 @@
 import { defineConfig, devices } from '@playwright/test'
 
 import { debugTestSeed } from './e2e/debug-world-seed'
+import { russianGameStorageState } from './e2e/game-locale-fixture'
 
 const host = process.env.RATATA_DEBUG_TEST_HOST ?? '127.0.0.1'
 const frontendPort = 4173
+const baseURL = `http://${host}:${frontendPort}`
 const binding = host === '127.0.0.1' || host === 'localhost' ? '--local-only' : '--host 0.0.0.0'
 const corpsesOnly = process.env.RATATA_DEBUG_CORPSES_ONLY === '1'
 
@@ -15,8 +17,9 @@ export default defineConfig({
     outputDir: corpsesOnly ? 'test-results/debug-corpses' : 'test-results/debug-world',
     use: {
         ...devices['Desktop Chrome'],
-        baseURL: `http://${host}:${frontendPort}`,
+        baseURL,
         headless: true,
+        storageState: russianGameStorageState(baseURL),
     },
     webServer: {
         command: `bun run --cwd ../.. start --debug ${binding} --backend-port 3000 --frontend-port ${frontendPort}`,

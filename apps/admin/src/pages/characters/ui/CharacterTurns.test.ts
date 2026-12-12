@@ -3,14 +3,21 @@ import type {
     AdminTurnDetail,
 } from '@my-game-ratata/contracts'
 import { flushPromises, mount } from '@vue/test-utils'
-import { expect, it, vi } from 'vitest'
-import { ref } from 'vue'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { nextTick, ref } from 'vue'
 
 import { refreshKey } from '@/shared/api'
 import { characterHref, parseRoute } from '@/shared/config'
+import { initializeAdminLocale, setAdminLocale } from '@/shared/lib/i18n'
 
 import type { Profile } from '../model/labels'
 import CharacterTurns from './CharacterTurns.vue'
+
+beforeEach(() => setAdminLocale('ru'))
+afterEach(() => {
+    localStorage.removeItem('ratata.admin.locale')
+    initializeAdminLocale()
+})
 
 function turn(id: string): AdminTurnDetail {
     const attempt: AdminTurnAttempt = {
@@ -57,6 +64,13 @@ function turn(id: string): AdminTurnDetail {
                 action: null,
                 receiptId: null,
             },
+            {
+                at: 2,
+                category: 'task_limit',
+                reason: 'Исходный результат',
+                action: null,
+                receiptId: null,
+            },
         ],
     }
 }
@@ -76,7 +90,10 @@ it('keeps the selected turn stable, compares across calls and removes expired da
                     nextBefore: null,
                 })
             if (expired)
-                return Response.json({ error: 'not found' }, { status: 404 })
+                return Response.json(
+                    { error: 'not found', code: 'record_unavailable' },
+                    { status: 404 }
+                )
             return Response.json(turn(id))
         })
     )
@@ -103,11 +120,29 @@ it('keeps the selected turn stable, compares across calls and removes expired da
         expect(page.text()).toContain('/conversation/text')
         expect(page.text()).toContain('"before": "old"')
         expect(page.text()).toContain('"after": "new"')
+        setAdminLocale('en')
+        await nextTick()
+        expect(page.text()).toContain('Reply accepted')
+        expect(page.get('[title="task_limit"]').text()).toBe(
+            'Task limit reached'
+        )
+        expect(page.text()).toContain('Исходный результат')
+        expect(page.text()).toContain('"before": "old"')
+        expect(page.text()).toContain('<script>danger()</script>')
+        expect(page.get('nav a[aria-current]').attributes('href')).toContain(
+            'turn=new'
+        )
+        setAdminLocale('ru')
         expired = true
         tick.value++
         await flushPromises()
-        expect(page.text()).toContain('Запись больше недоступна')
+        expect(page.text()).toContain('Запись или персонаж больше недоступны.')
         expect(page.text()).not.toContain('danger()')
+        setAdminLocale('en')
+        await nextTick()
+        expect(page.text()).toContain(
+            'The record or character is no longer available.'
+        )
     } finally {
         page.unmount()
         vi.unstubAllGlobals()

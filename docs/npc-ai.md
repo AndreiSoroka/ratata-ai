@@ -35,11 +35,11 @@ Codex passes and Claude otherwise. Set `GAME_AI_PROVIDER=codex` or
 
 ### Choosing providers, models and reasoning
 
-The separate Vue admin app serves **Дополнительные настройки** at <http://127.0.0.1:4174/>.
+The separate Vue admin app serves **Advanced settings** at <http://127.0.0.1:4174/>.
 The entrance screen links directly to the page when the game is opened on
-localhost. The **Настройки ИИ** section lists both CLIs with their check status. Each one
-can be switched on, given a model and a reasoning effort. **Как в конфигурации
-NPC** keeps each NPC's authored effort, such as the necromancer's fast `low`.
+localhost. The **AI settings** section lists both CLIs with their check status. Each one
+can be switched on, given a model and a reasoning effort. **Use NPC configuration**
+keeps each NPC's authored effort, such as the necromancer's fast `low`.
 With several providers on, NPCs are split between them in roster order, so one
 character always talks through the same model. A change applies to the next NPC
 turns before or after the world starts, triggers a new check of the changed CLI,
@@ -62,7 +62,7 @@ direct loopback connection and local Host. The diagnostics API also requires
 the exact admin Origin, including the configured port.
 
 During startup the
-entrance screen shows the check in progress or **ИИ недоступен**. The backend
+entrance screen shows the check in progress or **AI is unavailable. Retrying.** The backend
 retries a failed check after 30 seconds and allows players to join when the checks
 succeed.
 
@@ -72,22 +72,22 @@ their own eligible credentials. [Anthropic's terms for running Claude Code in a 
 
 ### Inspecting NPC decisions
 
-1. Open [Персонажи](http://127.0.0.1:4174/#/characters) and find a resident
-   or mob by name or server ID. The URL identifies the NPC and tab. Pausing
-   automatic refresh only affects the display.
-2. Use **Знания** to read the permitted catalog. **Проверить, что найдёт ИИ**
+1. Open **Characters** and find a resident or mob by name or server ID. The URL
+   identifies the NPC and tab. Pausing automatic refresh only affects the display.
+   [Characters](http://127.0.0.1:4174/#/characters)
+2. Use **Knowledge** to read the permitted catalog. **Preview AI search**
    runs the game's passage and memory ranking in a disposable index. It
    shows lexical and available local semantic scores without calling a
    dialogue provider, changing memory or spending a turn. The catalog
    includes material that may never have been sent to a model.
-3. Choose **Начать запись** before speaking to a character in the ordinary
-   world. **История решений** shows the captured input, retries, structured
-   replies and server outcomes. **Промпт** separates the current instructions
+3. Choose **Start recording** before speaking to a character in the ordinary
+   world. **Decision history** shows the captured input, retries, structured
+   replies and server outcomes. **Prompt** separates the current instructions
    from each recorded call. The scripted proving ground (`--debug`) has
    no model calls.
-4. In [Матрица отношений](http://127.0.0.1:4174/#/relationships), rows are
-   observers and columns are subjects. Choose a cell to read both directions,
-   known incidents and links to the NPCs' conversations.
+4. In **Relationship matrix**, rows are observers and columns are subjects.
+   Choose a cell to read both directions, known incidents and links to the NPCs'
+   conversations. [Relationship matrix](http://127.0.0.1:4174/#/relationships)
 
 Recording starts off. The world retains up to 50 turns per NPC within a
 shared 32 MiB in-memory limit, evicting the oldest entries first. Stopping
@@ -100,9 +100,9 @@ private in-game conversations. Keep copied JSON private.
 
 Speak within 80 world units and line of sight. Selection addresses one character, and
 a name without selection addresses everyone nearby with that name. Use the fuller
-names **Торговец Савва** and **Некромант Савва** to distinguish them. Unaddressed
+names **Merchant Savva** and **Necromancer Savva** to distinguish them. Unaddressed
 speech reaches nearby listeners. A speaking NPC can take a model lease for the
-turn and decide whether to reply in **Рядом**. Active AI NPCs can also react to a
+turn and decide whether to reply in **Nearby**. Active AI NPCs can also react to a
 confirmed combat hit they witnessed nearby, at most once a minute. These reactions
 use the background model budget and yield to conversation. An NPC explicitly
 agrees before accepting or replacing an errand. Use chat or the interaction menu
@@ -114,7 +114,7 @@ the participants and time. The same facts reach an AI character on its next
 scheduled request. The observation describes the contact and leaves speech
 with its original audience.
 
-Use **Шёпот** within 48 units for a private conversation. **Обменяться** opens a
+Use **Whisper** within 48 units for a private conversation. **Trade with** opens a
 voluntary two-sided offer and the same private chat. Real unequipped items, stack
 quantities and integer gold remain in bags until both participants confirm one
 revision. Gifts are allowed. Enter in chat sends text; it never confirms a deal.
@@ -143,8 +143,8 @@ See the [adapter](../scripts/agent-mcp.mjs) for tool schemas and the [character 
 
 ## World mode and Admin access
 
-On the machine running the backend, follow **Дополнительные настройки** from the
-entrance screen and open **Настройки мира**. Select whether new autonomous calls
+On the machine running the backend, follow **Advanced settings** from the
+entrance screen and open **World settings** under **World overview**. Select whether new autonomous calls
 wait for a connected player, the whole world continues while empty, or the whole
 world pauses while empty. The default waits for players before starting
 autonomous model calls. A full pause preserves remaining gameplay durations for
@@ -231,7 +231,7 @@ and gives Kaplya a shorter one.
 
 The CLI account needs access to the configured model. Interactive turns have a
 60-second total budget, including queue time and any retry. A failed or expired
-turn in **Рядом** ends quietly. A room stop aborts pending CLI processes. Death,
+turn in **Nearby** ends quietly. A room stop aborts pending CLI processes. Death,
 identity replacement and cancellation invalidate late replies.
 
 ## Current character behavior
@@ -280,9 +280,9 @@ replace the issuer's own pending offer. Do not send this field during an
 autonomous review. The player sees one current offer and can have several
 different active contracts.
 
-For a manual check, ask for work, negotiate the terms in **Шёпот**, then choose
-**Взять**. Find the accepted contract in **Квесты**. Approach its issuer, say
-**«квест готов»** and review the confirmation before pressing **Сдать**. For a
+For a manual check, ask for work, negotiate the terms in **Whisper**, then choose
+**Accept**. Find the accepted contract in **Quests**. Approach its issuer, say
+**“Quest complete”** and review the confirmation before pressing **Turn in**. For a
 worker request, report the trophy first and check the worker's return before
 claiming the reward. See [testing quest actions](agent-playtesting.md#quest-reward-choices-and-worker-requests).
 
