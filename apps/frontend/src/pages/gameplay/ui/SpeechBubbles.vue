@@ -24,7 +24,7 @@ const props = defineProps<{
 }>()
 const ambient = ref<BubbleSpeech[]>([])
 const frame = ref(0)
-const heights = ref(new Map<string, number>())
+const sizes = ref(new Map<string, { width: number; height: number }>())
 const elements = new Map<string, HTMLElement>()
 useEscapeOwner({
     priority: 90,
@@ -41,16 +41,17 @@ const resize =
           })
 function measure(element: Element): void {
     if (!elements.has(element.id)) return
-    const height = element.getBoundingClientRect().height
-    if (height > 0 && heights.value.get(element.id) !== height)
-        heights.value.set(element.id, height)
+    const { width, height } = element.getBoundingClientRect()
+    const previous = sizes.value.get(element.id)
+    if (width > 0 && height > 0 && (width !== previous?.width || height !== previous.height))
+        sizes.value.set(element.id, { width, height })
 }
 function bindBubble(key: string, value: unknown): void {
     const previous = elements.get(key)
     if (!(value instanceof HTMLElement)) {
         if (previous) resize?.unobserve(previous)
         elements.delete(key)
-        heights.value.delete(key)
+        sizes.value.delete(key)
         return
     }
     if (previous !== value) {
@@ -132,12 +133,17 @@ const bubbles = computed(() => {
         .flatMap((entry) => {
             const anchor = props.game?.projectCharacter(entry.id)
             const character = props.snapshot?.characters.find(
-                (candidate) => candidate.id === entry.id
+                (candidate) => candidate.id === entry.id && (!entry.whisper || candidate.alive)
             )
-            if (!anchor || !character || (entry.whisper && !character.alive)) return []
-            const width = Math.min(360, anchor.width - 24)
+            if (!anchor || !character) return []
+            const maxWidth = Math.min(360, anchor.width - 24)
+            const size = sizes.value.get(speechBubbleId(entry.id, entry.receipt)) ?? {
+                width: maxWidth,
+                height: 0,
+            }
+            const width = Math.min(maxWidth, size.width)
+            const height = size.height
             const x = Math.max(12, Math.min(anchor.width - width - 12, anchor.x - width / 2))
-            const height = heights.value.get(speechBubbleId(entry.id, entry.receipt)) ?? 0
             const below = anchor.y - height - 12 < 12 && 'lowerY' in anchor
             const y = Math.max(
                 12,
@@ -157,7 +163,7 @@ const bubbles = computed(() => {
                     style: {
                         left: `${x}px`,
                         top: `${y}px`,
-                        width: `${width}px`,
+                        maxWidth: `${maxWidth}px`,
                         '--speech-tail': `${Math.max(14, Math.min(width - 14, anchor.x - x))}px`,
                     },
                 },
@@ -276,7 +282,7 @@ defineExpose({ receive, translate, clear })
             aria-atomic="true"
         >
             <UiFrame variant="speech" />
-            <strong>{{ bubble.name }}</strong>
+            <strong class="speech-speaker">{{ bubble.name }}</strong>
             <div
                 :tabindex="bubble.active ? 0 : -1"
                 :lang="bubble.language"

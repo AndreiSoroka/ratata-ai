@@ -26,7 +26,9 @@ test('shows a browser-ready error, mumble and merchant service stories', async (
 
     await page.goto('/iframe.html?id=game-speechbubbles--mumble&viewMode=story')
     await page.getByRole('button', { name: 'Воспроизвести мычание' }).click()
-    await expect(page.getByText('М-м-м-м-м…')).toBeVisible()
+    const bubble = page.getByRole('article').filter({ hasText: 'М-м-м-м-м…' })
+    await expect(bubble).toBeInViewport({ ratio: 1 })
+    expect((await bubble.boundingBox())!.width).toBeLessThan(200)
     await page.screenshot({ path: info.outputPath('scripted-mumble.png') })
 
     await page.goto('/iframe.html?id=pages-gameplay-adventuredialogue--service&viewMode=story')
@@ -36,6 +38,17 @@ test('shows a browser-ready error, mumble and merchant service stories', async (
     await expect(foodOffer.locator('img')).toHaveJSProperty('naturalWidth', 16)
     await page.screenshot({ path: info.outputPath('merchant-service.png') })
 })
+
+for (const width of [320, 1280]) {
+    test(`keeps a long speech bubble readable at ${width}px`, async ({ page }, info) => {
+        await page.setViewportSize({ width, height: 844 })
+        await page.goto('/iframe.html?id=game-gameplay-controls--long-speech&viewMode=story')
+        const bubble = page.getByRole('article').filter({ hasText: 'Я стражница Рада.' })
+        await expect(bubble).toBeInViewport({ ratio: 1 })
+        expect((await bubble.boundingBox())!.width).toBeLessThanOrEqual(Math.min(width - 24, 360))
+        await page.screenshot({ path: info.outputPath(`long-speech-${width}.png`) })
+    })
+}
 
 test('explains graphics loss and shows a recovery action on a narrow screen', async ({
     page,

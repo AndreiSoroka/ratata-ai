@@ -218,10 +218,11 @@ it('anchors measured short and long replies above the speaker, clamps the viewpo
             },
         },
     }
+    let width = 110
     let height = 64
     const bounds = vi
         .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-        .mockImplementation(() => new DOMRect(0, 0, 360, height))
+        .mockImplementation(() => new DOMRect(0, 0, width, height))
     let resized: ResizeObserverCallback | undefined
     const observe = vi.fn<ResizeObserver['observe']>()
     const unobserve = vi.fn<ResizeObserver['unobserve']>()
@@ -247,10 +248,11 @@ it('anchors measured short and long replies above the speaker, clamps the viewpo
         await wrapper.vm.$nextTick()
         const bubble = wrapper.get('.speech-bubble').element as HTMLElement
         expect(bubble.style.top).toBe('324px')
-        expect(bubble.style.left).toBe('20px')
-        expect(bubble.style.width).toBe('360px')
-        expect(bubble.style.getPropertyValue('--speech-tail')).toBe('180px')
+        expect(bubble.style.left).toBe('145px')
+        expect(bubble.style.maxWidth).toBe('360px')
+        expect(bubble.style.getPropertyValue('--speech-tail')).toBe('55px')
         expect(observe).toHaveBeenCalledWith(bubble)
+        width = 360
         height = 240
         resized?.(
             [
@@ -259,18 +261,20 @@ it('anchors measured short and long replies above the speaker, clamps the viewpo
                     borderBoxSize: [],
                     contentBoxSize: [],
                     devicePixelContentBoxSize: [],
-                    contentRect: new DOMRect(0, 0, 360, height),
+                    contentRect: new DOMRect(0, 0, width, height),
                 },
             ],
             { observe, unobserve, disconnect }
         )
         await wrapper.vm.$nextTick()
         expect(bubble.style.top).toBe('148px')
+        expect(bubble.style.left).toBe('20px')
+        expect(bubble.style.getPropertyValue('--speech-tail')).toBe('180px')
         projectCharacter.mockReturnValue({ x: 5, y: 30, width: 320, height: 500 })
         await wrapper.setProps({ snapshot: { ...snapshot, tick: 2 } })
         expect(bubble.style.top).toBe('12px')
         expect(bubble.style.left).toBe('12px')
-        expect(bubble.style.width).toBe('296px')
+        expect(bubble.style.maxWidth).toBe('296px')
         projectCharacter.mockReturnValue(undefined)
         await wrapper.setProps({ snapshot: { ...snapshot, tick: 3 } })
         expect(wrapper.find('.speech-bubble').exists()).toBe(false)

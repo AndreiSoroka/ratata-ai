@@ -9,19 +9,19 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 5px;
+    gap: 4px;
     padding: 6px 8px;
     box-sizing: border-box;
     width: 42px;
     height: 26px;
     color: var(--ui-speech-text);
-    border: 2px solid transparent;
 }
 .speech-typing__dot {
     width: 4px;
     height: 4px;
     flex: 0 0 4px;
     background: currentColor;
+    border-radius: 50%;
 }
 .speech-typing__dot:nth-last-child(2) {
     animation: speech-dot-two 1.2s step-end infinite;
@@ -55,38 +55,42 @@
 .speech-bubble {
     position: absolute;
     color: var(--ui-speech-text);
-    border: 2px solid transparent;
-    padding: 11px 13px;
+    width: max-content;
+    padding: 8px 12px 9px;
     box-sizing: border-box;
     pointer-events: auto;
     font:
-        14px/1.5 system-ui,
+        14px/1.45 system-ui,
         sans-serif;
 }
 .speech-bubble::after {
     content: '';
     position: absolute;
-    left: calc(var(--speech-tail) - 7px);
-    bottom: -10px;
-    width: 14px;
-    height: 14px;
-    background: var(--rpg-speech, var(--ui-speech-surface));
-    border-right: 2px solid var(--rpg-brass, var(--ui-speech-border));
-    border-bottom: 2px solid var(--rpg-brass, var(--ui-speech-border));
-    transform: rotate(45deg);
+    left: var(--speech-tail);
+    bottom: 1px;
+    box-sizing: border-box;
+    width: 10px;
+    height: 10px;
+    background: var(--game-frame-fill, var(--ui-speech-surface));
+    border-right: 1px solid var(--ui-speech-border);
+    border-bottom: 1px solid var(--ui-speech-border);
+    border-bottom-right-radius: 2px;
+    pointer-events: none;
+    transform: translate(-50%, 50%) rotate(45deg);
 }
 .speech-bubble--below::after {
-    top: -10px;
+    top: 1px;
     bottom: auto;
-    transform: rotate(225deg);
+    transform: translate(-50%, -50%) rotate(225deg);
 }
-strong {
+.speech-speaker {
     display: block;
-    color: #655431;
-    font:
-        14px/1.2 'Pixelify Sans',
-        system-ui;
-    margin-bottom: 3px;
+    color: var(--ui-speech-speaker);
+    font-size: 12px;
+    font-weight: 650;
+    line-height: 1.25;
+    margin-bottom: 2px;
+    overflow-wrap: anywhere;
 }
 .speech-text {
     white-space: pre-wrap;
@@ -95,6 +99,7 @@ strong {
     overflow: auto;
 }
 .speech-text:focus-visible {
-    outline: 2px solid #7c693c;
-    outline-offset: 3px;
+    outline: 2px solid var(--ui-speech-focus);
+    outline-offset: 2px;
+    border-radius: 2px;
 }

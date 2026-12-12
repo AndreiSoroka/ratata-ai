@@ -21,8 +21,7 @@
     box-shadow: 0 3px 0 #08150f99;
 }
 
-.game-frame--inset::before,
-.game-frame--speech::before {
+.game-frame--inset::before {
     position: absolute;
     inset: 0;
     box-sizing: border-box;
@@ -33,16 +32,13 @@
     z-index: 1;
     border: 5px solid transparent;
     border-image: var(--game-ui-frame-simple) 10 / 5px / 0 stretch;
+    filter: var(--game-ui-brass-filter);
+    opacity: 0.65;
 }
 
 .game-frame--inset::after {
     background: var(--game-frame-fill, linear-gradient(135deg, #12271b, #0d1e16));
     box-shadow: inset 0 2px 4px #07150a66;
-}
-
-.game-frame--inset::before {
-    filter: var(--game-ui-brass-filter);
-    opacity: 0.65;
 }
 
 .game-frame--themed::before {
@@ -79,12 +75,10 @@
 }
 
 .game-frame--speech::after {
-    background: var(--game-frame-fill, #f5efe3);
-    box-shadow: 0 3px 0 #08150f66;
-}
-
-.game-frame--speech::before {
-    filter: grayscale(1) brightness(0.38);
+    background: var(--game-frame-fill, var(--ui-speech-surface));
+    border: 1px solid var(--ui-speech-border);
+    border-radius: 8px;
+    box-shadow: var(--ui-speech-shadow);
 }
 
 .game-frame-host:has(> .game-frame--parchment) {

@@ -105,6 +105,9 @@
     --ui-speech-text: #263126;
     --ui-speech-surface: #f5efe3;
     --ui-speech-border: #b09664;
+    --ui-speech-speaker: #655431;
+    --ui-speech-focus: #7c693c;
+    --ui-speech-shadow: 0 2px 6px #10160e4d;
     --ui-soul-muted: #a8b4a5;
 
     --ui-character-scrim: #071016c9;
