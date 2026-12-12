@@ -1,3 +1,4 @@
+import { authoredRussian } from '@my-game-ratata/contracts'
 import { expect, type Page, test } from '@playwright/test'
 
 import { expectUiFits, readyUiStory, uiStoryUrl } from './ui-story-ready'
@@ -72,6 +73,21 @@ for (const width of [1280, 320]) {
         await expect(buy).toHaveAttribute('aria-selected', 'true')
         await expect(market.getByRole('spinbutton')).toHaveValue('2')
     })
+
+    test(`AdventureShopWidget replaces the closed city market at ${width}px`, async ({ page }) => {
+        const shop = await openShop(page, 'bell-closed', width)
+        const notice = shop.getByRole('status')
+        await expect(
+            notice.getByRole('heading', { name: 'Торговля недоступна', exact: true })
+        ).toBeVisible()
+        await expect(
+            notice.getByText(authoredRussian('trade.bellSilent'), { exact: true })
+        ).toBeVisible()
+        await expect(shop.getByRole('region', { name: 'Городской рынок' })).toHaveCount(0)
+        await expect(shop.getByRole('tablist')).toHaveCount(0)
+        await expect(shop.getByRole('spinbutton')).toHaveCount(0)
+        await expect(shop).toHaveScreenshot(`adventure-shop-bell-closed-${width}.png`)
+    })
 }
 
 test('AdventureShopWidget scrolls the market while the footer stays visible', async ({ page }) => {
@@ -86,8 +102,12 @@ test('AdventureShopWidget scrolls the market while the footer stays visible', as
 
 test('AdventureShopWidget keeps the return action when trading is blocked', async ({ page }) => {
     const shop = await openShop(page, 'blocked', 320)
-    await expect(shop.getByRole('status')).toHaveText('Вы в чёрном списке Новогорода.')
-    await expect(shop.getByRole('button', { name: /Яблоко/u })).toBeDisabled()
-    await expect(shop.getByRole('button', { name: /Сапоги/u })).toBeDisabled()
+    const notice = shop.getByRole('status')
+    await expect(
+        notice.getByRole('heading', { name: 'Торговля недоступна', exact: true })
+    ).toBeVisible()
+    await expect(notice.getByText('Вы в чёрном списке Новогорода.', { exact: true })).toBeVisible()
+    await expect(shop.getByRole('button', { name: /Яблоко/u })).toHaveCount(0)
+    await expect(shop.getByRole('button', { name: /Сапоги/u })).toHaveCount(0)
     await expect(shop).toHaveScreenshot('adventure-shop-blocked-320.png')
 })

@@ -16,6 +16,7 @@ defineProps<{
     offers: readonly AdventureShopOffer[]
     gold: number
     blockedReason?: string | undefined
+    blockedReasonId?: string | undefined
     market?: MarketSnapshot | undefined
     marketSide?: MarketSide | undefined
     marketSides?: readonly MarketSide[] | undefined
@@ -38,13 +39,13 @@ const emit = defineEmits<{
             :offers="offers"
             :gold="gold"
             :blocked-reason="blockedReason"
+            :blocked-reason-id="blockedReasonId"
             @buy="emit('buy', $event)"
         >
             <template v-if="market" #market>
                 <CityMarket
                     :market="market"
                     :gold="gold"
-                    :blocked="Boolean(blockedReason)"
                     :initial-side="marketSide"
                     :sides="marketSides"
                     :inventory="marketInventory"

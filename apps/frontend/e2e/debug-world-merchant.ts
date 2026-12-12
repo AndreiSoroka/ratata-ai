@@ -1,4 +1,9 @@
-import { CENTER_LOCATION_ID, DEBUG_MERCHANT_ID, type ItemId } from '@my-game-ratata/contracts'
+import {
+    authoredRussian,
+    CENTER_LOCATION_ID,
+    DEBUG_MERCHANT_ID,
+    type ItemId,
+} from '@my-game-ratata/contracts'
 import { expect, type Locator, type Page } from '@playwright/test'
 
 import { socialMenu } from './social-helpers'
@@ -39,8 +44,15 @@ export async function exerciseDebugBellAndMerchant(page: Page): Promise<void> {
     await walkTo(page, { x: 56, y: 120 }, 12)
     await socialMenu(page, normalMerchantId, /^Купить:/u)
     const normalBuy = marketRow('Яблоко').getByRole('button', { name: /^Купить/u })
-    await expect(normalBuy).toBeDisabled()
-    await expect(shop.locator('.trade-refusal')).toContainText('Колокол')
+    const closure = shop.getByRole('status').filter({
+        has: page.getByRole('heading', { name: 'Торговля недоступна', exact: true }),
+    })
+    await expect(
+        closure.getByText(authoredRussian('trade.bellSilent'), { exact: true })
+    ).toBeVisible()
+    await expect(shop.getByRole('tablist')).toHaveCount(0)
+    await expect(marketRow('Яблоко')).toHaveCount(0)
+    await expect(shop.getByRole('button', { name: /Вернуться к разговору/u })).toBeEnabled()
     await closeShop()
 
     await walkTo(page, { x: 184, y: 120 }, 12)
@@ -82,7 +94,7 @@ export async function exerciseDebugBellAndMerchant(page: Page): Promise<void> {
     await walkTo(page, { x: 56, y: 120 }, 12)
     await socialMenu(page, normalMerchantId, /^Купить:/u)
     await expect(normalBuy).toBeEnabled()
-    await expect(shop.locator('.trade-refusal')).toHaveCount(0)
+    await expect(closure).toHaveCount(0)
     await expect(marketRow('Хлеб')).toHaveCount(0)
     await closeShop()
 

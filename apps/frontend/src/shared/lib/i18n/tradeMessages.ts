@@ -10,6 +10,7 @@ export const tradeMessages = {
     back: ['Назад', 'Back'],
     buy: ['Купить', 'Buy'],
     buyingClosed: ['Закупка закрыта', 'Buying closed'],
+    unavailable: ['Торговля недоступна', 'Trading unavailable'],
     buyWorkshopOrders: ['Купить ·', 'Buy ·'],
     cancel: ['Отменить', 'Cancel'],
     cancelAndForfeitDeposit: ['Отменить без возврата аванса', 'Cancel and forfeit the deposit'],

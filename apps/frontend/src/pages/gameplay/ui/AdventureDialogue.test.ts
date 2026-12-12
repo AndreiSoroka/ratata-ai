@@ -62,6 +62,21 @@ const adventure: AdventureSnapshot = {
 
 const neighborKey = 'character:ally'
 const neighbors = { right: { key: neighborKey, name: 'Лада' } }
+const marketRow = {
+    itemId: 'food',
+    label: 'Яблоко',
+    stock: 8,
+    target: 8,
+    capacity: 16,
+    basePrice: 4,
+    consumptionPer10Minutes: 0,
+    buyPrice: 4,
+    sellPrice: 2,
+    deliveredLast10Minutes: 0,
+    consumedLast10Minutes: 0,
+    spoiledLast10Minutes: 0,
+} as const
+const market = { cityId: 'city', cityName: 'Новогород', revision: 1, rows: [marketRow] }
 
 it('keeps city services accessible when a dialogue snapshot contains old quest choices', async () => {
     const dialogue = {
@@ -170,7 +185,7 @@ describe('conversation and shop navigation', () => {
             ])
             await wrapper.setProps({ switchPending: true })
             expect(shop.get('.adventure-shop-window').attributes('inert')).toBeDefined()
-            expect(shop.get('[role="status"]').text()).toBe('Переключение…')
+            expect(shop.get('.dialogue-switch-status[role="status"]').text()).toBe('Переключение…')
             await shop.get('.adventure-shop button').trigger('click')
             await shop.get('footer button').trigger('click')
             expect(wrapper.find('.social-window-stack--shop').exists()).toBe(true)
@@ -230,7 +245,7 @@ describe('conversation and shop navigation', () => {
             wrapper.unmount()
         }
     })
-    it('explains a city trading ban and disables offers without trapping keyboard navigation', async () => {
+    it('replaces offers with the trading ban and keeps keyboard navigation available', async () => {
         const blocked: AdventureSnapshot = {
             ...adventure,
             dialogue: {
@@ -245,22 +260,23 @@ describe('conversation and shop navigation', () => {
         try {
             await wrapper.get('.dialogue-panel__choices button').trigger('click')
             await flushPromises()
-            expect(wrapper.get('.trade-refusal').text()).toBe('Вы в чёрном списке Новогорода.')
-            const offers = wrapper.findAll('.adventure-shop button')
-            expect(offers[0]?.attributes('disabled')).toBeDefined()
-            expect(offers[1]?.attributes('disabled')).toBeDefined()
+            const status = wrapper.get('.adventure-shop [role="status"]')
+            expect(status.get('h3').text()).toBe('Торговля недоступна')
+            expect(status.get('p').text()).toBe('Вы в чёрном списке Новогорода.')
+            expect(wrapper.get('.social-window-stack--shop').attributes('aria-describedby')).toBe(
+                status.get('p').element.id
+            )
+            expect(wrapper.find('.adventure-shop button').exists()).toBe(false)
             expect(document.activeElement).toBe(
                 wrapper.get('.social-window-stack--shop footer button').element
             )
-            await offers[0]?.trigger('click')
             expect(wrapper.emitted('command')).toEqual([
                 [{ type: 'dialogue_choice', choiceId: 'trade' }],
             ])
             await wrapper.setProps({ adventure })
-            expect(wrapper.find('.trade-refusal').exists()).toBe(false)
-            expect(
-                wrapper.findAll('.adventure-shop button')[0]?.attributes('disabled')
-            ).toBeUndefined()
+            expect(wrapper.get('.adventure-shop [role="status"]').element).toBe(status.element)
+            expect(status.text()).toBe('')
+            expect(wrapper.get('.adventure-shop button').attributes('disabled')).toBeUndefined()
             await wrapper.get('.social-window-stack--shop header button').trigger('click')
             expect(wrapper.find('.social-window-stack--shop').exists()).toBe(false)
             expect(wrapper.find('.adventure-dialogue').exists()).toBe(true)
@@ -270,21 +286,54 @@ describe('conversation and shop navigation', () => {
     })
 })
 
+it('restores focus when the current market action disappears and reopens with fresh offers', async () => {
+    const openAdventure: AdventureSnapshot = {
+        ...adventure,
+        dialogue: { ...adventure.dialogue!, initialView: 'shop' },
+        market,
+    }
+    const blockedAdventure: AdventureSnapshot = {
+        ...openAdventure,
+        dialogue: { ...openAdventure.dialogue!, tradeBlockedReason: 'Лавка закрыта.' },
+    }
+    const wrapper = mount(AdventureDialogue, {
+        attachTo: document.body,
+        props: { characters: [], adventure: openAdventure },
+    })
+    try {
+        await flushPromises()
+        const shop = wrapper.get('.social-window-stack--shop')
+        const quantitySelector = 'input[type="number"]'
+        const quantity = shop.get<HTMLInputElement>(quantitySelector)
+        await quantity.setValue(2)
+        quantity.element.focus()
+
+        await wrapper.setProps({ adventure: blockedAdventure })
+        await flushPromises()
+        expect(shop.find(quantitySelector).exists()).toBe(false)
+        const back = shop.get('footer button')
+        expect(document.activeElement).toBe(back.element)
+
+        const updatedMarket = { ...market, revision: 2, rows: [{ ...marketRow, stock: 5 }] }
+        await wrapper.setProps({ adventure: { ...openAdventure, market: updatedMarket } })
+        await flushPromises()
+        expect(shop.attributes('aria-describedby')).toBeUndefined()
+        expect(shop.get<HTMLInputElement>(quantitySelector).element.value).toBe('1')
+        expect(shop.get('.market-row').text()).toMatch(/5\s*\/\s*16/)
+        expect(document.activeElement).toBe(back.element)
+
+        const close = shop.get<HTMLElement>('header button')
+        close.element.focus()
+        await wrapper.setProps({ adventure: blockedAdventure })
+        await flushPromises()
+        expect(document.activeElement).toBe(close.element)
+        expect(wrapper.emitted('command')).toBeUndefined()
+    } finally {
+        wrapper.unmount()
+    }
+})
+
 it('sends a fresh server command for each quoted purchase from the market window', async () => {
-    const row = {
-        itemId: 'food',
-        label: 'Яблоко',
-        stock: 8,
-        target: 8,
-        capacity: 16,
-        basePrice: 4,
-        consumptionPer10Minutes: 0,
-        buyPrice: 4,
-        sellPrice: 2,
-        deliveredLast10Minutes: 0,
-        consumedLast10Minutes: 0,
-        spoiledLast10Minutes: 0,
-    } as const
     const wrapper = mount(AdventureDialogue, {
         attachTo: document.body,
         props: {
@@ -292,7 +341,7 @@ it('sends a fresh server command for each quoted purchase from the market window
             adventure: {
                 ...adventure,
                 dialogue: { ...adventure.dialogue!, initialView: 'shop' },
-                market: { cityId: 'city', cityName: 'Новогород', revision: 1, rows: [row] },
+                market,
             },
         },
     })
@@ -316,7 +365,7 @@ it('sends a fresh server command for each quoted purchase from the market window
                 itemId: 'food',
                 side: 'buy',
                 quantity: 2,
-                expectedTotal: quoteMarketTrade(row, 'buy', 2),
+                expectedTotal: quoteMarketTrade(marketRow, 'buy', 2),
                 requestId: expect.any(String),
             }),
             expect.objectContaining({ type: 'market_trade', requestId: expect.any(String) }),

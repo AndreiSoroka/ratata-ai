@@ -21,6 +21,7 @@ import {
 
 const props = defineProps<{
     title: string
+    describedBy?: string | undefined
     modal?: boolean
     layout?: 'exchange' | 'quest' | 'shop'
     suspended?: boolean | undefined
@@ -53,8 +54,7 @@ function key(event: KeyboardEvent): void {
     }
     trapPanelTab(event, panel.value)
 }
-async function focusInitialAction(): Promise<void> {
-    await nextTick()
+function focusFirstAvailableAction(): void {
     if (props.suspended) return
     const firstAction =
         props.layout === 'shop'
@@ -62,6 +62,28 @@ async function focusInitialAction(): Promise<void> {
             : undefined
     ;(firstAction ?? panel.value)?.focus()
 }
+async function focusInitialAction(): Promise<void> {
+    await nextTick()
+    focusFirstAvailableAction()
+}
+watch(
+    () => props.describedBy,
+    async (descriptionId) => {
+        const owner = panel.value
+        const previous = document.activeElement
+        if (!descriptionId || !previous || !owner?.contains(previous)) return
+
+        await nextTick()
+        const current = document.activeElement
+        if (
+            panel.value === owner &&
+            !previous.isConnected &&
+            (current === document.body || current === owner)
+        ) {
+            focusFirstAvailableAction()
+        }
+    }
+)
 onMounted(focusInitialAction)
 watch(
     () => props.suspended,
@@ -107,6 +129,7 @@ defineExpose({ focusInitialAction })
             role="dialog"
             :aria-modal="modal || undefined"
             :aria-label="title"
+            :aria-describedby="describedBy"
             tabindex="-1"
             @keydown.stop="key"
             @keyup.stop

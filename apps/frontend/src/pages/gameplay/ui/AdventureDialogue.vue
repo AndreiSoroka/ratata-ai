@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { AdventureSnapshot, CharacterSnapshot, ClientMessage } from '@my-game-ratata/contracts'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 
 import { type DialogueNeighbors, DialoguePanel, DialogueTargetSwitcher } from '@/entities/dialogues'
 import { SoulBadge } from '@/entities/player-effects'
@@ -33,6 +33,7 @@ const { trade, repair, workshopOrder } = createAdventureServiceCommands(
 )
 const panel = ref<HTMLElement>()
 const shopWindow = ref<InstanceType<typeof SocialWindow>>()
+const blockedReasonId = useId()
 const {
     view,
     shopVisible,
@@ -54,10 +55,8 @@ const dialogueName = computed(() => {
 })
 const cityDemand = computed(() => props.adventure.cityDemand ?? props.adventure.market)
 const tradeBlockedReason = computed(() => {
-    const dialogue = props.adventure.dialogue
-    return dialogue?.tradeBlockedReason
-        ? tLocalized(dialogue.tradeBlockedReasonMessage, dialogue.tradeBlockedReason)
-        : undefined
+    const { tradeBlockedReason: reason, tradeBlockedReasonMessage } = props.adventure.dialogue ?? {}
+    return reason && (tLocalized(tradeBlockedReasonMessage, reason) || reason)
 })
 const choices = computed(() =>
     view.value === 'conversation'
@@ -270,6 +269,7 @@ watch(
         ref="shopWindow"
         :key="`${adventure.dialogue?.npcId}:${shopRequest}`"
         :title="viewTitle"
+        :described-by="tradeBlockedReason && !switchPending ? blockedReasonId : undefined"
         layout="shop"
         @close="backToConversation"
     >
@@ -278,6 +278,7 @@ watch(
             :offers="adventure.shop"
             :gold="adventure.gold"
             :blocked-reason="tradeBlockedReason"
+            :blocked-reason-id="blockedReasonId"
             :market="adventure.market"
             :market-side="marketSide"
             :market-sides="adventure.dialogue?.marketSides"

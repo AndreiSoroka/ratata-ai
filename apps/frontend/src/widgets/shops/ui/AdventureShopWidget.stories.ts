@@ -1,8 +1,9 @@
-import type {
-    AdventureShopOffer,
-    AdventureSnapshot,
-    AdventureTradeItemId,
-    MarketSnapshot,
+import {
+    type AdventureShopOffer,
+    type AdventureSnapshot,
+    type AdventureTradeItemId,
+    authoredRussian,
+    type MarketSnapshot,
 } from '@my-game-ratata/contracts'
 import type { Meta, StoryObj } from '@storybook/web-components-vite'
 import { fn } from 'storybook/test'
@@ -119,4 +120,8 @@ export const Market: Story = {
             ],
         },
     },
+}
+
+export const BellClosed: Story = {
+    args: { ...Market.args, blockedReason: authoredRussian('trade.bellSilent') },
 }
