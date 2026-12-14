@@ -1,7 +1,10 @@
-import { FARM_PLOTS } from './farms'
+import { ABANDONED_FARM_PLOTS, FARM_PLOTS } from './farms'
 import { type ItemId, itemIds } from './inventory'
 import type { ScenarioSearchKind } from './scenarios'
 import { WORLD_LOCATION_DEFINITIONS } from './world'
+
+const authoredFarmPlots = [...FARM_PLOTS, ...ABANDONED_FARM_PLOTS]
+
 export function object(value: unknown): Record<string, unknown> | undefined {
     return value !== null && typeof value === 'object' && !Array.isArray(value)
         ? (value as Record<string, unknown>)
@@ -42,7 +45,7 @@ export function validLocationId(value: unknown): value is string {
     )
 }
 export function validFarmPlot(plotId: unknown, locationId: unknown): boolean {
-    return FARM_PLOTS.some(
+    return authoredFarmPlots.some(
         (plot) => plot.id === plotId && plot.locationId === locationId
     )
 }

@@ -5,7 +5,7 @@ import test from 'node:test'
 import { COOKING_RECIPE_IDS } from '../contracts/src/cooking.ts'
 import { WORLD_LOCATION_DEFINITIONS } from '../contracts/src/world.ts'
 
-test('MCP exposes seed purchases and municipal farm supply as bounded intentions', () => {
+test('MCP exposes planting, clearing, seed purchases, and municipal supply as bounded intentions', () => {
     const [message] = messages([
         { jsonrpc: '2.0', id: 1, method: 'tools/list' },
     ])
@@ -18,6 +18,16 @@ test('MCP exposes seed purchases and municipal farm supply as bounded intentions
     assert.deepEqual(supply.required, ['type', 'npcId', 'plotId', 'requestId'])
     assert.equal(supply.additionalProperties, false)
     assert.equal(supply.properties.ownerId, undefined)
+    const farming = decisions.find(
+        (entry) => entry.properties.type.const === 'farm_action'
+    )
+    assert.deepEqual(farming.required, ['type', 'plotId', 'action'])
+    assert.deepEqual(farming.properties.action.enum, [
+        'sow',
+        'harvest',
+        'restore',
+    ])
+    assert.equal(farming.additionalProperties, false)
     const trade = decisions.find(
         (entry) => entry.properties.type.const === 'market_trade'
     )

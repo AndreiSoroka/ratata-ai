@@ -14,8 +14,12 @@ import {
     retainWorkerGatherActivity,
 } from './workerActivityState'
 import { executeWorkerAdventure, workerDecisionMs } from './workerCommands'
-import { farmerDeliveryCount, WorkerFarm } from './workerFarm'
-import { delayGrainDelivery } from './workerFarmActivity'
+import { WorkerFarm } from './workerFarm'
+import {
+    delayGrainDelivery,
+    farmerDeliveryCount,
+    recordGrainDelivery,
+} from './workerFarmActivity'
 import { WorkerFieldSupplier } from './workerFieldSupplier'
 import { WorkerMeals } from './workerMeals'
 import {
@@ -121,30 +125,20 @@ export class EconomyWorkerController implements CharacterController {
         ) {
             return false
         }
-        if (row.stock < row.target) {
-            this.farming.resume()
-        }
-        if (merchant?.alive !== true) {
-            recordWorkerActivity(
+        if (
+            !this.farming.prepareDelivery(
                 actor,
-                {
-                    reason: 'supplier',
-                    text: 'Не могу сдать продукцию: городской торговец сейчас недоступен.',
-                    intent: 'deliver',
-                },
-                now
+                room,
+                now,
+                row,
+                deliverAvailable
             )
+        ) {
             return true
         }
-        recordWorkerActivity(
-            actor,
-            {
-                reason: 'working',
-                text: `Доставляю настоящую продукцию торговцу ${merchant.nickname}.`,
-                intent: 'deliver',
-            },
-            now
-        )
+        if (!recordGrainDelivery(actor, merchant, now)) {
+            return true
+        }
         if (!approachCharacter(actor, room, merchant)) {
             return true
         }

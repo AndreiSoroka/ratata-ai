@@ -1,5 +1,6 @@
 import {
-    FARM_PLOTS,
+    type FarmPlotSnapshot,
+    type MarketRow,
     type WorkerActivitySnapshot,
     type WorkerWorkTarget,
 } from '@my-game-ratata/contracts'
@@ -7,24 +8,24 @@ import {
 import type { GameCharacter } from './character'
 import { farmSowEnergy } from './farmParameters'
 import { countInventoryItem } from './inventory'
-import { availableItemQuantity } from './rewardReservations'
 import type { GameRoom } from './room'
 import { scenarioFarmCommand } from './scenarioFarming'
 import { recordWorkerActivity } from './workerActivityState'
 import { executeWorkerAdventure } from './workerCommands'
 import {
+    chooseSowBeforeDelivery,
+    farmWorkerApproachRange,
+    freeFarmPlot,
     recordFarmPlotIntent,
     recordFarmPlotWait,
     restFarmWorker,
+    sortedFarmPlots,
     waitForFarmPlot,
 } from './workerFarmActivity'
 import { WorkerFieldRest } from './workerFieldRest'
-import {
-    approachCharacter,
-    sourceCost,
-    stop,
-    WorkerFieldRoute,
-} from './workerNavigation'
+import { approachCharacter, stop, WorkerFieldRoute } from './workerNavigation'
+import { workTarget } from './workerRequestData'
+
 export class WorkerFarm {
     private readonly fieldRoute = new WorkerFieldRoute()
     private readonly rest = new WorkerFieldRest()
@@ -36,6 +37,28 @@ export class WorkerFarm {
 
     public resume(): void {
         this.rest.resume()
+    }
+
+    public prepareDelivery(
+        actor: GameCharacter,
+        room: GameRoom,
+        now: number,
+        row: MarketRow,
+        beforeMeal: boolean
+    ): boolean {
+        if (row.stock >= row.target) {
+            return true
+        }
+        this.resume()
+        const sow = beforeMeal
+            ? undefined
+            : chooseSowBeforeDelivery(actor, room, now, this.fieldRoute)
+        if (sow === undefined) {
+            return true
+        }
+        this.target = workTarget('farm', sow.plot)
+        this.workPlot(actor, room, sow.plot, sow.arrived, now)
+        return false
     }
 
     public update(actor: GameCharacter, room: GameRoom, now: number): void {
@@ -54,13 +77,10 @@ export class WorkerFarm {
             return
         }
         this.resume()
-        const plot = this.selectPlot(actor, room, now)
+        const candidates = sortedFarmPlots(actor, room, now)
+        const plot = this.selectPlot(actor, room, candidates)
         if (plot === undefined) {
-            const exists = FARM_PLOTS.some((entry) =>
-                service
-                    .farmSnapshot(entry.locationId, now)
-                    .some((candidate) => candidate.id === entry.id)
-            )
+            const exists = candidates.length > 0
             this.finish(actor, room, now, {
                 reason: exists ? 'seeds' : 'plots',
                 text: exists
@@ -70,38 +90,40 @@ export class WorkerFarm {
             })
             return
         }
-        this.target = {
-            kind: 'farm',
-            sourceId: plot.id,
-            locationId: plot.locationId,
-            position: { ...plot.position },
-        }
+        this.target = workTarget('farm', plot)
         if (
-            plot.phase === 'bare' &&
-            plot.sowingUntil === undefined &&
+            freeFarmPlot(plot) &&
             countInventoryItem(actor.inventory, 'wheat_seed') === 0
         ) {
             this.supply(actor, room, plot.id, now)
             return
         }
-        this.workPlot(actor, room, plot, now)
+        const arrived = this.fieldRoute.advance(
+            actor,
+            room,
+            plot,
+            farmWorkerApproachRange,
+            now
+        )
+        if (!arrived && hasNoRoute(actor)) {
+            this.finish(actor, room, now, {
+                reason: 'route',
+                text: 'К выбранной грядке нет доступного пути.',
+                intent: 'wait',
+            })
+            return
+        }
+        this.workPlot(actor, room, plot, arrived, now)
     }
 
     private workPlot(
         actor: GameCharacter,
         room: GameRoom,
-        plot: import('@my-game-ratata/contracts').FarmPlotSnapshot,
+        plot: FarmPlotSnapshot,
+        arrived: boolean,
         now: number
     ): void {
-        const service = room.adventureForWorkers()
-        if (!this.fieldRoute.advance(actor, room, plot, 36, now)) {
-            if (hasNoRoute(actor)) {
-                this.finish(actor, room, now, {
-                    reason: 'route',
-                    text: 'К выбранной грядке нет доступного пути.',
-                    intent: 'wait',
-                })
-            }
+        if (!arrived) {
             if (actor.hasPath()) {
                 recordFarmPlotIntent(actor, plot, now)
             }
@@ -110,14 +132,15 @@ export class WorkerFarm {
         if (waitForFarmPlot(actor, plot, now)) {
             return
         }
-        if (now < service.workAvailableAt(actor)) {
+        const availableAt = room.adventureForWorkers().workAvailableAt(actor)
+        if (now < availableAt) {
             recordFarmPlotWait(
                 actor,
                 plot,
                 'break',
                 'Жду короткую паузу между рабочими действиями.',
                 now,
-                service.workAvailableAt(actor)
+                availableAt
             )
             return
         }
@@ -178,26 +201,17 @@ export class WorkerFarm {
         }
     }
 
-    private selectPlot(actor: GameCharacter, room: GameRoom, now: number) {
-        const service = room.adventureForWorkers()
-        const candidates = FARM_PLOTS.map((plot) =>
-            service
-                .farmSnapshot(plot.locationId, now)
-                .find((candidate) => candidate.id === plot.id)
-        )
-            .filter((plot) => plot !== undefined)
-            .sort((a, b) => sourceCost(actor, a) - sourceCost(actor, b))
+    private selectPlot(
+        actor: GameCharacter,
+        room: GameRoom,
+        candidates: readonly FarmPlotSnapshot[]
+    ) {
         const canSow =
             countInventoryItem(actor.inventory, 'wheat_seed') > 0 ||
-            service.farmSupply.canSupply(actor.id)
+            room.adventureForWorkers().farmSupply.canSupply(actor.id)
         return (
             candidates.find((plot) => plot.phase === 'ripe') ??
-            candidates.find(
-                (plot) =>
-                    plot.phase === 'bare' &&
-                    plot.sowingUntil === undefined &&
-                    canSow
-            ) ??
+            (canSow ? candidates.find(freeFarmPlot) : undefined) ??
             candidates.find(
                 (plot) =>
                     plot.phase === 'growing' || plot.sowingUntil !== undefined
@@ -293,13 +307,4 @@ export class WorkerFarm {
 export function hasNoRoute(actor: GameCharacter): boolean {
     const input = actor.getMoveInput()
     return !actor.hasPath() && input.x === 0 && input.y === 0
-}
-
-export function farmerDeliveryCount(actor: GameCharacter): number {
-    const reserve =
-        countInventoryItem(actor.inventory, 'wheat_seed') === 0 ? 1 : 0
-    return Math.max(
-        0,
-        availableItemQuantity(actor.inventory, 'grain') - reserve
-    )
 }

@@ -23,6 +23,27 @@ export class WorkerFieldRoute {
     private target:
         { id: string; locationId: string; position: Vector2 } | undefined
     private state: ReturnType<typeof stepState> | undefined
+    private activePath: readonly Vector2[] | undefined
+    private arrived = false
+
+    public activeTarget(
+        actor: GameCharacter,
+        navigation: NavigationService,
+        radius: number
+    ): string | undefined {
+        const target = this.target
+        if (target?.locationId !== actor.locationId) {
+            return undefined
+        }
+        if (actor.hasPath()) {
+            return actor.path === this.activePath ? target.id : undefined
+        }
+        return this.arrived &&
+            distance(actor.position, target.position) <= radius &&
+            navigation.hasLineOfSight(actor.position, target.position)
+            ? target.id
+            : undefined
+    }
 
     public advance(
         actor: GameCharacter,
@@ -40,17 +61,18 @@ export class WorkerFieldRoute {
             this.target = target
             this.state = stepState(actor)
         }
-        return (
-            navigateScenario(
-                actor,
-                { step: this.state },
-                room,
-                target.locationId,
-                target.position,
-                radius,
-                now
-            ).state === 'done'
+        const outcome = navigateScenario(
+            actor,
+            { step: this.state },
+            room,
+            target.locationId,
+            target.position,
+            radius,
+            now
         )
+        this.activePath = actor.hasPath() ? actor.path : undefined
+        this.arrived = outcome.state === 'done'
+        return this.arrived
     }
 }
 

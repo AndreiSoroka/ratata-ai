@@ -1,6 +1,6 @@
 import {
     FARM_PLOTS,
-    type FarmAction,
+    type FarmClientMessage,
     type FarmPlotDefinition,
 } from '@my-game-ratata/contracts'
 
@@ -69,7 +69,7 @@ export function act(
     service: AdventureService,
     actor: GameCharacter,
     plot: FarmPlotDefinition,
-    action: FarmAction
+    action: FarmClientMessage['action']
 ) {
     return service.handle(
         actor,

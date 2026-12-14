@@ -124,14 +124,11 @@ test('knocks on the locked farmhouse door in the Western Fields', async ({ page 
         window.__ratataTest!.travel('west', { timeoutMs: 35_000 })
     )
     expect(travel).toMatchObject({ status: 'arrived', locationId: 'map-1-2' })
-    const { door, farmPlots } = await page.evaluate(() => {
-        const adventure = window.__ratataTest!.getState().snapshot!.adventure!
-        return {
-            door: adventure.worldObjects!.find((object) => object.door?.state === 'locked'),
-            farmPlots: adventure.farmPlots,
-        }
-    })
-    expect(farmPlots).toHaveLength(0)
+    const door = await page.evaluate(() =>
+        window
+            .__ratataTest!.getState()
+            .snapshot!.adventure!.worldObjects!.find((object) => object.door?.state === 'locked')
+    )
     expect(door).toBeDefined()
     const { id, position, bounds } = door!
     await walk(page, { x: position.x, y: bounds.y + bounds.height + 10 })

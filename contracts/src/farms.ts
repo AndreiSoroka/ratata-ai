@@ -9,6 +9,7 @@ export interface FarmPlotDefinition {
     name: string
     number?: number
     initiallyRipe?: boolean
+    initiallyOvergrown?: boolean
 }
 
 export const farmPlotNameTemplate = [
@@ -23,33 +24,43 @@ export interface FarmSupplyChestDefinition {
 }
 
 export const FARM_LOCATION_ID = 'map-2-1'
+export const ABANDONED_FARM_LOCATION_ID = 'map-1-2'
 
-const farmLocation = getWorldLocationDefinition(FARM_LOCATION_ID)
-if (farmLocation === undefined) {
-    throw new Error(`Unknown farm location: ${FARM_LOCATION_ID}`)
-}
+export const FARM_PLOTS: readonly FarmPlotDefinition[] = defineFarmBeds(
+    FARM_LOCATION_ID,
+    [
+        { x: 488, y: 744 },
+        { x: 536, y: 744 },
+        { x: 584, y: 744 },
+    ]
+).map((plot, index) => ({ ...plot, initiallyRipe: index === 0 }))
 
-const farmBedPositions = [
-    { x: 488, y: 744 },
-    { x: 536, y: 744 },
-    { x: 584, y: 744 },
-]
+export const ABANDONED_FARM_PLOTS: readonly FarmPlotDefinition[] =
+    defineFarmBeds(ABANDONED_FARM_LOCATION_ID, [
+        { x: 616, y: 904 },
+        { x: 664, y: 904 },
+        { x: 712, y: 904 },
+    ]).map((plot) => ({ ...plot, initiallyOvergrown: true }))
 
-const farmLocationName = farmLocation.name
-
-export const FARM_PLOTS: readonly FarmPlotDefinition[] = farmBedPositions.map(
-    (position, index): FarmPlotDefinition => ({
-        id: `farm_${FARM_LOCATION_ID}_wheat_${String(index + 1)}`,
-        locationId: FARM_LOCATION_ID,
+function defineFarmBeds(
+    locationId: string,
+    positions: readonly Vector2[]
+): FarmPlotDefinition[] {
+    const location = getWorldLocationDefinition(locationId)
+    if (location === undefined) {
+        throw new Error(`Unknown farm location: ${locationId}`)
+    }
+    return positions.map((position, index) => ({
+        id: `farm_${locationId}_wheat_${String(index + 1)}`,
+        locationId,
         position: { ...position },
         crop: 'wheat',
         name: farmPlotNameTemplate[0]
-            .replace('{location}', () => farmLocationName)
+            .replace('{location}', () => location.name)
             .replace('{number}', String(index + 1)),
         number: index + 1,
-        initiallyRipe: index === 0,
-    })
-)
+    }))
+}
 
 export const FARM_SUPPLY_CHESTS: readonly FarmSupplyChestDefinition[] = [
     {

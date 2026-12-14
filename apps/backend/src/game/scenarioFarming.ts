@@ -1,5 +1,6 @@
 import {
     type AdventureClientMessage,
+    authoredPhrase,
     FARM_INTERACTION_RANGE,
     type ScenarioStep,
 } from '@my-game-ratata/contracts'
@@ -41,20 +42,25 @@ export function farmScenario(
             reason: scenarioReason('scenario.plotNotVisible'),
         }
     }
-    if (step.action === 'sow' && plot.phase === 'growing') {
+    if (plot.phase === 'overgrown') {
         return {
-            state: 'skipped',
-            reason: scenarioReason('scenario.plotAlreadySown'),
+            state: 'blocked',
+            reason: authoredPhrase('farm.restoreRequired'),
         }
+    }
+    if (plot.phase === 'growing') {
+        return step.action === 'sow'
+            ? {
+                  state: 'skipped',
+                  reason: scenarioReason('scenario.plotAlreadySown'),
+              }
+            : {
+                  state: 'waiting',
+                  reason: scenarioReason('scenario.cropsUnripe'),
+              }
     }
     if (plot.sowingUntil !== undefined) {
         return { state: 'waiting' }
-    }
-    if (step.action === 'harvest' && plot.phase === 'growing') {
-        return {
-            state: 'waiting',
-            reason: scenarioReason('scenario.cropsUnripe'),
-        }
     }
     const move = navigateScenario(
         actor,

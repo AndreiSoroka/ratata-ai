@@ -59,6 +59,7 @@ export type GameEventKind =
     | 'barrel_search'
     | 'farm_sow'
     | 'farm_harvest'
+    | 'farm_restore'
     | 'damage'
     | 'world_damage'
     | 'dungeon_fall'

@@ -1,5 +1,13 @@
 export type MapTextPair = readonly [russian: string, english: string]
 
+export const abandonedFarmSign = {
+    name: ['Заброшенная ферма', 'Abandoned Farm'],
+    text: [
+        'Расчистите заросшую грядку, чтобы посеять пшеницу. Грядки здесь общие.',
+        'Clear an overgrown bed before sowing wheat. These beds are shared.',
+    ],
+} as const
+
 export const DEBUG_COMBAT_CAVE_ID = 'dungeon-debug-combat'
 export const DEBUG_PROCEDURAL_CAVE_ID = 'dungeon-debug-procedural'
 
@@ -60,6 +68,7 @@ export const worldMapLabels = {
     'cartographerHouse.name': ['Дом картографа', 'Cartographer’s House'],
     'weaverHouse.name': ['Дом ткача', 'Weaver’s House'],
     'farmBarn.name': ['Фермерский амбар', 'Farm Barn'],
+    'abandonedFarmBarn.name': ['Заброшенный амбар', 'Abandoned Barn'],
     'furnace.name': ['Печь', 'Furnace'],
     'oven.name': ['Хлебная печь', 'Baking Oven'],
     'debugOrientation.name': ['Полигон', 'Proving Grounds'],

@@ -8,7 +8,12 @@ import {
     cartBounds,
     MARKET_CART_ANCHOR,
 } from '../contracts/src/carts.ts'
-import { FARM_LOCATION_ID } from '../contracts/src/farms.ts'
+import {
+    ABANDONED_FARM_LOCATION_ID,
+    ABANDONED_FARM_PLOTS,
+    FARM_LOCATION_ID,
+    FARM_PLOTS,
+} from '../contracts/src/farms.ts'
 import {
     CENTER_LOCATION_ID,
     QUEST_BOARD_OBJECT_ID,
@@ -750,41 +755,60 @@ test('all shipped and generated map interactions and buildings reference bilingu
     check(readShipped('map1'), 'map1')
 })
 
-test('only the northern outskirts have a farm and every suburb keeps accessible doors and roads', () => {
+test('the northern and abandoned western farms have accessible plots, barns and roads', () => {
     const check = (map, locationId, label) => {
         const hasFarm = locationId === FARM_LOCATION_ID
+        const hasAbandonedFarm = locationId === ABANDONED_FARM_LOCATION_ID
+        const expectedKinds = hasFarm
+            ? ['farm']
+            : hasAbandonedFarm
+              ? ['abandoned_farm']
+              : []
         const buildings = layer(map, 'Buildings')?.objects ?? []
         const landmarks = layer(map, 'City landmarks')?.objects ?? []
         const plots = layer(map, 'Farm plots')?.objects ?? []
-        assert.equal(
-            buildings.filter((object) => value(object, 'kind') === 'farm')
-                .length,
-            Number(hasFarm),
+        for (const objects of [buildings, landmarks]) {
+            assert.deepEqual(
+                objects
+                    .map((object) => value(object, 'kind'))
+                    .filter(
+                        (kind) => kind === 'farm' || kind === 'abandoned_farm'
+                    ),
+                expectedKinds,
+                label
+            )
+        }
+        const expectedPlots = hasFarm
+            ? FARM_PLOTS
+            : hasAbandonedFarm
+              ? ABANDONED_FARM_PLOTS
+              : []
+        assert.deepEqual(
+            plots.map(({ x, y, ...object }) => ({
+                id: value(object, 'plotId'),
+                crop: value(object, 'crop'),
+                position: { x, y },
+            })),
+            expectedPlots.map(({ id, crop, position }) => ({
+                id,
+                crop,
+                position,
+            })),
             label
         )
-        assert.equal(
-            landmarks.filter((object) => value(object, 'kind') === 'farm')
-                .length,
-            Number(hasFarm),
-            label
-        )
-        assert.equal(plots.length, hasFarm ? 3 : 0, label)
 
-        const doors = layer(map, 'World interactions').objects.filter(
-            (object) => object.type === 'door'
-        )
+        const interactions = layer(map, 'World interactions').objects
+        const doors = interactions.filter((object) => object.type === 'door')
         const solid = layer(map, 'Collision').data
         const structures = layer(map, 'Ruins').data
         const centerX = map.width / 2
         const centerY = map.height / 2
         const reachable = reached(map, [centerX, centerY])
-        assert.equal(doors.length, hasFarm ? 2 : 1, label)
-        const expectedDoors = hasFarm
-            ? [
-                  ['farm-barn', 'open'],
-                  ['hamlet', 'locked'],
-              ]
-            : [['hamlet', 'locked']]
+        const expectedDoors = [['hamlet', 'locked']]
+        if (hasFarm) expectedDoors.push(['farm-barn', 'open'])
+        if (hasAbandonedFarm)
+            expectedDoors.push(['abandoned-farm-barn', 'open'])
+        assert.equal(doors.length, expectedDoors.length, label)
         for (const [id, state] of expectedDoors) {
             const door = doors.find(
                 (object) =>
@@ -817,6 +841,34 @@ test('only the northern outskirts have a farm and every suburb keeps accessible 
         for (const { x, y } of plots) {
             const cell = Math.floor(y / 16) * map.width + Math.floor(x / 16)
             assert.ok(reachable.has(cell), `${label}: plot at ${x},${y}`)
+        }
+        if (hasAbandonedFarm) {
+            const barn = buildings.find(
+                (entry) => value(entry, 'kind') === 'abandoned_farm'
+            )
+            const pond = interactions.find(
+                (object) =>
+                    value(object, 'interactionId') ===
+                    `${locationId}:water:pond:19:43`
+            )
+            assert.ok(pond, `${label}: western pond`)
+            assert.equal(value(pond, 'pondLife'), true, label)
+            assert.ok(
+                interactions.every(
+                    (object) =>
+                        object.type === 'door' ||
+                        !intersect(tileRect(object), tileRect(barn))
+                ),
+                `${label}: empty abandoned barn`
+            )
+            const sign = interactions.find(
+                (object) =>
+                    value(object, 'interactionId') ===
+                    `${locationId}:sign:abandoned-farm`
+            )
+            assert.equal(sign?.type, 'sign', label)
+            const { x, y } = tileRect(sign)
+            assert.ok(reachable.has(y * map.width + x), `${label}: farm sign`)
         }
         for (const [x, y] of [
             [centerX, 0],

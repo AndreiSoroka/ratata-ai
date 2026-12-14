@@ -9,7 +9,7 @@ import {
     worldLocationEnglishName,
     worldLocationNeighbor,
 } from './world.ts'
-import { worldMapLabels } from './worldMapLabels.ts'
+import { abandonedFarmSign, worldMapLabels } from './worldMapLabels.ts'
 import { worldSignDirections as directions } from './worldSignDirections.ts'
 
 type Pair = readonly [russian: string, english: string]
@@ -110,6 +110,7 @@ const landmarks = {
             'Harvest ripe wheat. Sow an empty plot for the next crop.',
         ],
     },
+    abandoned_farm: abandonedFarmSign,
 } satisfies Record<string, Content>
 
 const landmarkNameKeys = new Map<string, string>([

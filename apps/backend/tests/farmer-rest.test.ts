@@ -14,7 +14,7 @@ const capacity = 2 * target
 describe('warehouse-driven farmer rest and deliveries', () => {
     it('sells the carried surplus, takes distinct town rests and resumes only with an open grain deficit', () => {
         const test = new FarmerSimulation({ seeds: 2, grain: 5 })
-        test.stockGrainTo(target - 1)
+        test.stockGrainTo(target)
         test.runUntil(() => test.rested('на площади'))
         expect(test.records).toHaveLength(1)
         expect(test.records[0]).toMatchObject({
@@ -23,7 +23,7 @@ describe('warehouse-driven farmer rest and deliveries', () => {
             grainBefore: 5,
             grainAfter: 0,
         })
-        expect(test.stock('grain')).toBe(target + 4)
+        expect(test.stock('grain')).toBe(target + 5)
         const plaza = { ...test.worker.position }
         expect(distance(plaza, test.clerk.position)).toBeGreaterThanOrEqual(16)
         expect(test.service.farmSupply.remaining(test.worker.id)).toBe(

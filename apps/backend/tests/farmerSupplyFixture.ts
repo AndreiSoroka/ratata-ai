@@ -49,6 +49,7 @@ export class FarmerSimulation {
     public readonly events: GameEventPayload[] = []
     public readonly locationsVisited = new Set<string>()
     public readonly plot = firstPlot()
+    public visibleThreat: GameCharacter | undefined
     public movedPixels = 0
     private readonly room: GameRoom
 
@@ -116,7 +117,7 @@ export class FarmerSimulation {
             adventureForWorkers: () => this.service,
             navigationFor: (actor: GameCharacter) =>
                 this.world.get(actor.locationId).navigation,
-            findVisibleTarget: () => undefined,
+            findVisibleTarget: () => this.visibleThreat,
             getCharacter: (id: string) =>
                 this.characters.find((actor) => actor.id === id),
             charactersFor: (actor: GameCharacter) =>

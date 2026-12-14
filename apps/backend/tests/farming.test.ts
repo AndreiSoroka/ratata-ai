@@ -1,4 +1,5 @@
 import {
+    ABANDONED_FARM_LOCATION_ID,
     ARTISAN_STARS,
     CENTER_LOCATION_ID,
     FARM_ACTION_COOLDOWN_MS,
@@ -38,7 +39,8 @@ describe('shared municipal farm', () => {
             'bare',
         ])
         for (const { id } of WORLD_LOCATION_DEFINITIONS.filter(
-            (location) => location.id !== FARM_LOCATION_ID
+            ({ id }) =>
+                id !== FARM_LOCATION_ID && id !== ABANDONED_FARM_LOCATION_ID
         )) {
             expect(service.snapshot(actor.id, id).farmPlots).toEqual([])
         }

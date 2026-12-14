@@ -1,11 +1,11 @@
 import type { FarmPlotDefinition } from './farms'
 
-export type FarmPlotPhase = 'bare' | 'growing' | 'ripe'
+export type FarmPlotPhase = 'overgrown' | 'bare' | 'growing' | 'ripe'
 export type FarmAction = 'sow' | 'harvest'
 
 export interface FarmPlotSnapshot extends Omit<
     FarmPlotDefinition,
-    'initiallyRipe'
+    'initiallyRipe' | 'initiallyOvergrown'
 > {
     phase: FarmPlotPhase
     readyAt: number
@@ -16,10 +16,11 @@ export interface FarmPlotSnapshot extends Omit<
 export interface FarmClientMessage {
     type: 'farm_action'
     plotId: string
-    action: FarmAction
+    action: FarmAction | 'restore'
 }
 
 export const FARM_GROW_MS = 45_000
+export const FARM_RESTORE_ENERGY = 20
 export const FARM_SOW_MS = 15_000
 export const FARM_SOW_ENERGY = 69
 export const FARM_SOW_CHARGE_INTERVAL_MS = 1_000

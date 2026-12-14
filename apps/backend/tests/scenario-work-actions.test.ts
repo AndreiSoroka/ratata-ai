@@ -1,16 +1,21 @@
 import {
+    ABANDONED_FARM_PLOTS,
+    authoredMessage,
     CENTER_LOCATION_ID,
     FARM_GROW_MS,
     FARM_PLOTS,
     FARM_SOW_MS,
+    parseScenario,
 } from '@my-game-ratata/contracts'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 
 import {
     addInventoryItems,
     countInventoryItem,
     createItemInstance,
 } from '../src/game/inventory'
+import { required } from './containerTestHelpers'
+import { act } from './farmingFixture'
 import { definition, scenarioFixture } from './scenarioTestHelpers'
 
 it('casts a learned self ability through the ordinary handler and spends real mana', () => {
@@ -111,55 +116,119 @@ it('walks a route with a turn before the full dash could finish', () => {
     expect(f.events.filter((event) => event.kind === 'dash')).toHaveLength(0)
 })
 
-it('sows once, skips planted wheat and harvests through the shared plot service', () => {
-    const f = scenarioFixture([], 64, 64)
-    const plot = FARM_PLOTS.find(
-        (candidate) => candidate.initiallyRipe !== true
-    )
-    if (plot === undefined) {
-        throw new Error('Missing authored bare plot')
+it.each([
+    [
+        'municipal',
+        required(
+            FARM_PLOTS.find(({ initiallyRipe }) => initiallyRipe !== true)
+        ),
+    ],
+    ['restored western', required(ABANDONED_FARM_PLOTS[0])],
+] as const)(
+    'sows once, skips planted wheat and harvests on a %s bed',
+    (_, plot) => {
+        const f = scenarioFixture([], 64, 64)
+        f.actor.locationId = plot.locationId
+        f.actor.position = { ...plot.position }
+        if (plot.initiallyOvergrown === true) {
+            expect(act(f.adventure, f.actor, plot, 'restore')).toHaveLength(1)
+            f.tick(16)
+        }
+        addInventoryItems(f.actor.inventory, [
+            createItemInstance('wheat_seed', 2),
+        ])
+        const reference = { plotId: plot.id, locationId: plot.locationId }
+        f.start({
+            ...definition([
+                { id: 'sow', kind: 'farm', action: 'sow', ...reference },
+            ]),
+            repeat: null,
+            sequences: [
+                {
+                    id: 'crop',
+                    name: 'Crop',
+                    steps: [
+                        {
+                            id: 'harvest',
+                            kind: 'farm',
+                            action: 'harvest',
+                            ...reference,
+                        },
+                    ],
+                },
+            ],
+            reactions: [
+                {
+                    id: 'ripe',
+                    sequenceId: 'crop',
+                    trigger: { kind: 'plot_ripe', ...reference },
+                },
+            ],
+        })
+        f.tick()
+        expect(countInventoryItem(f.actor.inventory, 'wheat_seed')).toBe(2)
+        f.tick(FARM_SOW_MS / 50 + 1)
+        expect(f.snapshot().run?.results[0]?.status).toBe('succeeded')
+        expect(countInventoryItem(f.actor.inventory, 'wheat_seed')).toBe(1)
+        f.tick(100)
+        expect(f.snapshot().run?.results[0]?.status).toBe('skipped')
+        f.tick(FARM_GROW_MS / 50 - 100)
+        expect(
+            f.events.filter((event) => event.kind === 'farm_harvest')
+        ).toHaveLength(1)
+        expect(countInventoryItem(f.actor.inventory, 'grain')).toBeGreaterThan(
+            0
+        )
     }
-    f.actor.locationId = plot.locationId
-    f.actor.position = { ...plot.position }
-    addInventoryItems(f.actor.inventory, [createItemInstance('wheat_seed', 2)])
-    const reference = { plotId: plot.id, locationId: plot.locationId }
-    f.start({
-        ...definition([
-            { id: 'sow', kind: 'farm', action: 'sow', ...reference },
-        ]),
-        repeat: null,
-        sequences: [
-            {
-                id: 'crop',
-                name: 'Crop',
-                steps: [
-                    {
-                        id: 'harvest',
-                        kind: 'farm',
-                        action: 'harvest',
-                        ...reference,
-                    },
-                ],
-            },
-        ],
-        reactions: [
-            {
-                id: 'ripe',
-                sequenceId: 'crop',
-                trigger: { kind: 'plot_ripe', ...reference },
-            },
-        ],
-    })
-    f.tick()
-    expect(countInventoryItem(f.actor.inventory, 'wheat_seed')).toBe(2)
-    f.tick(FARM_SOW_MS / 50 + 1)
-    expect(f.snapshot().run?.results[0]?.status).toBe('succeeded')
-    expect(countInventoryItem(f.actor.inventory, 'wheat_seed')).toBe(1)
-    f.tick(100)
-    expect(f.snapshot().run?.results[0]?.status).toBe('skipped')
-    f.tick(FARM_GROW_MS / 50 - 100)
+)
+
+it.each(['sow', 'harvest'] as const)(
+    'reports why an overgrown bed cannot %s without approaching it or issuing a farm command',
+    (action) => {
+        const plot = required(ABANDONED_FARM_PLOTS[0])
+        const f = scenarioFixture([], 64, 64)
+        f.actor.locationId = plot.locationId
+        const start = { ...plot.position, x: plot.position.x - 64 }
+        f.actor.position = { ...start }
+        const request = vi.spyOn(f.room, 'requestAdventure')
+        f.start(
+            definition([
+                {
+                    id: 'farm-step',
+                    kind: 'farm',
+                    action,
+                    plotId: plot.id,
+                    locationId: plot.locationId,
+                },
+            ])
+        )
+        f.tick()
+        expect(f.snapshot().run?.reasonMessage).toEqual(
+            authoredMessage('farm.restoreRequired')
+        )
+        expect(f.actor.position).toEqual(start)
+        expect(f.actor.hasPath()).toBe(false)
+        expect(request).not.toHaveBeenCalled()
+    }
+)
+
+it('accepts a western bed reference in personal routines but rejects mismatched locations and clearing steps', () => {
+    const plot = required(ABANDONED_FARM_PLOTS[0])
+    const step = {
+        id: 'sow',
+        kind: 'farm',
+        action: 'sow',
+        plotId: plot.id,
+        locationId: plot.locationId,
+    } as const
+    expect(parseScenario(definition([step]))).toEqual(definition([step]))
     expect(
-        f.events.filter((event) => event.kind === 'farm_harvest')
-    ).toHaveLength(1)
-    expect(countInventoryItem(f.actor.inventory, 'grain')).toBeGreaterThan(0)
+        parseScenario(definition([{ ...step, locationId: CENTER_LOCATION_ID }]))
+    ).toBeUndefined()
+    expect(
+        parseScenario({
+            ...definition([step]),
+            main: [{ ...step, action: 'restore' }],
+        })
+    ).toBeUndefined()
 })

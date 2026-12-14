@@ -1,19 +1,37 @@
 import {
+    ABANDONED_FARM_LOCATION_ID,
     type ConstellationId,
     FARM_LOCATION_ID,
     FARM_PLOTS,
     FARM_SOW_MS,
     FARM_SUPPLY_CHESTS,
     quoteMarketTrade,
+    type Vector2,
 } from '@my-game-ratata/contracts'
 import { expect, type Page, test } from '@playwright/test'
 
+import { clearWesternPlot } from './abandoned-farm-journey'
 import { waitForBrushwood } from './world-navigation'
 
-for (const mobile of [false, true]) {
-    test(`buys a real wheat seed and spends it once when sowing (${mobile ? 'mobile' : 'desktop'})`, async ({
-        page,
-    }, info) => {
+const sowingCases = [
+    {
+        site: 'on the northern farm (desktop)',
+        mobile: false,
+        gather: gatherCityBrushwood,
+        preparePlot: approachBarePlot,
+        inspect: inspectFarmChest,
+    },
+    {
+        site: 'after clearing a western farm bed (mobile)',
+        mobile: true,
+        gather: gatherWesternBrushwood,
+        preparePlot: clearWesternPlot,
+        inspect: undefined,
+    },
+] as const
+
+for (const { site, mobile, gather, preparePlot, inspect } of sowingCases) {
+    test(`buys and sows one wheat seed ${site}`, async ({ page }, info) => {
         test.setTimeout(180_000)
         await page.setViewportSize(
             mobile ? { width: 390, height: 844 } : { width: 1280, height: 800 }
@@ -26,11 +44,11 @@ for (const mobile of [false, true]) {
         )
         await expect(page.locator('canvas[data-game-canvas=true]')).toBeVisible()
         expect(await seedCount(page)).toBe(0)
-        await waitForBrushwood(page, mobile)
-        await gatherBrushwood(page)
+        await gather(page)
         await buySeed(page)
         expect(await seedCount(page)).toBe(1)
-        const bare = await approachBarePlot(page)
+        const bare = await preparePlot(page)
+        expect(await seedCount(page)).toBe(1)
         const droppedId = await dropSeed(page)
         expect(droppedId).toBeDefined()
         expect(await seedCount(page)).toBe(0)
@@ -118,7 +136,7 @@ for (const mobile of [false, true]) {
         expect(await seedCount(page)).toBe(0)
         expect(await constellationUnlocked(page, 'artisan')).toBe(false)
         await expect.poll(() => constellationUnlocked(page, 'life')).toBe(true)
-        await inspectFarmChest(page)
+        await inspect?.(page)
         await page.screenshot({
             path: info.outputPath(`farming-seeds-${mobile ? 'mobile' : 'desktop'}.png`),
         })
@@ -186,8 +204,37 @@ async function seedCount(page: Page): Promise<number> {
     )
 }
 
-async function gatherBrushwood(page: Page): Promise<void> {
+async function gatherCityBrushwood(page: Page): Promise<void> {
+    await waitForBrushwood(page, false)
+    await gatherBrushwood(page)
+}
+
+async function gatherWesternBrushwood(page: Page): Promise<void> {
+    expect(await page.evaluate(() => window.__ratataGameDebug?.setCameraZoom?.(1))).toBe(true)
+    const journey = await page.evaluate(() =>
+        window.__ratataTest!.travel('west', { timeoutMs: 35_000 })
+    )
+    expect(journey).toMatchObject({ status: 'arrived', locationId: ABANDONED_FARM_LOCATION_ID })
+    await gatherBrushwood(page, [
+        { x: 1400, y: 888 },
+        { x: 1368, y: 88 },
+    ])
+    const returned = await page.evaluate(() =>
+        window.__ratataTest!.travel('east', { timeoutMs: 35_000 })
+    )
+    expect(returned).toMatchObject({ status: 'arrived', locationId: 'map-2-2' })
+}
+
+async function gatherBrushwood(page: Page, waypoints?: Vector2[]): Promise<void> {
     for (let count = 1; count <= 2; count += 1) {
+        const waypoint = waypoints?.[count - 1]
+        if (waypoint !== undefined) {
+            const approach = await page.evaluate(
+                (position) => window.__ratataTest!.navigate(position, { tolerance: 32 }),
+                waypoint
+            )
+            expect(approach.status, approach.reason).toBe('arrived')
+        }
         const result = await page.evaluate(async (count) => {
             const api = window.__ratataTest!
             const skipped: string[] = []

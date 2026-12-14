@@ -62,7 +62,7 @@ export const economyDecisionSchemas = [
     command('oven_collect', { ovenId: id, batchId: id, requestId: id }),
     command('farm_action', {
         plotId: id,
-        action: { enum: ['sow', 'harvest'] },
+        action: { enum: ['sow', 'harvest', 'restore'] },
     }),
     command('farm_supply', { npcId: id, plotId: id, requestId: id }),
     command('plant_tree', {

@@ -3,6 +3,8 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import {
+    ABANDONED_FARM_LOCATION_ID,
+    ABANDONED_FARM_PLOTS,
     CENTER_LOCATION_ID,
     FARM_PLOTS,
     FARM_SUPPLY_CHESTS,
@@ -14,6 +16,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createAdventureResourceNodes } from '../src/game/adventureResources'
 import { CompanionService } from '../src/game/companions'
+import { containsBuildingPoint } from '../src/game/mapBuildings'
 import { loadNavigationService } from '../src/game/navigation'
 import { findPath } from '../src/game/pathfinding'
 import { createFriendlyGirl, playerSpawn } from '../src/game/spawns'
@@ -69,9 +72,9 @@ describe('explorable world maps', () => {
                 ...containers.map((chest) =>
                     navigation.worldToTile(chest.position)
                 ),
-                ...FARM_PLOTS.filter((plot) => plot.locationId === id).map(
-                    (plot) => navigation.worldToTile(plot.position)
-                ),
+                ...[...FARM_PLOTS, ...ABANDONED_FARM_PLOTS]
+                    .filter((plot) => plot.locationId === id)
+                    .map((plot) => navigation.worldToTile(plot.position)),
                 ...createAdventureResourceNodes()
                     .filter((node) => node.locationId === id)
                     .map((node) => navigation.worldToTile(node.position)),
@@ -125,4 +128,30 @@ describe('explorable world maps', () => {
             maps[mapIds.indexOf(CENTER_LOCATION_ID)]
         )
     })
+})
+
+it('parses the abandoned western barn as an accessible empty building', () => {
+    const navigation = loadNavigationService(ABANDONED_FARM_LOCATION_ID)
+    const barn = navigation.grid.buildings?.find(
+        (building) => building.kind === 'abandoned_farm'
+    )
+    if (barn === undefined) {
+        throw new Error('Missing abandoned barn')
+    }
+    expect(barn.nameMessage?.key).toBe('authored.map.abandonedFarmBarn.name')
+    const doorId = `${ABANDONED_FARM_LOCATION_ID}:door:abandoned-farm-barn`
+    expect(
+        navigation.grid.doors?.find((door) => door.id === doorId)?.initialState
+    ).toBe('open')
+
+    const start = navigation.worldToTile(playerSpawn(navigation, 1))
+    const interior = navigation.worldToTile(barn.interior)
+    expect(findPath(navigation.grid, start, interior).at(-1)).toEqual(interior)
+    expect(
+        new WorldInventory(navigation)
+            .snapshotChests()
+            .filter((chest) =>
+                containsBuildingPoint(barn.bounds, chest.position)
+            )
+    ).toEqual([])
 })

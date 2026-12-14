@@ -1,5 +1,7 @@
 import {
+    ABANDONED_FARM_PLOTS,
     type CharacterSnapshot,
+    FARM_PLOTS,
     type Vector2,
     type WorldObjectBounds,
     type WorldSnapshot,
@@ -10,6 +12,8 @@ import type { ScenarioVisibleTarget } from '@/entities/scenarios'
 import { herbItemForNode } from '@/game/assets/herbAppearance'
 import { relation } from '@/game/ui/combatTargeting'
 import { characterName, itemName, tGame } from '@/shared/lib/i18n'
+
+const scenarioFarmPlotIds = new Set([...FARM_PLOTS, ...ABANDONED_FARM_PLOTS].map(({ id }) => id))
 
 export function scenarioVisibleTargets(
     snapshot: WorldSnapshot,
@@ -32,7 +36,11 @@ export function scenarioVisibleTargets(
             })
     }
     for (const plot of snapshot.adventure?.farmPlots ?? []) {
-        if (visible(plot.position))
+        if (
+            plot.phase !== 'overgrown' &&
+            scenarioFarmPlotIds.has(plot.id) &&
+            visible(plot.position)
+        )
             result.push({
                 kind: 'grain',
                 id: plot.id,

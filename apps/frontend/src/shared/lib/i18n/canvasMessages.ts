@@ -2,6 +2,7 @@ export const canvasMessages = {
     entrance: ['Вход', 'Entrance'],
     exit: ['Выход', 'Exit'],
     barePlot: ['Грядка · посев', 'Plot · sow'],
+    overgrownPlot: ['Сорняки', 'Weeds'],
     ripeWheat: ['Пшеница · созрела', 'Wheat · ripe'],
     growingWheat: ['Пшеница · {seconds} сек.', 'Wheat · {seconds} sec'],
     herbs: ['Травы', 'Herbs'],

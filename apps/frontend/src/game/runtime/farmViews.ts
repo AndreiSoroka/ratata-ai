@@ -37,7 +37,7 @@ export class FarmViews {
             positionFixture(view.actor, x, y, y)
             positionFixture(view.label, x - 21, y - 18, y + 1)
             const remaining = Math.max(0, plot.readyAt - serverTime)
-            const tile = plot.phase === 'ripe' ? 68 : remaining <= FARM_GROW_MS / 2 ? 66 : 65
+            const tile = farmTile(plot, remaining)
             view.actor.graphics.use(this.sheet.getSprite(tile % 12, Math.floor(tile / 12)))
             view.actor.graphics.isVisible = plot.phase !== 'bare'
             view.label.text = farmLabel(plot, remaining)
@@ -64,8 +64,15 @@ export class FarmViews {
     }
 }
 
+function farmTile(plot: FarmPlotSnapshot, growthRemaining: number): number {
+    if (plot.phase === 'overgrown') return 80
+    if (plot.phase === 'ripe') return 68
+    return growthRemaining <= FARM_GROW_MS / 2 ? 66 : 65
+}
+
 function farmLabel(plot: FarmPlotSnapshot, growthRemaining: number): string {
     if (plot.sowingUntil !== undefined) return ''
+    if (plot.phase === 'overgrown') return tGame('game.canvas.overgrownPlot')
     if (plot.phase === 'bare') return tGame('game.canvas.barePlot')
     if (plot.phase === 'ripe') return tGame('game.canvas.ripeWheat')
     return tGame('game.canvas.growingWheat', { seconds: Math.ceil(growthRemaining / 1000) })

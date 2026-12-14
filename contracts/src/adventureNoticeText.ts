@@ -245,6 +245,22 @@ export const adventureNoticeLines = {
         'Для работы нужна грядка поблизости в твоей локации.',
         'You need a nearby plot in your location.',
     ],
+    'farm.restoreRequired': [
+        'Сначала расчисти заросшую грядку.',
+        'Clear the overgrown plot first.',
+    ],
+    'farm.notOvergrown': [
+        'Грядку не нужно расчищать.',
+        'This plot does not need clearing.',
+    ],
+    'farm.restoreEnergy': [
+        'Для расчистки нужно {energy} сил. Передохни.',
+        'Clearing takes {energy} energy. Rest first.',
+    ],
+    'farm.restored': [
+        'Грядка расчищена. Потрачено {energy} сил.',
+        'Plot cleared. Spent {energy} energy.',
+    ],
     'farm.seedRequired': [
         'Для посева нужно 1 семя пшеницы в рюкзаке. Поищи в сундуках, купи у торговца или собери урожай.',
         'You need one wheat seed in your bag. Look in chests, buy one from a merchant, or harvest wheat.',

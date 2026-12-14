@@ -23,6 +23,9 @@ Use **Search body** or **Search [name]** on a corpse. You can take remaining ite
   free bed and choose **Sow**. Return when the wheat is ripe and choose **Harvest wheat** with
   enough bag space for the harvest.
   [Farming](../../knowledge/farming/wheat.md)
+- Leave Novogorod through the west gate to find the abandoned farm in the Western Fields.
+  Choose **Clear plot** next to one of the three overgrown beds. Clearing costs energy and opens
+  that bed for everyone until the world resets. Bring your own seeds to sow it.
 - Assign **Sapling** to a hotbar slot and activate it. Choose free ground and confirm with a click,
   **F** or **Enter** after the preview accepts the spot. On a touchscreen, tap to choose and tap
   again or use the confirmation prompt. Interact with a sapling to check its growth or choose

@@ -15,6 +15,29 @@ const plot: FarmPlotSnapshot = {
 }
 
 describe('wheat sowing requirements', () => {
+    it('offers clearing before sowing and uses the private affordability hint', () => {
+        const overgrown: FarmPlotSnapshot = { ...plot, phase: 'overgrown' }
+        const player = characterFixture('hero')
+        const checks = player.resourceChecks!
+        checks.farmRestore = 'ready'
+        expect(farmAction(overgrown, player, 0)).toEqual({
+            id: 'farm:bed:restore',
+            command: { type: 'farm_action', plotId: plot.id, action: 'restore' },
+            label: 'Расчистить грядку · 20 EN',
+            disabled: false,
+        })
+        checks.farmRestore = 'energy'
+        expect(farmAction(overgrown, player, 0)).toMatchObject({
+            label: 'Расчистить грядку · 20 EN · недостаточно сил',
+            disabled: true,
+        })
+        expect(farmAction(plot, player, 0).command).toEqual({
+            type: 'farm_action',
+            plotId: plot.id,
+            action: 'sow',
+        })
+    })
+
     it('shows the seed cost and explains why an empty backpack cannot sow', () => {
         const action = farmAction(plot, characterFixture('hero'), 0)
         expect(action.disabled).toBe(true)

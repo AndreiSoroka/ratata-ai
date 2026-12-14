@@ -1,4 +1,7 @@
-import { FARM_LOCATION_ID } from '../contracts/src/farms.ts'
+import {
+    ABANDONED_FARM_LOCATION_ID,
+    FARM_LOCATION_ID,
+} from '../contracts/src/farms.ts'
 import {
     CENTER_LOCATION_ID,
     GRID_SIZE,
@@ -11,7 +14,10 @@ import { addNovogorod } from './generate-city.mjs'
 import { addHamlets } from './generate-hamlets.mjs'
 import { doorInteraction } from './generate-interiors.mjs'
 import { mapObjectContent } from './generate-sign-text.mjs'
-import { addFarmSettlement } from './generate-farms.mjs'
+import {
+    addAbandonedFarmSettlement,
+    addFarmSettlement,
+} from './generate-farms.mjs'
 import { createSurfaceLayer } from './generate-surfaces.mjs'
 import { removePondFragments, terrainEdgeTile } from './generate-terrain.mjs'
 import {
@@ -502,7 +508,9 @@ export function generateWorldMap(definition, options = {}) {
             ? { ...addNovogorod(settlementContext, definition), plots: [] }
             : definition.id === FARM_LOCATION_ID
               ? addFarmSettlement(settlementContext, definition)
-              : { landmarks: [], buildings: [], covers: [], plots: [] }
+              : definition.id === ABANDONED_FARM_LOCATION_ID
+                ? addAbandonedFarmSettlement(settlementContext, definition)
+                : { landmarks: [], buildings: [], covers: [], plots: [] }
     const {
         landmarks,
         buildings,

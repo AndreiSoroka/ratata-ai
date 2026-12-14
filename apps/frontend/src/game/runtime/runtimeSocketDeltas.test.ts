@@ -1,12 +1,14 @@
 import {
+    ABANDONED_FARM_PLOTS,
     CONTRACT_PROTOCOL_VERSION,
     diffSnapshots,
+    type FarmPlotSnapshot,
     type MotionPingClientMessage,
     type ServerMessage,
 } from '@my-game-ratata/contracts'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { characterFixture, worldFixture } from '../testing/characterFixture'
+import { adventureFixture, characterFixture, worldFixture } from '../testing/characterFixture'
 import { RuntimeSocket } from './runtimeSocket'
 
 afterEach(() => {
@@ -111,6 +113,48 @@ it('delivers decoded snapshots and preserves the ordering of reliable events', (
     })
     expect(f.onSnapshot).toHaveBeenCalledExactlyOnceWith(next, { streamId: 1, seq: 1 })
     expect(f.order).toEqual(['reset', 'init', 'snapshot', 'event'])
+    expect(f.resyncs()).toHaveLength(0)
+    f.runtime.close()
+})
+
+it('decodes an overgrown farm plot and its restored phase in successive deltas', () => {
+    const f = setup()
+    const plot: FarmPlotSnapshot = {
+        ...ABANDONED_FARM_PLOTS[0]!,
+        phase: 'overgrown',
+        readyAt: 0,
+    }
+    const overgrown = {
+        ...f.snapshot,
+        tick: f.snapshot.tick + 1,
+        serverTime: f.snapshot.serverTime + 50,
+        stepMs: 50,
+        adventure: { ...adventureFixture(), farmPlots: [plot] },
+    }
+    const restored = {
+        ...overgrown,
+        tick: overgrown.tick + 1,
+        serverTime: overgrown.serverTime + 50,
+        adventure: {
+            ...overgrown.adventure,
+            farmPlots: [{ ...plot, phase: 'bare' as const }],
+        },
+    }
+    const frames = [f.snapshot, overgrown, restored]
+    for (const [index, frame] of frames.slice(1).entries()) {
+        f.emit({
+            type: 'snapshot_delta',
+            streamId: 1,
+            seq: index + 1,
+            baseSeq: index,
+            tick: frame.tick,
+            serverTime: frame.serverTime,
+            stepMs: frame.stepMs,
+            patch: diffSnapshots(frames[index]!, frame),
+        })
+    }
+    expect(f.onSnapshot).toHaveBeenNthCalledWith(1, overgrown, { streamId: 1, seq: 1 })
+    expect(f.onSnapshot).toHaveBeenNthCalledWith(2, restored, { streamId: 1, seq: 2 })
     expect(f.resyncs()).toHaveLength(0)
     f.runtime.close()
 })

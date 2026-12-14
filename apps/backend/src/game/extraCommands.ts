@@ -253,7 +253,7 @@ function parseFarmCommand(record: Record<string, unknown>): ParseResult {
     if (
         !validId(plotId) ||
         plotId.trim().length === 0 ||
-        (action !== 'sow' && action !== 'harvest')
+        (action !== 'sow' && action !== 'harvest' && action !== 'restore')
     ) {
         return { error: 'Invalid farm action.' }
     }

@@ -1,4 +1,7 @@
-import type { FarmPlotSnapshot } from '@my-game-ratata/contracts'
+import {
+    ABANDONED_FARM_PLOTS,
+    type FarmPlotSnapshot,
+} from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import { farmSowEnergy } from './farmParameters'
@@ -13,12 +16,19 @@ import type {
     WorkerWorkAdapter,
 } from './workerRequestWork'
 
+const abandonedPlotIds = new Set(ABANDONED_FARM_PLOTS.map(({ id }) => id))
+
+function isWorkerPlot({ id }: FarmPlotSnapshot): boolean {
+    return !abandonedPlotIds.has(id)
+}
+
 export const farmWorkAdapter: WorkerWorkAdapter = {
     kind: 'farm',
     findTarget(actor, room, now) {
         const plot = room
             .adventureForWorkers()
             .farmSnapshot(actor.locationId, now)
+            .filter(isWorkerPlot)
             .sort(
                 (a, b) =>
                     distance(actor.position, a.position) -
@@ -28,7 +38,10 @@ export const farmWorkAdapter: WorkerWorkAdapter = {
     },
     advance(actor, room, target, now, perform) {
         const plots = nearbyWorkTargets(
-            room.adventureForWorkers().farmSnapshot(target.locationId, now),
+            room
+                .adventureForWorkers()
+                .farmSnapshot(target.locationId, now)
+                .filter(isWorkerPlot),
             target
         )
         const available = plots.filter(

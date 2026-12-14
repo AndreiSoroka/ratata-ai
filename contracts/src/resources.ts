@@ -28,6 +28,7 @@ export interface CharacterResourceChecks {
     prayers: Record<PrayerActionId, Record<PrayerMode, ResourceCheck>>
     dash: ResourceCheck
     sow: ResourceCheck
+    farmRestore?: ResourceCheck
     sowEnergyCost?: number
     sowDurationMs?: number
     plantEnergyCost?: number

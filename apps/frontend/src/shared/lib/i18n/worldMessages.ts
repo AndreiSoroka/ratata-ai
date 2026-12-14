@@ -228,6 +228,10 @@ export const worldMessages = {
     spellOutOfRange: ['Цель слишком далеко', 'Target out of range'],
     selectAndUseF: ['Выберите цель и используйте F', 'Select a target and use F'],
     selectedGrave: ['В выбранную могилу', 'Into the selected grave'],
+    restoreFarmBed: [
+        'Расчистить грядку · {energy} EN{unavailable}',
+        'Clear plot · {energy} EN{unavailable}',
+    ],
     sowCost: [
         'Посеять · {required} семя · {energy} EN · {seconds} сек. · в рюкзаке: {seeds}{unavailable}',
         'Sow · {required} seed · {energy} EN · {seconds} sec. · in backpack: {seeds}{unavailable}',

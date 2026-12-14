@@ -237,7 +237,12 @@ function farmTargets(
                       command: {
                           type: 'farm_action' as const,
                           plotId: plot.id,
-                          action: plot.phase === 'ripe' ? 'harvest' : 'sow',
+                          action:
+                              plot.phase === 'overgrown'
+                                  ? 'restore'
+                                  : plot.phase === 'ripe'
+                                    ? 'harvest'
+                                    : 'sow',
                       },
                   }),
             details: {

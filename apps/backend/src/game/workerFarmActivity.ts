@@ -1,14 +1,81 @@
-import type { MarketRow } from '@my-game-ratata/contracts'
-import type {
-    FarmPlotSnapshot,
-    WorkerActivitySnapshot,
+import {
+    FARM_LOCATION_ID,
+    FARM_PLOTS,
+    FARM_SOW_SEEDS,
+    type FarmPlotSnapshot,
+    type MarketRow,
+    type WorkerActivitySnapshot,
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import { assignedFarmCity } from './cityFarmSupplyData'
+import { countInventoryItem } from './inventory'
+import { availableItemQuantity } from './rewardReservations'
 import type { GameRoom } from './room'
 import { recordWorkerActivity } from './workerActivityState'
 import type { WorkerFieldRest } from './workerFieldRest'
+import { sourceCost, type WorkerFieldRoute } from './workerNavigation'
+
+export const farmWorkerApproachRange = 36
+
+export function freeFarmPlot(plot: FarmPlotSnapshot): boolean {
+    return plot.phase === 'bare' && plot.sowingUntil === undefined
+}
+
+export function sortedFarmPlots(
+    actor: GameCharacter,
+    room: GameRoom,
+    now: number
+) {
+    const plots = room.adventureForWorkers().farmSnapshot(FARM_LOCATION_ID, now)
+    return FARM_PLOTS.map(({ id }) =>
+        plots.find((candidate) => candidate.id === id)
+    )
+        .filter((plot) => plot !== undefined)
+        .sort((a, b) => sourceCost(actor, a) - sourceCost(actor, b))
+}
+
+export function chooseSowBeforeDelivery(
+    actor: GameCharacter,
+    room: GameRoom,
+    now: number,
+    route: WorkerFieldRoute
+): { plot: FarmPlotSnapshot; arrived: boolean } | undefined {
+    const { farmSupply } = room.adventureForWorkers()
+    if (
+        actor.locationId !== FARM_LOCATION_ID ||
+        availableItemQuantity(actor.inventory, 'wheat_seed') < FARM_SOW_SEEDS ||
+        farmSupply.workStatus(actor, now) !== undefined
+    ) {
+        return undefined
+    }
+    const plots = sortedFarmPlots(actor, room, now).filter(freeFarmPlot)
+    const activeTarget = route.activeTarget(
+        actor,
+        room.navigationFor(actor),
+        farmWorkerApproachRange
+    )
+    const current = plots.find(({ id }) => id === activeTarget)
+    const candidates =
+        current === undefined
+            ? plots
+            : [current, ...plots.filter((plot) => plot !== current)]
+    for (const plot of candidates) {
+        const arrived = route.advance(
+            actor,
+            room,
+            plot,
+            farmWorkerApproachRange,
+            now
+        )
+        if (arrived || actor.hasPath()) {
+            return farmSupply.beginWork(actor, now)
+                ? { plot, arrived }
+                : undefined
+        }
+    }
+    return undefined
+}
 
 export function restFarmWorker(
     actor: GameCharacter,
@@ -93,7 +160,7 @@ export function recordFarmPlotIntent(
         actor,
         {
             reason: 'working',
-            text: `Выбрана ${plot.phase === 'ripe' ? 'зрелая' : plot.phase === 'bare' ? 'свободная' : 'растущая'} грядка «${plot.name}». Сначала выбираю зрелый урожай на известных фермах, затем сею.`,
+            text: `Выбрана ${plot.phase === 'ripe' ? 'зрелая' : plot.phase === 'bare' ? 'свободная' : 'растущая'} грядка «${plot.name}».`,
             intent:
                 plot.phase === 'ripe'
                     ? 'harvest'
@@ -131,4 +198,33 @@ export function delayGrainDelivery(
     }
     const work = room.adventureForWorkers().farmSupply.workSchedule(actor.id)
     return available < shortage && work.remaining > 0 && work.stop === undefined
+}
+
+export function farmerDeliveryCount(actor: GameCharacter): number {
+    const reserve =
+        countInventoryItem(actor.inventory, 'wheat_seed') === 0 ? 1 : 0
+    return Math.max(
+        0,
+        availableItemQuantity(actor.inventory, 'grain') - reserve
+    )
+}
+
+export function recordGrainDelivery(
+    actor: GameCharacter,
+    merchant: GameCharacter | undefined,
+    now: number
+): merchant is GameCharacter {
+    const ready = merchant?.alive === true
+    recordWorkerActivity(
+        actor,
+        {
+            reason: ready ? 'working' : 'supplier',
+            text: ready
+                ? `Доставляю настоящую продукцию торговцу ${merchant.nickname}.`
+                : 'Не могу сдать продукцию: городской торговец сейчас недоступен.',
+            intent: 'deliver',
+        },
+        now
+    )
+    return ready
 }

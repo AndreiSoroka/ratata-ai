@@ -5,6 +5,7 @@ import type {
     WorldSnapshot,
 } from '@my-game-ratata/contracts'
 import {
+    FARM_RESTORE_ENERGY,
     FARM_SOW_ENERGY,
     FARM_SOW_MS,
     FARM_SOW_SEEDS,
@@ -16,6 +17,13 @@ import { tGame } from '@/shared/lib/i18n'
 
 import { interactionDistance, nearestByKind } from './interactionTargets'
 import type { InteractionAction } from './nearbyInteractionActions'
+
+const farmActionsByPhase = {
+    overgrown: 'restore',
+    bare: 'sow',
+    growing: 'sow',
+    ripe: 'harvest',
+} as const
 
 export function resourceActions(
     snapshot: WorldSnapshot,
@@ -136,11 +144,12 @@ export function farmAction(
     player: CharacterSnapshot,
     now: number
 ): InteractionAction {
-    const action = plot.phase === 'ripe' ? 'harvest' : 'sow'
+    const action = farmActionsByPhase[plot.phase]
     const base: Pick<InteractionAction, 'id' | 'command'> = {
         id: `farm:${plot.id}:${action}`,
         command: { type: 'farm_action', plotId: plot.id, action },
     }
+    if (action === 'restore') return restoreFarmBedAction(base, player)
     if (action === 'harvest')
         return { ...base, label: tGame('game.world.harvestWheat'), disabled: false }
     if (plot.phase === 'growing' || plot.sowingUntil !== undefined) {
@@ -171,6 +180,23 @@ export function farmAction(
             unavailable: unavailable === undefined ? '' : ` · ${unavailable}`,
         }),
         disabled: unavailable !== undefined,
+    }
+}
+
+function restoreFarmBedAction(
+    base: Pick<InteractionAction, 'id' | 'command'>,
+    player: CharacterSnapshot
+): InteractionAction {
+    const check = player.resourceChecks?.farmRestore
+    const reason =
+        check === 'energy' ? tGame('game.world.notEnoughEnergy') : tGame('game.world.energyUnknown')
+    return {
+        ...base,
+        label: tGame('game.world.restoreFarmBed', {
+            energy: FARM_RESTORE_ENERGY,
+            unavailable: check === 'ready' ? '' : ` · ${reason}`,
+        }),
+        disabled: check !== 'ready',
     }
 }
 

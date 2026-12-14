@@ -1,10 +1,12 @@
 import {
+    ABANDONED_FARM_PLOTS,
     authoredMessage,
     FARM_ACTION_COOLDOWN_MS,
     FARM_HARVEST_GRAIN,
     FARM_HARVEST_SEED_DROPS,
     FARM_INTERACTION_RANGE,
     FARM_PLOTS,
+    FARM_RESTORE_ENERGY,
     type FarmClientMessage,
     type FarmPlotDefinition,
     type FarmPlotSnapshot,
@@ -39,14 +41,24 @@ export class AdventureFarming {
     )
 
     public constructor(
-        definitions: readonly FarmPlotDefinition[] = FARM_PLOTS,
+        definitions: readonly FarmPlotDefinition[] = [
+            ...FARM_PLOTS,
+            ...ABANDONED_FARM_PLOTS,
+        ],
         private readonly random: () => number = Math.random
     ) {
-        this.plots = definitions.map(({ initiallyRipe, ...definition }) => ({
-            ...structuredClone(definition),
-            phase: initiallyRipe === true ? 'ripe' : 'bare',
-            readyAt: 0,
-        }))
+        this.plots = definitions.map(
+            ({ initiallyOvergrown, initiallyRipe, ...definition }) => ({
+                ...structuredClone(definition),
+                phase:
+                    initiallyOvergrown === true
+                        ? 'overgrown'
+                        : initiallyRipe === true
+                          ? 'ripe'
+                          : 'bare',
+                readyAt: 0,
+            })
+        )
         for (const plot of this.plots) {
             if (plot.phase === 'ripe') {
                 this.seedYields.set(plot.id, rollHarvestSeeds(this.random))
@@ -120,6 +132,13 @@ export class AdventureFarming {
             setAuthoredNotice(state, 'notice.waitToWork')
             return []
         }
+        if (message.action === 'restore') {
+            return restore(actor, state, plot, now)
+        }
+        if (plot.phase === 'overgrown') {
+            setAuthoredNotice(state, 'farm.restoreRequired')
+            return []
+        }
         if (message.action === 'sow') {
             this.sowing.start(actor, state, plot, message, now)
             return []
@@ -164,6 +183,29 @@ function phaseAt(
     now: number
 ): FarmPlotSnapshot['phase'] {
     return plot.phase === 'growing' && now >= plot.readyAt ? 'ripe' : plot.phase
+}
+
+function restore(
+    actor: GameCharacter,
+    state: PlayerAdventure,
+    plot: FarmPlotSnapshot,
+    now: number
+): GameEventPayload[] {
+    if (plot.phase !== 'overgrown') {
+        setAuthoredNotice(state, 'farm.notOvergrown')
+        return []
+    }
+    const energy = FARM_RESTORE_ENERGY
+    if (actor.energy < energy) {
+        setAuthoredNotice(state, 'farm.restoreEnergy', { energy })
+        return []
+    }
+    actor.drainEnergy(energy)
+    resetMartyrStreak(actor)
+    plot.phase = 'bare'
+    state.gatherAllowedAt = now + FARM_ACTION_COOLDOWN_MS
+    setAuthoredNotice(state, 'farm.restored', { energy })
+    return [{ actorId: actor.id, plotId: plot.id, kind: 'farm_restore' }]
 }
 
 function harvest(
