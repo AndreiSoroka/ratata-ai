@@ -1,5 +1,6 @@
 import {
     type ConstellationId,
+    FARM_LOCATION_ID,
     FARM_PLOTS,
     FARM_SOW_MS,
     FARM_SUPPLY_CHESTS,
@@ -8,12 +9,6 @@ import {
 import { expect, type Page, test } from '@playwright/test'
 
 import { waitForBrushwood } from './world-navigation'
-
-const farmDirections: Record<string, 'north' | 'east' | 'west'> = {
-    chromium: 'north',
-    firefox: 'east',
-    webkit: 'west',
-}
 
 for (const mobile of [false, true]) {
     test(`buys a real wheat seed and spends it once when sowing (${mobile ? 'mobile' : 'desktop'})`, async ({
@@ -35,7 +30,7 @@ for (const mobile of [false, true]) {
         await gatherBrushwood(page)
         await buySeed(page)
         expect(await seedCount(page)).toBe(1)
-        const bare = await approachBarePlot(page, info.project.name)
+        const bare = await approachBarePlot(page)
         const droppedId = await dropSeed(page)
         expect(droppedId).toBeDefined()
         expect(await seedCount(page)).toBe(0)
@@ -130,12 +125,12 @@ for (const mobile of [false, true]) {
     })
 }
 
-async function approachBarePlot(page: Page, projectName: string) {
-    const journey = await page.evaluate(
-        (direction) => window.__ratataTest!.travel(direction, { timeoutMs: 30_000 }),
-        farmDirections[projectName]!
+async function approachBarePlot(page: Page) {
+    const journey = await page.evaluate(() =>
+        window.__ratataTest!.travel('north', { timeoutMs: 30_000 })
     )
     expect(journey.status, journey.reason).toBe('arrived')
+    expect(journey.locationId).toBe(FARM_LOCATION_ID)
     const approachPlot = FARM_PLOTS.find((plot) => plot.locationId === journey.locationId)
     expect(approachPlot).toBeDefined()
     const farm = await page.evaluate(

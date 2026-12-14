@@ -107,7 +107,7 @@ test('opens a shared city door from either side and blocks motion while closed',
     }
 })
 
-test('knocks on an authored locked door in the outskirts without opening it', async ({ page }) => {
+test('knocks on the locked farmhouse door in the Western Fields', async ({ page }) => {
     test.setTimeout(90_000)
     await page.setViewportSize({ width: 1280, height: 800 })
     const events: GameEventPayload[] = []
@@ -121,14 +121,17 @@ test('knocks on an authored locked door in the outskirts without opening it', as
     })
     await joinSocial(page, 'door-knocker')
     const travel = await page.evaluate(() =>
-        window.__ratataTest!.travel('north', { timeoutMs: 35_000 })
+        window.__ratataTest!.travel('west', { timeoutMs: 35_000 })
     )
-    expect(travel).toMatchObject({ status: 'arrived', locationId: 'map-2-1' })
-    const door = await page.evaluate(() =>
-        window
-            .__ratataTest!.getState()
-            .snapshot!.adventure!.worldObjects!.find((object) => object.door?.state === 'locked')
-    )
+    expect(travel).toMatchObject({ status: 'arrived', locationId: 'map-1-2' })
+    const { door, farmPlots } = await page.evaluate(() => {
+        const adventure = window.__ratataTest!.getState().snapshot!.adventure!
+        return {
+            door: adventure.worldObjects!.find((object) => object.door?.state === 'locked'),
+            farmPlots: adventure.farmPlots,
+        }
+    })
+    expect(farmPlots).toHaveLength(0)
     expect(door).toBeDefined()
     const { id, position, bounds } = door!
     await walk(page, { x: position.x, y: bounds.y + bounds.height + 10 })

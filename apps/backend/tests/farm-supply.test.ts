@@ -1,6 +1,7 @@
 import {
     CENTER_LOCATION_ID,
     FARM_ACTION_COOLDOWN_MS,
+    FARM_GROW_MS,
     FARM_PLOTS,
     FARM_SOW_MS,
     FARM_WORK_CYCLE_MS,
@@ -265,6 +266,21 @@ describe('farm supply access', () => {
         ).toBe(false)
         expect(f.supply('valid').accepted).toBe(true)
     })
+
+    it('does not issue municipal seed for a player bed in another suburb', () => {
+        const f = fixture()
+        const bed = {
+            id: 'built-west-bed',
+            locationId: 'map-1-2',
+            position: { ...f.plot.position },
+            crop: 'wheat',
+            name: 'West bed',
+        } as const
+        f.service.plotEnvironment.farms.registerBed(bed)
+        expect(f.supply('west', bed.id).accepted).toBe(false)
+        expect(countInventoryItem(f.actor.inventory, 'wheat_seed')).toBe(0)
+        expect(f.supply('municipal').accepted).toBe(true)
+    })
 })
 
 describe('municipal farm work quota and identity', () => {
@@ -327,9 +343,12 @@ describe('municipal farm work quota and identity', () => {
     it('charges only the real yield of each harvest against the municipal quota', () => {
         const f = fixture()
         f.actor.progression.constellations.opened.add(FARMING_STARS.fullSheaf)
+        f.actor.inventory.push(createItemInstance('wheat_seed'))
+        expect(f.sow().accepted).toBe(true)
+        f.advance(FARM_GROW_MS)
         for (const [index, remaining] of [
             [0, FARM_WORK_GRAIN - FARMING_RULES.harvestGrain],
-            [3, FARM_WORK_GRAIN - 2 * FARMING_RULES.harvestGrain],
+            [1, FARM_WORK_GRAIN - 2 * FARMING_RULES.harvestGrain],
         ] as const) {
             const plot = required(FARM_PLOTS[index])
             f.actor.locationId = plot.locationId

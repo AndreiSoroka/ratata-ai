@@ -17,7 +17,7 @@ The atlas is copied unchanged. Attribution is appreciated by Kenney but is not r
 
 ## Kenney Tiny Farm
 
-The four farms in Novogorod's cardinal outskirts use **Tiny Farm 1.0**, created and distributed by **Kenney**: green-roofed barns, decorative wheat, produce crates, hay and troughs.
+Novogorod's farm in the Northern Outskirts uses **Tiny Farm 1.0**, created and distributed by **Kenney**, for the green-roofed barn, decorative wheat, produce crates, hay and troughs.
 
 - Official source: https://kenney.nl/assets/tiny-farm
 - License: [Creative Commons Zero 1.0 (CC0)](https://creativecommons.org/publicdomain/zero/1.0/)
@@ -25,7 +25,7 @@ The four farms in Novogorod's cardinal outskirts use **Tiny Farm 1.0**, created 
 - Original packed 16×16 atlas: `apps/frontend/public/game/map/assets/KenneyTinyFarm/tilemap_packed.png`
 - Original license and source record are preserved alongside the atlas as `License.txt` and `SOURCE.txt`.
 
-The packed atlas is copied unchanged. The twelve active wheat beds have stable shared definitions in `contracts/src/farms.ts`; their crop state is server-owned rather than baked into the map artwork.
+The packed atlas is copied unchanged. The three active wheat beds have stable shared definitions in `contracts/src/farms.ts`. The server controls their crop state.
 
 ## 0x72 DungeonTileset II
 

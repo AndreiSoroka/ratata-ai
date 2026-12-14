@@ -1,3 +1,4 @@
+import { FARM_LOCATION_ID } from '../contracts/src/farms.ts'
 import {
     CENTER_LOCATION_ID,
     GRID_SIZE,
@@ -499,7 +500,7 @@ export function generateWorldMap(definition, options = {}) {
     const settlement =
         definition.biome === 'city'
             ? { ...addNovogorod(settlementContext, definition), plots: [] }
-            : definition.biome === 'outskirts'
+            : definition.id === FARM_LOCATION_ID
               ? addFarmSettlement(settlementContext, definition)
               : { landmarks: [], buildings: [], covers: [], plots: [] }
     const {

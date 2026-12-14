@@ -8,6 +8,7 @@ import {
     cartBounds,
     MARKET_CART_ANCHOR,
 } from '../contracts/src/carts.ts'
+import { FARM_LOCATION_ID } from '../contracts/src/farms.ts'
 import {
     CENTER_LOCATION_ID,
     QUEST_BOARD_OBJECT_ID,
@@ -23,6 +24,16 @@ import { soilGid, pavingGid } from './generate-ground.mjs'
 const layer = (map, name) => map.layers.find((entry) => entry.name === name)
 const value = (object, key) =>
     object.properties.find((entry) => entry.name === key)?.value
+const readShipped = (id) =>
+    JSON.parse(
+        fs.readFileSync(
+            new URL(
+                `../apps/frontend/public/game/map/${id}.json`,
+                import.meta.url
+            ),
+            'utf8'
+        )
+    )
 const tileRect = (object) => ({
     x: object.x / 16,
     y: object.y / 16,
@@ -705,16 +716,6 @@ test('surface roads reach neighboring maps and leave a grass margin at the regio
 })
 
 test('all shipped and generated map interactions and buildings reference bilingual text', () => {
-    const readShipped = (id) =>
-        JSON.parse(
-            fs.readFileSync(
-                new URL(
-                    `../apps/frontend/public/game/map/${id}.json`,
-                    import.meta.url
-                ),
-                'utf8'
-            )
-        )
     const check = (map, id) => {
         for (const layer of map.layers.filter(({ name }) =>
             ['Buildings', 'City landmarks', 'World interactions'].includes(name)
@@ -749,31 +750,52 @@ test('all shipped and generated map interactions and buildings reference bilingu
     check(readShipped('map1'), 'map1')
 })
 
-test('the farm barn and a knockable solid farmhouse have distinct accessible doors in every suburb', () => {
-    for (const definition of WORLD_LOCATION_DEFINITIONS.filter(
-        (entry) => entry.biome === 'outskirts'
-    )) {
-        const map = generateWorldMap(definition)
+test('only the northern outskirts have a farm and every suburb keeps accessible doors and roads', () => {
+    const check = (map, locationId, label) => {
+        const hasFarm = locationId === FARM_LOCATION_ID
+        const buildings = layer(map, 'Buildings')?.objects ?? []
+        const landmarks = layer(map, 'City landmarks')?.objects ?? []
+        const plots = layer(map, 'Farm plots')?.objects ?? []
+        assert.equal(
+            buildings.filter((object) => value(object, 'kind') === 'farm')
+                .length,
+            Number(hasFarm),
+            label
+        )
+        assert.equal(
+            landmarks.filter((object) => value(object, 'kind') === 'farm')
+                .length,
+            Number(hasFarm),
+            label
+        )
+        assert.equal(plots.length, hasFarm ? 3 : 0, label)
+
         const doors = layer(map, 'World interactions').objects.filter(
             (object) => object.type === 'door'
         )
         const solid = layer(map, 'Collision').data
         const structures = layer(map, 'Ruins').data
-        const reachable = reached(map, [48, 40])
-        assert.equal(doors.length, 2, definition.id)
-        for (const [index, id, state] of [
-            [0, 'farm-barn', 'open'],
-            [1, 'hamlet', 'locked'],
-        ]) {
-            const door = doors[index]
+        const centerX = map.width / 2
+        const centerY = map.height / 2
+        const reachable = reached(map, [centerX, centerY])
+        assert.equal(doors.length, hasFarm ? 2 : 1, label)
+        const expectedDoors = hasFarm
+            ? [
+                  ['farm-barn', 'open'],
+                  ['hamlet', 'locked'],
+              ]
+            : [['hamlet', 'locked']]
+        for (const [id, state] of expectedDoors) {
+            const door = doors.find(
+                (object) =>
+                    value(object, 'interactionId') ===
+                    `${locationId}:door:${id}`
+            )
+            assert.ok(door, `${label}: ${id}`)
             const { x, y } = tileRect(door)
             const cell = y * map.width + x
-            assert.equal(
-                value(door, 'interactionId'),
-                `${definition.id}:door:${id}`
-            )
-            assert.equal(value(door, 'doorState'), state)
-            assert.equal(Boolean(solid[cell]), state === 'locked')
+            assert.equal(value(door, 'doorState'), state, label)
+            assert.equal(Boolean(solid[cell]), state === 'locked', label)
             assert.deepEqual(
                 door.properties.find(
                     (property) => property.name === 'doorAppearance'
@@ -785,13 +807,35 @@ test('the farm barn and a knockable solid farmhouse have distinct accessible doo
                           value: 'facade',
                       }
                     : undefined,
-                definition.id
+                label
             )
             if (id === 'hamlet') {
-                assert.equal(structures[cell], 512 + 85, definition.id)
+                assert.equal(structures[cell], 512 + 85, label)
             }
-            assert.ok(reachable.has(cell + map.width), definition.id)
+            assert.ok(reachable.has(cell + map.width), label)
         }
+        for (const { x, y } of plots) {
+            const cell = Math.floor(y / 16) * map.width + Math.floor(x / 16)
+            assert.ok(reachable.has(cell), `${label}: plot at ${x},${y}`)
+        }
+        for (const [x, y] of [
+            [centerX, 0],
+            [map.width - 1, centerY],
+            [centerX, map.height - 1],
+            [0, centerY],
+        ]) {
+            assert.ok(
+                reachable.has(y * map.width + x),
+                `${label}: edge ${x},${y}`
+            )
+        }
+    }
+    for (const definition of WORLD_LOCATION_DEFINITIONS.filter(
+        (entry) => entry.biome === 'outskirts'
+    )) {
+        const { id } = definition
+        check(generateWorldMap(definition), id, `generated ${id}`)
+        check(readShipped(id), id, `shipped ${id}`)
     }
 })
 

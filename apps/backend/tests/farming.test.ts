@@ -3,10 +3,12 @@ import {
     CENTER_LOCATION_ID,
     FARM_ACTION_COOLDOWN_MS,
     FARM_GROW_MS,
+    FARM_LOCATION_ID,
     FARM_PLOTS,
     FARM_SOW_ENERGY,
     FARM_SOW_MS,
     FARMING_RULES,
+    WORLD_LOCATION_DEFINITIONS,
 } from '@my-game-ratata/contracts'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -25,28 +27,21 @@ import { parseClientMessage } from '../src/game/messages'
 import { snapshotProfessionAction } from '../src/game/professionAction'
 import { act, advance, farmer, fixture, plotAt, state } from './farmingFixture'
 
-describe('shared communal farms', () => {
-    it('starts with one ripe bed per outskirts, and snapshots are local detached data', () => {
+describe('shared municipal farm', () => {
+    it('starts with one ripe bed at the northern farm and only sends local detached snapshots', () => {
         const { service, actor, ripe } = fixture()
-        expect(FARM_PLOTS).toHaveLength(12)
-        const locations = new Set(FARM_PLOTS.map((plot) => plot.locationId))
-        expect(locations.size).toBe(4)
-        for (const locationId of locations) {
-            const plots = service.snapshot(actor.id, locationId).farmPlots
-            expect(plots).toHaveLength(3)
-            expect(plots.filter((plot) => plot.phase === 'ripe')).toHaveLength(
-                1
-            )
-            expect(plots.filter((plot) => plot.phase === 'bare')).toHaveLength(
-                2
-            )
-            expect(plots.every((plot) => plot.locationId === locationId)).toBe(
-                true
-            )
+        expect(FARM_PLOTS).toHaveLength(3)
+        const plots = service.snapshot(actor.id, FARM_LOCATION_ID).farmPlots
+        expect(plots.map((plot) => plot.phase)).toEqual([
+            'ripe',
+            'bare',
+            'bare',
+        ])
+        for (const { id } of WORLD_LOCATION_DEFINITIONS.filter(
+            (location) => location.id !== FARM_LOCATION_ID
+        )) {
+            expect(service.snapshot(actor.id, id).farmPlots).toEqual([])
         }
-        expect(
-            service.snapshot(actor.id, CENTER_LOCATION_ID).farmPlots
-        ).toEqual([])
         const detached = state(service, actor).farmPlots[0]
         if (detached === undefined) {
             throw new Error('Missing plot snapshot')
@@ -448,14 +443,21 @@ describe('frozen harvest seed drops', () => {
 
 describe('harvested grain', () => {
     it('keeps harvested grain on its living identity and removes it at retirement', () => {
-        const { service, ripe, clock } = fixture()
+        const f = fixture()
+        const { service, ripe, bare, clock } = f
         const actor = farmer('baker', ripe)
         act(service, actor, ripe, 'harvest')
-        const otherPlot = plotAt(3)
-        actor.locationId = otherPlot.locationId
-        actor.position = { ...otherPlot.position }
-        clock.now += 800
-        act(service, actor, otherPlot, 'harvest')
+        actor.locationId = CENTER_LOCATION_ID
+        expect(state(service, actor).materials.grain).toBe(3)
+
+        actor.locationId = bare.locationId
+        actor.position = { ...bare.position }
+        actor.inventory.push(createItemInstance('wheat_seed'))
+        clock.now += FARM_ACTION_COOLDOWN_MS
+        act(service, actor, bare, 'sow')
+        expect(advance(f, FARM_SOW_MS)).toHaveLength(1)
+        clock.now += FARM_GROW_MS
+        act(service, actor, bare, 'harvest')
         expect(actor.inventory).toEqual([
             expect.objectContaining({ itemId: 'grain', quantity: 6 }),
         ])

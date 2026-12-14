@@ -1,5 +1,5 @@
 import type { Vector2 } from './index'
-import { WORLD_LOCATION_DEFINITIONS } from './world.ts'
+import { getWorldLocationDefinition } from './world.ts'
 
 export interface FarmPlotDefinition {
     id: string
@@ -22,9 +22,12 @@ export interface FarmSupplyChestDefinition {
     position: Vector2
 }
 
-const farmLocations = WORLD_LOCATION_DEFINITIONS.filter(
-    (location) => location.biome === 'outskirts'
-)
+export const FARM_LOCATION_ID = 'map-2-1'
+
+const farmLocation = getWorldLocationDefinition(FARM_LOCATION_ID)
+if (farmLocation === undefined) {
+    throw new Error(`Unknown farm location: ${FARM_LOCATION_ID}`)
+}
 
 const farmBedPositions = [
     { x: 488, y: 744 },
@@ -32,24 +35,26 @@ const farmBedPositions = [
     { x: 584, y: 744 },
 ]
 
-export const FARM_PLOTS: readonly FarmPlotDefinition[] = farmLocations.flatMap(
-    (location) =>
-        farmBedPositions.map((position, index): FarmPlotDefinition => ({
-            id: `farm_${location.id}_wheat_${String(index + 1)}`,
-            locationId: location.id,
-            position: { ...position },
-            crop: 'wheat',
-            name: farmPlotNameTemplate[0]
-                .replace('{location}', () => location.name)
-                .replace('{number}', String(index + 1)),
-            number: index + 1,
-            initiallyRipe: index === 0,
-        }))
+const farmLocationName = farmLocation.name
+
+export const FARM_PLOTS: readonly FarmPlotDefinition[] = farmBedPositions.map(
+    (position, index): FarmPlotDefinition => ({
+        id: `farm_${FARM_LOCATION_ID}_wheat_${String(index + 1)}`,
+        locationId: FARM_LOCATION_ID,
+        position: { ...position },
+        crop: 'wheat',
+        name: farmPlotNameTemplate[0]
+            .replace('{location}', () => farmLocationName)
+            .replace('{number}', String(index + 1)),
+        number: index + 1,
+        initiallyRipe: index === 0,
+    })
 )
 
-export const FARM_SUPPLY_CHESTS: readonly FarmSupplyChestDefinition[] =
-    farmLocations.map((location) => ({
-        id: `farm_${location.id}_supply_chest`,
-        locationId: location.id,
+export const FARM_SUPPLY_CHESTS: readonly FarmSupplyChestDefinition[] = [
+    {
+        id: `farm_${FARM_LOCATION_ID}_supply_chest`,
+        locationId: FARM_LOCATION_ID,
         position: { x: 472, y: 712 },
-    }))
+    },
+]

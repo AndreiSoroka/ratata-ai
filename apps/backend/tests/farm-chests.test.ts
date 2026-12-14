@@ -1,9 +1,9 @@
 import {
     CHEST_CAPACITY,
+    FARM_LOCATION_ID,
     FARM_PLOTS,
     FARM_SUPPLY_CHESTS,
     INVENTORY_CAPACITY,
-    WORLD_LOCATION_DEFINITIONS,
 } from '@my-game-ratata/contracts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -41,16 +41,14 @@ describe('farm supply chest generation', () => {
         expect(random).toHaveBeenCalledTimes(2)
     })
 
-    it('defines exactly one stable ordinary chest for each farm location', () => {
-        const locations = WORLD_LOCATION_DEFINITIONS.filter(
-            (location) => location.biome === 'outskirts'
-        )
-        expect(FARM_SUPPLY_CHESTS.map((chest) => chest.locationId)).toEqual(
-            locations.map((location) => location.id)
-        )
-        expect(new Set(FARM_SUPPLY_CHESTS.map((chest) => chest.id)).size).toBe(
-            FARM_SUPPLY_CHESTS.length
-        )
+    it('defines a single ordinary supply chest with a stable id at the northern farm', () => {
+        expect(FARM_SUPPLY_CHESTS).toEqual([
+            {
+                id: 'farm_map-2-1_supply_chest',
+                locationId: FARM_LOCATION_ID,
+                position: { x: 472, y: 712 },
+            },
+        ])
     })
 
     it.each(FARM_SUPPLY_CHESTS)(

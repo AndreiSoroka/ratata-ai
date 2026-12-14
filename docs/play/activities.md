@@ -18,8 +18,10 @@ Use **Search body** or **Search [name]** on a corpse. You can take remaining ite
   approaches and keeps working while they can. Move manually or press **Esc** to stop. If work
   stops on its own, check your tool condition, energy and bag space before trying again.
   [Woodcutting](../../knowledge/forestry/chopping.md) · [Mining](../../knowledge/mining/stone.md)
-- Bring seeds to a free farm bed and choose **Sow**. Return when the wheat is ripe and choose
-  **Harvest wheat** with enough bag space for the harvest. Farm beds are shared.
+- Leave Novogorod through the north gate and follow the road to the farm in the Northern Outskirts.
+  The farm has three shared beds and a supply chest that may contain seeds. Bring seeds to a
+  free bed and choose **Sow**. Return when the wheat is ripe and choose **Harvest wheat** with
+  enough bag space for the harvest.
   [Farming](../../knowledge/farming/wheat.md)
 - Assign **Sapling** to a hotbar slot and activate it. Choose free ground and confirm with a click,
   **F** or **Enter** after the preview accepts the spot. On a touchscreen, tap to choose and tap

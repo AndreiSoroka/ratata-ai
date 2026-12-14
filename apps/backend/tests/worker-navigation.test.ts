@@ -1,4 +1,8 @@
-import { CENTER_LOCATION_ID, FARM_PLOTS } from '@my-game-ratata/contracts'
+import {
+    CENTER_LOCATION_ID,
+    FARM_LOCATION_ID,
+    FARM_PLOTS,
+} from '@my-game-ratata/contracts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { GameCharacter } from '../src/game/character'
@@ -16,8 +20,8 @@ afterEach(() => {
 })
 
 describe('workers cross the authored city edges through shared movement', () => {
-    it.each(['map-1-2', 'map-3-2', 'map-2-1', 'map-2-3'])(
-        'walks from the city to a farm in %s without teleporting',
+    it.each(['map-1-2', 'map-3-2', FARM_LOCATION_ID, 'map-2-3'])(
+        'walks from the city to a destination in %s without teleporting',
         (locationId) => {
             const navigation = loadNavigationService(CENTER_LOCATION_ID)
             const world = new WorldLocations(navigation)
@@ -36,9 +40,12 @@ describe('workers cross the authored city edges through shared movement', () => 
                 navigationFor: (character: GameCharacter) =>
                     world.get(character.locationId).navigation,
             } as unknown as GameRoom
-            const target = FARM_PLOTS.find(
-                (plot) => plot.locationId === locationId
-            )?.position
+            const target =
+                locationId === FARM_LOCATION_ID
+                    ? FARM_PLOTS[0]?.position
+                    : world
+                          .get(locationId)
+                          .navigation.tileToWorld({ x: 48, y: 40 })
             if (target === undefined) {
                 throw new Error('Missing authored farm')
             }

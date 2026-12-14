@@ -1,11 +1,11 @@
 import {
     authoredPhrase,
     type AuthoredTextKey,
+    FARM_LOCATION_ID,
     type FarmPlotSnapshot,
     type FarmSupplyClientMessage,
     type GameEventPayload,
     getWorldLocationDefinition,
-    WORLD_LOCATION_DEFINITIONS,
 } from '@my-game-ratata/contracts'
 
 import { resolveAdventureNpc } from './adventureNpc'
@@ -229,18 +229,20 @@ export class CityFarmSupply {
         if (npc?.locationId !== cityId || npc.id !== this.supplierId(actor)) {
             return 'farmSupply.approachSupplier'
         }
-        const plot = WORLD_LOCATION_DEFINITIONS.flatMap((location) =>
-            isCityFarm(cityId, location.id) ? this.farms(location.id, now) : []
-        ).find((candidate) => candidate.id === message.plotId)
+        const plot = isCityFarm(cityId)
+            ? this.farms(FARM_LOCATION_ID, now).find(
+                  (candidate) => candidate.id === message.plotId
+              )
+            : undefined
         return plot?.phase === 'bare' && plot.sowingUntil === undefined
             ? undefined
             : 'farmSupply.choosePlot'
     }
 }
 
-function isCityFarm(cityId: string, farmId: string): boolean {
+function isCityFarm(cityId: string): boolean {
     const city = getWorldLocationDefinition(cityId)
-    const farm = getWorldLocationDefinition(farmId)
+    const farm = getWorldLocationDefinition(FARM_LOCATION_ID)
     return (
         city !== undefined &&
         farm?.biome === 'outskirts' &&
