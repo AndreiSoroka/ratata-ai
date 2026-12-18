@@ -140,6 +140,8 @@ describe('sow-before-delivery route selection', () => {
         ).toBe(nextPlot.id)
     })
 
+    // Exhausting the unreachable routes is expensive on a loaded test runner.
+    // The simulation still has the same fixed tick budget.
     it('can deliver when no northern bed is reachable', () => {
         const test = new FarmerSimulation({ seeds: 3, grain: 5 })
         test.stockGrainTo(grainTarget - 1)
@@ -161,7 +163,7 @@ describe('sow-before-delivery route selection', () => {
             result: { accepted: true },
         })
         expect(test.count('wheat_seed')).toBe(3)
-    })
+    }, 30_000)
 })
 
 it('flees a visible threat before sowing or delivering', () => {

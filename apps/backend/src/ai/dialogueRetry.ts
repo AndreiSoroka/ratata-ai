@@ -7,7 +7,7 @@ interface Retry {
     mind: NpcAiActorState['mind']
     revision: number
     finalStep?: Partial<NpcAiContext>
-    queued: boolean
+    retryAt?: number
 }
 
 // The scheduler reuses the same event object. Replaced or cancelled messages
@@ -33,18 +33,26 @@ export function rememberFailedStep(
     failures.set(event, {
         mind: state.mind,
         revision: state.mind.retirementRevision,
-        queued: false,
         ...(calls === 2 ? { finalStep: failedStepDetails(input) } : {}),
     })
 }
 
-export function queueFailedStep(event: Message): boolean {
+export function queueFailedStep(event: Message, retryAt: number): boolean {
     const failure = failures.get(event)
-    if (failure === undefined || failure.queued) {
+    if (
+        failure === undefined ||
+        failure.retryAt !== undefined ||
+        retryAt >= (event.replyDeadline ?? Infinity)
+    ) {
         return false
     }
-    failure.queued = true
+    failure.retryAt = retryAt
     return true
+}
+
+/** New messages can wake the scheduler but cannot shorten an earlier turn's delay. */
+export function retryDue(event: Message | undefined, wall: number): boolean {
+    return event === undefined || (failures.get(event)?.retryAt ?? 0) <= wall
 }
 
 export function retryFinalStep(
@@ -52,7 +60,7 @@ export function retryFinalStep(
 ): Partial<NpcAiContext> | undefined {
     const retry =
         state.dialogue === undefined ? undefined : failures.get(state.dialogue)
-    if (retry?.queued !== true) {
+    if (retry?.retryAt === undefined) {
         return undefined
     }
     if (

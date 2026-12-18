@@ -4,6 +4,7 @@ import { NPC_OBSERVATION_RADIUS } from '../game/queries'
 import type { GameRoom } from '../game/room'
 import type { NpcAiCallBudget } from './callBudget'
 import { npcCombatReactionStillAvailable } from './combatReactions'
+import { retryDue } from './dialogueRetry'
 import { npcAiActorAvailable, type NpcAiActorState } from './runtimeState'
 import { savvaPersuasionOffer } from './savvaDialogue'
 import type { NpcAiEvent } from './types'
@@ -116,7 +117,10 @@ export function prepareNpcAiTurns(
             continue
         }
         const continuation = canContinue(room, state, actor, now, wall, scarce)
-        if (runnableTurn(state, now, continuation)) {
+        if (
+            runnableTurn(state, now, continuation) &&
+            retryDue(state.inbox[0], wall)
+        ) {
             candidates.push(state)
         }
     }

@@ -28,7 +28,9 @@ export function failNpcTurn(
             reason: error,
             at: now,
         })
-        if (canRetry(event, room.realNow() + config.limits.retryDelayMs)) {
+        if (
+            queueFailedStep(event, room.realNow() + config.limits.retryDelayMs)
+        ) {
             state.inbox.unshift(event)
             state.nextAt = now + config.limits.retryDelayMs
         } else {
@@ -111,11 +113,4 @@ export function rejectNpcReply(
     if (state.task === null) {
         session.release(state, now)
     }
-}
-
-function canRetry(
-    event: NonNullable<NpcAiActorState['dialogue']>,
-    retryAt: number
-) {
-    return retryAt < (event.replyDeadline ?? Infinity) && queueFailedStep(event)
 }

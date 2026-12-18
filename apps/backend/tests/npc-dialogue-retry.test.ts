@@ -9,6 +9,7 @@ import {
     stopCityBellAiFixtures,
 } from './cityBellAiFixture'
 import { miraId, npcReply } from './npcAiRuntimeFixture'
+import { joinScenarioRoom } from './scenarioRoomHelpers'
 
 beforeEach(() => {
     vi.stubGlobal('Bun', { env: {} })
@@ -50,7 +51,9 @@ it.each(requests)(
         await f.advance()
         const second = required(f.provider.turns[1])
         second.reject(new Error('CLI offline'))
-        await f.advance(4900)
+        await f.advance(150)
+        vi.setSystemTime(Date.now() + 4600)
+        await f.advance(150)
         expect(f.provider.turns).toHaveLength(2)
         expect(f.speech()).toHaveLength(0)
         await f.advance(350)
@@ -70,7 +73,9 @@ it.each(requests)(
         }
         const speech = 'Удалось всё проверить.'
         retry.resolve(npcReply(null, { speech }))
-        await f.advance(5500)
+        await f.advance(150)
+        vi.setSystemTime(Date.now() + 5200)
+        await f.advance(150)
         expect(f.provider.turns).toHaveLength(3)
         const replies =
             type === 'city_status'
@@ -108,4 +113,30 @@ it('keeps an explicit personal lookup on an existing private turn private', asyn
         f.room.social.whispers.heardMessages(f.player.actor.id).at(-1)?.text
     ).toBe(speech)
     expect(f.speech()).toHaveLength(0)
+})
+
+it('keeps the original retry delay when another player enters the queue', async () => {
+    const f = setup(miraId, 'city_coordinator')
+    const mira = actor(f, miraId)
+    const second = joinScenarioRoom(f.room, 'Другой слушатель')
+    placeForConversation(f, mira)
+    placeForConversation(f, mira, second)
+    f.talk('Как дела?')
+    await f.advance()
+    required(f.provider.turns[0]).reject(new Error('CLI offline'))
+    await f.advance(400)
+    f.talk('Что слышно?', second)
+    vi.setSystemTime(Date.now() + 4300)
+    await f.advance(150)
+    expect(f.provider.turns).toHaveLength(1)
+    await f.advance(400)
+    const retry = required(f.provider.turns[1])
+    expect(retry.context.events[0]).toMatchObject({
+        senderId: f.player.actor.id,
+    })
+    retry.resolve(npcReply(null, { speech: 'Дела идут.' }))
+    await f.advance()
+    expect(required(f.provider.turns[2]).context.events[0]).toMatchObject({
+        senderId: second.actor.id,
+    })
 })
