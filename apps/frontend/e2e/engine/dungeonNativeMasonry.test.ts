@@ -108,8 +108,11 @@ test('joins the native corners and corridor shoulders before and after the shado
         expect.soft(Math.min(...lit.courses), `${side} lit courses`).toBeGreaterThan(65)
         expect.soft(Math.max(...lit.mortar), `${side} lit mortar under rail`).toBeLessThan(45)
         expect.soft(lane.shoulders[index]!.railAbove, `${side} lit side rail`).toBeGreaterThan(90)
+        const edgePeak = Math.max(...lane.shoulders[index]!.courses)
+        expect.soft(edgePeak, `${side} reflected light`).toBeGreaterThan(50)
+        expect.soft(edgePeak, `${side} partial shade`).toBeLessThan(95)
         expect
-            .soft(Math.max(...lane.shoulders[index]!.courses), `${side} concealed brickwork`)
+            .soft(Math.max(...lane.shoulders[index]!.innerCourses), `${side} concealed brickwork`)
             .toBeLessThan(30)
     }
     expect(south.void).toBeLessThan(15)

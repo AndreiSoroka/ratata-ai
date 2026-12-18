@@ -40,6 +40,21 @@ function setup() {
 }
 
 describe('click route modifiers', () => {
+    it.each([PointerType.Mouse, PointerType.Touch])(
+        'selects the outer edge of the fallen sprite via %s without moving',
+        (pointerType) => {
+            const target = characterFixture('bran', {
+                alive: false,
+                position: { x: 87, y: 144 },
+                life: { retired: false, reviveMsLeft: 52_000, reviveUntil: 152_000 },
+            })
+            const context = { ...setup(), snapshot: worldFixture([target]) }
+            const event = { ...pointer(), pointerType } as PointerEvent
+            handleRuntimePointer(event, context)
+            expect(context.select).toHaveBeenCalledWith(target.id)
+            expect(context.send).not.toHaveBeenCalled()
+        }
+    )
     it('appends Shift clicks without cancelling the active route', () => {
         const context = setup()
         handleRuntimePointer(pointer(true), context)

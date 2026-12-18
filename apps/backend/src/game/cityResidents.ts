@@ -7,6 +7,17 @@ import {
 
 import type { TileCoordinate } from './navigation'
 
+export const clericPatrolRules = {
+    restMs: 60_000,
+    stops: [
+        'service.guild',
+        'service.library',
+        'service.shop',
+        'service.inn',
+        'spawn.grave-1',
+    ],
+} as const
+
 export const residentWellVisitRules = {
     cityDelayMinutes: [2, 4],
     residentDelayMinutes: [5, 8],

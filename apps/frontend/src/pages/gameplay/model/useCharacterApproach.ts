@@ -7,6 +7,7 @@ import type {
 import { nextTick, onBeforeUnmount, type Ref, watch } from 'vue'
 
 import type { RatataGame } from '../../../game/runtime/ratataGame'
+import { canSelectFallen } from '../../../game/ui/revival'
 
 interface ApproachOptions {
     game: Ref<RatataGame | undefined>
@@ -21,6 +22,7 @@ interface ApproachOptions {
 
 interface Approach {
     id: string
+    reviveUntil: number | undefined
     playerId: string
     locationId: string
     destination: Vector2
@@ -81,9 +83,10 @@ export function useCharacterApproach(options: ApproachOptions) {
         }
         const { actor, player, snapshot } = current
         const locationId = snapshot.location?.id
-        if (!actor.alive || !locationId || distance(player.position, actor.position) <= 32) return
+        if (!locationId || distance(player.position, actor.position) <= 32) return
         pending = {
             id,
+            reviveUntil: actor.alive ? undefined : actor.life?.reviveUntil,
             playerId: player.id,
             locationId,
             destination: actor.position,
@@ -138,7 +141,6 @@ function readTarget(options: ApproachOptions, id: string) {
     if (
         !snapshot ||
         !player?.alive ||
-        player.cooldowns.stunMsLeft > 0 ||
         !actor ||
         options.blocked() ||
         options.selectedId() !== id ||
@@ -146,7 +148,12 @@ function readTarget(options: ApproachOptions, id: string) {
         !game.isInteractionVisible(actor.position, undefined, Infinity)
     )
         return undefined
+    if (!canApproach(actor, player)) return undefined
     return { actor, player, snapshot }
+}
+
+function canApproach(actor: CharacterSnapshot, player: CharacterSnapshot): boolean {
+    return player.cooldowns.stunMsLeft <= 0 && (actor.alive || canSelectFallen(actor, player))
 }
 
 function canContinue(
@@ -154,7 +161,7 @@ function canContinue(
     { actor, player, snapshot }: NonNullable<ReturnType<typeof readTarget>>
 ): boolean {
     return (
-        actor.alive &&
+        (actor.alive ? undefined : actor.life?.reviveUntil) === approach.reviveUntil &&
         player.id === approach.playerId &&
         snapshot.location?.id === approach.locationId &&
         snapshot.serverTime - approach.startedAt < 12_000

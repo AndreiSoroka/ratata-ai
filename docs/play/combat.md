@@ -29,7 +29,13 @@ A prayer uses a suitable selected target first. If your selection is unsuitable 
 
 Within the same priority, ties favor the nearer target. With **Last light** active, the Coal Mother's healing starts with the caster. Learned **Punishment** can also hit nearby allied undead and spends remaining mana after the main miracle. Check the hotbar preview for costs and warnings.
 
-Every repeat chooses again before starting and waits for a useful target or effect. **Marching song** waits until an eligible participant within range needs energy. Changing the selection affects the next cast. The current cast keeps its intended target and can still be interrupted. A manual prayer without an eligible effect can become devotion.
+Every repeat chooses again before starting and waits for a useful target or effect. **Marching song** normally waits until an eligible participant within range needs energy. With **Hunger recedes**, it repeats even at full energy as long as you can pay for each cast. Changing the selection affects the next cast. The current cast keeps its intended target and can still be interrupted. A manual prayer without an eligible effect can become devotion.
+
+### Hunger during Wanderer’s prayer
+
+Unlock **Hunger recedes** from the root to pause your hunger while reciting the prayer. The song starts as soon as you pay for the cast, even if the Wanderer later refuses the gift. Interruptions and gaps between casts consume food normally.
+
+The next star, **Shared respite**, pauses hunger for everyone within sight in the song’s area, including enemies. Enemies gain no energy. The base radius is 48 pixels. **Bard’s craft** doubles the area. Leaving the song ends the protection. Check the apple icon in your active effects.
 
 See [prayer schools](../../knowledge/faith/schools.md) and [resurrection](../../knowledge/life/resurrection.md).
 

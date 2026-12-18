@@ -150,12 +150,16 @@ async function captureWallEnd(run: TestEngine) {
         imageUrl,
         void: colorAt(144, 147)[0]!,
         shoulders: [112, 171].map((x) => {
-            const brightness = (y: number) =>
-                Math.max(...[0, 1, 2, 3, 4].map((offset) => colorAt(x + offset, y)[0]!))
+            const sample = (start: number) => (y: number) =>
+                Math.max(...[0, 1, 2, 3, 4].map((offset) => colorAt(start + offset, y)[0]!))
+            const brightness = sample(x)
+            // Measure the concealed surface behind the five-pixel reflected edge.
+            const inside = sample(x < 144 ? x + 6 : x - 6)
             return {
                 cap: Math.max(...[156, 157, 158, 159].map(brightness)),
                 railAbove: Math.min(...[145, 149, 155].map(brightness)),
                 courses: [160, 164, 168, 172].map(brightness),
+                innerCourses: [160, 164, 168, 172].map(inside),
                 mortar: [163, 167, 171, 175].map(brightness),
             }
         }),

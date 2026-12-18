@@ -195,6 +195,8 @@ it('includes the marching song and only learned Road Prayer improvements', () =>
         ...requiredEffects('prayer_road.walk'),
         ...requiredEffects('prayer_road.shoulder'),
         ...requiredEffects('prayer_road.bard'),
+        ...requiredEffects('prayer_road.satiety'),
+        ...requiredEffects('prayer_road.shared_satiety'),
     ])
 })
 

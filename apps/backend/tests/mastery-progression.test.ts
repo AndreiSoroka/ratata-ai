@@ -198,18 +198,17 @@ describe('authoritative mastery awards', () => {
             })
         }
     )
-    it('unlocks the three Road Prayer stars and banks the remaining openings', () => {
+    it('unlocks the five Road Prayer stars and banks the remaining openings', () => {
         const actor = abilityHero('cleric')
         actor.abilities.known.add('pray_road')
+        const experience =
+            Number(formatMasteryExperience(masteryTotalExperience(12))) / 1.2
         awardMasteries(
             actor,
             [
                 {
                     constellationId: 'prayer_road',
-                    experience:
-                        Number(
-                            formatMasteryExperience(masteryTotalExperience(12))
-                        ) / 1.2,
+                    experience,
                 },
             ],
             { now: 1000 }
@@ -218,7 +217,9 @@ describe('authoritative mastery awards', () => {
         expect(hasStar(actor, 'prayer_road.walk')).toBe(true)
         expect(hasStar(actor, 'prayer_road.shoulder')).toBe(true)
         expect(hasStar(actor, 'prayer_road.bard')).toBe(true)
-        expect(actor.progression.constellations.credits.prayer_road).toBe(9)
+        expect(hasStar(actor, 'prayer_road.satiety')).toBe(true)
+        expect(hasStar(actor, 'prayer_road.shared_satiety')).toBe(true)
+        expect(actor.progression.constellations.credits.prayer_road).toBe(7)
     })
 })
 

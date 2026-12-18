@@ -1,4 +1,9 @@
-import { type CharacterSnapshot, GRAVE_PURIFY_BASE_CHANCE } from '@my-game-ratata/contracts'
+import {
+    CENTER_LOCATION_ID,
+    type CharacterSnapshot,
+    GRAVE_PURIFY_BASE_CHANCE,
+    type PartySnapshot,
+} from '@my-game-ratata/contracts'
 
 import { characterFixture } from './characterFixture'
 import { masteriesFixture } from './masteryFixture'
@@ -89,5 +94,28 @@ export function wantedStatusFixture(): CharacterSnapshot {
             lastResult: null,
             accusations: [],
         },
+    }
+}
+
+export function statusPartyFixture(): PartySnapshot {
+    return {
+        partyId: 'target-hud-party',
+        leaderId: 'bran',
+        members: [
+            { id: 'bran', nickname: 'Ветеран Бран' },
+            { id: 'vera', nickname: 'Вера' },
+            { id: 'ignat', nickname: 'Игнат' },
+            { id: 'mira', nickname: 'Мира' },
+        ].map((member) => ({
+            ...member,
+            hpPercent: 100,
+            alive: true,
+            online: true,
+            locationId: CENTER_LOCATION_ID,
+        })),
+        invitations: [],
+        jobs: [],
+        activeJobs: [],
+        notice: null,
     }
 }

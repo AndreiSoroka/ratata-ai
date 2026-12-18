@@ -58,6 +58,8 @@ export interface RoadPrayerCastState {
     usefulRecovery: number
     restoredTarget: boolean
     shoulder: boolean
+    satietyProtection: 'self' | 'song' | undefined
+    satietyAccountedAt?: number
 }
 export interface CharacterAbilityState {
     lastPrayerAbilityId: PrayerActionId | null

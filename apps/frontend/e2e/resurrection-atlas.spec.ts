@@ -5,6 +5,7 @@ import {
     atlasCoordinates,
     buildMetric,
     buildResultPanel,
+    expectBuildCount,
     expectUnchangedAtlas,
     selectBuildStar,
     setBuildPanelsOpen,
@@ -35,7 +36,7 @@ async function addParents(page: Page): Promise<void> {
     await page.getByTestId('selected-star-toggle').click()
     await expect(page.getByTestId('debug-build-blocked')).toContainText('Опытное воскрешение')
     await expect(page.getByTestId('debug-build-blocked')).toContainText('Высшее воскрешение')
-    await expect(page.getByTestId('debug-build-count').locator('strong')).toHaveText('2')
+    await expectBuildCount(page, 2)
     await page.locator('[data-find-parent="prayer.revive_higher"]').click()
     await page.getByTestId('selected-star-toggle').click()
     await inspectPrayer(page, '75%', '55%')

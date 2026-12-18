@@ -102,7 +102,7 @@ function healthPrayer(
         : { abilityId, intent, ready: false }
 }
 
-function harmsAlly(
+export function harmsAlly(
     actor: GameCharacter,
     context: AbilityContext,
     targets: readonly MotherPrayerTarget[]
@@ -120,7 +120,7 @@ function harmsAlly(
     )
 }
 
-function roadPrayer(
+export function roadPrayer(
     actor: GameCharacter,
     context: AbilityContext
 ): SupportPrayer | undefined {

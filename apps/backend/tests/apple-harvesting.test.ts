@@ -161,9 +161,11 @@ describe('apple commands', () => {
 
 describe('shared standing apple harvest', () => {
     it.each([
-        [0, 2],
-        [0.4999, 2],
-        [0.5, 3],
+        [0, 1],
+        [0.84999, 1],
+        [0.85, 2],
+        [0.96999, 2],
+        [0.97, 3],
         [0.9999, 3],
     ])(
         'roll %s gives %s fresh apples without a tool or wood loss',
@@ -222,7 +224,7 @@ describe('shared standing apple harvest', () => {
         expect(harvest()).toEqual([])
         expect(other.energy).toBe(energy)
         expect(other.inventory).toEqual([])
-        f.random.mockReturnValue(0.9)
+        f.random.mockReturnValue(0.98)
         f.clock.now++
         f.update()
         f.update()
@@ -234,7 +236,7 @@ describe('shared standing apple harvest', () => {
         expect(f.pick()).toEqual([])
         expect(f.random).toHaveBeenCalledTimes(1)
         expect(other.inventory).toHaveLength(3)
-        expect(f.actor.inventory).toHaveLength(2)
+        expect(f.actor.inventory).toHaveLength(1)
     })
 })
 
@@ -261,7 +263,7 @@ describe('apple harvesting limitations', () => {
     })
 
     it('preserves all ripe fruit, tool and energy if only two of three fit', () => {
-        const f = fixture('apple', 8, 0.9)
+        const f = fixture('apple', 8, 0.98)
         const before = f.resources.snapshot()[0]
         const energy = f.actor.energy
         const durability = f.actor.equipment.weapon?.durability
@@ -475,9 +477,8 @@ describe('rejected logging never rolls or creates food', () => {
             required(f.actor.equipment.weapon).durability = 0
         }
         if (reason === 'full') {
-            f.actor.inventory = Array.from(
-                { length: INVENTORY_CAPACITY - 1 },
-                () => createItemInstance('food')
+            f.actor.inventory = Array.from({ length: INVENTORY_CAPACITY }, () =>
+                createItemInstance('food')
             )
         }
         if (reason === 'remote') {

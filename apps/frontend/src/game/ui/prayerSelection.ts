@@ -4,6 +4,20 @@ import {
     type PrayerActionId,
 } from '@my-game-ratata/contracts'
 
+import { tGame } from '@/shared/lib/i18n'
+
+export function prayerUnavailable(
+    player: CharacterSnapshot,
+    abilityId: PrayerActionId,
+    mode: 'revive' | 'purify_grave'
+): string | undefined {
+    if (!player.alive || player.cooldowns.stunMsLeft > 0 || player.abilities?.casting)
+        return tGame('game.world.cannotPray')
+    if ((player.abilities?.cooldowns[abilityId] ?? 0) > 0) return tGame('game.world.prayerCooldown')
+    if (player.resourceChecks?.prayers[abilityId]?.[mode] !== 'ready')
+        return tGame('game.world.prayerNotEnoughMana')
+}
+
 /** Presentation follows an accepted school; changing affiliation never changes a spell. */
 export function preferredPrayer(
     player: CharacterSnapshot,

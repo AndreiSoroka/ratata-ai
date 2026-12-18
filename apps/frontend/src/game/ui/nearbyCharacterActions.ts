@@ -7,8 +7,6 @@ import {
     type PartySnapshot,
     PERSONAL_HOSTILITY_RANGE,
     prayerAbilityIds,
-    profileForPrayer,
-    snapshotPrayerParameters,
 } from '@my-game-ratata/contracts'
 
 import { abilityName, characterName, tGame } from '@/shared/lib/i18n'
@@ -173,44 +171,6 @@ export function prayerLearningActions(
             label: tGame('game.world.learnAbility', { ability: abilityName(abilityId) }),
             command: { type: 'learn_ability', abilityId, targetId: target.id },
         }))
-}
-export function reviveActions(
-    characters: CharacterSnapshot[],
-    player: CharacterSnapshot
-): InteractionAction[] {
-    const schools =
-        player.progression?.resurrectionSchools ??
-        (player.progression?.resurrectionUnlocked ? ['pray' as const] : [])
-    return characters
-        .filter(
-            (target) =>
-                !target.alive &&
-                (target.life?.reviveMsLeft ?? 0) > 0 &&
-                relation(target, player) !== 'hostile'
-        )
-        .flatMap((target) =>
-            schools
-                .filter(
-                    (abilityId) =>
-                        player.abilities?.known.includes(abilityId) &&
-                        profileForPrayer(abilityId).reviveTypes.includes(target.creatureType) &&
-                        interactionDistance(player, target) <=
-                            snapshotPrayerParameters(player, abilityId).radius
-                )
-                .map<InteractionAction>((abilityId) => ({
-                    id: `revive:${abilityId}:${target.id}`,
-                    label: tGame('game.world.resurrectNamed', {
-                        name: characterName(target.id, target.nickname),
-                    }),
-                    disabled: player.resourceChecks?.prayers[abilityId]?.revive !== 'ready',
-                    command: {
-                        type: 'use_ability',
-                        abilityId,
-                        intent: { mode: 'revive', targetId: target.id },
-                    },
-                }))
-        )
-        .slice(0, 1)
 }
 export function partyActions(
     characters: CharacterSnapshot[],

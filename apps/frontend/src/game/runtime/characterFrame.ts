@@ -21,7 +21,8 @@ export function characterFrame(
     definition: CharacterDefinition,
     snapshot: AnimatedCharacter,
     now: number,
-    hurtElapsed?: number
+    hurtElapsed?: number,
+    jumpPhase?: number
 ) {
     const action = presentedAction(snapshot, now, hurtElapsed)
     const authored = definition.animations[action]
@@ -48,7 +49,10 @@ export function characterFrame(
     return {
         action,
         row,
-        frame: presentedFrame(playable, snapshot.animation, action, startedAt, now),
+        frame:
+            action === 'walk' && jumpPhase !== undefined
+                ? Math.floor(jumpPhase * playable.frameCount)
+                : presentedFrame(playable, snapshot.animation, action, startedAt, now),
         flipHorizontal: snapshot.facing === 'left',
     }
 }

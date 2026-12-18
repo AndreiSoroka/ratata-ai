@@ -140,7 +140,8 @@ export function createSupportNpcs(
                 ? {}
                 : { heroClass: definition.heroClass }),
             id: definition.id,
-            mortal: profile !== undefined,
+            mortal: true,
+            respawnPolicy: 'none',
             nickname: definition.nickname,
             ...(options.spawnedAt === undefined
                 ? {}

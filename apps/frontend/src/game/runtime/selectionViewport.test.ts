@@ -5,6 +5,11 @@ import { selectionIntersectsViewport } from './selectionViewport'
 const viewport = { left: 100, top: 100, right: 300, bottom: 250 }
 
 describe('selection viewport', () => {
+    it('uses the prone sprite footprint at the viewport edge', () => {
+        const target = { kind: 'character', fallen: true, position: { x: 314, y: 94 } }
+        expect(selectionIntersectsViewport(target, viewport)).toBe(true)
+        expect(selectionIntersectsViewport({ ...target, fallen: false }, viewport)).toBe(false)
+    })
     it('rejects off-screen actors but accepts the visible part of a sprite', () => {
         const target = { kind: 'character', position: { x: 320, y: 180 } }
         expect(selectionIntersectsViewport(target, viewport)).toBe(false)

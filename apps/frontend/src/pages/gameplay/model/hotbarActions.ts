@@ -31,7 +31,12 @@ import {
 import type { HotbarBinding } from './hotbarBindings'
 import { combatAddress, focusedCombatAddress } from './hotbarCombatTarget'
 import type { createGestures } from './hotbarGestures'
-import { canRequestHotbarPrayer, hotbarPrayerCommand, hotbarPrayerTargeting } from './hotbarPrayer'
+import {
+    canRequestHotbarPrayer,
+    focusedRevival,
+    hotbarPrayerCommand,
+    hotbarPrayerTargeting,
+} from './hotbarPrayer'
 import { activateMagic, magicUnavailable } from './magicHotbar'
 
 export interface HotbarProps {
@@ -137,8 +142,11 @@ export function createActivator(
                 abilityId: binding.id,
                 targeting: hotbarPrayerTargeting(binding.id, props),
             } as const
-            // The server can choose a cheaper recipient than the projected prayer preview.
-            if (canRequestHotbarPrayer(props.player, binding.id))
+            const revival = focusedRevival(binding.id, props)
+            if (revival) {
+                if (revival.disabled) return
+                emit('command', revival.command)
+            } else if (canRequestHotbarPrayer(props.player, binding.id))
                 emit('command', hotbarPrayerCommand(action))
             gestures.remember(index, action)
             return

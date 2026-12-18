@@ -5,6 +5,7 @@ import { cancelAshTame } from './ashTaming'
 import type { GameCharacter } from './character'
 import { canWalkDuringPrayer } from './combatMovement'
 import { setPrayerAvailableAt } from './prayerParameters'
+import { accrueRoadSatiety } from './roadPrayerSatiety'
 
 /** Interrupt the pending channel before its final effect resolves. */
 export function cancelPrayerCast(
@@ -42,6 +43,7 @@ export function cancelPrayerCast(
 }
 
 export function releasePrayerCast(actor: GameCharacter, now: number): void {
+    accrueRoadSatiety(actor, now)
     actor.abilities.casting = null
     actor.actionLockUntil = Math.min(actor.actionLockUntil, now)
     if (actor.alive && actor.animationAction === 'attack') {

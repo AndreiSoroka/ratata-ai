@@ -5,9 +5,11 @@ import {
     isMotherPrayer,
     type PrayerActionId,
     type PrayerTargeting,
+    profileForPrayer,
 } from '@my-game-ratata/contracts'
 
 import { relation } from '../../../game/ui/combatTargeting'
+import { revivalChoice } from '../../../game/ui/revival'
 import type { HotbarProps } from './hotbarActions'
 
 type AutoPrayer = Extract<CharacterAutoAction, { kind: 'prayer' }>
@@ -32,6 +34,15 @@ export function hotbarPrayerTargeting(
         (abilityId !== 'pray_grave' && target && relation(target, player) === 'hostile')
         ? { mode: 'triage' }
         : { mode: 'triage', preferredTargetId: prayerFocusId }
+}
+
+/** A manually selected fallen character is an exact recipient for a single resurrection. */
+export function focusedRevival(abilityId: PrayerActionId, props: HotbarProps) {
+    if (!props.prayerFocusId || !profileForPrayer(abilityId).reviveTypes.length) return
+    const target = props.characters.find(({ id }) => id === props.prayerFocusId)
+    if (!target || target.alive) return
+    const { action } = revivalChoice(props.player, target, abilityId)
+    return { ...action, disabled: action.disabled || props.canReach?.(target) === false }
 }
 
 export function hotbarPrayerCommand(action: AutoPrayer): ClientMessage {

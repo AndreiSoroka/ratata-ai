@@ -17,7 +17,7 @@ Use **Search body** or **Search [name]** on a corpse. You can take remaining ite
 ## Gather and plant
 
 - To pick apples by hand, click or tap a standing adult apple tree, or select it and press
-  **F** → **Pick apples**. Each shared harvest costs 1 energy and puts 2–3 apples into your bag.
+  **F** → **Pick apples**. Each shared harvest costs 1 energy. You receive one apple (85%), two (12%) or three (3%) in your bag.
   Leave room for all of them. Otherwise the fruit stays on the branches. No axe is needed.
   The tree stays intact. The interaction menu shows how much of the 10-minute wait remains.
   Choose **Chop apple tree** separately to cut wood. Logging can still drop an apple on the ground.
@@ -95,8 +95,17 @@ before the baker’s reservation runs out. After that, anyone nearby can take th
 
 ## Rescue and city justice
 
-- If you fall, a nearby ally has until the rescue timer ends to complete a suitable resurrection
-  prayer. **Start over** gives up that chance. The new hero starts without the old hero’s equipment,
+- Players and town residents have **60 seconds** for rescue. Select the fallen character with
+  **Tab**, a click or a tap. Check the countdown and use **F** → **Resurrect**. Finish the rite before
+  time runs out. An abandoned or devoured body can no longer be revived. A looting container is
+  already beyond rescue.
+- When **Last light** requires you to heal yourself first, rescuing another living creature takes
+  **Woven prayer** with room for at least two targets. The rescue menu picks it if you know it.
+  You need enough mana for both the self-heal and the resurrection.
+- A revived character has **5% satiety** left, about a minute without food. Bring a snack.
+  Sister Vera patrols the city, prioritizes rescues, treats wounds and cleanses graves. Residents
+  never return on their own. If a specialist dies permanently, their services are lost in this world.
+- **Start over** gives up the chance of rescue. The new hero starts without the old hero’s equipment,
   skills or quests. [Rescue](../../knowledge/life/death-rescue.md) · [Resurrection](../../knowledge/life/resurrection.md)
 - A victim may see **Call guards on [name]** after a witnessed theft. To file a formal report,
   approach a city guard with valid evidence and choose **Report [name]**. A blacklisted hero can

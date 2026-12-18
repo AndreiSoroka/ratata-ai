@@ -246,7 +246,8 @@ it('continues the same interior leg when Leia chooses to finish alone', async ()
         )
     )
     const before = actor.position.y
-    await advance(500)
+    // At full walking speed Leia can reach the interior within 500 ms.
+    await advance(250)
     expect(destination()).toEqual(regionalTavern.interior)
     expect(actor.position.y).toBeLessThan(before)
     await advance(4000)

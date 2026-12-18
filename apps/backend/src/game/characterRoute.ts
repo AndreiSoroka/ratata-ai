@@ -204,7 +204,7 @@ function advanceRoutePoint(
         stop(actor)
         return false
     }
-    if (distance(actor.position, point.position) <= 1) {
+    if (distance(actor.position, point.position) < 1e-7) {
         state.points.shift()
         return nextPoint(actor, state, world, now)
     }

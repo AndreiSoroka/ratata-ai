@@ -56,6 +56,7 @@ export function resolvePriorityPrayer(
             abilityId
         )
         if (
+            parameters.satietyProtection === undefined &&
             !roadSongCanHelp(
                 actor,
                 context,

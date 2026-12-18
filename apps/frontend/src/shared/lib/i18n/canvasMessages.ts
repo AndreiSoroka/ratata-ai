@@ -29,6 +29,7 @@ export const canvasMessages = {
     critical: ['Критический удар', 'Critical hit'],
     parry: ['Парирование', 'Parry'],
     revive: ['Возрождение', 'Revival'],
+    rescueCountdown: ['{name} · спасение {seconds} с', '{name} · rescue {seconds} s'],
     recovery: ['Восстановление', 'Recovery'],
     skeletonStrike: ['Костяной удар…', 'Bone strike…'],
     interrupted: ['Прервано', 'Interrupted'],

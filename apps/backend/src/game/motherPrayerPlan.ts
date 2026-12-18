@@ -97,7 +97,10 @@ export function planMotherPrayer(
         selfId: actor.id,
         limit: modifiers.targetLimit,
     })
-    if (allocation === undefined) {
+    if (
+        allocation === undefined ||
+        displacedRevival(intent, options, allocation.targets)
+    ) {
         return undefined
     }
     const price = ABILITY_DEFINITIONS.pray.mana
@@ -175,4 +178,19 @@ export function motherPrayerAuraState(
         aurasEnabled: !actor.abilities.prayerAurasSuppressed,
         lastLight: plan.lastLight,
     }
+}
+
+function displacedRevival(
+    intent: PrayerIntent,
+    options: MotherPrayerOptions,
+    targets: MotherPrayerTarget[]
+): boolean {
+    return (
+        options.priority !== true &&
+        intent.mode === 'revive' &&
+        !targets.some(
+            (target) =>
+                target.kind === 'revive' && target.id === intent.targetId
+        )
+    )
 }

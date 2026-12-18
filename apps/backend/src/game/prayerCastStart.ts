@@ -173,6 +173,7 @@ function installCast(
                       restoredTarget: false,
                       usefulRecovery: 0,
                       shoulder: hasStar(actor, 'prayer_road.shoulder'),
+                      satietyProtection: parameters.satietyProtection,
                   },
               }),
         ...(plan === undefined

@@ -21,6 +21,7 @@ import { recruitableNpc } from './npcRoster'
 import { hasDeclaredHostility } from './personalHostility'
 import { prayerAuraEffects } from './prayerAuras'
 import { hasRoadPrayerRecovery } from './roadPrayerRecovery'
+import { hasRoadSatiety } from './roadPrayerSatiety'
 import { playerSlimeMealCapability } from './roomSlimeFeeding'
 import type { SnapshotContext } from './roomSnapshot'
 import { canConverseWithNpc, canHearSpeech } from './socialSpeech'
@@ -185,6 +186,13 @@ function observedPrayerAuraEffects(
         return []
     }
 
+    return ownPrayerEffects(actor, view)
+}
+
+function ownPrayerEffects(
+    actor: GameCharacter,
+    view: CombatObserver
+): PrayerAuraEffectId[] {
     const effects = prayerAuraEffects(actor, view.now)
     const ids: PrayerAuraEffectId[] = []
     if (effects.minimumDamage) {
@@ -207,6 +215,9 @@ function observedPrayerAuraEffects(
     }
     if (hasRoadPrayerRecovery(actor, view.navigation, view.now)) {
         ids.push('road-prayer-recovery')
+    }
+    if (hasRoadSatiety(actor, view.navigation, view.now)) {
+        ids.push('road-prayer-satiety')
     }
     return ids
 }

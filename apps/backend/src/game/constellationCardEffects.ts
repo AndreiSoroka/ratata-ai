@@ -117,6 +117,12 @@ function appendActiveEffects(
                 'prayer_road.shoulder'
             )
             appendLearnedEffect(effects, context.learned, 'prayer_road.bard')
+            appendLearnedEffect(effects, context.learned, 'prayer_road.satiety')
+            appendLearnedEffect(
+                effects,
+                context.learned,
+                'prayer_road.shared_satiety'
+            )
             break
         case 'pray_lantern':
             break

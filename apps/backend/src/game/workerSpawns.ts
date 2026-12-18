@@ -67,6 +67,7 @@ export function createEconomyWorkers(
             controllerKind: 'scripted',
             faction: 'peaceful',
             mortal: true,
+            respawnPolicy: 'none',
             locationId: CENTER_LOCATION_ID,
             spawnPosition:
                 navigation.grid.cityAnchors === undefined

@@ -33,11 +33,11 @@ import {
     followActions,
     hostilityActions,
     partyActions,
-    reviveActions,
     socialActions,
 } from './nearbyCharacterActions'
 import { farmAction, pickupActions, resourceActions } from './nearbyMaterialActions'
 import { nearbyPlotActions } from './plotActions'
+import { canSelectFallen, revivalChoice } from './revival'
 import { theftActions } from './theftActions'
 import { worldInteractionTargets } from './worldInteractionActions'
 
@@ -190,15 +190,27 @@ function characterTargets(
     targetKey?: string
 ): TargetCandidate[] {
     return characters
-        .filter((character) => character.id !== player.id && !character.tags.includes('offline'))
+        .filter(
+            (character) =>
+                character.id !== player.id &&
+                !character.tags.includes('offline') &&
+                (character.alive || canSelectFallen(character, player))
+        )
         .map((character) => {
             const one = [character]
-            return {
+            const target = {
                 key: `character:${character.id}`,
                 kind: 'character' as const,
                 relationship: relation(character, player),
                 name: characterName(character.id, character.nickname),
                 position: character.position,
+            }
+            if (!character.alive) {
+                const { inReach, radius, action } = revivalChoice(player, character)
+                return { ...target, fallen: true, range: radius, actions: inReach ? [action] : [] }
+            }
+            return {
+                ...target,
                 speechReachable: character.interactions?.speechReachable === true,
                 range: Math.max(
                     COMPANION_REQUEST_RANGE,
@@ -239,7 +251,6 @@ function characterTargets(
                     ...ashCharacterActions(player, character),
                     ...socialActions(one, player),
                     ...theftActions(snapshot, player, one),
-                    ...reviveActions(one, player),
                     ...partyActions(one, player, snapshot.party),
                     ...followActions(one, player),
                     ...(targetKey === `character:${character.id}`

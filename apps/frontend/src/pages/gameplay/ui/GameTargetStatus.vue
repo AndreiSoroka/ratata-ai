@@ -26,7 +26,16 @@ defineProps<{ target: TargetStatusData }>()
                 />
                 <h2 class="game-target-status__name" :title="target.name">{{ target.name }}</h2>
             </header>
-            <HudRow v-if="target.health" class="game-target-status__health">
+            <div v-if="target.rescue" class="game-target-status__rescue">
+                <strong v-if="target.rescue.seconds">
+                    {{ tGame('game.world.rescueTime', { seconds: target.rescue.seconds }) }}
+                </strong>
+                <span v-if="target.rescue.hint">{{ target.rescue.hint }}</span>
+            </div>
+            <HudRow
+                v-if="target.health && !target.rescue?.seconds"
+                class="game-target-status__health"
+            >
                 <template #leading><span aria-hidden="true">HP</span></template>
                 <PlayerVitalsBar
                     :value="healthBarPercent(target.health)"
@@ -77,6 +86,15 @@ defineProps<{ target: TargetStatusData }>()
     line-height: 1.15;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.game-target-status__rescue {
+    display: grid;
+    gap: 3px;
+    text-align: center;
+    font-size: 12px;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
 }
 
 .game-target-status__health {

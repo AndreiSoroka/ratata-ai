@@ -17,6 +17,7 @@ export interface TargetHighlight {
     bounds?: WorldObjectBounds
     interactionAreas?: WorldObjectBounds[]
     kind?: 'character' | 'object'
+    fallen?: boolean
     relationship?: CharacterRelationship
 }
 
@@ -54,7 +55,7 @@ export class InteractionTargetViews {
         if (this.setCompound(target)) return
         const bounds =
             target.kind === 'character'
-                ? characterTargetBounds(target.position)
+                ? characterTargetBounds(target.position, target.fallen)
                 : (target.bounds ?? {
                       x: target.position.x - 8,
                       y: target.position.y - 8,

@@ -265,7 +265,7 @@ it('does not mistake an authored NPC role for companion permission or a public l
     const { room, actor } = fixture('npc_cleric_1', 'advisor')
     expect(actor.soul.personality).toContain('клирик часовни')
     expect(companionProfiles[actor.id]).toBeUndefined()
-    expect(actor.mortal).toBe(false)
+    expect(actor.mortal).toBe(true)
     expect(actor.soul.companion).toBeNull()
     for (const { id } of actors) {
         const npc = room.getCharacter(id)

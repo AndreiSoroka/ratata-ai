@@ -6,6 +6,7 @@ import { advanceRevive } from '../src/game/characterLife'
 import { planMotherPrayer } from '../src/game/motherPrayerPlan'
 import { prayerParameters } from '../src/game/prayerParameters'
 import { resolvePrayerIntent } from '../src/game/prayerSelection'
+import { resourceChecks } from '../src/game/resourceObservation'
 import { abilityContext, abilityHero } from './abilityTestHelpers'
 import { gravePrayerFixture, prayerSource } from './gravePrayerTestHelpers'
 
@@ -305,63 +306,100 @@ describe('homogeneous allocation, payment and frozen recipients', () => {
     })
 })
 
-describe('Last Light ordinary homogeneity and Woven exception', () => {
-    function emergency() {
-        const actor = abilityHero()
-        ranks(actor, 1)
-        actor.hp = 3
-        actor.progression.constellations.hostileWound = 23
-        actor.progression.constellations.lowHpFromHostile = true
-        for (const id of ['prayer.last_light', 'prayer.harm', 'prayer.area']) {
-            actor.progression.constellations.opened.add(id)
-        }
-        actor.abilities.known.add('pray_woven')
-        const ally = wounded(1)[0]
-        if (ally === undefined) {
-            throw new Error('Expected ally')
-        }
-        const enemy = abilityHero('vanguard', 'undead')
-        Object.assign(enemy, { faction: 'monsters' })
-        const corpse = abilityHero()
-        corpse.applyDamage(corpse.hp, 0)
-        return {
-            actor,
-            ally,
-            enemy,
-            corpse,
-            context: abilityContext([actor, ally, enemy, corpse]),
-        }
+function emergency() {
+    const actor = abilityHero()
+    ranks(actor, 1)
+    actor.hp = 3
+    actor.progression.constellations.hostileWound = 23
+    actor.progression.constellations.lowHpFromHostile = true
+    for (const id of ['prayer.last_light', 'prayer.harm', 'prayer.area']) {
+        actor.progression.constellations.opened.add(id)
     }
+    actor.abilities.known.add('pray_woven')
+    const ally = wounded(1)[0]
+    if (ally === undefined) {
+        throw new Error('Expected ally')
+    }
+    const enemy = abilityHero('vanguard', 'undead')
+    Object.assign(enemy, { faction: 'monsters' })
+    const corpse = abilityHero()
+    corpse.applyDamage(corpse.hp, 0)
+    return {
+        actor,
+        ally,
+        enemy,
+        corpse,
+        context: abilityContext([actor, ally, enemy, corpse]),
+    }
+}
 
-    it.each(['harm', 'revive'] as const)(
-        'converts ordinary selected %s into self-first healing only',
-        (mode) => {
-            const f = emergency()
-            const chosen = mode === 'harm' ? f.enemy : f.corpse
-            const plan = start(f.actor, f.context, {
-                mode,
-                targetId: chosen.id,
-            })
-            expect(plan?.targets).toEqual([
-                { kind: 'restore', id: f.actor.id },
-                { kind: 'restore', id: f.ally.id },
-            ])
-            expect(plan?.manaCost).toBe(24)
-            expect(f.actor.mana).toBe(16)
-            const events = finish(f.actor, f.context)
-            expect(
-                events.filter((event) => event.kind === 'heal')
-            ).toHaveLength(2)
-            expect(
-                events.some(
-                    (event) =>
-                        event.kind === 'damage' || event.kind === 'revive'
-                )
-            ).toBe(false)
-            expect(f.corpse.alive).toBe(false)
-            expect(f.enemy.hp).toBe(f.enemy.maxHp)
-        }
-    )
+describe('Last Light explicit revival', () => {
+    it('refuses explicit revival if Last Light would replace it with healing', () => {
+        const f = emergency()
+        const mana = f.actor.mana
+        const events = handleAbilityCommand(
+            f.actor,
+            {
+                type: 'use_ability',
+                abilityId: 'pray',
+                intent: { mode: 'revive', targetId: f.corpse.id },
+            },
+            f.context
+        )
+        expect(events.some((event) => event.kind === 'cast')).toBe(false)
+        expect(f.actor.abilities.casting).toBeNull()
+        expect(f.actor.mana).toBe(mana)
+    })
+
+    it('quotes both targets of a Woven revival when mana is hidden', () => {
+        const { actor, context, corpse } = emergency()
+        const intent = { mode: 'revive', targetId: corpse.id } as const
+        actor.mana = 16
+        const checks = () => resourceChecks(actor).prayers.pray_woven
+        expect(checks().restore).toBe('ready')
+        expect(checks().revive).toBe('mana')
+        handleAbilityCommand(
+            actor,
+            { type: 'use_ability', abilityId: 'pray_woven', intent },
+            context
+        )
+        expect(actor.abilities.casting).toBeNull()
+        expect(actor.mana).toBe(16)
+        actor.mana = 17
+        expect(checks().revive).toBe('ready')
+        expect(start(actor, context, intent, 'pray_woven')?.targets).toEqual([
+            { kind: 'restore', id: actor.id },
+            { kind: 'revive', id: corpse.id },
+        ])
+        expect(actor.mana).toBe(0)
+        finish(actor, context)
+        expect(corpse.alive).toBe(true)
+    })
+})
+
+describe('Last Light ordinary homogeneity and Woven exception', () => {
+    it('converts ordinary selected harm into self-first healing only', () => {
+        const f = emergency()
+        const plan = start(f.actor, f.context, {
+            mode: 'harm',
+            targetId: f.enemy.id,
+        })
+        expect(plan?.targets).toEqual([
+            { kind: 'restore', id: f.actor.id },
+            { kind: 'restore', id: f.ally.id },
+        ])
+        expect(plan?.manaCost).toBe(24)
+        expect(f.actor.mana).toBe(16)
+        const events = finish(f.actor, f.context)
+        expect(events.filter((event) => event.kind === 'heal')).toHaveLength(2)
+        expect(
+            events.some(
+                (event) => event.kind === 'damage' || event.kind === 'revive'
+            )
+        ).toBe(false)
+        expect(f.corpse.alive).toBe(false)
+        expect(f.enemy.hp).toBe(f.enemy.maxHp)
+    })
 
     it('retains the mandatory self-heal plus selected harm for mixed Woven prayer', () => {
         const f = emergency()

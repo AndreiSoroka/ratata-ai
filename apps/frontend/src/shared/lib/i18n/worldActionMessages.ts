@@ -182,11 +182,22 @@ export const worldActionMessages = {
     ],
     repeatWaitingEnergy: ['Повтор: ждём силы', 'Repeat · Waiting for energy'],
     resurrect: ['Воскресить', 'Resurrect'],
-    resurrectNamed: ['Воскресить: {name}', 'Resurrect {name}'],
+    rescueTime: ['На спасение {seconds} с', '{seconds} s to rescue'],
+    revivalEnded: ['Воскрешение недоступно', 'Resurrection unavailable'],
+    revivalTooLate: ['Не хватит времени на обряд', 'Too late to finish the rite'],
+    revivalSchool: ['Нужна молитва другой школы', 'Requires another prayer school'],
+    revivalMastery: ['Нужно мастерство молитвы 5', 'Requires prayer mastery 5'],
+    revivalLastLight: [
+        '«Последний огонёк» требует сначала исцелить себя',
+        'Last light requires healing yourself first',
+    ],
+    approachFallen: ['Подойдите ближе к павшему', 'Move closer to the fallen'],
+    revivalBlocked: ['Обзор закрыт', 'Line of sight blocked'],
     roadDash: [
         'Подставить плечо · следующий рывок −{energy} EN',
         'Helping hand · Next dash costs {energy} less EN',
     ],
+    roadSatiety: ['Походная песня · сытость не убывает', 'Marching song · Hunger paused'],
     roadRecovery: [
         'Походная песня · восстановление EN ×{multiplier}',
         'Marching song · EN recovery ×{multiplier}',

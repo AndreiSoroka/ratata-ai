@@ -128,6 +128,8 @@ export function createFriendlyGirl(
 ): SpawnedCharacter {
     const girl = new Character({
         npcIdentityKey: 'mira',
+        mortal: true,
+        respawnPolicy: 'none',
         archetype: 'human',
         creatureType: 'humanoid',
         controllerKind: 'scripted',

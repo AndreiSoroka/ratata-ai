@@ -20,6 +20,16 @@ afterEach(() => {
 })
 
 describe('authoritative click routes', () => {
+    it('completes the final fraction of a pixel before clearing a route', () => {
+        const { actor, navigation, tick } = setup()
+        const point = { x: 40.84, y: 40 }
+        enqueueCharacterRoute(actor, point, false, navigation, 0)
+        tick(50)
+        tick(100)
+        expect(actor.position).toEqual(point)
+        expect(snapshotControl(actor).mode).toBe('none')
+    })
+
     it('walks three exact destinations in order and keeps their original numbers', () => {
         const { actor, navigation, tick } = setup()
         enqueueCharacterRoute(actor, { x: 99, y: 40 }, false, navigation, 0)

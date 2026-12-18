@@ -169,6 +169,13 @@ const presentation: Record<
         path: 'M1 2h5v2H5v2h1v1H5v3H4V9H2V7H1z M7 2h4v5h-1v2H8v1H6V8h1V7H6V5h1z',
         tone: 'warning',
     },
+    'road-prayer-satiety': {
+        get label() {
+            return tGame('game.world.roadSatiety')
+        },
+        path: 'M6 3V1h3v1H8v1z M2 4h3v1h2V4h3v1h1v4h-1v1H9v1H7v-1H5v1H3v-1H2V9H1V5h1z',
+        tone: 'positive',
+    },
     'road-prayer-recovery': {
         get label() {
             return tGame('game.world.roadRecovery', {

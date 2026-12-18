@@ -4,6 +4,7 @@ import { characterTargetBounds } from './characterPresentationGeometry'
 
 interface SelectionFootprint {
     kind: string
+    fallen?: boolean
     position: Vector2
     bounds?: WorldObjectBounds
     interactionAreas?: WorldObjectBounds[]
@@ -25,7 +26,7 @@ export function selectionIntersectsViewport(
         : [
               target.bounds ??
                   (target.kind === 'character'
-                      ? characterTargetBounds(target.position)
+                      ? characterTargetBounds(target.position, target.fallen)
                       : {
                             x: target.position.x - 8,
                             y: target.position.y - 8,

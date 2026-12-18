@@ -33,15 +33,7 @@ export function prayerParameters(
             area: false,
             harm: false,
             ...(abilityId === 'pray_road'
-                ? {
-                      energyRecoveryRadius:
-                          definition.range *
-                          Math.sqrt(
-                              hasStar(actor, 'prayer_road.bard')
-                                  ? ROAD_PRAYER_RULES.bardAreaMultiplier
-                                  : 1
-                          ),
-                  }
+                ? songParameters(actor, definition.range)
                 : {}),
         }
     }
@@ -149,4 +141,26 @@ function projectedPrayerParameters(
         parameters.ashRevival = { radius, durationMs }
     }
     return parameters
+}
+
+function songParameters(
+    actor: GameCharacter,
+    range: number
+): Pick<
+    PrayerParametersSnapshot,
+    'energyRecoveryRadius' | 'satietyProtection'
+> {
+    const area = hasStar(actor, 'prayer_road.bard')
+        ? ROAD_PRAYER_RULES.bardAreaMultiplier
+        : 1
+    const energyRecoveryRadius = range * Math.sqrt(area)
+    if (!hasStar(actor, 'prayer_road.satiety')) {
+        return { energyRecoveryRadius }
+    }
+    return {
+        energyRecoveryRadius,
+        satietyProtection: hasStar(actor, 'prayer_road.shared_satiety')
+            ? 'song'
+            : 'self',
+    }
 }

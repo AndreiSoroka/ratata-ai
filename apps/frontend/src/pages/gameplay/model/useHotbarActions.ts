@@ -22,7 +22,7 @@ import { isOneShotAttack } from './hotbarAttackRequests'
 import { type HotbarBinding, prayerDescription, prayerPreviewUnavailable } from './hotbarBindings'
 import { useHotbarFood } from './hotbarFood'
 import { createGestures } from './hotbarGestures'
-import { hotbarPrayerTargeting, isTriagePrayer } from './hotbarPrayer'
+import { focusedRevival, hotbarPrayerTargeting, isTriagePrayer } from './hotbarPrayer'
 import { actionTooltip, bindingLabel } from './hotbarPresentation'
 import { useSavedHotbarBindings } from './hotbarSession'
 
@@ -149,9 +149,10 @@ function controlWaitingLabel(
 function prayerPreview(props: HotbarProps, abilityId: PrayerActionId, automatic = false) {
     const graves = props.graves ?? (props.grave ? [props.grave] : undefined)
     const { preferredTargetId, preferredGrave } = hotbarPrayerTargeting(abilityId, props)
-    return previewPrayerFromSnapshots(props.player, props.characters, preferredTargetId, {
+    const revival = automatic ? undefined : focusedRevival(abilityId, props)
+    const preview = previewPrayerFromSnapshots(props.player, props.characters, preferredTargetId, {
         abilityId,
-        triage: true,
+        triage: !revival,
         automatic,
         preferredGrave,
         partyMembers: props.partyMembers,
@@ -160,6 +161,13 @@ function prayerPreview(props: HotbarProps, abilityId: PrayerActionId, automatic 
         canReachGrave: props.canReachGrave,
         canAid: (target) => relation(target, props.player) !== 'hostile',
     })
+    if (!revival?.disabled) return preview
+    return {
+        ...preview,
+        intent: null,
+        unavailableReason: revival.hint ?? tGame('game.world.revivalBlocked'),
+        unavailableReasonMessage: undefined,
+    }
 }
 function watchPrayerHighlight(
     props: HotbarProps,

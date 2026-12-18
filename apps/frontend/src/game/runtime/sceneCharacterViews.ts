@@ -8,6 +8,7 @@ import type {
 import { type Actor, type Engine, type SpriteSheet } from 'excalibur'
 
 import type { CharacterId } from '../assets/characterCatalog'
+import { rescueSeconds } from '../ui/revival'
 import { CharacterGraphics } from './characterGraphics'
 import {
     type CharacterBundle,
@@ -207,6 +208,10 @@ export class SceneCharacterViews {
     private updateNameOpacity(bundle: CharacterBundle): void {
         const actor = bundle.snapshot
         if (!actor) return
+        if (actor.id !== this.playerId && rescueSeconds(actor) > 0) {
+            bundle.label.graphics.opacity = 1
+            return
+        }
         const dimmed = this.focusedNameId !== undefined && this.focusedNameId !== actor.id
         const opacity = actor.alive ? 1 : 0.55
         bundle.label.graphics.opacity =

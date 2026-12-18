@@ -2,7 +2,6 @@ import '../../../assets/app.css'
 import './gameplayOverlay.css'
 
 import {
-    CENTER_LOCATION_ID,
     type CharacterSnapshot,
     type HeroClass,
     type PartySnapshot,
@@ -19,6 +18,7 @@ import {
     faithUnknownMoodStatusFixture,
     LONG_PLAYER_NAME,
     playerStatusFixture,
+    statusPartyFixture,
     wantedStatusFixture,
 } from '../../../game/testing/playerStatusFixture'
 import type { TargetStatusData } from '../model/targetStatus'
@@ -69,31 +69,22 @@ export const TargetSelected: Story = {
     args: {
         character: wantedStatusFixture(),
         serverTime: 1_000,
-        party: {
-            partyId: 'target-hud-party',
-            leaderId: 'bran',
-            members: [
-                { id: 'bran', nickname: 'Ветеран Бран' },
-                { id: 'vera', nickname: 'Вера' },
-                { id: 'ignat', nickname: 'Игнат' },
-                { id: 'mira', nickname: 'Мира' },
-            ].map((member) => ({
-                ...member,
-                hpPercent: 100,
-                alive: true,
-                online: true,
-                locationId: CENTER_LOCATION_ID,
-            })),
-            invitations: [],
-            jobs: [],
-            activeJobs: [],
-            notice: null,
-        },
+        party: statusPartyFixture(),
         targetStatus: {
             key: 'character:skeleton',
             name: 'Скелет',
             source: 'manual',
             health: { kind: 'percent', percent: 68 },
+        },
+    },
+}
+export const FallenTarget: Story = {
+    args: {
+        targetStatus: {
+            key: 'character:bran',
+            name: 'Ветеран Бран',
+            source: 'manual',
+            rescue: { seconds: 34, hint: 'Недостаточно маны для молитвы' },
         },
     },
 }

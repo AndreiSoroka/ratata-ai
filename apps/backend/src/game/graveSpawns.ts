@@ -166,7 +166,8 @@ export class GraveSpawns {
         }
         const id = `final:${character.id}`
         if (
-            character.controllerKind !== 'network_player' ||
+            (character.controllerKind !== 'network_player' &&
+                character.faction !== 'peaceful') ||
             !character.mortal ||
             this.sources.has(id)
         ) {

@@ -13,7 +13,7 @@ const sampleLimit = 8
 const bufferTicks = 2
 const catchupRate = 1.5
 
-/** Delayed presentation for another player, using only confirmed endpoints. */
+/** All remote characters use the same confirmed endpoints regardless of controller. */
 export class RemotePlayerMotion {
     private readonly samples: RemoteSample[] = []
     private newest: RemoteSample
@@ -42,7 +42,8 @@ export class RemotePlayerMotion {
         snap = false
     ): void {
         const sample = createSample(character, serverTime)
-        if (snap) {
+        // A long outage has no reliable route to replay between the two positions.
+        if (snap || sample.time - this.newest.time > 500) {
             this.snap(sample)
             return
         }

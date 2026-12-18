@@ -131,6 +131,17 @@ it('keeps an Echo vulnerable to starvation while the empty world is running', ()
     }
 })
 
+it('resets even a full stomach to one minute of food on revival', () => {
+    const actor = character('full')
+    const world = hungerWorld(actor)
+    restoreCharacter(actor, 1000, false)
+    expect(satietyPoints(actor)).toBe(5)
+    advanceCharacterSatiety(actor, 60_999, world)
+    expect(actor.alive).toBe(true)
+    advanceCharacterSatiety(actor, 61_000, world)
+    expect(actor.alive).toBe(false)
+})
+
 it('restores a positive reserve on revival and fills it on a spawn reset', () => {
     const actor = character('hungry-slime', 'slime')
     const world = hungerWorld(actor)
@@ -138,9 +149,9 @@ it('restores a positive reserve on revival and fills it on a spawn reset', () =>
     expect(actor.alive).toBe(false)
     const now = SATIETY_DURATION_MS + 1000
     restoreCharacter(actor, now, false)
-    expect(satietyPoints(actor)).toBe(30)
+    expect(satietyPoints(actor)).toBe(5)
     advanceCharacterSatiety(actor, now + pointMs, world)
-    expect(satietyPoints(actor)).toBe(29)
+    expect(satietyPoints(actor)).toBe(4)
     restoreCharacter(actor, now + pointMs, true)
     expect(satietyPoints(actor)).toBe(100)
 })

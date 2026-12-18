@@ -72,6 +72,23 @@ for (const { width, ...expectedLayout } of layouts) {
     })
 }
 
+for (const width of [320, 1280]) {
+    test(`fallen target shows the rescue timer and refusal at ${width}px`, async ({
+        page,
+    }, info) => {
+        await page.setViewportSize({ width, height: 844 })
+        await page.goto(`/iframe.html?id=${storyId}--fallen-target&viewMode=story`)
+        const target = page.getByRole('region', { name: 'Выбранная цель' })
+        await expect(target.getByRole('heading', { name: 'Ветеран Бран' })).toBeVisible()
+        await expect(target.getByText('На спасение 34 с')).toBeVisible()
+        await expect(target.getByText('Недостаточно маны для молитвы')).toBeVisible()
+        await expect(target.getByRole('progressbar')).toHaveCount(0)
+        await readyUiStory(page)
+        await expectUiFits(target, width)
+        await target.screenshot({ path: info.outputPath(`rescue-${width}.png`) })
+    })
+}
+
 test('selected target clips a long name and renders authorized HP numbers', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 844 })
     await page.goto(`/iframe.html?id=${storyId}--target-exact-health&viewMode=story`)

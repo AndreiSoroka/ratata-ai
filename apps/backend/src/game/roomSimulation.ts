@@ -4,18 +4,13 @@ import type { OnProjectileRelease } from './abilityContext'
 import { expireAshExhaustion } from './ashExhaustion'
 import type { GameCharacter } from './character'
 import { resolveRespawnDelayMs } from './characterDamage'
-import {
-    advanceCharacterSatiety,
-    refreshAstralSatiety,
-} from './characterHunger'
+import { refreshAstralSatiety } from './characterHunger'
 import { resolvePendingAttackHit } from './combat'
 import { takeProjectileInterruptions } from './combatInterruption'
 import type { CompanionService } from './companions'
 import type { CharacterController } from './controllers'
-import { cityStarvationDeath, isCityResident } from './deathCause'
 import { resolveDungeonFloorMovement } from './dungeonFloorMovement'
 import { advanceEquipmentChange } from './equipmentChange'
-import { spoilWorldFood } from './foodSpoilage'
 import { recordProjectileNoise } from './hearing'
 import { advanceMagicChannel } from './magicAbilities'
 import { magicChannelFor } from './magicState'
@@ -27,6 +22,7 @@ import type { GameRoom } from './room'
 import { advanceWorldCharacter } from './roomCharacterMovement'
 import { advanceControllers } from './roomControllers'
 import { advanceRoomEconomy } from './roomEconomy'
+import { advanceRoomHunger } from './roomHunger'
 import type { RoomLife } from './roomLife'
 import type { RoomSocket } from './roomMessaging'
 import type { BusyResident } from './roomRumorMeetings'
@@ -151,33 +147,6 @@ export function advanceRoomSimulation(context: SimulationContext): void {
     context.onEvents(context.parties.update(characters.values(), now))
     context.advanceAmbient?.(now, characters.values(), busyResident)
     publishRoomSnapshots(context, motionDeadlines)
-}
-
-function advanceRoomHunger({
-    characters,
-    now,
-    onEvents,
-    room,
-    world,
-}: SimulationContext): void {
-    spoilWorldFood(characters.values(), world, room.realNow())
-    const { cities, economy } = room.adventureForWorkers()
-    for (const character of characters.values()) {
-        const events = advanceCharacterSatiety(character, now, room, (mealAt) =>
-            economy.feedResidentBeforeStarvation(character, mealAt)
-        )
-        if (events.length > 0) {
-            const death = events.find((event) => event.kind === 'death')
-            if (
-                death?.eventId !== undefined &&
-                cityStarvationDeath(character) !== undefined &&
-                isCityResident(character)
-            ) {
-                cities.recordResidentStarvation(character, death.eventId, now)
-            }
-            onEvents(events)
-        }
-    }
 }
 
 function reconcileRoomConversations(

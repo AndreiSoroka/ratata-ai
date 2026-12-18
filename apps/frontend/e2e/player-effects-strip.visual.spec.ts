@@ -42,6 +42,9 @@ test('PlayerEffectsStrip shows the Road Prayer song and next dash discount at 32
         name: 'Подставить плечо · следующий рывок −10 EN · 8 с',
     })
     await expect(song).toBeVisible()
+    await expect(
+        strip.getByRole('button', { name: 'Походная песня · сытость не убывает' })
+    ).toBeVisible()
     await dash.press('Enter')
     const detail = strip.getByRole('region', { name: 'Подставить плечо · следующий рывок −10 EN' })
     await expect(detail.getByText('8 с', { exact: true })).toBeVisible()

@@ -185,6 +185,14 @@ export const constellationEnglishPrayer: Readonly<Record<string, StarText>> = {
         'Helping hand',
         'When your companion is running out of strength, you help them make one more dash.',
     ],
+    'prayer_road.satiety': [
+        'Hunger recedes',
+        'Your stomach quiets to the rhythm of the song.',
+    ],
+    'prayer_road.shared_satiety': [
+        'Shared respite',
+        'Even enemies forget their hunger for a moment.',
+    ],
     'prayer_road.bard': [
         'Bard’s craft',
         'A familiar melody carries farther down the road.',

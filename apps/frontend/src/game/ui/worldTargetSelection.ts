@@ -29,6 +29,7 @@ import { availableCartographySurveys } from './cartographyActions'
 import { attackAbilityRange, relation } from './combatTargeting'
 import { targetInteractionDistance } from './interactionTargets'
 import { plotMarkers } from './plotActions'
+import { canSelectFallen } from './revival'
 import { canTargetWorldObject } from './worldInteractionActions'
 
 export type WorldSelectionTargetKind =
@@ -44,6 +45,7 @@ export interface WorldSelectionTarget {
     interactionAreas?: WorldObjectBounds[]
     door?: WorldObjectSnapshot['door']
     relationship?: CharacterRelationship
+    fallen?: boolean
 }
 
 export type WorldTargetVisibility = (target: WorldSelectionTarget) => boolean
@@ -187,10 +189,7 @@ function characterCandidates(
             (character) =>
                 character.id !== player.id &&
                 !character.tags.includes('offline') &&
-                (character.alive ||
-                    (relation(character, player) !== 'hostile' &&
-                        !character.life?.retired &&
-                        (character.life?.reviveMsLeft ?? 0) > 0))
+                (character.alive || canSelectFallen(character, player))
         )
         .map((character) => ({
             key: `character:${character.id}`,
@@ -199,6 +198,7 @@ function characterCandidates(
             name: characterName(character.id, character.nickname),
             position: character.position,
             relationship: relation(character, player),
+            ...(!character.alive && { fallen: true }),
         }))
 }
 

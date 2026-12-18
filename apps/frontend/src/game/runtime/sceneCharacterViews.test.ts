@@ -223,6 +223,30 @@ describe('scene character presentation scheduling', () => {
     })
 })
 
+it('keeps the rescue countdown visible and on the server clock until revival or expiry', () => {
+    const { views, actors, frame } = setup()
+    const other = characterFixture('other')
+    const target = characterFixture('npc', {
+        alive: false,
+        life: { retired: false, reviveMsLeft: 3100, reviveUntil: 4200 },
+    })
+    try {
+        views.sync(worldFixture([target, other], 1100), undefined, () => true)
+        views.setNameFocus(other.id)
+        frame(2000)
+        expect(actors[1]).toMatchObject({ text: 'npc · спасение 4 с' })
+        expect(views.nameOpacity('npc')).toBe(1)
+        target.life!.reviveMsLeft = 100
+        views.sync(worldFixture([target, other], 4100), undefined, () => true)
+        expect(actors[1]).toMatchObject({ text: 'npc · спасение 1 с' })
+        target.life!.reviveMsLeft = 0
+        views.sync(worldFixture([target, other], 4200), undefined, () => true)
+        expect(actors[1]).toMatchObject({ text: 'npc' })
+    } finally {
+        views.dispose()
+    }
+})
+
 it('hides an underground nameplate behind either half of a closed door', () => {
     const { views } = setup()
     const map: MapVisibility = {

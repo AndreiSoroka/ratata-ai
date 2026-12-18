@@ -203,23 +203,16 @@ export class NetworkMotion {
         const previous = this.tracks.get(character.id)
         const step = validStep(frame.stepMs) && !motionBlocked(character) ? frame.stepMs : 0
         const track = createTrack(character, frame.serverTime, step, reference)
-        if (this.isRemotePlayer(character)) this.acceptRemote(track, previous, frame.stepMs)
+        if (this.playerId !== undefined && character.id !== this.playerId)
+            this.acceptRemote(track, previous, step)
         else this.acceptTrack(track, previous, step, now, localTime, frame.stopCorrection?.id)
         this.tracks.set(character.id, track)
-    }
-
-    private isRemotePlayer(character: CharacterSnapshot): boolean {
-        return (
-            this.playerId !== undefined &&
-            character.id !== this.playerId &&
-            character.controllerKind === 'network_player'
-        )
     }
 
     private acceptRemote(
         track: MotionTrack,
         previous: MotionTrack | undefined,
-        stepMs: number | undefined
+        step: number
     ): void {
         const { snapshot, time } = track
         if (!previous?.remote) {
@@ -227,11 +220,7 @@ export class NetworkMotion {
             return
         }
         const snap =
-            this.held ||
-            !validStep(stepMs) ||
-            discontinuous(previous, snapshot) ||
-            !snapshot.alive ||
-            forcedMotion(snapshot)
+            this.held || step === 0 || discontinuous(previous, snapshot) || forcedMotion(snapshot)
         track.remote = previous.remote
         track.remote.observe(snapshot, time, this.map, snap)
         track.position = track.remote.position
@@ -256,7 +245,9 @@ export class NetworkMotion {
         } else if (!this.renderStop(track, localTime, receiptId)) {
             const playback = this.playbackTime(track, now, localTime)
             const aligned =
-                playback > now && sameWalk(previous, track) && previous.until >= playback
+                previous.until >= playback &&
+                ((playback > now && sameWalk(previous, track)) ||
+                    (own && previous.snapshot.path.length > 0 && track.snapshot.path.length > 0))
             correctTrack(track, previous, playback, this.map, aligned)
         }
     }

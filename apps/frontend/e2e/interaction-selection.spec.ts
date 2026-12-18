@@ -94,7 +94,7 @@ async function walkTo(page: Page, point: Vector2): Promise<void> {
         (destination) => window.__ratataTest!.navigate(destination, { tolerance: 0 }),
         point
     )
-    expect(result).toMatchObject({ status: 'arrived' })
+    expect(result, JSON.stringify({ point, result })).toMatchObject({ status: 'arrived' })
 }
 
 function nameOpacities(page: Page, first: string, second: string) {

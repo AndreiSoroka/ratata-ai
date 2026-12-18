@@ -119,5 +119,11 @@ export const constellationStaticPrayerEffectEnglish: Readonly<
     'prayer_road.shoulder': [
         'If the Wanderer answers and the target recovers energy from the prayer, their next dash within 8 seconds costs 10 less energy.',
     ],
+    'prayer_road.satiety': [
+        'Your satiety stays constant while you recite the Road Prayer. Auto-repeat continues at full energy as long as you have enough mana.',
+    ],
+    'prayer_road.shared_satiety': [
+        'While you pray, hunger pauses for everyone within the Marching Song, including enemies. Enemies gain no energy.',
+    ],
     'prayer_road.bard': ['Marching song covers twice the area.'],
 }

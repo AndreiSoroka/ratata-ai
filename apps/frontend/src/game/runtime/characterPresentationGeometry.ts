@@ -2,7 +2,9 @@ import type { CharacterVisualId, Vector2, WorldObjectBounds } from '@my-game-rat
 
 import { characterCatalog } from '../assets/characterCatalog'
 
-export function characterTargetBounds(position: Vector2): WorldObjectBounds {
+export function characterTargetBounds(position: Vector2, fallen = false): WorldObjectBounds {
+    // The last human death frame spans x = -7…13 (mirrored when facing left), y = -6…6.
+    if (fallen) return { x: position.x - 15, y: position.y - 10, width: 30, height: 18 }
     return { x: position.x - 12, y: position.y - 29, width: 24, height: 32 }
 }
 

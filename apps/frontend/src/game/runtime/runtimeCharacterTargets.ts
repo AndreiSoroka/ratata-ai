@@ -13,9 +13,13 @@ export function characterAt(
 ): string | undefined {
     return snapshot?.characters
         .filter((actor) => actor.id !== playerId)
-        .map((actor) => ({ id: actor.id, position: positionFor(actor.id) ?? actor.position }))
-        .filter(({ position }) => {
-            const { x, y, width, height } = characterTargetBounds(position)
+        .map((actor) => ({
+            id: actor.id,
+            position: positionFor(actor.id) ?? actor.position,
+            fallen: !actor.alive,
+        }))
+        .filter(({ position, fallen }) => {
+            const { x, y, width, height } = characterTargetBounds(position, fallen)
             return point.x >= x && point.x <= x + width && point.y >= y && point.y <= y + height
         })
         .sort(

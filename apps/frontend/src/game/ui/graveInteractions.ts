@@ -17,6 +17,7 @@ import { tGame } from '@/shared/lib/i18n'
 import { chestActions } from './chestActions'
 import { interactionDistance } from './interactionTargets'
 import type { InteractionTarget } from './nearbyInteractionActions'
+import { prayerUnavailable } from './prayerSelection'
 
 /** Explicit selection pins the grave even while the ordinary prayer preview changes. */
 export function gravePrayerPreview(
@@ -71,7 +72,7 @@ function purificationUnavailable(
     if (grave.phase === 'purified') return tGame('game.world.alreadyCleansed')
     const requirement = purificationQualification(player)
     if (requirement) return requirement
-    const availability = prayerAvailability(player, abilityId)
+    const availability = prayerUnavailable(player, abilityId, 'purify_grave')
     if (availability) return availability
     if (
         !canReach ||
@@ -82,14 +83,6 @@ function purificationUnavailable(
 }
 function purificationQualification(player: CharacterSnapshot): string | null {
     if (!player.abilities?.known.includes('pray')) return tGame('game.world.learnPrayerFirst')
-    return null
-}
-function prayerAvailability(player: CharacterSnapshot, abilityId: PrayerActionId): string | null {
-    if (!player.alive || player.cooldowns.stunMsLeft > 0 || player.abilities?.casting)
-        return tGame('game.world.cannotPray')
-    if ((player.abilities?.cooldowns[abilityId] ?? 0) > 0) return tGame('game.world.prayerCooldown')
-    if (player.resourceChecks?.prayers[abilityId]?.purify_grave !== 'ready')
-        return tGame('game.world.prayerNotEnoughMana')
     return null
 }
 

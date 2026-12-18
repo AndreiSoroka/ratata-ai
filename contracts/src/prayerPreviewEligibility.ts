@@ -122,6 +122,9 @@ function canAid(context: PreviewContext, target: CharacterSnapshot): boolean {
 }
 
 export function roadSongCanHelpPreview(context: PreviewContext): boolean {
+    if (context.parameters.satietyProtection !== undefined) {
+        return true
+    }
     const radius =
         context.parameters.energyRecoveryRadius ?? context.parameters.radius
     return context.all.some(

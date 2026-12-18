@@ -508,16 +508,18 @@ test('reentry beyond the context limit releases retired WebGL2 contexts', async 
     page.on('pageerror', (error) => errors.push(error.message))
     page.on('console', (message) => {
         const content = message.text()
-        if (message.type() === 'error' || /too many active WebGL contexts/i.test(content)) {
+        if (message.type() === 'error' || /too many active WebGL contexts/i.test(content))
             errors.push(content)
-        }
     })
 
-    const entries = 20
-    const result = await page.evaluate((count) => window.engineHarness.reenter(count), entries)
-    expect(result).toEqual(
-        Array.from({ length: entries }, () => ({ live: webgl2, retiredLost: true }))
-    )
+    // Excalibur also creates short-lived WebGL1 feature probes. Give the
+    // browser a chance to collect those after checking each WebGL2 teardown.
+    const batch = 5
+    for (let entered = 0; entered < 20; entered += batch) {
+        const result = await page.evaluate((count) => window.engineHarness.reenter(count), batch)
+        expect(result).toEqual(Array(batch).fill({ live: webgl2, retiredLost: true }))
+        await page.requestGC()
+    }
     await expect(page.locator('#ex-webgl-graphics-context-lost')).toHaveCount(0)
     expect(errors).toEqual([])
 })

@@ -93,7 +93,13 @@ const actions = computed(() =>
         : (target.value?.actions ?? [])
 )
 const neighbors = computed<DialogueNeighbors>(() => {
-    if (!props.snapshot || !props.player || target.value?.kind !== 'character') return {}
+    if (
+        !props.snapshot ||
+        !props.player ||
+        target.value?.kind !== 'character' ||
+        target.value.fallen
+    )
+        return {}
     return dialogueNeighbors(
         props.snapshot,
         props.player,
@@ -151,6 +157,7 @@ function canOpenFor(key: string): boolean {
 }
 function forcedTarget(key?: string): InteractionTarget | undefined {
     if (!key || !props.snapshot || !props.player) return undefined
+    if (target.value?.fallen && target.value.key === key) return target.value
     const available = availableDialogueTargets(
         props.snapshot,
         props.player,

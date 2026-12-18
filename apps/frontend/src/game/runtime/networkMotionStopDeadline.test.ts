@@ -125,7 +125,8 @@ describe('local manual stop correction', () => {
             expect(motion.presentation('hero', 52)?.animation.action).toBe('idle')
             motion.frame(70)
             expect(motion.position('hero')?.x).toBe(85)
-            expect(motion.position('npc')?.x).toBe(87)
+            // The NPC only has one confirmed position. No extrapolation during the wait.
+            expect(motion.position('npc')?.x).toBe(80)
             observe(76, { position: { x: 84, y: 80 } }, { id: 6, status: 'accepted' })
             expect(motion.position('hero')?.x).toBe(85)
             const endpoint = { position: { x: 83, y: 80 }, velocity: { x: 0, y: 0 } }

@@ -263,17 +263,28 @@ async function enterChapel(page: Page): Promise<void> {
         return api.navigate({ targetKey: chapel.key }, { timeoutMs: 30_000 })
     })
     expect(entered.status).toBe('arrived')
-    await expect
-        .poll(() =>
-            page.evaluate(() =>
-                window
-                    .__ratataTest!.observe()
-                    .targets.some(
-                        (target) => target.kind === 'character' && target.name === 'Сестра Вера'
+    // A previous visitor can have started the city's clock. Wait for Vera to
+    // finish her round and come to rest before taking lessons in the chapel.
+    await page.waitForFunction(
+        () => {
+            const api = window.__ratataTest!
+            const teacher = api
+                .observe()
+                .targets.find(
+                    (target) => target.kind === 'character' && target.name === 'Сестра Вера'
+                )
+            return (
+                teacher &&
+                api
+                    .getState()
+                    .snapshot?.characters.some(
+                        (actor) => actor.id === teacher.id && actor.alive && actor.path.length === 0
                     )
             )
-        )
-        .toBe(true)
+        },
+        undefined,
+        { timeout: 65_000, polling: 250 }
+    )
 }
 
 function observePrayerEvents(page: Page) {

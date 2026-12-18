@@ -21,7 +21,10 @@ import { farmingStars } from './constellationFarming'
 import { lifeStars } from './constellationLifeStars'
 import { withPrayerLore } from './constellationPrayerLore'
 import { revivalStars } from './constellationRevivalStars'
-import { roadPrayerStars } from './constellationRoadPrayerStars'
+import {
+    roadPrayerStars,
+    roadSatietyStars,
+} from './constellationRoadPrayerStars'
 import { slimeStars } from './constellationSlime'
 import { undeadStars } from './constellationUndead'
 import { fatZombieStars } from './fatZombieStars'
@@ -209,6 +212,7 @@ const authoredNodes = [
     ...roots.filter(({ constellationId }) => constellationId === 'cartography'),
     ...cartographyStars,
     ...artisanConstructionStars,
+    ...roadSatietyStars,
 ]
 export const fullConstellationCatalog: readonly ConstellationStar[] =
     Object.freeze(

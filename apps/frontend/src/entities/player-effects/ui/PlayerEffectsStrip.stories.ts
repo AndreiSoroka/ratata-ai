@@ -46,6 +46,7 @@ export const RoadPrayer: Story = {
     args: {
         effects: [
             { kind: 'road-prayer-recovery' },
+            { kind: 'road-prayer-satiety' },
             { kind: 'road-prayer-dash', remainingMs: 8000 },
         ],
     },

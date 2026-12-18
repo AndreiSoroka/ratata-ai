@@ -37,9 +37,11 @@ export function refreshApples(
     if (fruit !== undefined && (fruit.quantity > 0 || now < fruit.readyAt)) {
         return
     }
-    const { min, max } = APPLE_HARVEST
+    const { min, max, onePercent, twoPercent } = APPLE_HARVEST
+    const roll = random() * 100
     node.appleHarvest = {
-        quantity: min + Math.floor(random() * (max - min + 1)),
+        quantity:
+            roll < onePercent ? min : roll < onePercent + twoPercent ? 2 : max,
         readyAt: 0,
     }
 }

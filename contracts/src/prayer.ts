@@ -26,6 +26,7 @@ export type PrayerAuraEffectId =
     | 'prayer-blessing'
     | 'prayer-vulnerability'
     | 'road-prayer-recovery'
+    | 'road-prayer-satiety'
 
 export const ROAD_PRAYER_RULES = {
     energyRegenMultiplier: 5,

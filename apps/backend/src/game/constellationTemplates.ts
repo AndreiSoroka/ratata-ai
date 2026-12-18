@@ -121,6 +121,8 @@ export const constellationTemplatePositions = freezeTemplate({
     'prayer_road.root': { x: 0, y: 0 },
     'prayer_road.walk': { x: 270, y: -140 },
     'prayer_road.shoulder': { x: 550, y: -30 },
+    'prayer_road.satiety': { x: -270, y: -140 },
+    'prayer_road.shared_satiety': { x: -550, y: -30 },
     'prayer_road.bard': { x: -220, y: 230 },
     'prayer_lantern.root': { x: 0, y: 0 },
     ...ashTemplatePositions,

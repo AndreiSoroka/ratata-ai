@@ -17,6 +17,7 @@ import { interruptEquipmentChange } from './equipmentChange'
 import { resetMartyrStreak } from './martyr'
 import { zeroVector } from './math'
 import { clearResourcePractice } from './resourcePractice'
+import { accrueRoadSatiety } from './roadPrayerSatiety'
 import { recordSlimeCombatDamage } from './slimeCombat'
 import { parkCart } from './worldCart'
 
@@ -53,6 +54,7 @@ export function applyCharacterDamage(
         rememberCorpseAllegiance(character)
         rememberDeathVisual(character)
         character.deathSequence += 1
+        accrueRoadSatiety(character, now)
         character.alive = false
         recordDeath(character, fatalContext)
         character.reviveUntil = character.revivable

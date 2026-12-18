@@ -40,7 +40,9 @@ export function nextPosition(
             y: input.y * step,
         })
     }
-    return advancePath(context, step)
+    return context.idleDestination === undefined
+        ? character.position
+        : moveToTarget(context, context.idleDestination, step)
 }
 
 export function movementSpeed(
@@ -59,31 +61,61 @@ export function movementSpeed(
     )
 }
 
-function advancePath(context: MovementContext, step: number): Vector2 {
-    const { character, navigation, idleDestination, now } = context
-    const waypoint = character.nextPathPoint()
-    const target = waypoint ?? idleDestination
-    if (target === undefined) {
-        return { ...character.position }
-    }
-    if (waypoint !== undefined && step > 0 && character.cart === undefined) {
-        const opened = openPathDoor(character, navigation, waypoint, now)
-        if (opened !== undefined && opened.length > 0) {
-            context.onEvents?.(opened)
-        }
-    }
+function moveToTarget(
+    { character, navigation }: MovementContext,
+    target: Vector2,
+    step: number
+): Vector2 {
     const next = moveToward(character.position, target, step)
     const moved = navigation.moveWithCollision(character.position, {
         x: next.x - character.position.x,
         y: next.y - character.position.y,
     })
-    if (
-        waypoint !== undefined &&
-        character.cart === undefined &&
-        distance(moved, waypoint) <= 1
-    ) {
+    // Collision substeps can leave a rounding error at an exact route destination.
+    return distance(moved, next) < 1e-8 &&
+        !navigation.isSolidTile(navigation.worldToTile(next))
+        ? next
+        : moved
+}
+
+/** Spend one walking budget across turns. Only resolved legs can consume a waypoint. */
+export function advancePath(
+    context: MovementContext,
+    movementMs: number,
+    slow: number,
+    resolve: (next: Vector2, speed: number) => boolean
+): void {
+    const { character, navigation, now } = context
+    let remaining = walkingTime(character, now, movementMs)
+    while (remaining > 1e-8) {
+        const waypoint = character.nextPathPoint()
+        if (waypoint === undefined) {
+            return
+        }
+        const before = character.position
+        if (distance(before, waypoint) === 0) {
+            character.completePathPoint()
+            continue
+        }
+        // A cart may change surfaces between legs. Keep the unspent time.
+        const speed = movementSpeed(character, navigation) * slow
+        if (speed <= 0) {
+            return
+        }
+        if (character.cart === undefined) {
+            const opened = openPathDoor(character, navigation, waypoint, now)
+            if (opened !== undefined && opened.length > 0) {
+                context.onEvents?.(opened)
+            }
+        }
+        const next = moveToTarget(context, waypoint, (speed * remaining) / 1000)
+        if (
+            !resolve(next, speed) ||
+            distance(character.position, waypoint) >= 1e-7
+        ) {
+            return
+        }
         character.completePathPoint()
-        return waypoint
+        remaining -= (distance(before, character.position) * 1000) / speed
     }
-    return moved
 }

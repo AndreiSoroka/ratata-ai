@@ -1,6 +1,6 @@
 # Network synchronization
 
-Client and server use protocol **0.20.0** and must be updated together. Reload old
+Client and server use protocol **0.26.0** and must be updated together. Reload old
 clients after restarting the server. The transport remains WebSocket over HTTP
 or HTTPS, with negotiated per-message compression; HTTP/3 is not required.
 
@@ -78,6 +78,13 @@ step window is integrated, including its 250 ms stall limit. Equal commands and
 equal-time changes are coalesced. Overflow beyond 128 changes discards movement
 credit for that window and retains the latest input for the next step.
 
+NPCs and players following routes share the same walking budget. When a step
+reaches a waypoint, the server spends any remaining time on the next leg. Each
+leg checks doors, collision, pursuit boundaries, chains and cart movement. Floor
+hazards, stairs and pond encounters observe each traveled segment, including
+turns. A blocked leg ends the step without skipping the waypoint. At 90 pixels
+per second a clear route covers 90 pixels in 20 steps of 50 ms.
+
 ## Manual stop correction
 
 A zero-axis `move_input` can carry a `stopCorrection` request with a unique
@@ -118,23 +125,27 @@ inside the existing presentation and collision limits.
 
 `WorldSnapshot.stepMs` is the actual server movement step, from 1 to 250 ms;
 initial frames use zero. It is optional only for older local fixtures.
-`velocity` is still displacement per step. Presentation divides by `stepMs` to
-obtain speed; authoritative movement and the `GameCharacter` model are unchanged.
+`velocity` is the net displacement per step. Presentation divides by `stepMs` to
+obtain the owner's average velocity.
 
-The owner and NPCs continue their last confirmed movement for at most 200 ms
+The owner continues the last confirmed movement for at most 200 ms
 from the sample's server time, then freeze. Ordinary walking changes to idle
 after that limit. The bounded server-clock estimate starts fresh on stream
 changes. The owner starts moving after the server confirms movement.
 
-Other network players play between confirmed snapshots, two nominal server ticks
-behind. They hold their last confirmed point when data runs out and resume at
-up to 1.5 times normal playback speed. An ordinary stop with a server correction
+All other characters, including residents, companions and monsters, play between
+confirmed snapshots, two nominal server ticks behind. They hold their last
+confirmed point when data runs out and resume at up to 1.5 times normal playback
+speed. After a gap longer than 500 ms, playback restarts at the new confirmed
+position. An ordinary stop with a server correction
 can move the target back along the confirmed path, which plays without an
 instant position jump. Combat results arrive immediately.
 
-Continuation stops at known solid tiles, map edges, the current path segment and
-an optional `movement.continuationUntil` deadline. Dash/lunge deadlines come from
-a temporary table populated by the movement branch actually executed that tick.
+Owner route playback compares consecutive samples at the same playback time
+to avoid losing a frame at each update. Collinear waypoints form one straight
+segment. Continuation stops at known solid tiles, map edges, the next turn and
+an optional `movement.continuationUntil` deadline. Route arrival, dash and lunge
+deadlines come from the movement branch actually executed that tick.
 Stuns, death, offline state and life/stance transitions suppress continuation.
 Completed blink events mark the next existing character sample as an immediate
 snap; first appearances and large corrections also snap. Small corrections blend
@@ -145,6 +156,11 @@ share one displayed position, updated before the camera each frame. Server reach
 collision, damage, visibility and footsteps continue using confirmed state.
 Page hiding/resume, map transitions, removal, resync and disposal clear or hold
 presentation tracks. No tracks are created from audio-only observations.
+
+Walking slimes use the displayed distance traveled to play all six jump poses
+over one 16-pixel stride. Turning preserves the jump phase. A stop or teleport
+resets it. Combat and death poses take priority. The sprite animation leaves
+ground position, hit detection and footstep timing unchanged.
 
 ## Verification
 

@@ -54,7 +54,7 @@ describe('final player identity graves', () => {
         expect(f.service.snapshot(CENTER_LOCATION_ID)).toEqual([])
     })
 
-    it('allows dynamic graves in the city without scheduling NPC deaths', () => {
+    it('gives fallen peaceful residents and players separate graves in the city', () => {
         const f = graveFixture()
         const hero = graveHero('city-player', CENTER_LOCATION_ID)
         hero.applyDamage(hero.hp, now)
@@ -64,6 +64,7 @@ describe('final player identity graves', () => {
             nickname: 'NPC',
             archetype: 'human',
             controllerKind: 'scripted',
+            faction: 'peaceful',
             mortal: true,
             spawnPosition: hero.position,
         })
@@ -72,7 +73,10 @@ describe('final player identity graves', () => {
         f.service.schedule(npc, now, f.navigation)
         f.service.schedule(hero, now, f.navigation)
         f.service.update(now + 30_000, f.context)
-        expect(f.created).toHaveLength(1)
+        expect(f.created).toHaveLength(2)
+        expect(f.service.get(`final:${npc.id}`)).toMatchObject({
+            buriedName: npc.nickname,
+        })
         expect(f.created[0]?.character.locationId).toBe(CENTER_LOCATION_ID)
     })
 })

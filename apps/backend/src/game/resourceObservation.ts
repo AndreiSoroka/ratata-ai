@@ -162,7 +162,7 @@ export function resourceChecks(
                     ),
                     revive: check(
                         isMotherPrayer(id)
-                            ? minimumMotherCost(character)
+                            ? minimumMotherCost(character, id === 'pray_woven')
                             : prayerManaCost('revive', id)
                     ),
                     purify_grave: check(
@@ -207,8 +207,14 @@ function ashHealingResourceChecks(
     }
 }
 
-function minimumMotherCost(character: GameCharacter): number {
-    return constellationModifiers(character).prayerLastLight
-        ? effectiveMaxMana(character) * 0.3
-        : 5
+function minimumMotherCost(
+    character: GameCharacter,
+    wovenRevival = false
+): number {
+    if (!constellationModifiers(character).prayerLastLight) {
+        return prayerManaCost('restore')
+    }
+    // A selected resurrection cannot be displaced by the mandatory self-heal.
+    const extra = wovenRevival ? prayerManaCost('revive', 'pray_woven') : 0
+    return effectiveMaxMana(character) * 0.3 + extra
 }

@@ -2,8 +2,9 @@ import type { CharacterSnapshot, Vector2 } from '@my-game-ratata/contracts'
 import { Actor, Color, Engine, Font, Label, Rectangle, vec } from 'excalibur'
 
 import { healthBarPercent } from '@/entities/player-vitals'
-import { characterName } from '@/shared/lib/i18n'
+import { characterName, tGame } from '@/shared/lib/i18n'
 
+import { rescueSeconds } from '../ui/revival'
 import { characterOverhead } from './characterPresentationGeometry'
 
 export interface CharacterBundle {
@@ -63,7 +64,9 @@ export function syncCharacterBundle(
     const bundle = bundles.get(snapshot.id) ?? addBundle(engine, bundles, snapshot.id)
     bundle.snapshot = snapshot
     positionCharacterBundle(bundle, position, snapshot)
-    bundle.label.text = characterName(snapshot.id, snapshot.nickname)
+    const name = characterName(snapshot.id, snapshot.nickname)
+    const seconds = rescueSeconds(snapshot)
+    bundle.label.text = seconds > 0 ? tGame('game.canvas.rescueCountdown', { name, seconds }) : name
     updateBundleHealth(bundle, snapshot, isLocalPlayer)
     for (const actor of [bundle.body, bundle.label, bundle.hpBack, bundle.hpFill])
         actor.graphics.isVisible = visible

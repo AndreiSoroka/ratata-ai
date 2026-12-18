@@ -236,6 +236,29 @@ it('applies a grave focus to the next cast and resumes helping when the grave is
     })
 })
 
+it('repeats at full energy only with an active hunger star and enough mana', () => {
+    const f = autoActionFixture()
+    f.actor.abilities.known.add('pray_road')
+    const stars = f.actor.progression.constellations
+    stars.opened.add('prayer_road.satiety')
+    stars.dormant.add('prayer_road.satiety')
+    expect(f.enable({ ...triage, abilityId: 'pray_road' })).toBe(true)
+    f.tick(1000)
+    expect(snapshotControl(f.actor).waiting).toBe('target')
+    stars.dormant.clear()
+    f.actor.mana = 10
+    f.tick(1001)
+    expect(f.actor.mana).toBe(5)
+    expect(f.actor.abilities.casting).toMatchObject({
+        road: { satietyProtection: 'self' },
+    })
+    f.tick(finishCast(f))
+    expect(f.actor.mana).toBe(0)
+    f.tick(finishCast(f))
+    expect(f.actor.abilities.casting).toBeNull()
+    expect(f.actor.mana).toBe(0)
+})
+
 it('resumes the Road Song for a Bard-range ally who is outside the closing gift range', () => {
     const f = autoActionFixture()
     f.actor.abilities.known.add('pray_road')

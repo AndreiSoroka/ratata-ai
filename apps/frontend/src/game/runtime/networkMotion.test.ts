@@ -221,3 +221,90 @@ describe('movement presentation discontinuities', () => {
         expect(motion.position('absent')).toBeUndefined()
     })
 })
+
+describe('buffered character playback', () => {
+    it.each(['scripted', 'mob1', 'network_player'] as const)(
+        'interpolates %s at the same speed between and across sample arrivals',
+        (controllerKind) => {
+            const motion = setup()
+            const owner = moving()
+            const remote = moving('other', { controllerKind })
+            for (let frame = 0; frame <= 30; frame++) {
+                const time = (frame * 50) / 3
+                if (frame % 3 === 0) {
+                    const actor = { ...remote, position: { x: 80 + time * 0.09, y: 80 } }
+                    motion.observe(
+                        {
+                            ...worldFixture([owner, actor], 1000 + time),
+                            tick: frame / 3 + 1,
+                            stepMs: 50,
+                        },
+                        time,
+                        owner.id
+                    )
+                }
+                motion.frame(time)
+                expect(motion.position(remote.id)?.x).toBeCloseTo(
+                    80 + Math.max(0, time - 100) * 0.09
+                )
+            }
+            motion.frame(600)
+            motion.frame(1200)
+            expect(motion.position(remote.id)?.x).toBe(125)
+            expect(motion.presentation(remote.id, 1200)?.animation.action).toBe('idle')
+        }
+    )
+
+    it('discards stale NPC paths after a long interruption and on stun', () => {
+        const motion = setup()
+        const owner = moving()
+        const sync = (time: number, x: number, tags: string[] = []) => {
+            const npc = moving('npc', { controllerKind: 'scripted', position: { x, y: 80 }, tags })
+            motion.observe(
+                { ...worldFixture([owner, npc], time), tick: time, stepMs: 50 },
+                time,
+                owner.id
+            )
+            motion.frame(time)
+        }
+        sync(1000, 80)
+        sync(1050, 85)
+        sync(1100, 90, ['state.cc.stunned'])
+        expect(motion.position('npc')?.x).toBe(90)
+        expect(motion.presentation('npc', 1100)?.animation.action).toBe('idle')
+        sync(1150, 95)
+        sync(6150, 210)
+        expect(motion.position('npc')?.x).toBe(210)
+        expect(motion.presentation('npc', 6150)?.animation.action).toBe('idle')
+    })
+})
+
+it('keeps owner route playback steady across tile centers and holds at the first turn', () => {
+    const motion = setup()
+    const path = [
+        { x: 96, y: 80 },
+        { x: 112, y: 80 },
+        { x: 128, y: 80 },
+        { x: 128, y: 96 },
+    ]
+    for (let frame = 0; frame <= 27; frame++) {
+        const time = (frame * 50) / 3
+        const x = 80 + 0.09 * time
+        if (frame % 3 === 0) {
+            const owner = moving('hero', {
+                position: { x, y: 80 },
+                velocity: { x: 4.5, y: 0 },
+                path: path.filter((point) => point.x > x),
+            })
+            motion.observe(
+                { ...worldFixture([owner], 1000 + time), tick: frame / 3 + 1, stepMs: 50 },
+                time,
+                owner.id
+            )
+        }
+        motion.frame(time)
+        expect(motion.position('hero')?.x).toBeCloseTo(x)
+    }
+    motion.frame(750)
+    expect(motion.position('hero')).toEqual({ x: 128, y: 80 })
+})

@@ -98,6 +98,28 @@ it('approaches the pinned resident, then cancels movement before opening at the 
     }
 })
 
+it.each(['fallen', 'alive', 'expired'])(
+    'stops at the same fallen character, now %s',
+    async (result) => {
+        const { wrapper, target, actions, publishPosition } = setup()
+        target.alive = false
+        target.life = { retired: false, reviveMsLeft: 12_000, reviveUntil: 112_000 }
+        try {
+            await wrapper.vm.begin(target.id)
+            if (result === 'alive') target.alive = true
+            if (result === 'expired') target.life.reviveMsLeft = 0
+            await publishPosition(52)
+            expect(actions).toEqual([
+                { type: 'move_to', target: target.position },
+                { type: 'cancel_control' },
+                ...(result === 'fallen' ? [{ open: target.id }] : []),
+            ])
+        } finally {
+            wrapper.unmount()
+        }
+    }
+)
+
 it('cancels an automatic approach before manual movement without opening on later arrival', async () => {
     const { wrapper, target, actions, publishPosition, sendCommand } = setup()
     const movement = { type: 'move_input', axis: { x: 1, y: 0 } } as const

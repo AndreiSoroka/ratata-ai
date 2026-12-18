@@ -5,4 +5,5 @@ export interface TargetStatusData {
     name: string
     source: 'manual' | 'attack'
     health?: HealthSnapshot
+    rescue?: { seconds?: number; hint?: string }
 }

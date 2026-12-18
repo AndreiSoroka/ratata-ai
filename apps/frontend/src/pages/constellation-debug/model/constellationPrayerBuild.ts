@@ -192,7 +192,13 @@ function appendRoadEffects(
         label: 'Радиус песни',
         value: constellationDistance(radius, 0, context.tileWidth),
     })
-    for (const id of ['prayer_road.walk', 'prayer_road.shoulder', 'prayer_road.bard']) {
+    for (const id of [
+        'prayer_road.walk',
+        'prayer_road.shoulder',
+        'prayer_road.bard',
+        'prayer_road.satiety',
+        'prayer_road.shared_satiety',
+    ]) {
         if (!activeIds.has(id)) continue
         const star = fullConstellationCatalog.find((node) => node.id === id)
         effects.push(...(star?.results ?? []))

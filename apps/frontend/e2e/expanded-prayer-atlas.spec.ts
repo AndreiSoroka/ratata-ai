@@ -21,6 +21,21 @@ for (const width of [320, 390, 1280]) {
         await setBuildPanelsOpen(page, true)
         const positions = await atlasCoordinates(page)
         await page.getByTestId('debug-build-all').click()
+        await selectBuildStar(page, 'prayer_road.root')
+        await expect(buildResultPanel(page)).toContainText('сытость не убывает')
+        await expect(buildResultPanel(page)).toContainText('включая врагов')
+        await selectBuildStar(page, 'prayer_road.satiety')
+        await expect(buildResultPanel(page)).toContainText('Автоповтор работает')
+        await expect(buildResultPanel(page)).not.toContainText('включая врагов')
+        await page.getByTestId('selected-star-toggle').click()
+        await selectBuildStar(page, 'prayer_road.shared_satiety')
+        await expect(page.getByTestId('selected-star-toggle')).toHaveAttribute(
+            'aria-checked',
+            'false'
+        )
+        await page.getByTestId('selected-star-toggle').click()
+        await expect(page.getByTestId('debug-build-blocked')).toContainText('Голод отступает')
+        await page.getByTestId('debug-build-all').click()
         await selectBuildStar(page, 'prayer.root')
         await expect(buildMetric(page, 'Максимум целей')).toHaveText('20')
         await expect(page.locator('[data-metric="Шанс лечения"] dd')).toHaveText('55%')

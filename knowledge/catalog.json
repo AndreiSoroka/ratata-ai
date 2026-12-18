@@ -877,7 +877,8 @@
                 "apps/backend/src/game/prayer.ts",
                 "apps/backend/src/game/prayerGifts.ts",
                 "apps/backend/src/game/prayerParameters.ts",
-                "apps/backend/src/game/roadPrayerRecovery.ts"
+                "apps/backend/src/game/roadPrayerRecovery.ts",
+                "apps/backend/src/game/roadPrayerSatiety.ts"
             ],
             "checks": [
                 "apps/backend/tests/prayer-schools.test.ts",
@@ -1001,7 +1002,9 @@
                 "apps/backend/tests/brushwood-economy.test.ts"
             ],
             "facts": {
-                "forestry.apples.min": 2,
+                "forestry.apples.min": 1,
+                "forestry.apples.onePercent": 85,
+                "forestry.apples.twoPercent": 12,
                 "forestry.apples.max": 3,
                 "forestry.apples.energy": 1,
                 "forestry.apples.regrowMs": 600000

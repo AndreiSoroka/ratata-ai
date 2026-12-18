@@ -11,25 +11,9 @@ import type { GameCharacter } from './character'
 import type { EnergyRecoveryRate } from './characterRecovery'
 import { effectiveMaxEnergy } from './effectiveResources'
 import { canTargetByFaction } from './factions'
-import { distance } from './math'
 import type { NavigationService } from './navigation'
-import { canPerceivePrayerCaster } from './prayerAuras'
 import { restoreEnergy } from './resourcePractice'
-
-function activeSong(source: GameCharacter, now: number, since: number) {
-    const cast = source.abilities.casting
-    return cast?.mode === 'prayer' &&
-        cast.road !== undefined &&
-        cast.startedAt <= now &&
-        cast.completesAt > since &&
-        cast.locationId === source.locationId &&
-        source.alive &&
-        !source.tags.has('offline') &&
-        !source.tags.has('state.retired') &&
-        source.stunUntil <= now
-        ? { ...cast, road: cast.road }
-        : undefined
-}
+import { activeSong, insideSong } from './roadPrayerSong'
 
 interface RecoverySong {
     source: GameCharacter
@@ -46,17 +30,9 @@ function songReaches(
     now: number
 ): boolean {
     return (
-        source.locationId === target.locationId &&
-        target.alive &&
-        target.trainingTarget === undefined &&
-        !target.tags.has('offline') &&
-        !target.tags.has('state.retired') &&
+        insideSong(source, target, radius, navigation, now) &&
         !canTargetByFaction(source, target, now) &&
-        !canTargetByFaction(target, source, now) &&
-        distance(source.position, target.position) <= radius &&
-        (source.id === target.id ||
-            (canPerceivePrayerCaster(source, target, now) &&
-                navigation.hasLineOfSight(source.position, target.position)))
+        !canTargetByFaction(target, source, now)
     )
 }
 

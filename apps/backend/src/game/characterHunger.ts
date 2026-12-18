@@ -4,6 +4,7 @@ import {
     BAKED_SATIETY_DURATION_MS,
     type GameEventPayload,
     MAX_SATIETY,
+    REVIVAL_SATIETY,
     SATIETY_DURATION_MS,
 } from '@my-game-ratata/contracts'
 
@@ -12,11 +13,15 @@ import { hasStar } from './constellationActivity'
 import { starveCharacter } from './damageEvents'
 import { distance } from './math'
 import { privateNoticeEvent } from './notices'
+import {
+    accrueSongsBeforeMeal,
+    clearSongPeriods,
+    nextSongPeriod,
+} from './roadPrayerSatiety'
 import type { GameRoom } from './room'
 
 const pointMs = SATIETY_DURATION_MS / MAX_SATIETY
 const astralRangeTiles = 5
-const revivalFloor = 30
 
 type HungerWorld = Pick<GameRoom, 'charactersFor' | 'navigationFor'>
 type RescueMeal = (at: number) => GameEventPayload[]
@@ -88,6 +93,7 @@ export function settleSatietyBeforeMeal(
         return true
     }
     if (!clock.protected) {
+        accrueSongsBeforeMeal(actor, now)
         const reserve = actor.satietyReserveMs
         advanceUnprotectedSatiety(actor, { ...clock }, now, undefined)
         if (actor.satietyReserveMs === 0) {
@@ -104,9 +110,11 @@ export function restoreLifeSatiety(
     actor: GameCharacter,
     atSpawn: boolean
 ): void {
-    actor.satietyReserveMs = atSpawn
-        ? SATIETY_DURATION_MS
-        : Math.max(actor.satietyReserveMs, revivalFloor * pointMs)
+    actor.satietyReserveMs =
+        atSpawn || !usesSatiety(actor)
+            ? SATIETY_DURATION_MS
+            : REVIVAL_SATIETY * pointMs
+    clearSongPeriods(actor)
     clocks.delete(actor)
     bakedSatiety.delete(actor)
 }
@@ -204,6 +212,7 @@ export function advanceCharacterSatiety(
     const events = clock.protected
         ? []
         : advanceUnprotectedSatiety(actor, clock, at, rescue)
+    clearSongPeriods(actor)
     clock.at = at
     const state = bakedSatiety.get(actor)
     if (state !== undefined) {
@@ -226,9 +235,7 @@ function advanceUnprotectedSatiety(
 ): GameEventPayload[] {
     const events: GameEventPayload[] = []
     while (clock.at < until && actor.satietyReserveMs > 0) {
-        const period = bakedSatiety
-            .get(actor)
-            ?.periods.find((period) => period.until > clock.at)
+        const period = nextProtection(actor, clock.at)
         if (period !== undefined && period.from <= clock.at) {
             clock.at = Math.min(until, period.until)
             continue
@@ -295,4 +302,12 @@ function hasAstralProtection(
                 candidate.locationId === actor.locationId &&
                 distance(candidate.position, actor.position) <= range
         )
+}
+
+function nextProtection(actor: GameCharacter, at: number) {
+    const baked = bakedSatiety.get(actor)?.periods.find((p) => p.until > at)
+    const song = nextSongPeriod(actor, at)
+    return song !== undefined && (baked === undefined || song.from < baked.from)
+        ? song
+        : baked
 }

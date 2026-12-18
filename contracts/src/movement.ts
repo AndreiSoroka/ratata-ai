@@ -36,7 +36,7 @@ export interface StopCorrectionReceipt {
 }
 
 export interface CharacterMovementSnapshot {
-    /** End of a dash, lunge or timed manual stop, in server gameplay time. */
+    /** End of a dash, lunge, route or timed manual stop, in server gameplay time. */
     continuationUntil?: number
     /** Changes when a forced movement interrupts ordinary position blending. */
     positionDiscontinuity?: number

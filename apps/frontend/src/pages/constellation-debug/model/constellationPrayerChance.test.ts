@@ -10,7 +10,7 @@ it('describes all prayer nodes with independent readable complete mathematical l
     const prayers = fullConstellationCatalog.filter((node) =>
         node.constellationId.startsWith('prayer')
     )
-    expect(prayers).toHaveLength(95)
+    expect(prayers).toHaveLength(97)
     expect(prayers.filter((node) => node.constellationId === 'prayer_grave')).toHaveLength(48)
     for (const node of prayers) {
         const result = description(node.id)
@@ -95,6 +95,9 @@ it('reports the song multiplier separately from the final Road Prayer roll', () 
         deterministic: true,
         formulas: ['R × √2'],
     })
+    for (const id of ['prayer_road.satiety', 'prayer_road.shared_satiety']) {
+        expect(description(id)).toMatchObject({ deterministic: true, formulas: [] })
+    }
     const shoulder = description('prayer_road.shoulder')
     expect(shoulder.formulas).toContain('B')
     expect(shoulder.notes.join(' ')).toContain('тот же бросок')

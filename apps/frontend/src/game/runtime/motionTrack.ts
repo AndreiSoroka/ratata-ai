@@ -163,11 +163,8 @@ function target(track: MotionTrack, now: number, map: MotionMap | undefined): Ve
 function clipPosition(track: MotionTrack, position: Vector2, map: MotionMap | undefined): Vector2 {
     let dx = position.x - track.snapshot.position.x
     let dy = position.y - track.snapshot.position.y
-    const point = track.snapshot.path[0]
-    const maximum = point
-        ? Math.hypot(point.x - track.snapshot.position.x, point.y - track.snapshot.position.y)
-        : Infinity
     const distance = Math.hypot(dx, dy)
+    const maximum = straightSegment(track.snapshot, dx, dy, distance)
     if (distance > maximum && distance > 0) {
         dx *= maximum / distance
         dy *= maximum / distance
@@ -176,4 +173,27 @@ function clipPosition(track: MotionTrack, position: Vector2, map: MotionMap | un
         x: track.snapshot.position.x + dx,
         y: track.snapshot.position.y + dy,
     })
+}
+
+/** Consecutive tile centers on the same ray are a single straight segment. */
+function straightSegment(
+    { path, position }: CharacterSnapshot,
+    dx: number,
+    dy: number,
+    distance: number
+): number {
+    const first = path[0]
+    if (!first || distance === 0) return Infinity
+    const limit = Math.hypot(first.x - position.x, first.y - position.y)
+    if (limit >= distance || path.length === 1) return limit
+    let straight = 0
+    for (const point of path) {
+        const x = point.x - position.x
+        const y = point.y - position.y
+        const projection = (dx * x + dy * y) / distance
+        if (projection <= straight || Math.abs(dx * y - dy * x) > 1e-6 * distance) break
+        straight = projection
+        if (straight >= distance) break
+    }
+    return Math.max(limit, straight)
 }

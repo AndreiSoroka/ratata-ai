@@ -194,14 +194,10 @@ export async function verifyNativeMasonryColumns(reveals: DungeonRevealSnapshot[
             new Map([['player', playerSheet(image)]]),
             new Map(),
             { chestImage, farmImage, plantImage: image },
-            { states: { silent: image, prepared: image, active: image }, swing: [] },
             magic,
             new PrayerAreaViews(run.engine, new Map())
         )
-        run.owner.addCleanup(() => {
-            scene.dispose()
-            magic.dispose()
-        })
+        run.owner.addCleanup(() => scene.dispose())
         const map = await loadRenderedTiledMap('/game/map', secret)
         const bases = [6 * map.width + 15, 6 * map.width + 19]
         const initiallyHidden = bases.every(

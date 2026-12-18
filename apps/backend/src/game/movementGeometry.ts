@@ -8,7 +8,7 @@ import {
     clearMovementInputHistory,
     type TimedMovementInput,
 } from './movementInputHistory'
-import { movementSpeed, nextPosition } from './movementNavigation'
+import { advancePath, movementSpeed, nextPosition } from './movementNavigation'
 import { prayerAuraEffects } from './prayerAuras'
 import { resolvePrayerMovement } from './prayerFearMovement'
 import { boundedPursuitStep, pursuitAllowsStep } from './pursuitMovement'
@@ -77,12 +77,12 @@ export function resolveMovementGeometry(
     ) {
         resolveManualLegs(context, manual, slow, result)
     } else {
-        resolveSingleLeg(context, step, effects.feared, slow, result)
+        resolveUntimedMovement(context, step, effects.feared, slow, result)
     }
     return result
 }
 
-function resolveSingleLeg(
+function resolveUntimedMovement(
     context: MovementContext,
     step: MovementStep,
     feared: boolean,
@@ -92,11 +92,26 @@ function resolveSingleLeg(
     const { character, navigation, now } = context
     const { dashMs } = result
     clearMovementInputHistory(character)
+    if (!result.forced && dashMs === 0 && character.hasPath()) {
+        advancePath(context, step.movementMs, slow, (point, speed) => {
+            const next = resolvePrayerMovement(
+                character,
+                point,
+                distance(character.position, point),
+                navigation,
+                now
+            )
+            resolveLeg(context, next, result, speed)
+            return !result.halted
+        })
+        if (!character.hasPath() || result.halted) {
+            result.continuationUntil = now
+        }
+        return
+    }
     const before = { ...character.position }
     const speed = movementSpeed(character, navigation) * slow
     const distanceBudget = (speed * step.movementMs) / 1000
-    const waypoint =
-        character.cart === undefined ? undefined : character.nextPathPoint()
     const next = feared
         ? before
         : step.forced === undefined
@@ -110,9 +125,6 @@ function resolveSingleLeg(
         now
     )
     resolveLeg(context, desired, result, speed)
-    if (waypoint !== undefined && distance(character.position, waypoint) <= 1) {
-        character.completePathPoint()
-    }
     result.continuationUntil =
         step.forced === undefined
             ? !feared && dashMs > 0

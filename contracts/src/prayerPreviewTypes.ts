@@ -44,6 +44,7 @@ export interface PrayerParametersSnapshot {
     hasAuras?: boolean
     aurasSuppressed?: boolean
     energyRecoveryRadius?: number
+    satietyProtection?: 'self' | 'song'
     cost?: PrayerCostSnapshot
     ashRevival?: { radius: number; durationMs: number }
 }
