@@ -15,7 +15,10 @@ import {
 import { expect, type Page, test } from '@playwright/test'
 
 import { debugDungeonSpike } from '../../../scripts/generate-debug-dungeons.mjs'
-import { dungeonHoleGid } from '../../../scripts/generate-dungeon-collapses.mjs'
+import {
+    dungeonCrackedFloorGid,
+    dungeonHoleGid,
+} from '../../../scripts/generate-dungeon-collapses.mjs'
 import { WorldMaps } from '../../backend/src/game/worldMaps'
 import { exerciseCombatCave } from './debug-world-combat'
 import {
@@ -176,22 +179,11 @@ test('opens a shared fragile floor with a keyboard swing and keeps the hole afte
         const peerEvents = recordEvents(peer)
         const walker = await joinSocial(peer, 'debug-pit-walker', 'cleric')
         await crossDebugPassage(peer, upper)
-        await stageByFirstCollapse(peer)
-        expect(await collapsePatch(peer, id)).toBeUndefined()
+        await stageByFirstCollapse(peer, id)
 
         await page.bringToFront()
         await crossDebugPassage(page, upper)
-        await stageByFirstCollapse(page)
-        const { layers, width, tilewidth, tileheight } = await debugMap(page)
-        const { x, y } = firstCollapsePosition
-        const index = Math.floor(y / tileheight) * width + Math.floor(x / tilewidth)
-        const normalFloor = layers.find(({ name }) => name === 'Stone floor')?.data?.[index]
-        expect(normalFloor).toBeGreaterThan(0)
-        expect(normalFloor).not.toBe(dungeonHoleGid)
-        expect(await collapsePatch(page, id)).toBeUndefined()
-        await expect
-            .poll(() => page.evaluate(() => window.__ratataTest!.getState().snapshot?.dungeonDraft))
-            .toBe(true)
+        const { index } = await stageByFirstCollapse(page, id)
 
         await page.locator('canvas[data-game-canvas=true]').focus()
         await page.keyboard.press('Digit1')
@@ -239,16 +231,24 @@ test('collapses fragile floor under a heavy character and carries the fall sound
     })
     await page.keyboard.press('Shift')
     await crossDebugPassage(page, upper)
-    await stageByFirstCollapse(page)
-    expect(await collapsePatch(page, id)).toBeUndefined()
+    const { index, tilewidth, tileheight } = await stageByFirstCollapse(page, id)
     await expect.poll(() => playingDungeonAudio(page, 10)).toBe(1)
+
+    const { x, y } = firstCollapsePosition
+    await walkTo(page, { x: x + tilewidth, y: y + tileheight }, 1)
+    await walkTo(page, { x: x + tilewidth, y: y - tileheight }, 1)
+    await walkTo(page, { x, y: y - tileheight }, 1)
+    await expectViewportFor(page, upper)
+    expect(await collapsePatch(page, id)).toBeUndefined()
 
     await cross(page, firstCollapsePosition)
     // At 40 starting HP, a ranger ends in the lowest health band after the original collapse.
     await expectPitLanding(page, below, firstCollapseLanding, events, walker)
     await expect.poll(() => playingDungeonAudio(page, 4.2)).toBe(1)
     await crossDebugPassage(page, upper)
-    await expect.poll(() => collapsePatch(page, id)).toMatchObject({ id })
+    await expect
+        .poll(() => collapsePatch(page, id))
+        .toMatchObject({ id, cells: [{ index, floorGid: dungeonHoleGid, solid: false }] })
 })
 
 test('water from both debug lakes counts toward fullness through ordinary shore interactions', async ({
@@ -477,7 +477,7 @@ async function debugPassage(page: Page, destination: string): Promise<Passage> {
     return door
 }
 
-async function stageByFirstCollapse(page: Page): Promise<void> {
+async function stageByFirstCollapse(page: Page, id: string) {
     const { x, y } = firstCollapsePosition
     await walkTo(page, { x: x + 48, y: y + 32 }, 1)
     await walkTo(page, { x, y: y + 32 }, 1)
@@ -485,26 +485,28 @@ async function stageByFirstCollapse(page: Page): Promise<void> {
     await expect
         .poll(() =>
             page.evaluate(() => {
-                const { facing, health, path, velocity } = window.__ratataTest!.getState().player!
-                return { facing, health, path, velocity }
+                const { player, snapshot } = window.__ratataTest!.getState()
+                return { player, draft: snapshot?.dungeonDraft, rubble: snapshot?.dungeonRubble }
             })
         )
         .toMatchObject({
-            facing: 'up',
-            health: { percent: 100 },
-            path: [],
-            velocity: { x: 0, y: 0 },
+            player: { facing: 'up', health: { percent: 100 }, path: [], velocity: { x: 0, y: 0 } },
+            draft: true,
+            rubble: true,
         })
+    const { layers, width, tilewidth, tileheight } = await debugMap(page)
+    const index = Math.floor(y / tileheight) * width + Math.floor(x / tilewidth)
+    const floor = layers.find(({ name }) => name === 'Stone floor')
+    expect(floor?.data?.[index]).toBe(dungeonCrackedFloorGid)
+    expect(await collapsePatch(page, id)).toBeUndefined()
+    return { index, tilewidth, tileheight }
 }
 
 function collapsePatch(page: Page, id: string) {
-    return page.evaluate(
-        (id) =>
-            window
-                .__ratataTest!.getState()
-                .snapshot?.dungeonReveals?.find((patch) => patch.id === id),
-        id
-    )
+    return page.evaluate((id) => {
+        const { snapshot } = window.__ratataTest!.getState()
+        return snapshot?.dungeonReveals?.find((patch) => patch.id === id)
+    }, id)
 }
 
 async function expectPitLanding(

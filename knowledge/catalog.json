@@ -1673,19 +1673,31 @@
             "id": "world.danger",
             "file": "world/danger.md",
             "audiences": ["common"],
-            "aliases": ["безопасность", "слизни", "опасные земли", "погоня"],
+            "aliases": [
+                "безопасность",
+                "слизни",
+                "опасные земли",
+                "погоня",
+                "обвал в подземелье",
+                "треснувшая плитка",
+                "сквозняк"
+            ],
             "sources": [
                 "contracts/src/world.ts",
                 "apps/backend/src/game/mobPursuit.ts",
                 "apps/backend/src/game/pondSlimes.ts",
                 "apps/backend/src/game/pursuitTravel.ts",
-                "apps/backend/src/game/graveGuardians.ts"
+                "apps/backend/src/game/graveGuardians.ts",
+                "apps/backend/src/game/dungeonCollapse.ts",
+                "scripts/generate-dungeon-features.mjs"
             ],
             "checks": [
                 "apps/backend/tests/region-danger.test.ts",
                 "apps/backend/tests/bounded-pursuit.test.ts",
                 "apps/backend/tests/pond-slimes.test.ts",
-                "apps/backend/tests/grave-guardians.test.ts"
+                "apps/backend/tests/grave-guardians.test.ts",
+                "apps/backend/tests/dungeon-collapse.test.ts",
+                "scripts/generate-dungeons.test.mjs"
             ],
             "facts": { "pondSlimes.restMs": 600000 }
         },

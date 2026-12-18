@@ -6,6 +6,7 @@ import {
     addAlternateDungeonStairs,
     addDebugAlternateDungeonStairs,
     addDungeonShortcutStairs,
+    dungeonCrackedFloorGid,
     generateDungeonCollapses,
 } from './generate-dungeon-collapses.mjs'
 import {
@@ -33,6 +34,13 @@ export function generateDungeonFloorFeatures(floors, seed, fixed = false) {
     const spikes = new Map()
     const pointReports = new Map()
     for (const { id, map } of floors) {
+        const floorCollapses = collapses.filter(
+            ({ locationId }) => locationId === id
+        )
+        const stone = map.layers.find(({ name }) => name === 'Stone floor').data
+        for (const { cell } of floorCollapses)
+            stone[cell] = dungeonCrackedFloorGid
+
         if (fixed) {
             if (id !== debugDungeonSpike.locationId) continue
             const index =
@@ -46,9 +54,6 @@ export function generateDungeonFloorFeatures(floors, seed, fixed = false) {
             continue
         }
         const plan = readDungeonFloorPointPlan(map, seed)
-        const floorCollapses = collapses.filter(
-            ({ locationId }) => locationId === id
-        )
         // A missing collapse leaves one more target for spikes.
         const plates = selectSpikePlates(
             map,

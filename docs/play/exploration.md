@@ -47,8 +47,10 @@ their work or walk. They visit one at a time. You can still drink while a reside
 <details>
 <summary>Trap, secret room and loot hints</summary>
 
-- Crackling stone warns of a weak floor tile. Walk around it to avoid a damaging fall to the next
-  floor. Face the tile and use an untargeted melee strike to break it from solid ground.
+- When you hear a draft and crumbling stone, look for a large Y-shaped crack in the floor.
+  Every weak tile has one, though some solid tiles do too. Walk around suspicious tiles to avoid
+  falling to the next floor. To break a weak tile from solid ground, face it and use an untargeted
+  melee strike.
 - Give triggered spike plates a wide berth. They rearm and can strike again while you stand on them.
 - Listen for a draft near a wall. A melee strike, arrow or damaging spell can open a secret passage.
   There may be another breakable wall behind it and enemies guarding a shared chest.

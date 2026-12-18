@@ -4,6 +4,7 @@ export interface DebugDungeonCollapseFixture {
     minimumWeightKg: number
 }
 
+export const dungeonCrackedFloorGid: number
 export const dungeonHoleGid: number
 export const alternateStairGid: number
 export const alternateAscentGid: number

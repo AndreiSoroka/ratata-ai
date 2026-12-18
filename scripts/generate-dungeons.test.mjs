@@ -18,7 +18,6 @@ import {
     DEBUG_PROCEDURAL_CAVE_ID,
 } from '../contracts/src/worldMapLabels.ts'
 import {
-    debugDungeonCollapses,
     debugDungeonDefinitions,
     debugDungeonEntrance,
     generateDebugDungeonMap,
@@ -26,10 +25,10 @@ import {
 import { generateDebugSurface } from './generate-debug-map.mjs'
 import {
     addAlternateDungeonStairs,
-    addDebugAlternateDungeonStairs,
     addDungeonShortcutStairs,
     alternateAscentGid,
     alternateStairGid,
+    dungeonCrackedFloorGid,
     dungeonHoleGid,
     generateDungeonCollapses,
 } from './generate-dungeon-collapses.mjs'
@@ -213,8 +212,15 @@ test('the deepest floor spends the collapse share on spike attempts', () => {
     const { id, map } = floors.at(-1)
     const plan = readDungeonFloorPointPlan(map, seed)
     assert.ok(plan.targetCollapses > 0)
+    const stone = layer(map, 'Stone floor').data
+    const decorativeCracks = stone.flatMap((gid, index) =>
+        gid === dungeonCrackedFloorGid ? [index] : []
+    )
+    assert.ok(decorativeCracks.length > 0)
     const features = generateDungeonFloorFeatures(floors, seed)
     assert.ok(features.collapses.every(({ locationId }) => locationId !== id))
+    for (const cell of decorativeCracks)
+        assert.equal(stone[cell], dungeonCrackedFloorGid)
     assert.equal(features.spikes.get(id).length, plan.targetTraps)
     assert.equal(features.pointReports.get(id).spentTrapPoints, plan.trapPoints)
 })
@@ -914,6 +920,13 @@ function checkEncounterPlacements(map, floor, features, seed) {
     const holes = features.collapses.filter(
         ({ locationId }) => locationId === floor.id
     )
+    const stone = layer(map, 'Stone floor').data
+    for (const { cell } of holes)
+        assert.equal(
+            stone[cell],
+            dungeonCrackedFloorGid,
+            `${seed} ${floor.id} ${cell}`
+        )
     const landings = features.collapses.filter(
         ({ destinationLocationId }) => destinationLocationId === floor.id
     )
@@ -2368,16 +2381,18 @@ test('omits both compact stairs when the lower floor has no free wall recess', (
 
 test('debug cave signs mark fixed traps with the correct weights and signed landings', () => {
     const floors = debugDungeonDefinitions(CENTER_LOCATION_ID)
+        .filter(({ id }) => id !== DEBUG_PROCEDURAL_CAVE_ID)
         .flatMap(generateDungeonFloors)
         .map((floor) => ({
             id: floor.id,
             map: generateDebugDungeonMap(floor, 'loot-0', REGION_NAME),
         }))
-    const traps = generateDungeonCollapses(
+    const { collapses: traps } = generateDungeonFloorFeatures(
         floors,
         'loot-0',
-        debugDungeonCollapses
+        true
     )
+    assert.equal(dungeonCrackedFloorGid, 2178)
     assert.deepEqual(
         traps.map(({ locationId, position, destination, minimumWeightKg }) => [
             locationId,
@@ -2393,7 +2408,6 @@ test('debug cave signs mark fixed traps with the correct weights and signed land
             ['dungeon-debug-deepest-floor-2', 136, 264, 248, 264, 60],
         ]
     )
-    addDebugAlternateDungeonStairs(floors, traps)
     const upper = floors.find(({ id }) => id === 'dungeon-debug-deep')
     const lower = floors.find(({ id }) => id === 'dungeon-debug-deep-floor-2')
     for (const [source, target, direction, opposite, x, y, imageLayer, gid] of [
@@ -2435,6 +2449,10 @@ test('debug cave signs mark fixed traps with the correct weights and signed land
     }
     for (const trap of traps) {
         const { map } = floors.find(({ id }) => id === trap.locationId)
+        assert.equal(
+            layer(map, 'Stone floor').data[trap.cell],
+            dungeonCrackedFloorGid
+        )
         const sign = interactions(map).find(
             (object) =>
                 property(object, 'interactionId') ===

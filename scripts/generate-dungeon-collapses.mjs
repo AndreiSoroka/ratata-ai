@@ -4,7 +4,8 @@ import {
 } from './generate-dungeon-encounters.mjs'
 import { walkDistances } from './generate-dungeons.mjs'
 
-// Original 0x72 Dungeon atlas: row 9, column 6.
+// Original 0x72 Dungeon atlas, zero-based rows and columns.
+export const dungeonCrackedFloorGid = 2048 + 4 * 32 + 2
 export const dungeonHoleGid = 2048 + 9 * 32 + 6
 export const alternateStairGid = 2437
 export const alternateAscentGid = 3232
