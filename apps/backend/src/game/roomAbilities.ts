@@ -239,8 +239,7 @@ function roomMagicEnvironment(
             bindPrayerAuraEnvironment(characters().values(), prayerAuras)
             bindMagicCombat(magic, characters().values())
         },
-        magicEffectsFor: (locationId: string, now: number) =>
-            magic.effectsFor(locationId, now),
+        magicEffectsFor: magic.effectsFor.bind(magic),
         advanceMagicProjectiles: (
             now: number,
             onRelease?: OnProjectileRelease

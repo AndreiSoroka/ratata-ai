@@ -3,6 +3,7 @@ import type { NpcAiCoordinator } from '../ai/coordinator'
 import { AdventureService } from './adventure'
 import { adventureWorldOptions } from './adventureWorld'
 import type { GameCharacter } from './character'
+import { recordActionNoises } from './combatNoise'
 import type { CompanionService } from './companions'
 import type { CharacterController } from './controllers'
 import { createRoomScavenger } from './mobScavenging'
@@ -218,6 +219,7 @@ function createCombatObserver(options: Options, social: RoomSocial) {
     theft.reconsider = conflict.reconsider
     theft.onAbsolved = conflict.clearEvidence
     return (events: Parameters<NpcConflict['onCombat']>[0], now: number) => {
+        recordActionNoises(room, events, now)
         room.workerRequests.observeSkeletonAttacks(
             events,
             room,

@@ -5,7 +5,7 @@ import { tGame, tLocalized } from '@/shared/lib/i18n'
 import { FantasyBorder } from '@/shared/ui/external'
 import { darkPanelThemeStyle, useDarkPanelTheme } from '@/shared/ui/theme'
 
-import { slimeProgressLabel } from './constellationLabels'
+import { slimeProgressLabel, stealthRequirementLabel } from './constellationLabels'
 
 defineProps<{ node: ConstellationNodeSnapshot }>()
 const theme = useDarkPanelTheme()
@@ -41,11 +41,12 @@ const theme = useDarkPanelTheme()
                 </li>
             </ul>
         </template>
-        <template v-else-if="node.slimeProgress">
+        <template v-else-if="node.slimeProgress || node.stealthProfile">
             <h3>{{ tGame('game.knowledge.starProgress') }}</h3>
-            <p>{{ slimeProgressLabel(node.slimeProgress) }}</p>
+            <p v-if="node.slimeProgress">{{ slimeProgressLabel(node.slimeProgress) }}</p>
         </template>
         <h3 v-else>{{ tGame('game.knowledge.unknown') }}</h3>
+        <p v-if="node.stealthProfile">{{ stealthRequirementLabel(node.stealthProfile) }}</p>
     </aside>
 </template>
 

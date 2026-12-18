@@ -5,6 +5,7 @@ import type { GameCharacter } from './character'
 import { distance } from './math'
 import { visibilityRadius } from './queries'
 import { createSpeechEvent } from './speechReceipts'
+import { revealOnNoise } from './stealth'
 
 export function agentSpeech(
     character: GameCharacter,
@@ -16,6 +17,7 @@ export function agentSpeech(
         return rejected('This creature cannot speak')
     }
     if (decision.targetId === undefined) {
+        revealOnNoise(character)
         return accepted([createSpeechEvent(character, decision.text)])
     }
     const target = world.getCharacter(decision.targetId)

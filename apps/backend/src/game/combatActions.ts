@@ -8,6 +8,7 @@ import { prepareComboTarget } from './bladeCombo'
 import type { GameCharacter } from './character'
 import type { PendingAttackHit } from './characterState'
 import { nextCombatActionId } from './combatState'
+import { revealOnNoise } from './stealth'
 import { parkCart } from './worldCart'
 import { withWorldSound } from './worldSound'
 
@@ -27,6 +28,9 @@ export function startCombatAction(
     geometry: AttackGeometry,
     resolution: 'queued' | 'immediate' = 'queued'
 ): StartedCombatAction {
+    if (attack.arrow === undefined) {
+        revealOnNoise(actor, attack.delivery === 'magic' ? 'magic' : 'weapon')
+    }
     parkCart(actor)
     prepareComboTarget(actor, attack.targetId)
     delete actor.combat.lunge

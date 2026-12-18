@@ -23,7 +23,7 @@ const layoutCases = centers.flatMap((center) =>
     }))
 )
 
-it('extends the Artisan component without renumbering existing wire IDs', () => {
+it('appends new stars without renumbering existing wire IDs', () => {
     expect(constellationWireId('slime.root')).toBe('node-324')
     expect(constellationWireId('slime.magical4')).toBe('node-344')
     expect(constellationWireId(FARMING_STARS.thriftySowing)).toBe('node-345')
@@ -34,6 +34,9 @@ it('extends the Artisan component without renumbering existing wire IDs', () => 
     expect(constellationWireId('artisan.builder.4')).toBe('node-376')
     expect(constellationWireId('prayer_road.satiety')).toBe('node-377')
     expect(constellationWireId('prayer_road.shared_satiety')).toBe('node-378')
+    expect(constellationWireId('shadow.weapon')).toBe('node-379')
+    expect(constellationWireId('shadow.magic')).toBe('node-380')
+    expect(constellationWireId('shadow.prayer')).toBe('node-381')
     const artisan = skyComponents(expandedConstellationCatalog).find(
         ({ ids }) => ids.includes('artisan.root')
     )
@@ -53,10 +56,10 @@ describe('personal planar skies', () => {
         ).toHaveLength(261)
         expect(skyComponents(historicalCatalogue)).toHaveLength(11)
 
-        expect(expandedConstellationCatalog).toHaveLength(379)
+        expect(expandedConstellationCatalog).toHaveLength(382)
         expect(
             expandedConstellationCatalog.flatMap((node) => node.parents)
-        ).toHaveLength(395)
+        ).toHaveLength(398)
         const components = skyComponents(expandedConstellationCatalog)
         expect(components).toHaveLength(15)
         const zombieIds = expandedConstellationCatalog

@@ -31,6 +31,7 @@ import {
     setPrayerAvailableAt,
 } from './prayerParameters'
 import { canPerformSkillAction } from './skillProgression'
+import { revealOnNoise } from './stealth'
 import { parkCart } from './worldCart'
 
 export function canStartPrayer(
@@ -80,6 +81,7 @@ export function beginPrayerCast(
         abilityId,
         parameters.manaCost
     )
+    revealOnNoise(actor, 'prayer')
     parkCart(actor)
     installCast(
         actor,
@@ -142,9 +144,7 @@ function installCast(
     secondaryTargetId?: string
 ): void {
     const walkWhileCasting = walkingChannel(actor, intent, abilityId)
-    if (walkWhileCasting) {
-        actor.movement.mode = 'walking'
-    } else {
+    if (!walkWhileCasting) {
         actor.clearPath()
         actor.setMoveInput({ x: 0, y: 0 })
     }
@@ -206,6 +206,7 @@ export function decorativePrayer(
     now: number,
     abilityId: PrayerActionId
 ): GameEventPayload[] {
+    revealOnNoise(actor, 'prayer')
     parkCart(actor)
     setPrayerAvailableAt(
         actor,

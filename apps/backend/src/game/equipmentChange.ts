@@ -20,6 +20,7 @@ import { resetMartyrStreak } from './martyr'
 import { prayerAuraEffects } from './prayerAuras'
 import { reservedInventoryQuantity } from './rewardReservations'
 import { canPerformSkillAction } from './skillProgression'
+import { revealOnNoise } from './stealth'
 import { parkCart } from './worldCart'
 import { equipmentChangeSound } from './worldSound'
 
@@ -164,6 +165,7 @@ export function beginEquipmentChange(
     cancelCharacterControl(actor)
     actor.clearPath()
     actor.setMoveInput({ x: 0, y: 0 })
+    revealOnNoise(actor)
     parkCart(actor)
     actor.lockAction(now, duration)
     const view: EquipmentChangeSnapshot = {

@@ -79,6 +79,7 @@ export function resolveMovementGeometry(
     } else {
         resolveUntimedMovement(context, step, effects.feared, slow, result)
     }
+    expireTimedWalkingBoost(character, now)
     return result
 }
 
@@ -160,7 +161,6 @@ function resolveManualLegs(
     result: ResolvedMovement
 ): void {
     const { character, now, navigation } = context
-    const boost = character.combat.arrowStep
     const trace = tracksManualStop(character)
         ? ([] as StopCorrectionLeg[])
         : undefined
@@ -176,8 +176,12 @@ function resolveManualLegs(
             break
         }
         const speed = movementSpeed(character, navigation) * slow
-        const amount =
-            (speed * timedWalkingBudget(character, segment, boost)) / 1000
+        const duration = timedWalkingBudget(
+            character,
+            segment.startedAt,
+            segment.endsAt
+        )
+        const amount = (speed * duration) / 1000
         let actual = 0
         const next = navigation.moveWithCollision(
             character.position,
@@ -210,7 +214,6 @@ function resolveManualLegs(
             break
         }
     }
-    expireTimedWalkingBoost(character, now, boost)
     if (result.halted) {
         clearMovementInputHistory(character)
         invalidateManualStop(character)

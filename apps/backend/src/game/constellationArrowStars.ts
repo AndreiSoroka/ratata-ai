@@ -1,3 +1,5 @@
+import { QUICK_SHOT_RULES } from '@my-game-ratata/contracts'
+
 import { type ConstellationStar, star } from './constellationDefinition'
 
 const lore: Record<string, string> = {
@@ -208,17 +210,14 @@ const sniperUpgrades = [
     ),
 ]
 
+const movingLore =
+    'Лучник замедляет шаг, натягивая тетиву, и снова ускоряется с выпуском стрелы.'
 const moving: ConstellationStar = {
-    ...star(
-        'arrow',
-        'moving_shot',
-        'Выстрел на ходу',
-        'Рука находит момент для выстрела, пока ноги продолжают шаг.'
-    ),
+    ...star('arrow', 'moving_shot', 'Выстрел на ходу', movingLore),
     acquisition: 'event',
     minimumLevel: 4,
     results: [
-        'Быстрый выстрел больше не останавливает обычную ходьбу. Стрела выходит из текущей позиции в выбранном направлении.',
+        `Во время прицеливания для Быстрого выстрела вы идёте со скоростью ${String(QUICK_SHOT_RULES.movingSpeedFraction * 100)}% от обычной. Стрела вылетает из текущей позиции в выбранном направлении. Если вы крадётесь, для выстрела придётся остановиться.`,
     ],
 }
 
@@ -275,7 +274,7 @@ const movingUpgrades = [
     movingStar(
         'moving_speed1',
         'Лёгкая поступь',
-        'После полезного попадания Быстрым выстрелом на ходу скорость обычного шага выше на 5% в течение 600 мс.',
+        `После полезного попадания Быстрым выстрелом на ходу скорость обычного шага выше на 5% в течение ${String(QUICK_SHOT_RULES.stepBonusMs)} мс.`,
         5
     ),
     movingStar(

@@ -146,7 +146,8 @@ function interruptsWork(
     }
     if (
         message.type === 'movement_mode' &&
-        holdsProfessionAction(actor, 'cartography')
+        (message.mode === 'sneaking' ||
+            holdsProfessionAction(actor, 'cartography'))
     ) {
         return false
     }

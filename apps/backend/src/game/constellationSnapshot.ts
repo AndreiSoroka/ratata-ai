@@ -18,7 +18,10 @@ import {
     constellationPathAvailable,
     constellationWireId,
 } from './constellationNodes'
-import { minimumConstellationLevel } from './constellationRequirements'
+import {
+    meetsStealthProfile,
+    minimumConstellationLevel,
+} from './constellationRequirements'
 import { observedConstellationCardEffectRows } from './constellationResultDisclosure'
 import { hasStar } from './constellations'
 import { hasCookPracticeForStar } from './cookingPractice'
@@ -28,7 +31,7 @@ import {
     type CachedConstellationLayout,
     readCachedConstellationLayout,
 } from './personalConstellationSky'
-import { canUseResurrection } from './skillProgression'
+import { canUseResurrection, captureMasteryLevels } from './skillProgression'
 import { slimeStarProgress } from './slimeProgression'
 
 export function snapshotConstellations(
@@ -123,6 +126,9 @@ function observeNode(
         unlocked: learned,
         ...(levelLocked ? { levelLocked: true } : {}),
         ...(slimeProgress === undefined ? {} : { slimeProgress }),
+        ...(node.stealthProfile === undefined
+            ? {}
+            : { stealthProfile: node.stealthProfile }),
         parents: node.parents.map(constellationWireId),
         ...(learned
             ? {
@@ -153,6 +159,8 @@ function isLevelLocked(
     const minimum = minimumConstellationLevel(node.id, actor.heroClass)
     return (
         actor.progression.masteries[node.constellationId].level < minimum ||
+        (node.stealthProfile !== undefined &&
+            !meetsStealthProfile(node, captureMasteryLevels(actor))) ||
         (node.constellationId === 'artisan' &&
             (!hasArtisanPractice(actor, node.id, minimum) ||
                 !hasHerbPracticeForStar(actor, node.id) ||

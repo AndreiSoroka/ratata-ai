@@ -23,6 +23,7 @@ import type { MovementNoise } from '../src/game/movementNoise'
 import { NavigationService } from '../src/game/navigation'
 import { createSnapshot, findVisibleTarget } from '../src/game/queries'
 import type { GameRoom } from '../src/game/room'
+import { revealOnNoise } from '../src/game/stealth'
 
 function character(id: string, point: Vector2, hostile = false): GameCharacter {
     return new GameCharacter({
@@ -88,7 +89,8 @@ function moving(mode: MovementMode, surface: GroundSurface = 'grass') {
     handleMovementCommand(
         fixture.source,
         { type: 'movement_mode', mode },
-        1_000
+        1_000,
+        { navigation: fixture.navigation, characters: [fixture.source] }
     )
     fixture.source.setMoveInput({ x: -1, y: 0 })
     return fixture
@@ -302,14 +304,10 @@ describe('hearing scope and lifetime', () => {
 })
 
 describe('stealth sight remains physical and directional', () => {
-    it('reduces visibility more behind the observer, while close targets and recent attackers remain visible', () => {
+    it('reduces visibility more behind the observer, keeps close targets visible and ignores the attack timer', () => {
         const { listener, source, navigation, characters } = setup()
         listener.facing = 'right'
-        handleMovementCommand(
-            source,
-            { type: 'movement_mode', mode: 'sneaking' },
-            1_000
-        )
+        source.movement.mode = 'sneaking'
         source.position = { x: 260, y: 200 }
         expect(
             findVisibleTarget(characters, navigation, listener, 112, 1_200)
@@ -326,10 +324,11 @@ describe('stealth sight remains physical and directional', () => {
         source.lastAttackAt = 1_100
         expect(
             findVisibleTarget(characters, navigation, listener, 112, 1_200)
-        ).toBe(source)
+        ).toBeUndefined()
+        revealOnNoise(source)
         expect(
             findVisibleTarget(characters, navigation, listener, 112, 2_100)
-        ).toBeUndefined()
+        ).toBe(source)
     })
     it('still rejects blocked sight, offline and cross-location bodies even at close range', () => {
         const { listener, source, navigation, characters } = setup()
@@ -390,7 +389,7 @@ describe('stealth in the player world view', () => {
             croucher.position.x = 90
             expect(view(approaching)).toBeUndefined()
             croucher.lastAttackAt = 1_500
-            expect(view(turnedAway, 2_499)).toBeDefined()
+            expect(view(turnedAway, 2_499)).toBeUndefined()
             expect(view(turnedAway, 2_500)).toBeUndefined()
             croucher.movement.mode = 'walking'
             expect(view(turnedAway, 2_500)).toBeDefined()

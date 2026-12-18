@@ -9,7 +9,8 @@ const expansionIds = new Set(undeadExpansionStars.map(({ id }) => id))
 export const catalogueWithoutUndeadExpansion = constellationCatalogFor(
     'human'
 ).filter(
-    ({ id, constellationId }) =>
+    ({ id, constellationId, stealthProfile }) =>
+        stealthProfile === undefined &&
         constellationId !== 'artisan' &&
         constellationId !== 'cartography' &&
         !expansionIds.has(id) &&

@@ -141,6 +141,8 @@ export interface ConstellationNodeSnapshot {
     effectMessages?: Array<import('./locales').LocalizedMessage | null>
     /** Owner-visible progress toward a nearby Slime star. */
     slimeProgress?: SlimeStarProgress
+    /** Disclose the joint level requirement even while the name and effect are hidden. */
+    stealthProfile?: import('./stealthTheftBonuses').StealthActionProfile
     parents: string[]
 }
 

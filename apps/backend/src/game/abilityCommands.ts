@@ -29,6 +29,7 @@ import { resolvePriorityPrayer } from './prayerSelection'
 import { recordResourceSpend } from './resourcePractice'
 import { canPerformSkillAction } from './skillProgression'
 import { castSpell } from './spellCasting'
+import { revealOnNoise } from './stealth'
 
 export { parseAbilityCommand } from './abilityParsing'
 import { parkCart } from './worldCart'
@@ -254,6 +255,7 @@ function castBarrier(actor: GameCharacter, now: number): GameEventPayload[] {
     if (activeBarrier(actor, now) !== null) {
         return authoredAbilityNotice(actor, 'combat.barrierActive')
     }
+    revealOnNoise(actor)
     parkCart(actor)
     actor.mana -= definition.mana
     actor.abilities.availableAt.barrier = now + definition.cooldownMs

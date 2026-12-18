@@ -45,7 +45,7 @@ export function handleRoomAction(
         return handleDashWithFeedback(player, now)
     }
     if (message.type === 'movement_mode') {
-        return handleMovementCommand(player, message, now)
+        return handleMovementCommand(player, message, now, context)
     }
     if (isTheftCommand(message)) {
         return context.theft.handle(player, message, {

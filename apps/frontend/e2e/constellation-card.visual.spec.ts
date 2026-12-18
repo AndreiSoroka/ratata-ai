@@ -42,6 +42,22 @@ for (const width of [320, 390, 1280]) {
     })
 }
 
+test('stealth cards show both requirements before and after discovery', async ({ page }, info) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    for (const state of ['requirements', 'unlocked']) {
+        await page.goto(
+            `/iframe.html?id=entities-constellations-constellationstarcard--stealth-${state}&viewMode=story`
+        )
+        const card = page.getByLabel('Выбранная звезда')
+        await expect(card).toContainText('Скрытность достигает уровня 6')
+        await expect(card).toContainText('Стрела или Клинок — уровня 4')
+        await expect(card.getByRole('heading')).toHaveText(
+            state === 'requirements' ? 'Следующая звезда' : 'Удар из тени'
+        )
+        await card.screenshot({ path: info.outputPath(`stealth-${state}.png`) })
+    }
+})
+
 test('the slime card shows progress toward the next herb rank', async ({ page }, info) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(

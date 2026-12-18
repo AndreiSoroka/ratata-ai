@@ -37,11 +37,7 @@ import { cancelSniperAimForMovement } from './combatArchery'
 import { cancelEquipmentChange } from './equipmentChange'
 import { isAdventureCommand } from './extraCommands'
 import { cancelMagicChannel, cancelMagicForMovement } from './magicState'
-import {
-    cancelMovementMode,
-    handleMovementCommand,
-    movementActionAllowed,
-} from './movementActions'
+import { cancelMovementMode, tryMovementCommand } from './movementActions'
 import type { NavigationService } from './navigation'
 import { cancelPrayerCast, cancelPrayerForMovement } from './prayerCancellation'
 import { isAutomationDecision } from './scenarioCommands'
@@ -154,7 +150,7 @@ function applyLocalDecision(
     switch (decision.type) {
         case 'movement_mode':
         case 'dash':
-            return agentMovement(character, decision, now)
+            return agentMovement(character, decision, world, now)
         case 'move':
             cancelAgentControl(character, world, now)
             character.setMoveInput(decision.axis)
@@ -223,13 +219,23 @@ function rejected(error: string): AgentDecisionResult {
 function agentMovement(
     character: GameCharacter,
     decision: MovementClientMessage,
+    world: CompanionWorld,
     now: number
 ): AgentDecisionResult {
-    return movementActionAllowed(character, decision, now)
-        ? accepted(handleMovementCommand(character, decision, now))
-        : rejected(
-              'Movement action is unavailable: check energy, cooldown and control effects'
+    const characters =
+        decision.type === 'movement_mode'
+            ? world.charactersFor?.(character)
+            : undefined
+    const scene =
+        characters === undefined
+            ? undefined
+            : { characters, navigation: world.navigationFor(character) }
+    const events = tryMovementCommand(character, decision, now, scene)
+    return events === undefined
+        ? rejected(
+              'Movement unavailable: check sight, energy, cooldown and control effects'
           )
+        : accepted(events)
 }
 
 function agentTheft(

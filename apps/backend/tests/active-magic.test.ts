@@ -204,8 +204,19 @@ describe('Arcane projectile', () => {
         expect(resolveTestSpells(caster, context, 1399)).toEqual([])
         expect(resolveTestSpells(caster, context, 1450)).toEqual([])
         expect(
-            magicCombatFor(caster)?.effectsFor(caster.locationId, 1450)
+            magicCombatFor(caster)?.effectsFor(
+                caster.locationId,
+                1450,
+                () => true
+            )
         ).toMatchObject([{ phase: 'flight', position: { x: 116, y: 100 } }])
+        expect(
+            magicCombatFor(caster)?.effectsFor(
+                caster.locationId,
+                1450,
+                () => false
+            )
+        ).toEqual([])
         const events = resolveTestSpells(caster, context, 1550)
         expect(events.filter((event) => event.kind === 'damage')).toMatchObject(
             [
@@ -216,7 +227,11 @@ describe('Arcane projectile', () => {
         expect(enemy.hp).toBe(enemy.maxHp)
         expect(caster.progression.masteries.magic.experience).toBe(0n)
         expect(
-            magicCombatFor(caster)?.effectsFor(caster.locationId, 1550)
+            magicCombatFor(caster)?.effectsFor(
+                caster.locationId,
+                1550,
+                () => true
+            )
         ).toMatchObject([{ phase: 'impact', radius: 64, expiresAt: 1850 }])
         expect(resolveTestSpells(caster, context, 1600)).toEqual([])
         expect(

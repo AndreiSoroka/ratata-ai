@@ -135,7 +135,7 @@ describe('Тленный сгусток', () => {
         )
         expect(f.magic.isWindingUp(f.actor)).toBe(false)
         expect(
-            f.magic.effectsFor(f.actor.locationId, releasedAt)
+            f.magic.effectsFor(f.actor.locationId, releasedAt, () => true)
         ).toMatchObject([{ abilityId, phase: 'flight' }])
         expect(f.target.hp).toBe(hp)
         const beforePractice =
@@ -258,9 +258,9 @@ describe('Подготовка и полёт Тленного сгустка', (
             expect(
                 snapshotAbilities(f.actor, releasedAt).ashCasting
             ).toBeUndefined()
-            expect(f.magic.effectsFor(f.actor.locationId, releasedAt)).toEqual(
-                []
-            )
+            expect(
+                f.magic.effectsFor(f.actor.locationId, releasedAt, () => true)
+            ).toEqual([])
         }
     )
 
@@ -286,7 +286,8 @@ describe('Подготовка и полёт Тленного сгустка', (
         expect(behind.hp).toBe(before)
         const [effect] = walled.magic.effectsFor(
             walled.actor.locationId,
-            contactAt
+            contactAt,
+            () => true
         )
         expect(effect).toMatchObject({ abilityId, phase: 'impact' })
         if (effect !== undefined && 'phase' in effect) {

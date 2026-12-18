@@ -98,7 +98,8 @@ describe('movement phase budgets', () => {
         handleMovementCommand(
             sneaking.actor,
             { type: 'movement_mode', mode: 'sneaking' },
-            1000
+            1000,
+            sneaking.context
         )
         sneaking.setMoveInput(right, 1010)
         sneaking.setMoveInput(stopped, 1040)

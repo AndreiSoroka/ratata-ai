@@ -9,8 +9,8 @@ import {
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
-import { holdQuickShotDuringSneak } from './combatArchery'
 import { canWalkDuringPrayer } from './combatMovement'
+import { available } from './crimeRules'
 import { effectiveDashCost, effectiveDashDuration } from './effectiveParameters'
 import { magicBlocksMovement } from './magicState'
 import { normalize } from './math'
@@ -22,6 +22,7 @@ import {
     type ResourceSpendReceipt,
 } from './resourcePractice'
 import { canPerformSkillAction } from './skillProgression'
+import { canEnterStealth, type StealthScene } from './stealthEntry'
 import { parkCart } from './worldCart'
 
 export interface CharacterMovementState {
@@ -54,16 +55,22 @@ export function createMovementState(): CharacterMovementState {
 export function handleMovementCommand(
     character: GameCharacter,
     message: MovementClientMessage,
-    now: number
+    now: number,
+    scene?: StealthScene
 ): GameEventPayload[] {
-    if (!movementActionAllowed(character, message, now)) {
-        return []
+    return tryMovementCommand(character, message, now, scene) ?? []
+}
+
+/** An accepted gait change has no events. Controllers still need to distinguish rejection. */
+export function tryMovementCommand(
+    character: GameCharacter,
+    message: MovementClientMessage,
+    now: number,
+    scene?: StealthScene
+): GameEventPayload[] | undefined {
+    if (!movementActionAllowed(character, message, now, scene)) {
+        return undefined
     }
-    const events =
-        canWalkDuringPrayer(character) &&
-        (message.type === 'dash' || message.mode === 'sneaking')
-            ? cancelPrayerCast(character, now)
-            : []
     if (message.type === 'movement_mode') {
         if (
             character.movement.mode !== message.mode ||
@@ -73,11 +80,11 @@ export function handleMovementCommand(
         }
         character.movement.mode = message.mode
         character.movement.dashUntil = 0
-        if (message.mode === 'sneaking') {
-            holdQuickShotDuringSneak(character, now)
-        }
-        return events
+        return []
     }
+    const events = canWalkDuringPrayer(character)
+        ? cancelPrayerCast(character, now)
+        : []
     parkCart(character)
     const state = character.movement
     clearMovementInputHistory(character)
@@ -146,10 +153,16 @@ function dashDirection(character: GameCharacter): Vector2 {
 export function movementActionAllowed(
     character: GameCharacter,
     message: MovementClientMessage,
-    now: number
+    now: number,
+    scene?: StealthScene
 ): boolean {
     if (message.type === 'movement_mode') {
-        return character.alive && !character.tags.has('offline')
+        return (
+            available(character) &&
+            (message.mode === 'walking' ||
+                character.movement.mode === 'sneaking' ||
+                canEnterStealth(character, now, scene))
+        )
     }
     return (
         canPerformSkillAction(character, now, {

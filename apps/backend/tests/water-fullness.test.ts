@@ -208,7 +208,8 @@ it.each(['walking', 'path', 'sneaking', 'dash'] as const)(
                 handleMovementCommand(
                     actor,
                     { type: 'movement_mode', mode },
-                    now - 50
+                    now - 50,
+                    { navigation, characters: [actor] }
                 )
             }
             if (mode === 'dash') {

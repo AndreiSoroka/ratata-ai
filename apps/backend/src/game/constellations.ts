@@ -12,6 +12,7 @@ import {
     hasStar,
     refreshConstellationActivity,
     removeDormantAbilities,
+    syncStealthActions,
 } from './constellationActivity'
 import { type ConstellationStar } from './constellationCatalog'
 import { fullConstellationCatalog } from './constellationNodes'
@@ -96,6 +97,7 @@ export function syncAbilityConstellations(actor: GameCharacter): void {
         }
     }
     syncAshConstellation(actor)
+    syncStealthActions(actor)
     removeDormantAbilities(actor)
 }
 

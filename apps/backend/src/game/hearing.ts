@@ -1,4 +1,5 @@
 import {
+    COMBAT_SOUND_RADII,
     type HeardFootstepSnapshot,
     MOVEMENT_RULES,
     type Vector2,
@@ -32,7 +33,6 @@ const playerHearingByRoom = new WeakMap<
 const maxHeardFootsteps = 4
 const footstepCellSize = 32
 const footstepIntervalMs = 900
-const projectileNoiseRadius = 192
 
 interface HeardFootstep {
     source: GameCharacter
@@ -75,6 +75,16 @@ export function recordProjectileNoise(
     origin: Vector2,
     now: number
 ): void {
+    recordCombatNoise(room, source, origin, now, COMBAT_SOUND_RADII.projectile)
+}
+
+export function recordCombatNoise(
+    room: GameRoom,
+    source: GameCharacter,
+    origin: Vector2,
+    now: number,
+    radius: number
+): void {
     if (!activeSource(source, source.locationId)) {
         return
     }
@@ -83,7 +93,7 @@ export function recordProjectileNoise(
         emittedAt: now,
         locationId: source.locationId,
         position: origin,
-        radius: projectileNoiseRadius,
+        radius,
     }
     for (const listener of room.charactersFor(source)) {
         if (listener.archetype === 'skeleton') {

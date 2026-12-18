@@ -21,6 +21,7 @@ for (const width of [390, 1280]) {
         await expect(buildMetric(page, 'Цена Быстрого выстрела, EN')).toHaveText('10')
         await expect(buildMetric(page, 'Прицеливание, мс')).toHaveText('200')
         await expect(buildMetric(page, 'Остановка при ходьбе, мс')).toHaveText('200')
+        await expect(buildMetric(page, 'Скорость шага при натяжении')).toHaveText('0%')
 
         await selectBuildStar(page, 'arrow.sniper_shot')
         await expect(buildMetric(page, 'Прицеливание, мс')).toHaveText('700')
@@ -33,6 +34,7 @@ for (const width of [390, 1280]) {
         await expect(buildMetric(page, 'Цена Быстрого выстрела, EN')).toHaveText('7')
         await expect(buildMetric(page, 'Прицеливание, мс')).toHaveText('200')
         await expect(buildMetric(page, 'Остановка при ходьбе, мс')).toHaveText('0')
+        await expect(buildMetric(page, 'Скорость шага при натяжении')).toHaveText('40%')
         await expect(buildMetric(page, 'Урон в серии Быстрых выстрелов')).toHaveText('+15%')
         await expect(buildMetric(page, 'Окно серии Быстрых выстрелов, мс')).toHaveText('3000')
         await expect(buildMetric(page, 'Урон при Смене позиции')).toHaveText('+20%')

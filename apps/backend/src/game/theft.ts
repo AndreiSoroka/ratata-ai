@@ -23,6 +23,7 @@ import { NpcConflictResponses } from './npcConflictResponses'
 import { spendUsefulEnergy } from './resourcePractice'
 import type { GameRoom } from './room'
 import { captureMasteryFactors } from './skillProgression'
+import { revealOnNoise } from './stealth'
 import { rollTheft, validTheftTarget } from './theftChecks'
 import { privateTheftNotice } from './theftEvents'
 import { practiceTheft } from './theftPractice'
@@ -177,6 +178,7 @@ export class TheftService {
             )
         }
         if (outcome === 'caught') {
+            revealOnNoise(actor)
             events.push(
                 ...this.crimes.record(
                     actor,

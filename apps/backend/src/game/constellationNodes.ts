@@ -26,6 +26,7 @@ import {
     roadSatietyStars,
 } from './constellationRoadPrayerStars'
 import { slimeStars } from './constellationSlime'
+import { stealthActionStars } from './constellationStealthTheftStars'
 import { undeadStars } from './constellationUndead'
 import { fatZombieStars } from './fatZombieStars'
 
@@ -213,6 +214,7 @@ const authoredNodes = [
     ...cartographyStars,
     ...artisanConstructionStars,
     ...roadSatietyStars,
+    ...stealthActionStars,
 ]
 export const fullConstellationCatalog: readonly ConstellationStar[] =
     Object.freeze(

@@ -1,7 +1,8 @@
-import type {
-    AbilityId,
-    HeroClass,
-    MasteryLevels,
+import {
+    type AbilityId,
+    type HeroClass,
+    type MasteryLevels,
+    STEALTH_ACTION_RULES,
 } from '@my-game-ratata/contracts'
 
 import type { ConstellationStar } from './constellationDefinition'
@@ -61,6 +62,18 @@ export interface ConstellationRequirementContext {
     knownAbilities: ReadonlySet<AbilityId>
     heroClass?: HeroClass
 }
+export function meetsStealthProfile(
+    node: ConstellationStar,
+    levels: MasteryLevels
+): boolean {
+    return (
+        node.stealthProfile === undefined ||
+        STEALTH_ACTION_RULES.profiles[node.stealthProfile].some(
+            (path) => levels[path] >= STEALTH_ACTION_RULES.profileLevel
+        )
+    )
+}
+
 export function constellationRequirementsSatisfied(
     node: ConstellationStar,
     context: ConstellationRequirementContext
@@ -68,6 +81,7 @@ export function constellationRequirementsSatisfied(
     return (
         context.levels[node.constellationId] >=
             minimumConstellationLevel(node.id, context.heroClass) &&
+        meetsStealthProfile(node, context.levels) &&
         node.parents.every((parent) => context.opened.has(parent)) &&
         (node.ability === undefined || context.knownAbilities.has(node.ability))
     )

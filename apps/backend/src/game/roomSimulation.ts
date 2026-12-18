@@ -1,6 +1,5 @@
 import type { GameEventPayload, WorldSnapshot } from '@my-game-ratata/contracts'
 
-import type { OnProjectileRelease } from './abilityContext'
 import { expireAshExhaustion } from './ashExhaustion'
 import type { GameCharacter } from './character'
 import { resolveRespawnDelayMs } from './characterDamage'
@@ -8,6 +7,7 @@ import { refreshAstralSatiety } from './characterHunger'
 import { isForagingForCity } from './cityAppleForaging'
 import { resolvePendingAttackHit } from './combat'
 import { takeProjectileInterruptions } from './combatInterruption'
+import { magicReleaseNoise } from './combatNoise'
 import type { CompanionService } from './companions'
 import type { CharacterController } from './controllers'
 import { resolveDungeonFloorMovement } from './dungeonFloorMovement'
@@ -172,8 +172,7 @@ function resolveWorldCombatAndLife(context: SimulationContext): void {
     for (const character of characters.values()) {
         resolveWorldAttack(character, context)
     }
-    const onProjectileRelease: OnProjectileRelease = (actor, origin) =>
-        recordProjectileNoise(room, actor, origin, now)
+    const onProjectileRelease = magicReleaseNoise(room, now)
     onEvents(room.advanceMagicProjectiles(now, onProjectileRelease))
     onEvents(
         life.ashRites.advanceExhaustionCasts((actor) => ({

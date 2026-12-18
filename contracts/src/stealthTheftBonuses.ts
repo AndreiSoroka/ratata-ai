@@ -1,3 +1,16 @@
+/** Each profile requires one qualifying mastery, never the sum of its levels. */
+export const STEALTH_ACTION_RULES = {
+    minimumLevel: 6,
+    profileLevel: 4,
+    profiles: {
+        weapon: ['arrow', 'blade'],
+        magic: ['magic'],
+        prayer: ['prayer', 'prayer_road', 'prayer_lantern', 'prayer_grave'],
+    },
+} as const
+
+export type StealthActionProfile = keyof typeof STEALTH_ACTION_RULES.profiles
+
 /** Pure talent modifiers for the shared simulation and the constellation atlas. */
 export function resolveStealthTheftBonuses(activeIds: ReadonlySet<string>) {
     const learned = (id: string) => Number(activeIds.has(id))

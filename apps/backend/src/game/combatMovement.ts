@@ -1,6 +1,7 @@
 import {
     type AttackAbilityId,
     isArrowAbility,
+    QUICK_SHOT_RULES,
     type Vector2,
 } from '@my-game-ratata/contracts'
 
@@ -86,33 +87,33 @@ export function combatMovementTime(
     now: number,
     deltaMs: number
 ): number {
+    const action = actor.combat.action
+    const start = now - deltaMs
+    if (
+        action?.abilityId === 'shot' &&
+        action.movementAt === action.startedAt
+    ) {
+        const drawn = slowedTime(
+            actor,
+            Math.max(start, action.startedAt),
+            Math.min(now, action.hitAt)
+        )
+        return (
+            slowedTime(actor, start, now) -
+            drawn * (1 - QUICK_SHOT_RULES.movingSpeedFraction)
+        )
+    }
     const movementAt =
-        actor.combat.action?.movementAt ??
+        action?.movementAt ??
         (canWalkDuringPrayer(actor) ? 0 : actor.actionLockUntil)
-    const start = Math.max(now - deltaMs, movementAt)
-    if (start >= now) {
+    return slowedTime(actor, Math.max(start, movementAt), now)
+}
+
+function slowedTime(actor: GameCharacter, start: number, end: number): number {
+    if (start >= end) {
         return 0
     }
     const slowUntil = actor.combat.slowMovementUntil ?? 0
-    const slow = Math.max(0, Math.min(now, slowUntil) - start)
-    return slow * (actor.combat.movementFraction ?? 1) + now - start - slow
-}
-
-export function walkingTime(
-    character: GameCharacter,
-    now: number,
-    duration: number
-): number {
-    const boost = character.combat.arrowStep
-    if (boost === undefined || character.movement.mode !== 'walking') {
-        return duration
-    }
-    const boosted = Math.max(
-        0,
-        Math.min(now, boost.until) - Math.max(now - duration, boost.until - 600)
-    )
-    if (now >= boost.until) {
-        delete character.combat.arrowStep
-    }
-    return duration + boosted * (boost.multiplier - 1)
+    const slow = Math.max(0, Math.min(end, slowUntil) - start)
+    return end - start - slow * (1 - (actor.combat.movementFraction ?? 1))
 }

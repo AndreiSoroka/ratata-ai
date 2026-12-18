@@ -16,6 +16,7 @@ import {
     setDeclaredHostility,
     setGroupHostility,
 } from '../src/game/personalHostility'
+import { revealOnNoise } from '../src/game/stealth'
 
 const now = 2_000
 
@@ -103,7 +104,7 @@ it('requires a living local enemy within sight range and an unobstructed sight l
     expect(sees()).toBe(false)
 })
 
-it('honors the shared stealth sight radius and recent attacks that reveal a crouching enemy', () => {
+it('keeps recent attackers hidden until an unprotected action reveals them', () => {
     const navigation = map()
     const echo = character('Echo', { x: 88, y: 88 })
     const enemy = character('Enemy', { x: 88, y: 40 }, { faction: 'monsters' })
@@ -111,6 +112,10 @@ it('honors the shared stealth sight radius and recent attacks that reveal a crou
     enemy.movement.mode = 'sneaking'
     expect(echoSeesHostile(echo, [enemy], navigation, now)).toBe(false)
     enemy.lastAttackAt = now - 500
+    enemy.progression.constellations.opened.add('shadow.weapon')
+    revealOnNoise(enemy, 'weapon')
+    expect(echoSeesHostile(echo, [enemy], navigation, now)).toBe(false)
+    revealOnNoise(enemy, 'prayer')
     expect(echoSeesHostile(echo, [enemy], navigation, now)).toBe(true)
 })
 

@@ -181,21 +181,6 @@ export function quickShotBlocksMovement(actor: GameCharacter): boolean {
     )
 }
 
-export function holdQuickShotDuringSneak(
-    actor: GameCharacter,
-    now: number
-): void {
-    const action = actor.combat.action
-    if (
-        action?.abilityId === 'shot' &&
-        action.movementAt < action.readyAt &&
-        now < action.readyAt
-    ) {
-        action.movementAt = action.readyAt
-        actor.lockAction(now, action.readyAt - now)
-    }
-}
-
 export function arrowContactDamage(
     context: AttackContext,
     attack: PendingAttackHit,
@@ -268,7 +253,7 @@ export function recordUsefulArrowHit(
     }
     if (mods.movingShotSpeedBonus > 0) {
         actor.combat.arrowStep = {
-            until: now + 600,
+            until: now + QUICK_SHOT_RULES.stepBonusMs,
             multiplier: 1 + mods.movingShotSpeedBonus,
         }
     }

@@ -189,7 +189,7 @@ test('stealth and theft have separate constellations, practice and chance exampl
 }) => {
     await openAtlas(page, 'stealth-and-theft', 'vanguard')
     const graph = page.getByRole('group', { name: 'Созвездия развития' })
-    await expect(graph.locator('[data-node-id^="shadow."]')).toHaveCount(10)
+    await expect(graph.locator('[data-node-id^="shadow."]')).toHaveCount(13)
     await expect(graph.locator('[data-node-id^="theft."]')).toHaveCount(10)
 
     await selectBuildStar(page, 'shadow.root')

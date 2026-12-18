@@ -20,6 +20,7 @@ import { effectiveAttackEnergyCost } from './effectiveParameters'
 import { isPveOpponent } from './factions'
 import { resolveFacing } from './math'
 import { recordPaidResources } from './resourcePractice'
+import { revealOnNoise } from './stealth'
 import { withWorldSound } from './worldSound'
 
 export function resolveCounterAttack(
@@ -58,6 +59,7 @@ export function resolveCounterAttack(
     if (target.trainingTarget === undefined && !isPveOpponent(target, actor)) {
         grantRetaliation(actor, target, now + THEFT_RULES.retaliationMs)
     }
+    revealOnNoise(actor, 'weapon')
     const before = { energy: actor.energy, mana: actor.mana }
     actor.energy -= cost
     actor.combat.lastCounterAttackAt = now

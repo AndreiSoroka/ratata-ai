@@ -27,6 +27,7 @@ import {
 import { distance } from './math'
 import { resourceOccupants } from './roomEconomy'
 import { retainMasteryExperience } from './skillProgression'
+import { revealOnNoise } from './stealth'
 import type { WorldLocations } from './worldLocations'
 
 type BoundHeart = {
@@ -55,6 +56,7 @@ export class LichReturns {
             kind: 'sealed',
             locationId: actor.spawnLocationId,
         })
+        revealOnNoise(actor)
         actor.lichHeartBound = true
     }
 

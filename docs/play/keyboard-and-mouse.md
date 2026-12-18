@@ -7,7 +7,7 @@
 | Input                         | Action                                                             |
 | ----------------------------- | ------------------------------------------------------------------ |
 | `W` `A` `S` `D` or arrows     | Move                                                               |
-| `C`                           | Toggle sneak                                                       |
+| `C`                           | Toggle sneak after acting, out of enemy sight                      |
 | `Space`                       | Dash                                                               |
 | `Q`                           | Select yourself or clear self-selection                            |
 | `Tab` / `Shift+Tab`           | Cycle visible non-hostile targets and objects, forward or backward |

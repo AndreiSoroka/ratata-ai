@@ -38,6 +38,7 @@ export {
     slimeCombatStars,
     slimeHerbStars,
 } from '../../../../../backend/src/game/constellationSlime'
+export { stealthActionStars } from '../../../../../backend/src/game/constellationStealthTheftStars'
 export { UNDEAD_ARROW_CATCH_CHANCE } from '../../../../../backend/src/game/constellationUndeadTacticsStars'
 export { constructionStars } from '../../../../../backend/src/game/constructionStars'
 export { resolveArrowParameters } from '../../../../../backend/src/game/effectiveArrowParameters'

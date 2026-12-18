@@ -1,5 +1,6 @@
 import {
     ABILITY_DEFINITIONS,
+    masteryTotalExperience,
     MOVEMENT_RULES,
     WILDERNESS_AGGRO_POLICY,
 } from '@my-game-ratata/contracts'
@@ -13,6 +14,7 @@ import {
 import { NavigationService } from '../src/game/navigation'
 import { GameRoom } from '../src/game/room'
 import { roomTickMs } from '../src/game/roomLoop'
+import { awardMasteryExperience } from '../src/game/skillProgression'
 import { pursuitFixture } from './pursuitTestHelpers'
 import { joinScenarioRoom } from './scenarioRoomHelpers'
 
@@ -27,7 +29,7 @@ afterEach(() => {
     vi.unstubAllGlobals()
 })
 
-function firingRange(heroClass: 'ranger' | 'arcanist') {
+function firingRange(heroClass: 'ranger' | 'arcanist' | 'cleric') {
     vi.stubGlobal('Bun', { env: {} })
     vi.useFakeTimers()
     vi.setSystemTime(10_000)
@@ -149,7 +151,7 @@ it('forgets combat noise when a skeleton respawns before the sound expires', () 
 })
 
 it.each(['shot', 'spark', 'fireball'] as const)(
-    'emits no %s noise from an interrupted windup',
+    'emits no %s release noise from an interrupted windup outside cast hearing range',
     (abilityId) => {
         const { game, player, heard } = firingRange(
             abilityId === 'shot' ? 'ranger' : 'arcanist'
@@ -174,6 +176,102 @@ it.each(['shot', 'spark', 'fireball'] as const)(
                         message.event.actionId === actionId
                 )
             ).toHaveLength(1)
+        }
+    },
+    worldSimulationTimeoutMs
+)
+
+it.each(['spark', 'fireball', 'pray', 'barrier'] as const)(
+    'hears %s when casting starts within four tiles behind an obstacle',
+    (abilityId) => {
+        const { game, player, origin, heard } = firingRange(
+            abilityId === 'pray' ? 'cleric' : 'arcanist'
+        )
+        player.actor.position.x -= 16
+        player.actor.abilities.known.add(abilityId)
+        const now = game.gameplayNow()
+        if (abilityId === 'pray') {
+            player.send({
+                type: 'use_ability',
+                abilityId,
+                intent: { mode: 'devotion' },
+            })
+        } else {
+            player.send({ type: 'use_ability', abilityId })
+        }
+        expect(heard()).toEqual({
+            position: { x: origin.x - 16, y: origin.y },
+            emittedAt: now,
+        })
+    },
+    worldSimulationTimeoutMs
+)
+
+it.each(['shot', 'spark', 'fireball'] as const)(
+    'sends anonymous audio for hidden %s and keeps trajectories private on the socket and snapshot',
+    (abilityId) => {
+        const { game, player, origin } = firingRange(
+            abilityId === 'shot' ? 'ranger' : 'arcanist'
+        )
+        const listener = joinScenarioRoom(game, 'Listener')
+        listener.actor.locationId = player.actor.locationId
+        listener.actor.position = { x: origin.x - 64, y: origin.y }
+        const actor = player.actor
+        const options = { now: game.gameplayNow(), random: () => 0 }
+        awardMasteryExperience(
+            actor,
+            'shadow',
+            masteryTotalExperience(6),
+            options
+        )
+        awardMasteryExperience(
+            actor,
+            abilityId === 'shot' ? 'arrow' : 'magic',
+            masteryTotalExperience(4),
+            options
+        )
+        actor.abilities.known.add(abilityId)
+        actor.facing = 'right'
+        player.send({ type: 'movement_mode', mode: 'sneaking' })
+        listener.sent.length = 0
+        player.send({ type: 'use_ability', abilityId })
+        expect(actor.movement.mode).toBe('sneaking')
+        const heard = () =>
+            listener.sent.flatMap((message) =>
+                message.type === 'event' ? [message.event] : []
+            )
+        expect(
+            heard().filter((event) => event.heardAction !== undefined)
+        ).toHaveLength(abilityId === 'shot' ? 0 : 1)
+        vi.advanceTimersByTime(
+            ABILITY_DEFINITIONS[abilityId].windupMs + roomTickMs
+        )
+        expect(actor.movement.mode).toBe('sneaking')
+        const projected = heard()
+        expect(
+            projected.some(
+                (event) =>
+                    event.actorId === actor.id ||
+                    event.actionId?.startsWith(actor.id) === true ||
+                    event.projectile !== undefined
+            )
+        ).toBe(false)
+        expect(
+            projected.filter((event) => event.heardAction !== undefined).at(-1)
+        ).toMatchObject({
+            kind: 'heard_action',
+            heardAction: {
+                effect: abilityId === 'shot' ? 'attack' : 'sparkFlight',
+                side: 1,
+                faint: true,
+            },
+        })
+        if (abilityId === 'fireball') {
+            const effects = (id: string) =>
+                game.snapshot(game.gameplayNow(), actor.locationId, id)
+                    .magicEffects
+            expect(effects(actor.id)).toMatchObject([{ phase: 'flight' }])
+            expect(effects(listener.actor.id)).toEqual([])
         }
     },
     worldSimulationTimeoutMs

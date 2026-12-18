@@ -4,7 +4,7 @@ import { computed } from 'vue'
 
 import { tGame, tLocalized } from '@/shared/lib/i18n'
 
-import { slimeProgressLabel } from './constellationLabels'
+import { slimeProgressLabel, stealthRequirementLabel } from './constellationLabels'
 
 const props = defineProps<{
     node: ConstellationNodeSnapshot
@@ -23,6 +23,7 @@ const label = computed(() => {
     const { node } = props
     if (node.unlocked && node.name) return tLocalized(node.nameMessage, node.name)
     if (node.slimeProgress !== undefined) return slimeProgressLabel(node.slimeProgress)
+    if (node.stealthProfile !== undefined) return stealthRequirementLabel(node.stealthProfile)
     return tGame('game.knowledge.unknown')
 })
 </script>

@@ -1,7 +1,7 @@
 import type { ConstellationNodeSnapshot } from '@my-game-ratata/contracts'
 
 export function canInspectConstellationNode(node: ConstellationNodeSnapshot): boolean {
-    return node.unlocked || node.slimeProgress !== undefined
+    return node.unlocked || node.slimeProgress !== undefined || node.stealthProfile !== undefined
 }
 
 export function constellationHitTargets(

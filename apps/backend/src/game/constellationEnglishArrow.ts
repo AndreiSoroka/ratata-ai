@@ -104,7 +104,7 @@ export const constellationEnglishArrow: Readonly<Record<string, StarText>> = {
     ],
     'arrow.moving_shot': [
         'Moving shot',
-        'You find the moment to shoot without breaking your stride.',
+        'You slow your stride as you draw the bow and pick up speed as you release.',
     ],
     'arrow.moving_damage1': [
         'Confident step',

@@ -184,3 +184,45 @@ function testLane(map: CityMap, spawn: Vector2): Vector2 {
 function distance(a: Vector2, b: Vector2): number {
     return Math.hypot(a.x - b.x, a.y - b.y)
 }
+
+test('keeps a cancelled aim hidden and stays walking after a real arrow until C is pressed again', async ({
+    page,
+}) => {
+    test.setTimeout(60_000)
+    await page.goto('/?test=1')
+    await page.waitForFunction(() => Boolean(window.__ratataTest))
+    await page.evaluate(() => window.__ratataTest!.join('Тихий лук', 'ranger'))
+    await expect(page.locator(canvas)).toBeVisible()
+    const mode = () => page.evaluate(() => window.__ratataTest!.getState().player!.movement?.mode)
+    await toggleSneak(page)
+    await expect.poll(mode).toBe('sneaking')
+    // Send both commands in order without depending on browser rendering inside the draw window.
+    await page.evaluate(() => {
+        const api = window.__ratataTest!
+        api.send({ type: 'use_ability', abilityId: 'sniper_shot' })
+        api.send({ type: 'move_input', axis: { x: 1, y: 0 } })
+        api.send({ type: 'move_input', axis: { x: 0, y: 0 } })
+    })
+    await page.waitForFunction(
+        () => (window.__ratataTest!.getState().player?.abilities?.cooldowns.sniper_shot ?? 0) > 0
+    )
+    await page.waitForFunction(
+        () => (window.__ratataTest!.getState().player?.abilities?.cooldowns.sniper_shot ?? 0) === 0
+    )
+    expect(await mode()).toBe('sneaking')
+    await page.evaluate(() =>
+        window.__ratataTest!.send({ type: 'use_ability', abilityId: 'sniper_shot' })
+    )
+    await expect.poll(mode).toBe('walking')
+    const afterRelease = await page.evaluate(() => {
+        window.dispatchEvent(new Event('blur'))
+        return window.__ratataTest!.getState().snapshot!.serverTime
+    })
+    await page.waitForFunction(
+        (time) => window.__ratataTest!.getState().snapshot!.serverTime >= time + 1100,
+        afterRelease
+    )
+    expect(await mode()).toBe('walking')
+    await toggleSneak(page)
+    await expect.poll(mode).toBe('sneaking')
+})

@@ -282,7 +282,10 @@ export function moveNecromancer(
     const mode = stealth ? 'sneaking' : 'walking'
     if (actor.movement.mode !== mode) {
         room.publishEvents(
-            handleMovementCommand(actor, { type: 'movement_mode', mode }, now)
+            handleMovementCommand(actor, { type: 'movement_mode', mode }, now, {
+                navigation,
+                characters: room.charactersFor(actor),
+            })
         )
     }
     actor.setPath(path)

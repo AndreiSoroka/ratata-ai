@@ -18,8 +18,6 @@ describe('shared movement commands', () => {
         controls.keyDown(key('KeyC'))
         controls.keyDown(key('KeyC', true))
         expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'movement_mode', mode: 'sneaking' })
-        controls.release()
-        expect(send).toHaveBeenLastCalledWith({ type: 'movement_mode', mode: 'sneaking' })
         controls.keyDown(key('KeyC'))
         expect(send).toHaveBeenLastCalledWith({ type: 'movement_mode', mode: 'walking' })
     })
@@ -56,7 +54,11 @@ describe('shared movement commands', () => {
         expect(controls.observe(praying)).toBe(false)
         controls.keyDown(key('KeyC'))
         expect(send).toHaveBeenCalledTimes(1)
-        controls.release()
+        controls.observe({
+            ...praying,
+            movement: { mode: 'sneaking', dashing: false, dashCooldownMsLeft: 0 },
+        })
+        controls.keyDown(key('KeyC'))
         expect(send).toHaveBeenLastCalledWith({ type: 'movement_mode', mode: 'walking' })
         controls.observe(walking)
         controls.keyDown(key('KeyC'))
@@ -132,15 +134,29 @@ describe('stunned movement', () => {
 })
 
 describe('movement modes', () => {
-    it('cancels committed movement on release and preserves a selected sneak mode', () => {
+    it('never retries a stale mode on release, rejection, or reconnect', () => {
         const send = vi.fn<(command: ClientMessage) => void>()
         const controls = new RuntimeMovementControls(send)
-        controls.keyDown(key('Space'))
-        controls.release()
-        expect(send).toHaveBeenLastCalledWith({ type: 'movement_mode', mode: 'walking' })
-        controls.acceptMode('sneaking')
-        controls.release()
+        const walking = characterFixture('hero', {
+            movement: { mode: 'walking', dashing: false, dashCooldownMsLeft: 0 },
+        })
+        controls.keyDown(key('KeyC'))
+        controls.sendCommand({ type: 'release_input' })
+        controls.sendCommand({ type: 'move_input', axis: { x: 0, y: 0 } })
+        expect(send).toHaveBeenCalledTimes(3)
+        controls.observe(walking)
+        controls.keyDown(key('KeyC'))
         expect(send).toHaveBeenLastCalledWith({ type: 'movement_mode', mode: 'sneaking' })
+        controls.observe(undefined)
+        controls.observe(walking)
+        controls.keyDown(key('KeyC'))
+        expect(send).toHaveBeenLastCalledWith({ type: 'movement_mode', mode: 'sneaking' })
+        controls.observe({
+            ...walking,
+            movement: { mode: 'sneaking', dashing: false, dashCooldownMsLeft: 0 },
+        })
+        controls.keyDown(key('KeyC'))
+        expect(send).toHaveBeenLastCalledWith({ type: 'movement_mode', mode: 'walking' })
     })
     it('sends one dash, leaves Q unused, and follows the authoritative end of stealth', () => {
         const send = vi.fn<(command: ClientMessage) => void>()
@@ -154,8 +170,6 @@ describe('movement modes', () => {
                 movement: { mode: 'walking', dashing: true, dashCooldownMsLeft: 2500 },
             })
         )
-        controls.release()
-        expect(send).toHaveBeenLastCalledWith({ type: 'movement_mode', mode: 'walking' })
         const noOp = () => undefined
         const handled = handleRuntimeShortcut(key('KeyQ'), {
             pickup: noOp,

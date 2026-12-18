@@ -1,4 +1,40 @@
-import { star } from './constellationDefinition'
+import {
+    STEALTH_ACTION_RULES,
+    type StealthActionProfile,
+} from '@my-game-ratata/contracts'
+
+import { type ConstellationStar, star } from './constellationDefinition'
+
+function stealthAction(
+    stealthProfile: StealthActionProfile,
+    name: string,
+    description: string
+): ConstellationStar {
+    return {
+        ...star('shadow', stealthProfile, name, description),
+        acquisition: 'event',
+        minimumLevel: STEALTH_ACTION_RULES.minimumLevel,
+        stealthProfile,
+    }
+}
+
+export const stealthActionStars = [
+    stealthAction(
+        'weapon',
+        'Удар из тени',
+        'Вы сохраняете скрытность при ударах, контратаках и выстрелах. Враги по-прежнему могут услышать атаку.'
+    ),
+    stealthAction(
+        'magic',
+        'Безмолвные чары',
+        'Вы сохраняете скрытность при боевых заклинаниях и заклинаниях контроля. Враги по-прежнему могут услышать чары.'
+    ),
+    stealthAction(
+        'prayer',
+        'Тайная молитва',
+        'Вы сохраняете скрытность при молитвах любой школы. Если молитва разрешает идти, можно красться. Враги по-прежнему могут услышать молитву.'
+    ),
+]
 
 function practiceStar(
     path: 'shadow' | 'theft',

@@ -7,6 +7,7 @@ import {
 
 import type { GameCharacter } from './character'
 import { canObserveRoomCharacter, usesStealthSight } from './characterSight'
+import { heardActionEvent } from './combatNoise'
 import type { CombatObserver } from './combatObservation'
 import { knowsHerbalism } from './herbalism'
 import { observedHerbItemId } from './herbObservation'
@@ -26,7 +27,7 @@ export function observeCombatEvent(
     event: GameEventPayload,
     view: CombatObserver
 ): GameEventPayload | undefined {
-    const { audienceIds, amount, ...description } = event
+    const { audienceIds } = event
     const observerId = view.observer?.id
     if (
         audienceIds !== undefined &&
@@ -34,15 +35,52 @@ export function observeCombatEvent(
     ) {
         return undefined
     }
-    if (!eventCharacterVisible(event.targetId, view)) {
+    const hiddenSource = hiddenActionSource(event, view)
+    if (hiddenSource !== undefined) {
+        return heardActionEvent(event, hiddenSource, view)
+    }
+    if (
+        event.kind === 'heard_action' ||
+        !eventCharacterVisible(event.targetId, view)
+    ) {
         return undefined
     }
+    return projectVisibleEvent(event, view, observerId)
+}
+
+function hiddenActionSource(
+    event: GameEventPayload,
+    view: CombatObserver
+): GameCharacter | undefined {
+    if (
+        event.kind !== 'attack' &&
+        event.kind !== 'cast' &&
+        event.kind !== 'heard_action' &&
+        !(event.kind === 'miss' && event.targetId === undefined)
+    ) {
+        return undefined
+    }
+    const source = view.getCharacter(event.actorId ?? '')
+    return source !== undefined &&
+        usesStealthSight(source, view.now) &&
+        !eventActorVisible(event, view)
+        ? source
+        : undefined
+}
+
+function projectVisibleEvent(
+    event: GameEventPayload,
+    view: CombatObserver,
+    observerId: string | undefined
+): GameEventPayload | undefined {
+    const { amount, ...description } = event
     const visible = {
         ...description,
         ...(amount !== undefined && amountVisible(event, view)
             ? { amount }
             : {}),
     }
+    delete visible.audienceIds
     if (visible.kind === 'damage') {
         delete visible.eventId
     }
@@ -134,6 +172,7 @@ function redactActor(event: GameEventPayload, privateText: boolean): void {
     delete event.actorId
     delete event.actionId
     delete event.attackGeometry
+    delete event.attackOrigin
     delete event.castMode
     delete event.position
     delete event.projectile

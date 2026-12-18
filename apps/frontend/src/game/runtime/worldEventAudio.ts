@@ -1,14 +1,16 @@
 import {
     type GameEventPayload,
+    type HeardAction,
     type Vector2,
     WORLD_SOUND_RADII,
     type WorldAudioCue,
 } from '@my-game-ratata/contracts'
-import type { Sound } from 'excalibur'
+import type { PlayOptions, Sound } from 'excalibur'
 
 import type { GameSoundId } from '../assets/soundCatalog'
 import { footstepGain } from './footsteps'
 import { SoundVoices } from './soundVoices'
+import type { WorldAmbienceSounds } from './worldAmbienceSounds'
 
 const personalSounds = new Map<GameEventPayload['kind'], GameSoundId>([
     ['item_eat', 'drink'],
@@ -25,7 +27,10 @@ export class WorldEventAudio {
     private epoch: string | undefined
     private playerId: string | undefined
 
-    public constructor(private readonly sounds: ReadonlyMap<GameSoundId, Sound>) {}
+    public constructor(
+        private readonly sounds: ReadonlyMap<GameSoundId, Sound>,
+        private readonly casts?: Pick<WorldAmbienceSounds, 'play'>
+    ) {}
 
     public observeSession(epoch: string | undefined, playerId: string | undefined): void {
         if (this.epoch === epoch && this.playerId === playerId) return
@@ -36,6 +41,10 @@ export class WorldEventAudio {
     }
 
     public receive(event: GameEventPayload, locationId: string, listener: Vector2): void {
+        if (event.heardAction !== undefined) {
+            this.playHeardAction(event.heardAction, locationId)
+            return
+        }
         if (event.audioCue !== undefined) {
             this.playCue(event.audioCue, locationId, listener)
             return
@@ -45,6 +54,27 @@ export class WorldEventAudio {
         if (sound !== undefined && event.actorId === this.playerId) {
             this.voices.play(this.sounds.get(sound), { volume: 1 })
         }
+    }
+
+    private playHeardAction(cue: HeardAction, locationId: string): void {
+        if (cue.locationId !== locationId || !this.recordCue(cue.id)) return
+        const options: PlayOptions = {
+            volume: cue.faint ? 0.3 : 0.7,
+            onPlay: ({ audioContext, source, destination, track }) => {
+                if (!cue.side || !audioContext.createStereoPanner) {
+                    source.connect(destination)
+                    return
+                }
+                const panner = audioContext.createStereoPanner()
+                panner.pan.value = cue.side * 0.75
+                source.connect(panner).connect(destination)
+                const disconnect = () => panner.disconnect()
+                void track.done.then(disconnect, disconnect)
+            },
+        }
+        const { effect } = cue
+        if (effect === 'attack') this.voices.play(this.sounds.get(effect), options)
+        else this.voices.playTrack(() => this.casts?.play(effect, options))
     }
 
     public playOwnFall(actorId: string, cue: WorldAudioCue | undefined): void {

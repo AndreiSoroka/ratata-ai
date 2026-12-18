@@ -1,3 +1,5 @@
+import { QUICK_SHOT_RULES } from '@my-game-ratata/contracts'
+
 import { constellationStaticPrayerEffectEnglish } from './constellationStaticPrayerEffectEnglish'
 
 export const constellationStaticEffectEnglish: Readonly<
@@ -155,7 +157,7 @@ export const constellationStaticEffectEnglish: Readonly<
         'Sniper shot deals 20% more damage on hits from eight or more tiles away.',
     ],
     'arrow.moving_shot': [
-        'Quick shot no longer interrupts walking. The arrow leaves your current position in the chosen direction.',
+        `You can walk at ${String(QUICK_SHOT_RULES.movingSpeedFraction * 100)}% of normal speed while drawing a Quick shot. The arrow leaves your current position in the chosen direction. You must still stop to shoot while sneaking.`,
     ],
     'arrow.moving_damage1': ['Quick shot deals 5% more damage while moving.'],
     'arrow.moving_damage2': [
@@ -174,7 +176,7 @@ export const constellationStaticEffectEnglish: Readonly<
         'A qualifying moving Quick shot hit reduces the remaining dash cooldown by another 150 ms.',
     ],
     'arrow.moving_speed1': [
-        'A qualifying moving Quick shot hit increases walking speed by 5% for 600 ms.',
+        `A qualifying moving Quick shot hit increases walking speed by 5% for ${String(QUICK_SHOT_RULES.stepBonusMs)} ms.`,
     ],
     'arrow.moving_speed2': [
         'The walking speed bonus after a qualifying moving Quick shot hit increases by another 5 percentage points.',

@@ -344,7 +344,7 @@ describe('quick shot movement and learned effects', () => {
         expect(actor.energy).toBe(paidEnergy)
         walk(1050, 50)
         expect(actor.position.x).toBeCloseTo(
-            100 + effectiveMoveSpeed(actor) * 0.05
+            100 + effectiveMoveSpeed(actor) * 0.05 * 0.4
         )
         expect(actor.facing).toBe('right')
         expect(resolvePendingAttackHit(at(1199))).toEqual([])
@@ -387,7 +387,8 @@ describe('quick shot movement and learned effects', () => {
         handleMovementCommand(
             actor,
             { type: 'movement_mode', mode: 'sneaking' },
-            1500
+            1500,
+            { navigation, characters: [actor] }
         )
         actor.setMoveInput({ x: 0, y: -1 })
         const position = { ...actor.position }

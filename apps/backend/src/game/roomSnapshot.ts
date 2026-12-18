@@ -1,6 +1,5 @@
 import type {
     AdventureSnapshot,
-    MagicEffectSnapshot,
     WorldSnapshot,
 } from '@my-game-ratata/contracts'
 
@@ -37,7 +36,7 @@ export interface SnapshotContext {
     world: WorldLocations
     life?: RoomLife
     debugWorld?: boolean
-    magicEffects?: (locationId: string, now: number) => MagicEffectSnapshot[]
+    magicEffects?: GameRoom['magicEffectsFor']
 }
 
 export function createRoomSnapshotter(
@@ -118,7 +117,7 @@ export function roomSnapshot(
     return {
         ...snapshot,
         serverEpoch: context.world.serverEpoch ?? serverEpoch,
-        magicEffects: context.magicEffects?.(locationId, now) ?? [],
+        magicEffects: observedMagic(context, locationId, now, snapshot),
         graves: (context.life?.graves(locationId) ?? []).map((grave) =>
             observeGraveCombat(grave, combatView)
         ),
@@ -155,6 +154,19 @@ export function roomSnapshot(
                       : { social: context.social.snapshot(observer, now) }),
               }),
     }
+}
+
+function observedMagic(
+    context: SnapshotContext,
+    locationId: string,
+    now: number,
+    snapshot: WorldSnapshot
+) {
+    return (
+        context.magicEffects?.(locationId, now, (actor) =>
+            snapshot.characters.some((visible) => visible.id === actor.id)
+        ) ?? []
+    )
 }
 
 function adventureForObserver(

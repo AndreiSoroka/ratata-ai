@@ -235,13 +235,13 @@ describe('constellation requirements and disclosure', () => {
 })
 
 describe('Stealth and Thievery constellation text', () => {
-    it('provides localized text for both roots and all eighteen learned stars', () => {
+    it('provides localized text for both roots and all learned stars', () => {
         const actor = abilityHero('vanguard')
         const nodes = fullConstellationCatalog.filter(
             ({ constellationId }) =>
                 constellationId === 'shadow' || constellationId === 'theft'
         )
-        expect(nodes).toHaveLength(20)
+        expect(nodes).toHaveLength(23)
         for (const node of nodes) {
             actor.progression.constellations.opened.add(node.id)
         }

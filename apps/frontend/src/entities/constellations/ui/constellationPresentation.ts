@@ -10,7 +10,7 @@ export function constellationVisibility(zoom: number) {
     const levelLocked = revealBetween(zoom, 2.5, 6)
     return (node: ConstellationNodeSnapshot): number => {
         if (node.unlocked) return 1
-        if (node.slimeProgress !== undefined) return closed
+        if (node.slimeProgress !== undefined || node.stealthProfile !== undefined) return closed
         if (node.levelLocked) return levelLocked
         return node.parents.length === 0 ? root : closed
     }

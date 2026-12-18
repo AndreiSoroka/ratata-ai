@@ -8,6 +8,16 @@
 2. Choose your basic attack, a learned ability, food or a sapling. To bind food from the inventory, focus it and press **Shift + 1–4**, or select it and use a numbered assignment button.
 3. Use **1–4** or the matching on-screen button to activate the slot. **Clear slot** in the picker also removes the binding.
 
+## Sneaking and shooting
+
+Press **C** to sneak. Choose a target, check your bag or cancel your aim safely. Both shots reveal you when the arrow leaves the bow, even on a miss. A melee swing, counterattack, spell, prayer or dash reveals you as it starts. Listen for noisy actions such as knocking, chopping, mining or changing gear. Getting caught stealing also reveals you. After the action, get out of every enemy’s sight and press **C** again. There is no extra wait.
+
+At Arrow level 4, Moving Shot lets you walk at 40% speed during the 200 ms Quick Shot draw. Full speed returns at release. Pause between shots to pull away from a skeleton. Sneaking still requires stopping to shoot.
+
+At Stealth level 6, reach level 4 in each relevant skill to keep sneaking through repeated actions. Arrow or Blade covers weapon attacks, Magic covers offensive spells and control, and any prayer school covers all prayers. You can still sneak during a prayer that permits walking. Losing a required level suspends that benefit until you recover it.
+
+A skeleton normally sees seven tiles. On open ground it hears casting and prayer up to eight tiles away and a projectile launch up to twelve. Walls dampen sound. Enemies can investigate a sound for up to four seconds, even if a star kept you hidden. Move away before they get close enough to spot you.
+
 ## Aim and repeat
 
 - Click a visible target or press **E** to cycle through nearby hostiles. Use **Tab** for non-hostiles and objects. Basic attack can pick the nearest visible enemy when you have no target.

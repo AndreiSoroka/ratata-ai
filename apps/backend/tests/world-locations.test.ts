@@ -281,8 +281,6 @@ describe('game room location and life integration', () => {
         const near = room.findVisibleTarget(observer, 100)
         observer.locationId = 'map-0-0'
         const far = room.findVisibleTarget(observer, 100)
-        expect(near).toBeDefined()
-        expect(far).toBeDefined()
         if (near === undefined || far === undefined) {
             throw new Error('Missing monsters')
         }
@@ -306,6 +304,8 @@ describe('game room location and life integration', () => {
         near.position = { x: 80, y: 80 }
         far.position = { x: 80, y: 80 }
         const farHp = far.hp
+        // This assertion needs a hit, independent of the skeleton's random dodge.
+        vi.spyOn(Math, 'random').mockReturnValue(0.5)
         room.requestAttack(actor)
         room.start()
         vi.advanceTimersByTime(50)

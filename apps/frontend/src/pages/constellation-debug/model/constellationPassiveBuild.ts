@@ -21,8 +21,10 @@ import {
     FARMING_STARS,
     herbalismStars,
     resolveConstellationBonuses,
+    stealthActionStars,
 } from '../api/constellationRules'
 import type { ConstellationBuildSummary } from './constellationBuildSummary'
+import { debugStarDescription } from './constellationDebugData'
 
 const number = (value: number) =>
     new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 5 }).format(value)
@@ -227,7 +229,9 @@ const knowledge: Record<string, Rows> = {
     ...resourceKnowledge('life.energy', 'энергии', [25, 10, null]),
     ...healthKnowledge(),
 }
-const descriptiveStarIds = new Set([...herbalismStars, ...constructionStars].map(({ id }) => id))
+const descriptiveStarIds = new Set(
+    [...herbalismStars, ...constructionStars, ...stealthActionStars].map(({ id }) => id)
+)
 
 /** Resolve one authored contribution, even when later or unrelated stars are selected. */
 export function describePassiveConstellationBuild(
@@ -238,7 +242,7 @@ export function describePassiveConstellationBuild(
         ['undead', 'fat_zombie', 'slime', 'cartography'].includes(node.constellationId) ||
         descriptiveStarIds.has(node.id)
     )
-        return { rows: [], effects: [node.description] }
+        return { rows: [], effects: [debugStarDescription(node.id, node.description)] }
     if (['blade', 'arrow'].includes(node.constellationId) && node.results?.length)
         return {
             rows: node.results.map((value, index) => row(`Результат ${index + 1}`, value)),

@@ -44,7 +44,7 @@ afterEach(() => {
 
 describe('movement intent cancellation', () => {
     it.each(['walking', 'sneaking'] as const)(
-        'honors a gait change to %s during attack/stun without granting a dash',
+        'allows only walking when requesting %s during attack/stun',
         (mode) => {
             for (const lock of ['attack', 'stun']) {
                 const character = actor()
@@ -54,7 +54,8 @@ describe('movement intent cancellation', () => {
                         type: 'movement_mode',
                         mode: mode === 'walking' ? 'sneaking' : 'walking',
                     },
-                    1_000
+                    1_000,
+                    { navigation: navigation(), characters: [character] }
                 )
                 if (lock === 'attack') {
                     character.lockAction(1_050, 450)
@@ -64,9 +65,10 @@ describe('movement intent cancellation', () => {
                 handleMovementCommand(
                     character,
                     { type: 'movement_mode', mode },
-                    1_100
+                    1_100,
+                    { navigation: navigation(), characters: [character] }
                 )
-                expect(character.movement.mode).toBe(mode)
+                expect(character.movement.mode).toBe('walking')
                 expect(
                     handleMovementCommand(character, { type: 'dash' }, 1_100)
                 ).toEqual([])
@@ -112,7 +114,8 @@ describe('movement intent cancellation', () => {
                     intent === 'dash'
                         ? { type: 'dash' }
                         : { type: 'movement_mode', mode: 'sneaking' },
-                    1_000
+                    1_000,
+                    { navigation: navigation(), characters: [character] }
                 )
                 if (reason === 'dead') {
                     character.applyDamage(character.hp, 1_010)

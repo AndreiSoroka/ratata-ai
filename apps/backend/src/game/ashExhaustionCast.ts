@@ -20,6 +20,7 @@ import { ensureMagicCombat } from './magicCombat'
 import { distance, facingDirection, normalize } from './math'
 import { recordResourceSpend } from './resourcePractice'
 import { captureMasteryFactors } from './skillProgression'
+import { revealOnNoise } from './stealth'
 
 const abilityId = 'ash_exhaustion'
 const definition = ABILITY_DEFINITIONS[abilityId]
@@ -161,6 +162,7 @@ export class AshExhaustionCasts {
             damaged: false,
             random: context.random ?? Math.random,
         }
+        revealOnNoise(actor, 'magic')
         casts.set(actor, cast)
         this.casting.add(actor)
         actor.clearPath()

@@ -2,11 +2,13 @@ import type {
     AbilityId,
     ConstellationId,
     ConstellationNodeSnapshot,
+    StealthActionProfile,
 } from '@my-game-ratata/contracts'
 
 export interface ConstellationStar {
     acquisition: 'root' | 'random' | 'learned' | 'event'
     minimumLevel: number
+    stealthProfile?: StealthActionProfile
     id: string
     constellationId: ConstellationId
     name: string

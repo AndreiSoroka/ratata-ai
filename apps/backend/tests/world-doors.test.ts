@@ -218,9 +218,14 @@ it('keeps a locked facade solid, limits repeat knocks and parses the same explic
     ).toEqual({
         error: 'Invalid door action.',
     })
+    outside.movement.mode = 'sneaking'
     expect(use(outside, 'open', [], 'locked').accepted).toBe(false)
+    expect(outside.movement.mode).toBe('sneaking')
     expect(use(outside, 'knock', [], 'locked').events).toHaveLength(1)
+    expect(outside.movement.mode).toBe('walking')
+    outside.movement.mode = 'sneaking'
     expect(use(outside, 'knock', [], 'locked').events).toHaveLength(0)
+    expect(outside.movement.mode).toBe('sneaking')
     expect(navigation.door('locked')?.state).toBe('locked')
     expect(
         navigation.findPathWorld(outside.position, { x: 88, y: 40 }, true)

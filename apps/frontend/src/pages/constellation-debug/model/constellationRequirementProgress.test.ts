@@ -38,6 +38,26 @@ it('shows each independent mastery requirement of a joint star', () => {
         )
     ).toBe(true)
 })
+it('checks the strongest qualifying mastery and displays one alternative level gate', () => {
+    const active = new Set(['shadow.speed3', 'blade.combo1'])
+    expect(constellationRequirementProgress('shadow.weapon', active)).toMatchObject([
+        { id: 'shadow', required: 6, current: 6, satisfied: true },
+        { id: 'blade', required: 4, current: 12, satisfied: true },
+    ])
+    const view = mount(ConstellationDebugUnlock, {
+        props: { nodeId: 'shadow.prayer', activeIds: active },
+    })
+    expect(view.get('[data-testid="debug-star-minimum"]').text()).toContain(
+        'любая школа молитв: требуется 4'
+    )
+    expect(view.get('[data-testid="debug-star-level-status"]').text()).toContain(
+        'Недостаточно уровня'
+    )
+    expect(view.get('[data-testid="debug-unlock-conditions"]').text()).toContain(
+        'открывается автоматически'
+    )
+    view.unmount()
+})
 it('includes level zero for free class knowledge and does not invent unknown requirements', () => {
     const active = new Set(['prayer.root'])
     expect(constellationRequirementProgress('prayer.revive', active, 'cleric')?.[0]).toMatchObject({

@@ -58,6 +58,7 @@ function agentWorld(character: GameCharacter, map: NavigationService) {
     return {
         navigationFor: () => map,
         getCharacter: () => character,
+        charactersFor: () => [character],
         findVisibleTarget: () => undefined,
         requestAttack: () => undefined,
     }
@@ -92,7 +93,8 @@ describe('movement equipment', () => {
                 handleMovementCommand(
                     character,
                     { type: 'movement_mode', mode },
-                    1000
+                    1000,
+                    { navigation: map, characters: [character] }
                 )
                 distance *= MOVEMENT_RULES.sneakSpeedMultiplier
             }
@@ -129,7 +131,8 @@ describe('authoritative movement modes', () => {
                 handleMovementCommand(
                     character,
                     { type: 'movement_mode', mode },
-                    1_000
+                    1_000,
+                    { navigation: navigation(), characters: [character] }
                 )
                 character.setMoveInput({ x: 1, y: 0 })
                 advance(character, navigation())
@@ -222,7 +225,8 @@ describe('paid collision-safe dash', () => {
             handleMovementCommand(
                 character,
                 { type: 'movement_mode', mode: 'sneaking' },
-                1_000
+                1_000,
+                { navigation: map, characters: [character] }
             )
             expect(
                 handleMovementCommand(character, { type: 'dash' }, 1_000)

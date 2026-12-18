@@ -93,8 +93,10 @@ it.each(['hearth', 'road', 'lantern', 'grave'] as const)(
     }
 )
 
-it('redacts the devotional cue when the caster is hidden', () => {
+it('omits a hidden devotional cue for a spectator without a listener', () => {
     const actor = abilityHero()
+    actor.movement.mode = 'sneaking'
+    actor.progression.constellations.opened.add('shadow.prayer')
     const [event] = handleAbilityCommand(
         actor,
         devotion,
@@ -111,14 +113,13 @@ it('redacts the devotional cue when the caster is hidden', () => {
     expect(
         observeCombatEvent(event, { ...view, observer: actor })
     ).toHaveProperty('castMode', 'devotion')
-    actor.movement.mode = 'sneaking'
+    expect(actor.movement.mode).toBe('sneaking')
     const hidden = observeCombatEvent(event, {
         ...view,
         observer: undefined,
         now: 2000,
     })
-    expect(hidden).not.toHaveProperty('actorId')
-    expect(hidden).not.toHaveProperty('castMode')
+    expect(hidden).toBeUndefined()
 })
 
 it('marks an unsuitable selected ally unavailable without healing or burning neighbors', () => {

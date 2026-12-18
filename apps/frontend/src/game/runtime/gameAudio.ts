@@ -67,7 +67,7 @@ export class GameAudio {
         this.sounds = sounds
         this.music = new GameMusic(soundtrackBank)
         this.footstepAudio = new FootstepAudio(sounds)
-        this.eventAudio = new WorldEventAudio(sounds)
+        this.eventAudio = new WorldEventAudio(sounds, soundtrackBank)
         let wasMuted = isAudioMuted()
         this.unsubscribeAudio = subscribeAudioMute((muted) => {
             if (muted && !wasMuted) {

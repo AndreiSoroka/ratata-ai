@@ -133,7 +133,7 @@ function isPersonalSoundListener(
     )
 }
 
-function activeSoundListener(
+export function activeSoundListener(
     listener: GameCharacter | undefined
 ): listener is GameCharacter {
     return (

@@ -14,6 +14,7 @@ import {
     removeInventoryItem,
 } from './inventory'
 import { resetMartyrStreak } from './martyr'
+import { revealOnNoise } from './stealth'
 import { parkCart } from './worldCart'
 import { withWorldSound } from './worldSound'
 
@@ -78,6 +79,7 @@ export function dropInventoryItem(
     }
     parkCart(player)
     resetMartyrStreak(player)
+    revealOnNoise(player)
     const position = drop(item, player.position)
     return [
         withWorldSound(

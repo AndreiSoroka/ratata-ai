@@ -53,6 +53,12 @@ function quickShot(
             row('Кулдаун Быстрого выстрела, мс', parameters.cooldownMs),
             row('Бонус критического шанса Быстрого выстрела', bonusPoints(bonuses.shotCritBonus)),
             row('Остановка при ходьбе, мс', parameters.movementMs),
+            row(
+                'Скорость шага при натяжении',
+                bonuses.shotWhileMoving
+                    ? `${format.format(QUICK_SHOT_RULES.movingSpeedFraction * 100)}%`
+                    : '0%'
+            ),
             row('Знание обоих выстрелов', shotKnowledge(active)),
             ...quickShotConditions(bonuses),
         ],

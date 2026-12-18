@@ -1,6 +1,7 @@
 import type { GameCharacter } from './character'
 import { cancelCharacterControl } from './characterControl'
 import { stopFieldWorkEnergyWait } from './fieldWorkRecovery'
+import { clearMovementInputHistory } from './movementInputHistory'
 import { holdsProfessionAction } from './professionAction'
 import { releaseScenarioCart } from './scenarioCart'
 import { cancelScenarioFollow, type ScenarioRuntime } from './scenarioState'
@@ -59,6 +60,10 @@ export function releaseScenarioInput(
 ): null {
     if (!running && !holdsProfessionAction(actor, 'cartography')) {
         cancelCharacterControl(actor, { preserveFurnace: true })
+    }
+    if (!running && actor.movement.dashUntil !== 0) {
+        clearMovementInputHistory(actor)
+        actor.movement.dashUntil = 0
     }
     actor.setMoveInput({ x: 0, y: 0 }, receivedAt)
     return null

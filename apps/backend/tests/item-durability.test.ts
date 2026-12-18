@@ -184,7 +184,8 @@ describe('clothing wears from actual walking', () => {
         handleMovementCommand(
             actor,
             { type: 'movement_mode', mode: 'sneaking' },
-            1000
+            1000,
+            { navigation, characters: [actor] }
         )
         advance(2000, 1000)
         expect(boots.wearDistance).toBeCloseTo(90 * 0.75 + 40.5)

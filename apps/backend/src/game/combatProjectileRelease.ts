@@ -11,6 +11,7 @@ import type { AttackContext } from './combat'
 import { arrowPhaseEvent, arrowReleaseOrigin } from './combatArchery'
 import { sparkPhaseEvent } from './combatInterruption'
 import { distance, facingDirection } from './math'
+import { revealOnNoise } from './stealth'
 import { firstSolidImpact } from './tileRay'
 import { withWorldSound } from './worldSound'
 
@@ -90,6 +91,7 @@ function arrowReleaseEvents(
     if (path === undefined) {
         return []
     }
+    revealOnNoise(actor, 'weapon')
     const { origin, aim } = path
     const endpoint = navigation?.visibleLineEndpoint(origin, aim) ?? aim
     return [

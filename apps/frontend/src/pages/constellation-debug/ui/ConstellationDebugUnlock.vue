@@ -2,6 +2,7 @@
 import { artisanBranchForStar, type HeroClass } from '@my-game-ratata/contracts'
 import { computed } from 'vue'
 
+import { stealthProfileLabel } from '@/entities/constellations'
 import { masteryName, tGame } from '@/shared/lib/i18n'
 import { UiFrame } from '@/shared/ui/common'
 
@@ -48,7 +49,9 @@ const branch = computed(() => artisanBranchForStar(props.nodeId))
                                               ? 'game.constellationDebug.woodArtisan'
                                               : 'game.constellationDebug.stoneArtisan'
                                       )
-                                    : masteryName(requirement.id),
+                                    : requirement.stealthProfile
+                                      ? stealthProfileLabel(requirement.stealthProfile)
+                                      : masteryName(requirement.id),
                                 required: requirement.required,
                                 current: requirement.current,
                             })

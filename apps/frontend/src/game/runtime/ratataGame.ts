@@ -307,7 +307,6 @@ export class RatataGame {
     private readonly releaseInputs = (): void => {
         this.chat.stopActivity()
         this.send({ type: 'release_input' })
-        this.movement.release()
     }
 
     private readonly send = (message: ClientMessage): void => {

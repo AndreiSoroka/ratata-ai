@@ -5,6 +5,8 @@ import {
     createMasteryLevels,
     type HeroClass,
     MASTERY_NAMES,
+    STEALTH_ACTION_RULES,
+    type StealthActionProfile,
 } from '@my-game-ratata/contracts'
 
 import { fullConstellationCatalog, minimumConstellationLevel } from '../api/constellationRules'
@@ -16,6 +18,7 @@ import {
 
 export interface ConstellationLevelRequirement {
     id: ConstellationId
+    stealthProfile?: StealthActionProfile
     name: string
     required: number
     current: number
@@ -53,7 +56,9 @@ export function constellationRequirementProgress(
         )
     }
     const current = constellationBuildLevels(activeIds, heroClass)
-    return (Object.entries(minimum) as Array<[ConstellationId, number]>)
+    const requirements: ConstellationLevelRequirement[] = (
+        Object.entries(minimum) as Array<[ConstellationId, number]>
+    )
         .filter(([id, level]) => level > 0 || id === node.constellationId)
         .map(([id, required]) => ({
             id,
@@ -62,4 +67,18 @@ export function constellationRequirementProgress(
             current: current[id],
             satisfied: current[id] >= required,
         }))
+    if (node.stealthProfile) {
+        const paths: readonly ConstellationId[] = STEALTH_ACTION_RULES.profiles[node.stealthProfile]
+        const id = paths.reduce((best, path) => (current[path] > current[best] ? path : best))
+        const required = STEALTH_ACTION_RULES.profileLevel
+        requirements.push({
+            id,
+            stealthProfile: node.stealthProfile,
+            name: MASTERY_NAMES[id],
+            required,
+            current: current[id],
+            satisfied: current[id] >= required,
+        })
+    }
+    return requirements
 }

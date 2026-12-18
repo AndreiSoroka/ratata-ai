@@ -13,6 +13,7 @@ import type { GameCharacter } from './character'
 import { hasStar } from './constellations'
 import { effectiveMaxEnergy } from './effectiveResources'
 import type { InventoryItemInstance } from './inventory'
+import { revealOnNoise } from './stealth'
 import { withWorldSound } from './worldSound'
 
 export function workEnergyRefusal(
@@ -198,6 +199,7 @@ export function successfulGatherEvents(
         operation !== 'pick_apples' &&
         (node.source === 'tree' || node.source === 'stone')
     ) {
+        revealOnNoise(actor)
         withWorldSound(
             first,
             node.source === 'tree' ? 'chop' : 'mine',

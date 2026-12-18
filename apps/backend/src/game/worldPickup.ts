@@ -16,6 +16,7 @@ import { resetMartyrStreak } from './martyr'
 import { distance } from './math'
 import type { NavigationService } from './navigation'
 import { canPerformSkillAction } from './skillProgression'
+import { revealOnNoise } from './stealth'
 import { parkCart } from './worldCart'
 import { withWorldSound } from './worldSound'
 
@@ -104,6 +105,7 @@ export function pickupWorldItem(
     }
     parkCart(actor)
     resetMartyrStreak(actor)
+    revealOnNoise(actor)
     items.delete(item.id)
     return [
         withWorldSound(

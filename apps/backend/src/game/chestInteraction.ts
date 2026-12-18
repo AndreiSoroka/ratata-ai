@@ -30,6 +30,7 @@ import { clamp, distance } from './math'
 import type { NavigationService } from './navigation'
 import { availableInventoryQuantity } from './rewardReservations'
 import { canPerformSkillAction } from './skillProgression'
+import { revealOnNoise } from './stealth'
 import { isFixedLootContainer, type WorldChest } from './worldChest'
 import { dropPosition, isPointInZones } from './worldInventoryHelpers'
 import { withWorldSound } from './worldSound'
@@ -201,6 +202,7 @@ export function chestPickup(
     chest: WorldChest,
     item: InventoryItemInstance
 ): GameEventPayload {
+    revealOnNoise(actor)
     breakHeartSeal(chest, item.instanceId)
     resetMartyrStreak(actor)
     return {
@@ -233,6 +235,7 @@ export function chestOpened(
     actor: GameCharacter,
     chest: WorldChest
 ): GameEventPayload {
+    revealOnNoise(actor)
     return withWorldSound(
         { actorId: actor.id, chestId: chest.id, kind: 'chest_open' },
         'chestOpen',

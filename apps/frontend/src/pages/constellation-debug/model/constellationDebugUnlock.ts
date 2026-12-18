@@ -13,6 +13,7 @@ import {
     masteryTotalExperience,
 } from '@my-game-ratata/contracts'
 
+import { stealthRequirementLabel } from '@/entities/constellations'
 import { tGame } from '@/shared/lib/i18n'
 
 import {
@@ -90,6 +91,8 @@ export function describeConstellationUnlock(
 ): ConstellationUnlockDescription {
     const node = fullConstellationCatalog.find((entry) => entry.id === nodeId)
     if (!node) return { conditions: [], chanceBoosts: [] }
+    if (node.stealthProfile)
+        return { conditions: [stealthRequirementLabel(node.stealthProfile)], chanceBoosts: [] }
     const minimum = minimumConstellationLevel(nodeId, heroClass)
     const branch = artisanBranchForStar(nodeId)
     const conditions: string[] = []
@@ -127,14 +130,15 @@ export function describeConstellationUnlock(
             'На 4-м уровне Каменщика открывается одна из двух звёзд с равным шансом. Вторая открывается на 5-м уровне.'
         )
     }
-    const chanceBoosts =
-        costsConstellationOpening(node, heroClass) && node.evidence.length
-            ? [
-                  `Вес повышают: ${node.evidence.map((id) => evidenceNames[id] ?? id).join(', ')}.`,
-                  'Вес = 1 + min(5, число учтённых событий). Он применяется только после выполнения всех обязательных условий.',
-              ]
-            : []
-    return { conditions, chanceBoosts }
+    return { conditions, chanceBoosts: openingBoosts(node, heroClass) }
+}
+
+function openingBoosts(node: (typeof fullConstellationCatalog)[number], heroClass?: HeroClass) {
+    if (!costsConstellationOpening(node, heroClass) || !node.evidence.length) return []
+    return [
+        `Вес повышают: ${node.evidence.map((id) => evidenceNames[id] ?? id).join(', ')}.`,
+        'Вес = 1 + min(5, число учтённых событий). Он применяется только после выполнения всех обязательных условий.',
+    ]
 }
 
 function speciesUnlockConditions(node: (typeof fullConstellationCatalog)[number]) {

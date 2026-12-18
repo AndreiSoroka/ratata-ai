@@ -129,6 +129,12 @@ export const knowledgeMessages = {
         'Опыт за незамеченное перемещение крадучись рядом с наблюдателями. C переключает тихий ход.',
         'Earn experience by sneaking past observers without being seen. Press C to toggle sneaking.',
     ],
+    stealthWeaponMastery: ['Стрела или Клинок', 'Arrow or Blade'],
+    stealthPrayerMastery: ['любая школа молитв', 'any prayer school'],
+    stealthActionLevels: [
+        'Звезда открывается автоматически, когда Скрытность достигает уровня {level}, а {profile} — уровня {profileLevel}. При потере нужного уровня звезда засыпает до его восстановления.',
+        'This star unlocks automatically when Stealth reaches level {level} and {profile} reaches level {profileLevel}. It goes dormant if you fall below either requirement and returns when you meet both again.',
+    ],
     studentMagicLevel: ['Ученику требуется Магия 3.', 'The student needs Magic level 3.'],
     studentNearby: ['Ученик рядом', 'Student nearby'],
     teachFirebolt: ['Научить огненной стреле', 'Teach Firebolt'],

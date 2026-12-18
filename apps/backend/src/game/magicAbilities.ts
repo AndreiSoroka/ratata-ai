@@ -29,6 +29,7 @@ import {
 } from './magicState'
 import { distance, facingDirection } from './math'
 import { markPositionDiscontinuity } from './positionDiscontinuity'
+import { revealOnNoise } from './stealth'
 import { parkCart } from './worldCart'
 
 export type UtilitySpell = 'chains' | 'city_portal' | 'blink' | 'dispel_magic'
@@ -186,6 +187,7 @@ function castBlink(
     if (distance(actor.position, destination) <= 1e-8) {
         return authoredAbilityNotice(actor, 'combat.noBlinkSpace')
     }
+    revealOnNoise(actor)
     pay(actor, 'blink', cost, now)
     actor.position = destination
     markPositionDiscontinuity(actor)
@@ -221,6 +223,7 @@ function castDispel(
             phase: 'completed',
         },
     ]
+    revealOnNoise(actor, 'magic')
     pay(actor, 'dispel_magic', cost, now)
     let useful = false
     for (const target of new Set([actor, ...context.characters])) {

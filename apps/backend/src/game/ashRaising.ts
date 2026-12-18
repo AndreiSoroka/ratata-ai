@@ -13,6 +13,7 @@ import { ashParameters } from './constellationModifiers'
 import { distance } from './math'
 import { confirmResourceSpend, recordResourceSpend } from './resourcePractice'
 import { awardMasteries } from './skillProgression'
+import { revealOnNoise } from './stealth'
 import type { WorldLocations } from './worldLocations'
 
 interface RaisingCast {
@@ -67,6 +68,7 @@ export class AshRaising {
             hpAtStart: actor.hp,
             cancelled: false,
         }
+        revealOnNoise(actor)
         activeRaises.set(actor, cast)
         this.casting.add(actor)
         actor.clearPath()

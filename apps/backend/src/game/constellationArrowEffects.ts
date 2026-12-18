@@ -90,6 +90,7 @@ function appendShot(
             )
         )
     }
+    appendLearnedEffect(effects, learned, 'arrow.moving_shot')
     appendMovingShot(effects, b)
     if (learned.has('magic.runic_echo')) {
         effects.push(
@@ -101,14 +102,6 @@ function appendShot(
     }
 }
 function appendMovingShot(effects: EffectRow[], b: Bonuses): void {
-    if (b.shotWhileMoving) {
-        effects.push(
-            effectRow(
-                'Быстрый выстрел больше не останавливает обычную ходьбу.',
-                'Quick shot no longer interrupts walking.'
-            )
-        )
-    }
     if (b.movingShotDamage > 0) {
         effects.push(
             effectRow(
@@ -136,8 +129,8 @@ function appendMovingShot(effects: EffectRow[], b: Bonuses): void {
     if (b.movingShotSpeedBonus > 0) {
         effects.push(
             effectRow(
-                `Полезное попадание на ходу ускоряет обычный шаг на ${percent(b.movingShotSpeedBonus)}% на 600 мс.`,
-                `A qualifying hit while moving increases walking speed by ${percent(b.movingShotSpeedBonus)}% for 600 ms.`
+                `Полезное попадание на ходу ускоряет обычный шаг на ${percent(b.movingShotSpeedBonus)}% на ${String(QUICK_SHOT_RULES.stepBonusMs)} мс.`,
+                `A qualifying hit while moving increases walking speed by ${percent(b.movingShotSpeedBonus)}% for ${String(QUICK_SHOT_RULES.stepBonusMs)} ms.`
             )
         )
     }

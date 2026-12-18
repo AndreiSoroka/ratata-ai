@@ -40,6 +40,11 @@ export function debugStarName(id: string, fallback = id): string {
     return tLocalized(english === undefined ? undefined : disclosedDebugText(english), fallback)
 }
 
+export function debugStarDescription(id: string, fallback: string): string {
+    const english = constellationEnglishText[id]?.[1]
+    return tLocalized(english === undefined ? undefined : disclosedDebugText(english), fallback)
+}
+
 function debugEffectPreview(rows: readonly EffectRow[] = []) {
     return {
         effects: rows.map(([russian]) => russian),
@@ -82,6 +87,7 @@ export function buildConstellationDebugSnapshot({
             ...position,
             kind: node.kind,
             unlocked: true,
+            ...(node.stealthProfile ? { stealthProfile: node.stealthProfile } : {}),
             name: node.name,
             description: node.description,
             ...(english === undefined

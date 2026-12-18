@@ -10,11 +10,7 @@ import {
     markArrowWalking,
     quickShotBlocksMovement,
 } from './combatArchery'
-import {
-    canWalkDuringPrayer,
-    combatMovementTime,
-    lungeDisplacement,
-} from './combatMovement'
+import { canWalkDuringPrayer, lungeDisplacement } from './combatMovement'
 import { clearCombatTransient } from './combatState'
 import { wearWalkingEquipment } from './itemDurability'
 import { haltMagicMovement } from './magicMovement'
@@ -33,6 +29,7 @@ import { markPositionDiscontinuity } from './positionDiscontinuity'
 import { prayerAuraEffects } from './prayerAuras'
 import { confirmResourceSpend } from './resourcePractice'
 import { invalidateManualStop } from './stopCorrection'
+import { timedWalkingBudget } from './timedMovementBudget'
 import { parkCart } from './worldCart'
 
 export interface MovementLeg {
@@ -107,7 +104,7 @@ export function advanceCharacter(
     }
     moveCharacter(
         context,
-        feared ? deltaMs : combatMovementTime(character, now, deltaMs),
+        feared ? deltaMs : timedWalkingBudget(character, now - deltaMs, now),
         undefined,
         undefined,
         manual

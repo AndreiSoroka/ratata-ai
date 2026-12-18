@@ -16,6 +16,7 @@ import type { NavigationService } from './navigation'
 import { setAuthoredNotice, setNotice } from './notices'
 import { snapshotDoor } from './plotDoors'
 import { nextSpeechId } from './speechReceipts'
+import { revealOnNoise } from './stealth'
 import { parkCart } from './worldCart'
 import { loadWorldObjects, type WorldObjectDefinition } from './worldObjectData'
 import { worldObjectCenter } from './worldObjectGeometry'
@@ -251,14 +252,12 @@ export class WorldObjects {
             )
             return []
         }
+        revealOnNoise(actor)
         parkCart(actor)
+        const { bounds, locationId } = object
+        const center = worldObjectCenter(bounds)
         const events =
-            this.cities?.activate(
-                object.locationId,
-                actor.id,
-                worldObjectCenter(object.bounds),
-                object.bounds
-            ) ?? []
+            this.cities?.activate(locationId, actor.id, center, bounds) ?? []
         if (events[0]?.text === undefined) {
             setAuthoredNotice(state, 'world.bellActivated')
         } else {

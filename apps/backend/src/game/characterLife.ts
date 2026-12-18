@@ -31,6 +31,7 @@ import { prayerParameters, setPrayerAvailableAt } from './prayerParameters'
 import { characterResurrectionParameters } from './resurrection'
 import { completeReviveWithoutContext } from './resurrectionCompletion'
 import { canUseResurrection, createProgression } from './skillProgression'
+import { revealOnNoise } from './stealth'
 import { parkCart } from './worldCart'
 
 export function shouldRetireCharacter(
@@ -118,6 +119,7 @@ export function beginRevive(
         abilityId,
         'revive'
     )
+    revealOnNoise(caster, 'prayer')
     parkCart(caster)
     caster.abilities.casting = {
         abilityId,

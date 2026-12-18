@@ -37,7 +37,23 @@ export interface WorldAudioCue {
     obstructed?: true
 }
 
+export const COMBAT_SOUND_RADII = {
+    swing: WORLD_SOUND_RADII.attack,
+    projectile: 192,
+    cast: 128,
+} as const
+
+/** Anonymous, coarse audio only. No action, actor or position identifiers. */
+export interface HeardAction {
+    id: string
+    effect: 'attack' | 'magicCast' | 'prayerWhisper' | 'sparkFlight'
+    locationId: string
+    side: -1 | 0 | 1
+    faint: boolean
+}
+
 export type GameEventKind =
+    | 'heard_action'
     | 'bell_activate'
     | 'door_interact'
     | 'resource_gather'
@@ -91,6 +107,7 @@ export type GameEventKind =
 export interface GameEventPayload {
     /** A server-projected world sound for this listener. */
     audioCue?: WorldAudioCue
+    heardAction?: HeardAction
     actionId?: string
     locationId?: string
     attackOrigin?: import('./combat').AttackOrigin

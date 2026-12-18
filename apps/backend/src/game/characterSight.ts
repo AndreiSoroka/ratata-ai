@@ -13,8 +13,7 @@ export function usesStealthSight(target: GameCharacter, now: number): boolean {
     return (
         target.alive &&
         target.movement.mode === 'sneaking' &&
-        target.movement.dashUntil <= now &&
-        target.lastAttackAt + 1_000 <= now
+        target.movement.dashUntil <= now
     )
 }
 

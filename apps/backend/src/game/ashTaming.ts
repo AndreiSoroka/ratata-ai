@@ -17,6 +17,7 @@ import type { GameCharacter } from './character'
 import { canObserveRoomCharacter } from './characterSight'
 import { distance } from './math'
 import { confirmResourceSpend, recordResourceSpend } from './resourcePractice'
+import { revealOnNoise } from './stealth'
 import type { WorldLocations } from './worldLocations'
 
 interface TamingCast {
@@ -135,6 +136,7 @@ export class AshTaming {
             locationId: actor.locationId,
             cancelled: false,
         }
+        revealOnNoise(actor, 'magic')
         active.set(actor, cast)
         this.casters.add(actor)
         actor.clearPath()

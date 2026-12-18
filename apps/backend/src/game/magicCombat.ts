@@ -32,7 +32,7 @@ export class MagicCombat {
     private readonly projectiles = new Map<string, MagicProjectile>()
     private readonly impacts = new Map<
         string,
-        { effect: ProjectileEffect; locationId: string }
+        { effect: ProjectileEffect; locationId: string; actor: GameCharacter }
     >()
 
     public addChannel(actor: GameCharacter, locationId: string): void {
@@ -112,6 +112,7 @@ export class MagicCombat {
             if (result.effect !== undefined) {
                 this.impacts.set(id, {
                     locationId,
+                    actor: projectile.actor,
                     effect: {
                         ...result.effect,
                         id: this.effectIds.get(projectile) ?? id,
@@ -127,11 +128,15 @@ export class MagicCombat {
         return events
     }
 
-    public effectsFor(locationId: string, now: number): MagicEffectSnapshot[] {
+    public effectsFor(
+        locationId: string,
+        now: number,
+        canSee: (actor: GameCharacter) => boolean
+    ): MagicEffectSnapshot[] {
         const effects: MagicEffectSnapshot[] = []
         for (const caster of this.channelsIn(locationId)) {
             const channel = activeMagicChannel(caster, now)
-            if (channel?.abilityId === 'chains') {
+            if (channel?.abilityId === 'chains' && canSee(caster)) {
                 effects.push({
                     id: this.effectIds.get(caster) ?? '',
                     abilityId: 'chains',
@@ -142,7 +147,11 @@ export class MagicCombat {
             }
         }
         for (const projectile of this.projectiles.values()) {
-            if (projectile.locationId === locationId && projectile.launched) {
+            if (
+                projectile.locationId === locationId &&
+                projectile.launched &&
+                canSee(projectile.actor)
+            ) {
                 effects.push({
                     id: this.effectIds.get(projectile) ?? projectile.id,
                     abilityId: projectile.abilityId,
@@ -156,15 +165,29 @@ export class MagicCombat {
                 })
             }
         }
+        this.appendImpacts(effects, locationId, now, canSee)
+        return effects
+    }
+
+    private appendImpacts(
+        effects: MagicEffectSnapshot[],
+        locationId: string,
+        now: number,
+        canSee: (actor: GameCharacter) => boolean
+    ): void {
         for (const impact of this.impacts.values()) {
             if (
                 impact.locationId === locationId &&
                 impact.effect.expiresAt > now
             ) {
-                effects.push(impact.effect)
+                // The blast is public but its incoming trajectory can expose a hidden caster.
+                effects.push(
+                    canSee(impact.actor)
+                        ? impact.effect
+                        : { ...impact.effect, direction: { x: 0, y: 0 } }
+                )
             }
         }
-        return effects
     }
 }
 

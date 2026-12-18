@@ -1,7 +1,12 @@
 import { hasArtisanPractice } from './artisanPractice'
 import type { GameCharacter } from './character'
 import { fullConstellationCatalog } from './constellationNodes'
-import { minimumConstellationLevel } from './constellationRequirements'
+import {
+    constellationRequirementsSatisfied,
+    meetsStealthProfile,
+    minimumConstellationLevel,
+} from './constellationRequirements'
+import { stealthActionStars } from './constellationStealthTheftStars'
 import { canReceiveMastery, captureMasteryLevels } from './skillProgression'
 import { isSlimeStarterStar } from './slimeProgression'
 
@@ -36,6 +41,7 @@ export function refreshConstellationActivity(actor: GameCharacter): void {
                 active.has(node.id) &&
                 ((levels[node.constellationId] < minimum &&
                     !isSlimeStarterStar(actor, node.id)) ||
+                    !meetsStealthProfile(node, levels) ||
                     (node.constellationId === 'artisan' &&
                         !hasArtisanPractice(actor, node.id, minimum)) ||
                     node.parents.some((id) => !active.has(id)))
@@ -67,6 +73,23 @@ export function removeDormantAbilities(actor: GameCharacter): void {
         dormant.has('magic.greater_fireball')
     ) {
         actor.abilities.known.delete('greater_fireball')
+    }
+}
+
+export function syncStealthActions(actor: GameCharacter): void {
+    if (!hasStar(actor, 'shadow.root')) {
+        return
+    }
+    const { opened } = actor.progression.constellations
+    const context = {
+        opened,
+        levels: captureMasteryLevels(actor),
+        knownAbilities: actor.abilities.known,
+    }
+    for (const node of stealthActionStars) {
+        if (constellationRequirementsSatisfied(node, context)) {
+            opened.add(node.id)
+        }
     }
 }
 

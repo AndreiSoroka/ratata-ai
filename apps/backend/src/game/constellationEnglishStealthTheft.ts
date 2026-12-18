@@ -40,6 +40,18 @@ export const constellationEnglishStealthTheft: Readonly<
         'Melt into the shadows',
         'While sneaking, your detection range decreases by another 5%.',
     ],
+    'shadow.weapon': [
+        'Shadow strike',
+        'You stay in stealth when you strike, counterattack or shoot. Enemies can still hear your attack.',
+    ],
+    'shadow.magic': [
+        'Silent spells',
+        'You stay in stealth when casting combat or control spells. Enemies can still hear your spells.',
+    ],
+    'shadow.prayer': [
+        'Secret prayer',
+        'You stay in stealth during prayers of any school. You can sneak while reciting a prayer that allows movement. Enemies can still hear your prayer.',
+    ],
     'theft.root': [
         'Thievery',
         'While sneaking, you can lift an item from someone’s pocket. From behind, you are less likely to be caught and more likely to get the item.',

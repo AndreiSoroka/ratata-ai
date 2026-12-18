@@ -12,6 +12,7 @@ import { resetMartyrStreak } from './martyr'
 import { setAuthoredNotice, setNotice } from './notices'
 import { tryPondPoison } from './pondPoison'
 import { restoreEnergy } from './resourcePractice'
+import { revealOnNoise } from './stealth'
 import { recordWaterDrink, waterFullnessUntil } from './waterFullness'
 import { parkCart } from './worldCart'
 import type { WorldObjectDefinition } from './worldObjectData'
@@ -73,6 +74,7 @@ function drinkWater(
     random: () => number
 ): GameEventPayload[] {
     parkCart(actor)
+    revealOnNoise(actor)
     const source = waterSource(object)
     const amount = { spring: 75, clean: 65, pond: object.pondLife ? 30 : 40 }[
         source

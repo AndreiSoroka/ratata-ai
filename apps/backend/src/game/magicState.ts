@@ -9,6 +9,7 @@ import type { GameCharacter } from './character'
 import type { MagicCombat } from './magicCombat'
 import { distance } from './math'
 import type { NavigationService } from './navigation'
+import { revealOnNoise } from './stealth'
 
 interface ChannelBase extends MagicChannelSnapshot {
     locationId: string
@@ -104,6 +105,7 @@ export function startMagicChannel(
     channel: MagicChannel
 ): GameEventPayload[] {
     const { abilityId, startedAt, completesAt } = channel
+    revealOnNoise(actor, abilityId === 'chains' ? 'magic' : undefined)
     channels.set(actor, channel)
     if (channel.abilityId === 'chains') {
         magicCombatFor(actor)?.addChannel(actor, channel.locationId)

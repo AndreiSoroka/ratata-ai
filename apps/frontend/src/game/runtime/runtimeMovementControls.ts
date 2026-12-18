@@ -1,7 +1,6 @@
 import type {
     CharacterSnapshot,
     ClientMessage,
-    MovementMode,
     StopCorrectionRequest,
     Vector2,
 } from '@my-game-ratata/contracts'
@@ -50,9 +49,9 @@ export class RuntimeMovementControls {
 
     public keyDown(event: KeyboardEvent): boolean {
         if (event.code === 'KeyC') {
-            if (!event.repeat && !this.walkingPrayer) {
+            if (!event.repeat && (!this.walkingPrayer || this.sneaking)) {
                 this.sneaking = !this.sneaking
-                this.updateMode()
+                this.send({ type: 'movement_mode', mode: this.sneaking ? 'sneaking' : 'walking' })
             }
         } else if (event.code === 'Space') {
             if (!event.repeat) this.send({ type: 'dash' })
@@ -70,8 +69,7 @@ export class RuntimeMovementControls {
         this.dead = dead
         this.observeStun(player, observation)
         this.walkingPrayer = player?.abilities?.casting?.walkWhileCasting === true
-        if (player?.movement?.dashing || dead || this.stunned || this.walkingPrayer)
-            this.sneaking = false
+        this.sneaking = !dead && !this.stunned && player?.movement?.mode === 'sneaking'
         return died
     }
 
@@ -95,10 +93,6 @@ export class RuntimeMovementControls {
         else this.pressedKeys.clear()
     }
 
-    public acceptMode(mode: MovementMode): void {
-        this.sneaking = mode === 'sneaking' && !this.walkingPrayer
-    }
-
     public move(code: string): void {
         if (this.dead) return
         this.pressedKeys.add(code)
@@ -113,9 +107,8 @@ export class RuntimeMovementControls {
     }
 
     public sendCommand(message: ClientMessage): void {
-        if (message.type === 'movement_mode') this.acceptMode(message.mode)
+        if (message.type === 'movement_mode') this.sneaking = message.mode === 'sneaking'
         if (message.type === 'move_input') {
-            if (isIdle(message.axis)) this.release()
             this.pressedKeys.clear()
         }
         this.send(message)
@@ -137,10 +130,6 @@ export class RuntimeMovementControls {
         return stopCorrection ? { ...message, stopCorrection } : message
     }
 
-    public release(): void {
-        this.updateMode()
-    }
-
     private replaceMovement(message: ClientMessage, presentation?: StopPresentation): void {
         if (replacementMovementCommands.has(message.type)) presentation?.cancelStop()
         if (message.type === 'move_to' || message.type === 'release_input') {
@@ -154,10 +143,6 @@ export class RuntimeMovementControls {
         const axis = axisFromKeys(this.pressedKeys)
         if (axis.x !== this.lastAxis.x || axis.y !== this.lastAxis.y)
             this.send({ axis, type: 'move_input' })
-    }
-
-    private updateMode(): void {
-        this.send({ type: 'movement_mode', mode: this.sneaking ? 'sneaking' : 'walking' })
     }
 }
 

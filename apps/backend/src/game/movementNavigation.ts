@@ -2,7 +2,6 @@ import { MOVEMENT_RULES, type Vector2 } from '@my-game-ratata/contracts'
 
 import { cartSpeedMultiplier } from './cartMovement'
 import type { GameCharacter } from './character'
-import { walkingTime } from './combatMovement'
 import { constellationModifiers } from './constellationModifiers'
 import { effectiveMoveSpeed } from './effectiveParameters'
 import { distance, moveToward } from './math'
@@ -15,7 +14,7 @@ export function nextPosition(
     dashMs: number,
     slow: number
 ): Vector2 {
-    const { character, deltaMs, navigation, now } = context
+    const { character, deltaMs, navigation } = context
     if (dashMs > 0) {
         const step =
             (effectiveMoveSpeed(character) *
@@ -28,11 +27,7 @@ export function nextPosition(
             y: character.movement.dashDirection.y * step,
         })
     }
-    const step =
-        (movementSpeed(character, navigation) *
-            slow *
-            walkingTime(character, now, deltaMs)) /
-        1000
+    const step = (movementSpeed(character, navigation) * slow * deltaMs) / 1000
     const input = character.getMoveInput()
     if (input.x !== 0 || input.y !== 0) {
         return navigation.moveWithCollision(character.position, {
@@ -86,7 +81,7 @@ export function advancePath(
     resolve: (next: Vector2, speed: number) => boolean
 ): void {
     const { character, navigation, now } = context
-    let remaining = walkingTime(character, now, movementMs)
+    let remaining = movementMs
     while (remaining > 1e-8) {
         const waypoint = character.nextPathPoint()
         if (waypoint === undefined) {

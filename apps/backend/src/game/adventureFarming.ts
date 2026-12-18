@@ -29,6 +29,7 @@ import { resetMartyrStreak } from './martyr'
 import type { NavigationService } from './navigation'
 import { setAuthoredNotice, setNotice } from './notices'
 import { canPerformSkillAction } from './skillProgression'
+import { revealOnNoise } from './stealth'
 import { withWorldSound } from './worldSound'
 
 export type { FarmSowReceipt } from './farmSowing'
@@ -253,6 +254,7 @@ function harvest(
             grain,
         })
     }
+    revealOnNoise(actor)
     return [
         withWorldSound(
             {

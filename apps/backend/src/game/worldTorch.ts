@@ -6,6 +6,7 @@ import { beginEquipmentChange, canWearEquipmentSlot } from './equipmentChange'
 import { addInventoryItem, createItemInstance, equipDirect } from './inventory'
 import type { NavigationService } from './navigation'
 import { setAuthoredNotice, setNotice } from './notices'
+import { revealOnNoise } from './stealth'
 import type { WorldObjectDefinition } from './worldObjectData'
 import { canInteractWithWorldObject } from './worldObjectReach'
 import { withWorldSound } from './worldSound'
@@ -31,6 +32,7 @@ export function takeWallTorch(
     }
     const torch = createItemInstance('torch')
     const take = (): GameEventPayload[] => {
+        revealOnNoise(actor)
         takenTorches.add(torchId)
         setNotice(state, null)
         return [

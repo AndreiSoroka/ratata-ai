@@ -9,6 +9,8 @@ export function isArrowAbility(value: unknown): value is ArrowAbilityId {
 
 export const QUICK_SHOT_RULES = {
     energyDiscount: 2,
+    movingSpeedFraction: 0.4,
+    stepBonusMs: 600,
     seriesDamagePercent: 10,
     seriesWindowMs: 3000,
 } as const

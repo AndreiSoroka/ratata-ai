@@ -66,6 +66,31 @@ export const Resurrection: Story = {
 
 export const Unknown: Story = { args: { node: closed } }
 
+const stealth: ConstellationNodeSnapshot = {
+    ...closed,
+    constellationId: 'shadow',
+    parents: ['shadow-root'],
+    stealthProfile: 'weapon',
+}
+
+export const StealthRequirements: Story = {
+    args: { node: { ...stealth, levelLocked: true } },
+}
+
+export const StealthUnlocked: Story = {
+    args: {
+        node: {
+            ...stealth,
+            unlocked: true,
+            kind: 'passive',
+            effectType: 'passive',
+            name: 'Удар из тени',
+            description:
+                'Вы сохраняете скрытность при ударах, контратаках и выстрелах. Враги по-прежнему могут услышать атаку.',
+        },
+    },
+}
+
 export const SlimeHerbProgress: Story = {
     args: {
         node: {

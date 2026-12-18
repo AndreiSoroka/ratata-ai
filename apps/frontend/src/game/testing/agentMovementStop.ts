@@ -9,8 +9,7 @@ export function stopAgentMovement(
     if (!state.connected) return
     send({ type: 'cancel_control' })
     if (state.player?.alive && !state.player.tags.includes('offline')) {
-        // Repeat the selected gait even before a just-sent dash reaches the snapshot.
-        send({ type: 'movement_mode', mode: state.player.movement?.mode ?? 'walking' })
+        send({ type: 'release_input' })
         // Zero input does not clear a click path. A normal click at our latest observed
         // position replaces it; the server still resolves pathfinding and collision.
         if (replacePath) send({ type: 'move_to', target: { ...state.player.position } })

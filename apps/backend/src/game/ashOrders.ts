@@ -27,6 +27,7 @@ import { canObserveRoomCharacter } from './characterSight'
 import { canTargetByFaction } from './factions'
 import { distance } from './math'
 import { transferMasteryExperience } from './skillProgression'
+import { revealOnNoise } from './stealth'
 
 export class AshOrders {
     private readonly ordered = new Set<GameCharacter>()
@@ -84,6 +85,7 @@ export class AshOrders {
             })
             this.ordered.add(target)
         }
+        revealOnNoise(actor)
         cancelCharacterControl(target)
         target.clearPath()
         target.clearPendingAttackHit()
@@ -137,6 +139,7 @@ export class AshOrders {
         if (events === undefined) {
             return authoredAbilityNotice(actor, 'combat.ashGiftExperience')
         }
+        revealOnNoise(actor)
         applyAshGift(
             target,
             deep ? ASH_RITE_RULES.sacrificeHpBonus : ASH_RITE_RULES.giftHpBonus

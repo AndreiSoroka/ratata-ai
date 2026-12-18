@@ -18,6 +18,7 @@ import type { NavigationService } from './navigation'
 import { setAuthoredNotice, setNotice } from './notices'
 import { usePlotLock } from './plotDoors'
 import { occupied } from './resourcePlacement'
+import { revealOnNoise } from './stealth'
 import { parkCart } from './worldCart'
 import { withWorldSound } from './worldSound'
 
@@ -208,6 +209,7 @@ function doorSound(
     door: Door,
     action: keyof typeof effects
 ): DoorResult {
+    revealOnNoise(actor)
     const { x, y, width, height } = door.bounds
     const position = { x: x + width / 2, y: y + height / 2 }
     return {

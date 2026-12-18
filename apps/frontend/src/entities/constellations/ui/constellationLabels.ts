@@ -4,10 +4,27 @@ import {
     type ConstellationSnapshot,
     HERB_ITEM_IDS,
     type SlimeStarProgress,
+    STEALTH_ACTION_RULES,
+    type StealthActionProfile,
     type Vector2,
 } from '@my-game-ratata/contracts'
 
 import { gameLocale, itemName, masteryName, tGame, tLocalized } from '@/shared/lib/i18n'
+
+export function stealthProfileLabel(profile: StealthActionProfile): string {
+    if (profile === 'magic') return masteryName('magic')
+    return profile === 'weapon'
+        ? tGame('game.knowledge.stealthWeaponMastery')
+        : tGame('game.knowledge.stealthPrayerMastery')
+}
+
+export function stealthRequirementLabel(profile: StealthActionProfile): string {
+    return tGame('game.knowledge.stealthActionLevels', {
+        level: STEALTH_ACTION_RULES.minimumLevel,
+        profile: stealthProfileLabel(profile),
+        profileLevel: STEALTH_ACTION_RULES.profileLevel,
+    })
+}
 
 export function slimeProgressLabel(progress: SlimeStarProgress): string {
     const { current, required } = progress
