@@ -21,10 +21,12 @@ import { exerciseCombatCave } from './debug-world-combat'
 import {
     attackFromHotbar,
     captureDungeonAudio,
+    clearSpringApproach,
     exerciseDungeonSpikeWarning,
     exerciseDungeonWallFixtures,
     playingDungeonAudio,
     prepareSpringSlimeFight,
+    prepareSpringVisit,
     recordEvents,
     stageMarkedSecret,
 } from './debug-world-dungeon-fixtures'
@@ -97,10 +99,11 @@ test('walks south across the grass behind the low ruin', async ({ page }) => {
 })
 
 test('takes a wall torch with F and drinks from the cave spring', async ({ page }) => {
-    const cave = 'dungeon-debug-shallow'
     const events = recordEvents(page)
     await joinSocial(page, 'debug-wall-fixtures')
-    await crossDebugPassage(page, cave)
+    await prepareSpringVisit(page)
+    await crossDebugPassage(page, 'dungeon-debug-shallow')
+    await clearSpringApproach(page, events)
     const before = await exerciseDungeonWallFixtures(page, await debugMap(page))
     await expect.poll(() => events.some((event) => event.kind === 'water_drink')).toBe(true)
     await expect

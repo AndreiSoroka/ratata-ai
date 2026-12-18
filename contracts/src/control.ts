@@ -6,6 +6,7 @@ import type {
     PrayerIntent,
     PrayerTargeting,
 } from './abilities'
+import type { GatherOperation } from './adventure'
 import type { FurnaceActivitySnapshot } from './furnace'
 import type { Vector2 } from './index'
 
@@ -56,7 +57,7 @@ export type CharacterAutoAction =
     | {
           kind: 'gather'
           nodeId: string
-          operation?: 'harvest' | 'clear_stump' | 'cut_sapling'
+          operation?: GatherOperation
       }
     | { kind: 'plant_tree'; position: Vector2 }
 

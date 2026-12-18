@@ -38,7 +38,9 @@ describe('reachable wilderness encounters', () => {
             const player = playerSpawn(navigation, 1)
             const encounters = createLocationEnemies(navigation, location)
             expect(encounters).toHaveLength(
-                encounterDifficulty(location.dangerLevel).enemyCount
+                Math.ceil(
+                    encounterDifficulty(location.dangerLevel).enemyCount / 2
+                )
             )
             expect(
                 new Set(encounters.map(({ character }) => character.id)).size

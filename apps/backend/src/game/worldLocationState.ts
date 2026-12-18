@@ -17,6 +17,7 @@ import { selectDungeonCryDoor } from './dungeonDoorCry'
 import { DungeonSecrets } from './dungeonSecrets'
 import { DungeonSpikes } from './dungeonSpikes'
 import { loadNavigationService, NavigationService } from './navigation'
+import type { PondSlimes } from './pondSlimes'
 import { WorldInventory } from './worldInventory'
 import type { WorldMaps } from './worldMaps'
 
@@ -25,6 +26,7 @@ export interface LocationState {
     inventory: WorldInventory
     navigation: NavigationService
     secrets?: DungeonSecrets
+    pondSlimes?: PondSlimes
     collapses?: readonly DungeonCollapse[]
     spikes?: readonly DungeonSpikes[]
     dungeonPointReport?: DungeonFloorPointReport & {

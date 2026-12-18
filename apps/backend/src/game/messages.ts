@@ -114,7 +114,7 @@ function parseLocationBoundary(
         case 'snapshot_resync':
             return { message: { type: 'snapshot_resync' } }
         case 'motion_ping':
-            return parseMotionPing(record['id'])
+            return parseMotionPing(record['id'], record['diagnostics'])
         default:
             return parsePlotBoundary(record)
     }

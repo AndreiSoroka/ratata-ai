@@ -33,7 +33,9 @@ Click a hotbar slot to use its action, click an empty slot or right-click a slot
 
 - Use `↑`/`↓` or `W`/`S` to move through a menu. Confirm with `F`, `Enter` or `Space`. Press `Esc` to close it.
 - In **Inventory**, use the arrows to move between cells, then `F` or `Enter` for item actions. Press `Shift`+`1`–`4` on a focused food item to bind it to a hotbar slot.
-- In a container, use `←`/`→` to switch between your backpack and the container, then `↑`/`↓` or `W`/`S` to choose an item. Use `F` or `Enter` to transfer it.
+- Opening a chest focuses **Take all** when available. Release the opening key, then press `F`, `Enter` or `Space` to take what fits. If nothing fits, focus moves to the first available action.
+- In a container, use `←`/`→` to switch between your backpack and the container, then `↑`/`↓` or `W`/`S` to choose an item. Use `F`, `Enter` or `Space` to transfer it.
+- To pass the crown, click **Transfer leadership** next to a party member and confirm their name. Press `Esc` to cancel. See [party and quests](activities.md#trade-and-complete-quests).
 - **Resume game** closes the game menu. **Leave game** returns to sign-in. The world keeps running while the menu is open.
 
 ## Dialogue controls

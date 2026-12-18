@@ -16,7 +16,8 @@ import { NavigationService } from '../src/game/navigation'
 
 export function forestAutoActionFixture(
     remaining = 2,
-    source: 'tree' | 'stone' | 'bush' | 'branches' = 'tree'
+    source: 'tree' | 'stone' | 'bush' | 'branches' = 'tree',
+    treeProfile?: AdventureResourceNode['treeProfile']
 ) {
     const node: AdventureResourceNode = {
         id: 'selected',
@@ -24,6 +25,7 @@ export function forestAutoActionFixture(
         phase: 'ready',
         remaining,
         treeSize: 'adult',
+        ...(treeProfile === undefined ? {} : { treeProfile }),
         kind:
             source === 'tree'
                 ? 'wood'

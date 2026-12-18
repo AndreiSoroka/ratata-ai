@@ -17,7 +17,7 @@ import {
 
 import { availableCartographySurveys, cartographyFlagBounds } from '../ui/cartographyActions'
 import { focusWorldInput, worldPointerBlocked } from '../ui/keyboardOwnership'
-import { slimeEatHerbCommand } from '../ui/nearbyMaterialActions'
+import { pickApplesCommand, slimeEatHerbCommand } from '../ui/nearbyMaterialActions'
 import { characterAt } from './runtimeCharacterTargets'
 import type { RuntimeChatInput } from './runtimeChatInput'
 import type { RatataGameOptions } from './runtimeOptions'
@@ -183,18 +183,10 @@ function clickedResourceCommand(
     target: Vector2,
     context: PointerContext
 ): ClientMessage | undefined {
-    const resource = context.snapshot?.adventure?.resourceNodes.find((node) => {
-        if (!harvestable(node)) return false
-        if (!(context.resourceVisible?.(node) ?? false)) return false
-        const bounds = node.bounds ?? {
-            x: node.position.x - 8,
-            y: node.position.y - 8,
-            width: 16,
-            height: 16,
-        }
-        return containsPosition(bounds, target)
-    })
+    const resource = clickedResource(target, context)
     if (!resource) return undefined
+    // A repeat tap after picking must never turn into a chopping order.
+    if (resource.appleHarvest) return pickApplesCommand(resource.id)
     const player = context.snapshot?.characters.find(({ id }) => id === context.playerId)
     if (resource.kind === 'herbs' && player?.canStartSlimeMeal) {
         const distance = Math.hypot(
@@ -218,6 +210,20 @@ function clickedResourceCommand(
             operation: resource.phase === 'stump' ? 'clear_stump' : 'harvest',
         },
     }
+}
+
+function clickedResource(target: Vector2, context: PointerContext) {
+    return context.snapshot?.adventure?.resourceNodes.find((node) => {
+        if (!harvestable(node)) return false
+        if (!(context.resourceVisible?.(node) ?? false)) return false
+        const bounds = node.bounds ?? {
+            x: node.position.x - 8,
+            y: node.position.y - 8,
+            width: 16,
+            height: 16,
+        }
+        return containsPosition(bounds, target)
+    })
 }
 
 function clickedMasteryStone(event: PointerEvent, target: Vector2, context: PointerContext) {

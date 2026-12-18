@@ -111,7 +111,8 @@ export function advanceRoomSimulation(context: SimulationContext): void {
     stops?.observeCombat()
     const roadRecovery = trackRoadPrayerRecovery(characters.values(), onEvents)
     const motionDeadlines = new Map<string, number>()
-    for (const character of characters.values()) {
+    // Pond encounters may register new characters while resolving movement.
+    for (const character of [...characters.values()]) {
         advanceWorldCharacter(
             character,
             context,

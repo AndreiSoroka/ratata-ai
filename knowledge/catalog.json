@@ -498,11 +498,15 @@
                 "contracts/src/creatures.ts",
                 "apps/backend/src/game/factions.ts",
                 "apps/backend/src/game/supportNpcs.ts",
-                "apps/backend/src/game/encounterPlacement.ts"
+                "apps/backend/src/game/pondSlimes.ts",
+                "apps/backend/src/game/characterConfig.ts",
+                "apps/backend/src/game/slimePoison.ts"
             ],
             "checks": [
                 "apps/backend/tests/creature-types.test.ts",
                 "apps/backend/tests/encounter-sources.test.ts",
+                "apps/backend/tests/pond-slimes.test.ts",
+                "apps/backend/tests/slime-combat.test.ts",
                 "apps/backend/tests/character-control.test.ts"
             ],
             "facts": {}
@@ -985,6 +989,8 @@
             "audiences": ["common"],
             "aliases": ["куст", "ветки", "хворост", "яблоня", "яблоки"],
             "sources": [
+                "contracts/src/trees.ts",
+                "apps/backend/src/game/harvestLifecycle.ts",
                 "apps/backend/src/game/harvestRules.ts",
                 "apps/backend/src/game/harvestWork.ts",
                 "apps/backend/src/game/workerForaging.ts"
@@ -994,7 +1000,12 @@
                 "apps/backend/tests/apple-harvesting.test.ts",
                 "apps/backend/tests/brushwood-economy.test.ts"
             ],
-            "facts": {}
+            "facts": {
+                "forestry.apples.min": 2,
+                "forestry.apples.max": 3,
+                "forestry.apples.energy": 1,
+                "forestry.apples.regrowMs": 600000
+            }
         },
         {
             "id": "forestry.chopping",
@@ -1593,6 +1604,7 @@
                 "отряд",
                 "приглашение",
                 "лидер",
+                "передать лидерство",
                 "вместе на задание"
             ],
             "sources": [
@@ -1602,7 +1614,8 @@
             ],
             "checks": [
                 "apps/backend/tests/parties.test.ts",
-                "apps/backend/tests/party-invitations.test.ts"
+                "apps/backend/tests/party-invitations.test.ts",
+                "apps/backend/tests/party-leadership.test.ts"
             ],
             "facts": {}
         },
@@ -1619,11 +1632,13 @@
             "sources": [
                 "apps/backend/src/game/workerRequests.ts",
                 "apps/backend/src/game/workerRequestWork.ts",
+                "apps/backend/src/game/pondSlimes.ts",
                 "apps/backend/src/game/guildWorkerRequests.ts"
             ],
             "checks": [
                 "apps/backend/tests/worker-requests.test.ts",
                 "apps/backend/tests/worker-inspection.test.ts",
+                "apps/backend/tests/pond-slimes.test.ts",
                 "apps/backend/tests/worker-guild-contracts.test.ts"
             ],
             "facts": {}
@@ -1659,15 +1674,17 @@
             "sources": [
                 "contracts/src/world.ts",
                 "apps/backend/src/game/mobPursuit.ts",
+                "apps/backend/src/game/pondSlimes.ts",
                 "apps/backend/src/game/pursuitTravel.ts",
                 "apps/backend/src/game/graveGuardians.ts"
             ],
             "checks": [
                 "apps/backend/tests/region-danger.test.ts",
                 "apps/backend/tests/bounded-pursuit.test.ts",
+                "apps/backend/tests/pond-slimes.test.ts",
                 "apps/backend/tests/grave-guardians.test.ts"
             ],
-            "facts": {}
+            "facts": { "pondSlimes.restMs": 600000 }
         },
         {
             "id": "world.memoryBell",

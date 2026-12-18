@@ -141,7 +141,7 @@ it('starts bonus recovery three seconds after either side of a damaging contact'
 it('gives three poison ticks, credits a lethal tick, and awards practice only for the initial attack', () => {
     const slime = actor('poisonous', 'slime')
     const target = actor('victim', 'human')
-    target.hp = 9
+    target.hp = 21
     creditSlimeHerb(slime, 'poisonous', 'first', 500)
     const before = experience(slime)
 

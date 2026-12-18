@@ -13,7 +13,11 @@ import { advanceCharacter } from '../src/game/movement'
 import { NavigationService } from '../src/game/navigation'
 import { findVisibleTarget } from '../src/game/queries'
 import type { GameRoom } from '../src/game/room'
-import { createLocationEnemies } from '../src/game/worldSpawns'
+import { createSlime } from '../src/game/spawns'
+import {
+    applyEncounterDifficulty,
+    createLocationEnemies,
+} from '../src/game/worldSpawns'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -71,6 +75,9 @@ function encounter(count: number, equipped: boolean) {
         solidLayerNames: [],
     })
     const spawned = createLocationEnemies(navigation, location)
+    const slime = createSlime(navigation, '_pond', { x: 62, y: 37 })
+    applyEncounterDifficulty(slime.character, location)
+    spawned.push(slime)
     const players = Array.from({ length: count }, (_, index) => {
         const player = new GameCharacter({
             archetype: 'human',

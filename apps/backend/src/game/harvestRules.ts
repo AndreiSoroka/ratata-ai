@@ -1,5 +1,6 @@
 import {
     type AdventureResourceNode,
+    APPLE_HARVEST,
     ARTISAN_LUMBER_RULES,
     ARTISAN_MINING_RULES,
     ARTISAN_MINING_STARS,
@@ -8,13 +9,12 @@ import {
     ironMineProducts,
     isItemBroken,
     ITEM_DEFINITIONS,
-    type Vector2,
-    type WorldObjectBounds,
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import { hasStar } from './constellations'
 import { effectiveWorkEnergy } from './effectiveParameters'
+import { standingAppleTree } from './harvestLifecycle'
 import {
     addInventoryItems,
     createItemInstance,
@@ -22,13 +22,17 @@ import {
 } from './inventory'
 import { oreDiscoveryChance } from './oreSight'
 import { reservedInventoryQuantity } from './rewardReservations'
-export const TREE_GROW_MS = 10 * 60_000
-export const STONE_REGROW_MS = 20 * 60_000
+export {
+    completeGatherOperation,
+    growLogMoss,
+    recordLogStrike,
+    STONE_REGROW_MS,
+    stumpBounds,
+    TREE_GROW_MS,
+} from './harvestLifecycle'
 export const MINE_ORE_CHANCE = 0.6
 export const MINE_STONE_CHANCE = 0.8
 export const STONE_ORE_CHANCE = 0.1
-const logMossMs = 5 * 60_000
-const logMossDeadlines = new WeakMap<AdventureResourceNode, number>()
 // Twelve divides evenly by every supported strike count in both professions.
 const effortPerYield = 12
 const fieldEffort = new WeakMap<AdventureResourceNode, number>()
@@ -56,6 +60,9 @@ export function operationMatches(
     node: AdventureResourceNode,
     operation: GatherOperation
 ): boolean {
+    if (operation === 'pick_apples') {
+        return standingAppleTree(node) && (node.appleHarvest?.quantity ?? 0) > 0
+    }
     return operation === 'harvest'
         ? node.phase === 'ready' && node.remaining > 0
         : node.source === 'tree' &&
@@ -65,8 +72,15 @@ export function operationMatches(
 }
 export function harvestOutputs(
     node: AdventureResourceNode,
-    operation: GatherOperation
+    operation: GatherOperation,
+    realNow = Date.now
 ): InventoryItemInstance[] {
+    if (operation === 'pick_apples') {
+        const quantity = node.appleHarvest?.quantity ?? 0
+        return quantity > 0
+            ? [createItemInstance('food', quantity, realNow())]
+            : []
+    }
     if (operation === 'cut_sapling') {
         return []
     }
@@ -110,7 +124,8 @@ export function commitGatherYield(
     actor: GameCharacter,
     node: AdventureResourceNode,
     operation: GatherOperation,
-    random: () => number = Math.random
+    random: () => number = Math.random,
+    realNow = Date.now
 ): { complete: boolean; outputs: InventoryItemInstance[] } | undefined {
     if (
         isFieldStrikeHarvest(node, operation) &&
@@ -118,7 +133,7 @@ export function commitGatherYield(
     ) {
         return { complete: false, outputs: [] }
     }
-    const possible = harvestOutputs(node, operation)
+    const possible = harvestOutputs(node, operation, realNow)
     const outputs = isIronMine(node)
         ? possible.filter(
               (item) =>
@@ -131,7 +146,9 @@ export function commitGatherYield(
     if (!addInventoryItems(actor.inventory, outputs)) {
         return undefined
     }
-    fieldEffort.delete(node)
+    if (operation !== 'pick_apples') {
+        fieldEffort.delete(node)
+    }
     return { complete: true, outputs }
 }
 
@@ -158,6 +175,13 @@ export function gatheringTool(
     node: AdventureResourceNode,
     operation: GatherOperation
 ): WorkTool | undefined {
+    if (operation === 'pick_apples') {
+        return {
+            energy: APPLE_HARVEST.energy,
+            duration: APPLE_HARVEST.durationMs,
+            wear: 0,
+        }
+    }
     if (node.source === 'branches') {
         return { energy: 0, duration: 800, wear: 0 }
     }
@@ -243,71 +267,4 @@ function canUseTool(
 
 function isAxe(item: InventoryItemInstance): boolean {
     return item.itemId === 'axe' || item.itemId === 'stone_axe'
-}
-export function completeGatherOperation(
-    node: AdventureResourceNode,
-    operation: GatherOperation,
-    now: number
-): void {
-    if (operation !== 'harvest') {
-        removeNode(node)
-        return
-    }
-    node.remaining -= 1
-    if (node.remaining === 0) {
-        deplete(node, now)
-    } else if (node.source === 'tree' && node.treeSize !== 'small') {
-        if (node.remaining === 6) {
-            node.treeLog = { length: 'long', mossy: false }
-            node.collisionBounds = stumpBounds(node.position)
-        } else if (node.remaining === 4 && node.treeLog !== undefined) {
-            node.treeLog.length = 'short'
-        }
-    }
-}
-
-function deplete(node: AdventureResourceNode, now: number): void {
-    if (node.source === 'tree') {
-        delete node.treeLog
-        node.phase = 'stump'
-        node.readyAt = 0
-        node.collisionBounds = stumpBounds(node.position)
-    } else if (node.source === 'stone') {
-        node.phase = 'depleted'
-        node.readyAt = now + STONE_REGROW_MS
-        delete node.collisionBounds
-    } else {
-        removeNode(node)
-    }
-}
-function removeNode(node: AdventureResourceNode): void {
-    node.phase = 'removed'
-    node.remaining = 0
-    node.readyAt = 0
-    delete node.collisionBounds
-}
-export function growLogMoss(node: AdventureResourceNode, now: number): void {
-    const log = node.treeLog
-    if (log === undefined || log.mossy) {
-        return
-    }
-    const deadline = logMossDeadlines.get(node)
-    if (deadline !== undefined && now >= deadline) {
-        log.mossy = true
-        logMossDeadlines.delete(node)
-    }
-}
-export function recordLogStrike(
-    node: AdventureResourceNode,
-    now: number
-): void {
-    const log = node.treeLog
-    if (log === undefined) {
-        logMossDeadlines.delete(node)
-    } else if (!log.mossy) {
-        logMossDeadlines.set(node, now + logMossMs)
-    }
-}
-export function stumpBounds(position: Vector2): WorldObjectBounds {
-    return { x: position.x - 8, y: position.y - 8, width: 16, height: 16 }
 }

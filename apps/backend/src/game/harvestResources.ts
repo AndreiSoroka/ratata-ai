@@ -14,6 +14,7 @@ import type { PlayerAdventure } from './adventureState'
 import type { GameCharacter } from './character'
 import { canAutoOpenDoors, findActorPath } from './doorNavigation'
 import { effectiveWorkEnergy } from './effectiveParameters'
+import { refreshApples } from './harvestLifecycle'
 import {
     growLogMoss,
     type HarvestDrops,
@@ -56,9 +57,11 @@ export class HarvestResources {
 
     public constructor(
         private readonly nodes: AdventureResourceNode[],
-        private readonly drops?: HarvestDrops
+        private readonly drops?: HarvestDrops,
+        private readonly realNow = drops?.realNow ?? Date.now
     ) {
         for (const node of nodes) {
+            refreshApples(node, 0, drops?.random)
             if (node.source !== undefined) {
                 this.dirty.add(node.locationId)
             }
@@ -77,14 +80,16 @@ export class HarvestResources {
         this.occupants = occupants
         for (const node of this.nodes) {
             growLogMoss(node, now)
-            if (!this.canGrow(node, now) || node.matureBounds === undefined) {
-                continue
+            if (this.canGrow(node, now) && node.matureBounds !== undefined) {
+                node.phase = 'ready'
+                node.readyAt = 0
+                node.remaining = 8
+                node.collisionBounds = { ...node.matureBounds }
+                this.dirty.add(node.locationId)
             }
-            node.phase = 'ready'
-            node.readyAt = 0
-            node.remaining = 8
-            node.collisionBounds = { ...node.matureBounds }
-            this.dirty.add(node.locationId)
+            if (node.treeProfile === 'apple') {
+                refreshApples(node, now, this.drops?.random)
+            }
         }
         for (const locationId of this.dirty) {
             this.sync(locationId, navigationFor(locationId))
@@ -107,7 +112,8 @@ export class HarvestResources {
             now,
             navigation,
             this.drops,
-            operation
+            operation,
+            this.realNow
         )
         if (
             events.length > 0 &&

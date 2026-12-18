@@ -1,11 +1,3 @@
-.gameplay-party-panel {
-    position: absolute;
-    top: var(--game-hud-top, 14px);
-    left: var(--game-party-panel-left, 14px);
-    z-index: 4;
-    width: var(--game-party-panel-width, 220px);
-}
-
 .target-help {
     display: grid;
     place-content: center;

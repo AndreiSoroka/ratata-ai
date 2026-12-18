@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto'
 
 import type { WorldSnapshot } from '@my-game-ratata/contracts'
 
+import { connectionMetrics } from '../network/connectionMetrics'
 import type { RoomSocket } from './roomMessaging'
 
 export type FullSnapshotReason = 'reset' | 'resync' | 'periodic' | 'size'
@@ -70,6 +71,7 @@ export function requestSnapshotResync(socket: RoomSocket, now: number): void {
         return
     }
     stream.pendingResync = true
+    connectionMetrics(socket)?.resync()
     // A confirmed clock recovery must not wait for an obsolete future deadline.
     stream.resyncEligibleAt =
         now < stream.lastResyncAt

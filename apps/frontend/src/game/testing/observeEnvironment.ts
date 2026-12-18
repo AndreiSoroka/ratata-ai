@@ -133,6 +133,7 @@ export function environmentTargets(snapshot: WorldSnapshot): TargetDescription[]
                     material: node.kind === 'herbs' ? herbItemForNode(node) : node.kind,
                     remaining: node.remaining,
                     treeProfile: node.treeProfile,
+                    appleHarvest: node.appleHarvest,
                     treeSize: node.treeSize,
                     source: node.source,
                     phase: node.phase,

@@ -4,12 +4,15 @@ import type { CompanionService } from '../game/companions'
 import type { GameRoom } from '../game/room'
 import type { SpeechTranslator } from '../game/speechTranslation'
 import type { WorldMaps } from '../game/worldMaps'
+import type { NetworkDiagnostics } from '../network/networkDiagnostics'
 import { NpcAiCoordinator } from './coordinator'
 import type { NpcAiDiagnostics } from './diagnostics'
 import type { NpcAiConfig, NpcAiProvider } from './types'
 
 export interface GameRoomOptions {
+    network?: NetworkDiagnostics
     emptyWorldMode?: WorldEmptyMode
+    pondSlimeRandom?: () => number
     worldClock?: () => number
     worldMaps?: WorldMaps
     worldSeed?: string

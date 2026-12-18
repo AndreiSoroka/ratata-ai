@@ -1,5 +1,7 @@
 import type { MotionPingClientMessage, MotionPongServerMessage } from '@my-game-ratata/contracts'
 
+import type { BrowserNetworkMetrics } from './browserNetworkMetrics'
+
 const probeIntervalMs = 1000
 const maxRoundTripMs = 300
 const sampleLifetimeMs = 5000
@@ -21,7 +23,10 @@ export class MotionReceiptProbes {
     private lastServerReceivedAt = -Infinity
     private offset: number | undefined
 
-    public constructor(private readonly send: (message: MotionPingClientMessage) => void) {}
+    public constructor(
+        private readonly send: (message: MotionPingClientMessage) => void,
+        private readonly metrics?: BrowserNetworkMetrics
+    ) {}
 
     public start(): void {
         if (this.started) return
@@ -37,6 +42,7 @@ export class MotionReceiptProbes {
     }
 
     public receive({ id, serverReceivedAt }: MotionPongServerMessage, localTime: number): void {
+        this.metrics?.received(id, localTime)
         if (!this.pending || id !== this.pending.id) return
         const { sentAt } = this.pending
         this.pending = undefined
@@ -64,16 +70,23 @@ export class MotionReceiptProbes {
 
     private readonly handleVisibility = (): void => {
         this.clear()
-        if (document.hidden) return
-        this.sendProbe()
+        const transition = this.metrics?.visibility(document.hidden)
+        if (document.hidden) {
+            if (transition)
+                this.send({ id: this.nextId++, type: 'motion_ping', diagnostics: transition })
+            return
+        }
+        this.sendProbe(transition)
         this.timer = setInterval(this.sendProbe, probeIntervalMs)
     }
 
-    private readonly sendProbe = (): void => {
+    private readonly sendProbe = (transition?: MotionPingClientMessage['diagnostics']): void => {
         const id = this.nextId++
         // A prior probe expires at the next send, one second later.
         this.pending = { id, sentAt: performance.now() }
-        this.send({ id, type: 'motion_ping' })
+        const report = this.metrics?.sent(id, this.pending.sentAt)
+        const diagnostics = transition ?? report
+        this.send({ id, type: 'motion_ping', ...(diagnostics && { diagnostics }) })
     }
 
     private expireSamples(localTime: number): void {

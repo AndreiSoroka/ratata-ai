@@ -1,0 +1,226 @@
+import type { PartyClientMessage } from '@my-game-ratata/contracts'
+import { expect, it } from 'vitest'
+
+import { GameCharacter } from '../src/game/character'
+import { parseClientMessage } from '../src/game/messages'
+import { npcQuestFixture } from './npcQuestFixture'
+
+function setup() {
+    const f = npcQuestFixture()
+    const { player, friend, parties, characters } = f
+    const outsider = new GameCharacter({
+        id: 'outsider',
+        nickname: 'Outsider',
+        archetype: 'human',
+        controllerKind: 'network_player',
+        spawnPosition: { ...player.position },
+    })
+    characters.set(outsider.id, outsider)
+    const command = (
+        actor: GameCharacter,
+        message: PartyClientMessage,
+        now = 22
+    ) => parties.handle(actor, message, characters.values(), now)
+    command(player, { type: 'party_invite', targetId: friend.id }, 0)
+    command(
+        friend,
+        {
+            type: 'party_answer',
+            invitationId: parties.snapshot(friend.id).invitations[0]?.id ?? '',
+            accept: true,
+        },
+        1
+    )
+    const partyId = parties.snapshot(player.id).partyId
+    if (partyId === null) {
+        throw new Error('Missing party')
+    }
+    const transfer = {
+        type: 'party_transfer_leadership',
+        partyId,
+        targetId: friend.id,
+    } as const
+    return { ...f, command, transfer, outsider }
+}
+
+it('parses both identifiers and ignores any client-supplied actor', () => {
+    const message = {
+        type: 'party_transfer_leadership',
+        partyId: 'p',
+        targetId: 'friend',
+    }
+    expect(
+        parseClientMessage(JSON.stringify({ ...message, actorId: 'forged' }))
+    ).toEqual({ message })
+    for (const invalid of [undefined, '', false, 1, 'a'.repeat(101)]) {
+        for (const key of ['targetId', 'partyId']) {
+            expect(
+                parseClientMessage(
+                    JSON.stringify({ ...message, [key]: invalid })
+                ).error
+            ).toBeDefined()
+        }
+    }
+})
+
+it('transfers leadership across locations, cancels old invitations and rejects replays', () => {
+    const { parties, player, friend, outsider, command, transfer } = setup()
+    command(player, { type: 'party_invite', targetId: outsider.id })
+    const invitation = parties.snapshot(outsider.id).invitations[0]
+    expect(invitation).toBeDefined()
+    friend.locationId = 'map-0-0'
+    const before = parties.snapshot(player.id)
+    command(player, transfer)
+    const after = parties.snapshot(friend.id)
+    expect(after).toMatchObject({
+        partyId: before.partyId,
+        leaderId: friend.id,
+        members: before.members,
+        noticeMessage: {
+            key: 'authored.party.leaderChanged',
+            params: { player: friend.nickname },
+        },
+    })
+    expect(parties.snapshot(player.id).invitations).toEqual([])
+    expect(parties.snapshot(outsider.id).invitations).toEqual([])
+    command(outsider, {
+        type: 'party_answer',
+        invitationId: invitation?.id ?? '',
+        accept: true,
+    })
+    expect(parties.snapshot(outsider.id).partyId).toBeNull()
+    command(player, transfer)
+    expect(parties.snapshot(player.id).noticeMessage?.key).toBe(
+        'authored.party.transferUnavailable'
+    )
+    expect(parties.snapshot(friend.id)).toEqual(after)
+})
+
+it('keeps partially explored land and pays the new submitter only once', () => {
+    const {
+        parties,
+        characters,
+        player,
+        friend,
+        issuer,
+        command,
+        transfer,
+        adventure,
+    } = setup()
+    command(
+        player,
+        {
+            type: 'guild_accept',
+            questId: 'survey_frontier',
+            rewardMode: 'submitter',
+        },
+        20
+    )
+    friend.locationId = 'map-1-1'
+    parties.update(characters.values(), 21)
+    const job = parties.snapshot(player.id).activeJobs[0]
+    if (job === undefined) {
+        throw new Error('Missing survey')
+    }
+    expect(job).toMatchObject({
+        progress: 1,
+        status: 'active',
+        rewardMode: 'submitter',
+    })
+    command(player, transfer)
+    expect(parties.snapshot(friend.id).activeJobs).toEqual([job])
+
+    friend.locationId = 'map-1-0'
+    parties.update(characters.values(), 23)
+    friend.locationId = 'map-2-0'
+    parties.update(characters.values(), 24)
+    friend.locationId = issuer.locationId
+    const submit = {
+        type: 'guild_turn_in',
+        instanceId: job.instanceId,
+    } as const
+    command(player, submit, 25)
+    expect(parties.snapshot(friend.id).activeJobs[0]?.status).toBe('ready')
+    command(friend, submit, 26)
+    command(friend, submit, 27)
+    expect(adventure.walletFor(player.id).gold).toBe(0)
+    expect(adventure.walletFor(friend.id).gold).toBe(job.rewardGold)
+})
+
+it('preserves completed objectives and the locked payout mode while transferring quest rights', () => {
+    const f = setup()
+    const { player, friend, parties, transfer, command } = f
+    const instanceId = f.accept(f.draft({ rewardGold: 12 }), 'party_equal')
+    f.service.inspect(friend.id, f.merchant.id, 'inspect-before-transfer')
+    f.service.update(21)
+    const before = f.service.snapshot(player.id, 21).quests
+    expect(before).toContainEqual(
+        expect.objectContaining({
+            instanceId,
+            status: 'ready',
+            rewardMode: 'party_equal',
+        })
+    )
+    command(player, transfer)
+    expect(f.service.snapshot(player.id, 22).quests).toEqual(before)
+    expect(parties.contractRoster(instanceId).leaderId).toBe(friend.id)
+    expect(f.turnIn(instanceId).accepted).toBe(false)
+    expect(f.adventure.walletFor(player.id).gold).toBe(0)
+    for (const now of [31, 32]) {
+        expect(
+            f.service.handle(
+                friend,
+                { type: 'npc_quest_turn_in', instanceId },
+                now
+            ).accepted
+        ).toBe(true)
+        expect(f.adventure.walletFor(player.id).gold).toBe(6)
+        expect(f.adventure.walletFor(friend.id).gold).toBe(6)
+    }
+    const accept = { type: 'guild_accept', questId: 'slime_hunt' } as const
+    command(player, accept, 33)
+    expect(parties.snapshot(player.id).activeJobs).toHaveLength(0)
+    command(friend, accept, 34)
+    expect(parties.snapshot(player.id).activeJobs[0]?.id).toBe(accept.questId)
+})
+
+it('rejects forged party, non-leader, self and outsider targets without cancelling invitations', () => {
+    const { player, friend, outsider, command, transfer, parties } = setup()
+    command(player, { type: 'party_invite', targetId: outsider.id })
+    command(friend, { ...transfer, targetId: player.id })
+    command(outsider, transfer)
+    command(player, { ...transfer, partyId: 'stale' })
+    command(player, { ...transfer, targetId: player.id })
+    command(player, { ...transfer, targetId: outsider.id })
+    expect(parties.snapshot(player.id).leaderId).toBe(player.id)
+    expect(parties.snapshot(outsider.id).invitations).toHaveLength(1)
+    expect(parties.snapshot(friend.id).noticeMessage?.key).toBe(
+        'authored.party.transferUnavailable'
+    )
+})
+
+it.each(['downed', 'disconnected', 'left', 'leader downed'])(
+    'refuses a stale transfer after %s',
+    (reason) => {
+        const { player, friend, command, transfer, parties } = setup()
+        if (reason === 'downed') {
+            friend.applyDamage(friend.hp, 21)
+        }
+        if (reason === 'disconnected') {
+            friend.tags.add('offline')
+        }
+        if (reason === 'left') {
+            command(friend, { type: 'party_leave' }, 21)
+        }
+        if (reason === 'leader downed') {
+            player.applyDamage(player.hp, 21)
+        }
+        command(player, transfer)
+        expect(parties.snapshot(player.id).leaderId).toBe(player.id)
+        expect(parties.snapshot(player.id).noticeMessage?.key).toBe(
+            reason === 'leader downed'
+                ? 'authored.party.actorUnavailable'
+                : 'authored.party.transferUnavailable'
+        )
+    }
+)

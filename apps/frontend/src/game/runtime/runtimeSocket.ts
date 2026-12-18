@@ -1,13 +1,9 @@
 import type {
     ClientMessage,
-    GameEventPayload,
     GameLocale,
     JoinClientMessage,
-    MapSummary,
-    PlantTreePreview,
     ServerMessage,
     SpeechTranslationServerMessage,
-    WorldSnapshot,
 } from '@my-game-ratata/contracts'
 import { CONTRACT_PROTOCOL_VERSION } from '@my-game-ratata/contracts'
 import { watch, type WatchHandle } from 'vue'
@@ -15,59 +11,39 @@ import { watch, type WatchHandle } from 'vue'
 import { resolveBackendHttpUrl, resolveBackendWebSocketUrl } from '@/shared/api'
 import { tGame } from '@/shared/lib/i18n'
 
+import { BrowserNetworkMetrics } from './browserNetworkMetrics'
 import { MotionReceiptProbes } from './motionReceiptProbes'
-import {
-    RuntimeSnapshotStream,
-    type SnapshotReceipt,
-    type SnapshotReference,
-} from './runtimeSnapshotStream'
+import { RuntimeSnapshotStream, type SnapshotReceipt } from './runtimeSnapshotStream'
 import {
     parseSocketMessage,
+    type RuntimeSocketHandlers,
     type SocketErrorMessage,
     socketErrorText,
 } from './runtimeSocketMessages'
 
-interface RuntimeSocketHandlers {
-    isStopped: () => boolean
-    onError: (message: string, code?: string) => void
-    onEvent: (event: GameEventPayload, serverTime: number) => void
-    onSpeechTranslation?: (translation: SpeechTranslationServerMessage) => void
-    getLocale?: () => GameLocale
-    onSnapshot: (snapshot: WorldSnapshot, reference: SnapshotReference) => void
-    onStreamReset?: (snapshot?: WorldSnapshot) => void
-    onSnapshotInvalidated?: () => void
-    onPlantingPreview?: (preview: PlantTreePreview) => void
-    onStatus: (message: string) => void
-    onWorldInit: (
-        playerId: string,
-        snapshot: WorldSnapshot,
-        map: MapSummary,
-        reference: SnapshotReference,
-        tickMs: number,
-        resumeToken?: string
-    ) => void
-}
-
 const resumeRetryDelays = [100, 250, 500, 1_000]
 
 export class RuntimeSocket {
-    private readonly handlers: RuntimeSocketHandlers
+    public readonly metrics = new BrowserNetworkMetrics()
     private socket: WebSocket | undefined
     private initialized = false
     private playerId: string | undefined
     private retired = false
     private sentLocale: GameLocale | undefined
     private stopLocaleWatch: WatchHandle | undefined
-    private readonly snapshots = new RuntimeSnapshotStream(import.meta.env.DEV || testMode())
-    private readonly motionProbes = new MotionReceiptProbes((message) => this.send(message))
+    private readonly snapshots = new RuntimeSnapshotStream(
+        import.meta.env.DEV || new URLSearchParams(globalThis.location?.search).get('test') === '1'
+    )
+    private readonly motionProbes = new MotionReceiptProbes(
+        (message) => this.send(message),
+        this.metrics
+    )
     private resyncTimer: ReturnType<typeof setTimeout> | undefined
     private pendingJoin: JoinClientMessage | undefined
     private resumeRetry: ReturnType<typeof setTimeout> | undefined
     private resumeAttempts = 0
 
-    public constructor(handlers: RuntimeSocketHandlers) {
-        this.handlers = handlers
-    }
+    public constructor(private readonly handlers: RuntimeSocketHandlers) {}
 
     public readonly estimateMotionReceiptTime = (localTime: number): number | undefined =>
         this.motionProbes.estimateReceiptTime(localTime)
@@ -211,6 +187,7 @@ export class RuntimeSocket {
         switch (message.type) {
             case 'snapshot':
             case 'snapshot_delta':
+                this.metrics.snapshot()
                 return this.deliverSnapshot(this.snapshots.receive(message))
             case 'plant_tree_preview':
                 return this.handlers.onPlantingPreview?.(message)
@@ -289,6 +266,7 @@ export class RuntimeSocket {
         this.clearJoin()
         this.clearResync()
         this.motionProbes.stop()
+        this.metrics.begin()
         this.handlers.onStreamReset?.()
         this.initialized = true
         this.playerId = message.playerId
@@ -314,13 +292,6 @@ export class RuntimeSocket {
             this.motionProbes.start()
         }
     }
-}
-
-function testMode(): boolean {
-    return (
-        typeof window !== 'undefined' &&
-        new URLSearchParams(window.location.search).get('test') === '1'
-    )
 }
 
 /** Dynamic map JSON is served by the game server; tilesets stay on the frontend. */

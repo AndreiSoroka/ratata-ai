@@ -30,6 +30,12 @@ export function installRuntimeInputs(
     const keepWindowFocus = (event: MouseEvent) => {
         if (hasOpenGameWindow()) event.preventDefault()
     }
+    // Excalibur keeps index zero for the mouse even when the next input is a finger.
+    const pointerDown = (event: PointerEvent) => {
+        const native = event.nativeEvent
+        if ('isPrimary' in native ? native.isPrimary === true : event.pointerId === 0)
+            handlers.pointer(event)
+    }
     window.addEventListener('keydown', handlers.keyDown)
     window.addEventListener('keyup', handlers.keyUp)
     window.addEventListener('blur', handlers.release)
@@ -38,7 +44,7 @@ export function installRuntimeInputs(
     canvas.addEventListener('mousedown', keepWindowFocus)
     canvas.addEventListener('contextmenu', preventContextMenu)
     if (handlers.click) canvas.addEventListener('click', handlers.click)
-    engine.input.pointers.primary.on('down', handlers.pointer)
+    engine.input.pointers.on('down', pointerDown)
     return () => {
         window.removeEventListener('keydown', handlers.keyDown)
         window.removeEventListener('keyup', handlers.keyUp)
@@ -48,6 +54,6 @@ export function installRuntimeInputs(
         canvas.removeEventListener('mousedown', keepWindowFocus)
         canvas.removeEventListener('contextmenu', preventContextMenu)
         if (handlers.click) canvas.removeEventListener('click', handlers.click)
-        engine.input.pointers.primary.off('down', handlers.pointer)
+        engine.input.pointers.off('down', pointerDown)
     }
 }

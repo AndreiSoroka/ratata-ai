@@ -17,7 +17,23 @@ import { parkCart } from './worldCart'
 import type { WorldObjectDefinition } from './worldObjectData'
 import { withWorldSound } from './worldSound'
 
+function waterSource(object: WorldObjectDefinition) {
+    return (
+        object.waterSource ??
+        (object.interactionAreas === undefined ? 'clean' : 'pond')
+    )
+}
+
+export function isPond(object: WorldObjectDefinition): boolean {
+    return object.kind === 'water' && waterSource(object) === 'pond'
+}
+
 export class WorldWater {
+    public onPondDrink?: (
+        actor: GameCharacter,
+        pondId: string,
+        now: number
+    ) => void
     private readonly drinkAllowedAt = new Map<string, number>()
 
     public constructor(private readonly random: () => number) {}
@@ -42,6 +58,9 @@ export class WorldWater {
         }
         const events = drinkWater(actor, state, object, now, this.random)
         this.drinkAllowedAt.set(actor.id, now + 5_000)
+        if (isPond(object)) {
+            this.onPondDrink?.(actor, object.id, now)
+        }
         return events
     }
 }
@@ -54,9 +73,7 @@ function drinkWater(
     random: () => number
 ): GameEventPayload[] {
     parkCart(actor)
-    const source =
-        object.waterSource ??
-        (object.interactionAreas === undefined ? 'clean' : 'pond')
+    const source = waterSource(object)
     const amount = { spring: 75, clean: 65, pond: object.pondLife ? 30 : 40 }[
         source
     ]

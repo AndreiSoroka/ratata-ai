@@ -12,6 +12,8 @@ import { LocalSpeechTranslator } from './game/localSpeechTranslator'
 import { GameRoom } from './game/room'
 import { type WorldMapOptions, WorldMaps } from './game/worldMaps'
 import { GameStartup } from './gameStartup'
+import { NetworkDiagnostics } from './network/networkDiagnostics'
+import { NetworkLog } from './network/networkLog'
 import { openNpcAiSettings } from './npcAiSettingsServer'
 import { createFetchHandler, createWebSocketHandlers } from './server'
 import { ipv4Address, WorldAdmin } from './worldAdmin'
@@ -29,8 +31,10 @@ export async function startBackend(
     const port = readPort(env, 'PORT', 3000)
     const localPort = readPort(env, 'GAME_LOCAL_ADMIN_PORT', 3001)
     const tls = configuredTls(env)
+    const log = new NetworkLog(env['GAME_NETWORK_LOG_FILE'])
+    const network = new NetworkDiagnostics(log)
     const startup = new GameStartup(prepare, (ready, mode) =>
-        createGameRoom(env, profile, mode, ready)
+        createGameRoom(env, profile, mode, ready, network)
     )
     const worldMode = {
         readMode: () => startup.worldMode,
@@ -49,7 +53,7 @@ export async function startBackend(
             admin,
             tls: tls !== undefined,
         }),
-        websocket: createWebSocketHandlers(room),
+        websocket: createWebSocketHandlers(room, network),
     })
     const local = openLocalAdmin(admin, localPort, () => {
         void server.stop(true)
@@ -125,7 +129,8 @@ function createGameRoom(
     env: Environment,
     profile: WorldProfile,
     emptyWorldMode: WorldEmptyMode,
-    ready: ReadyNpcAi | undefined
+    ready: ReadyNpcAi | undefined,
+    network: NetworkDiagnostics
 ): GameRoom {
     const debug = profile === 'debug'
     if (!debug) {
@@ -142,6 +147,7 @@ function createGameRoom(
     const npcSpeechSeed = env['GAME_NPC_SPEECH_SEED']
     const speechTranslator = debug ? undefined : LocalSpeechTranslator.create()
     return new GameRoom(worldMaps.navigation(CENTER_LOCATION_ID), {
+        network,
         worldMaps,
         emptyWorldMode,
         ...(npcIdentitySeed === undefined ? {} : { npcIdentitySeed }),

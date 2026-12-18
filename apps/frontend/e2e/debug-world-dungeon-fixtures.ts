@@ -4,6 +4,7 @@ import {
     type GameEventPayload,
     type ItemId,
     MAX_SATIETY,
+    SATIETY_DURATION_MS,
     type ServerMessage,
     WATER_SATIETY,
 } from '@my-game-ratata/contracts'
@@ -12,6 +13,18 @@ import { expect, type Page } from '@playwright/test'
 import { debugDungeonSpike } from '../../../scripts/generate-debug-dungeons.mjs'
 import { type DungeonMap, mapObjects, property } from './dungeon-navigation'
 import { walkTo } from './world-navigation'
+
+export async function prepareSpringVisit(page: Page): Promise<void> {
+    await prepareSpringSlimeFight(page, true)
+    // Wait on safe ground instead of standing next to the hostile spring slime.
+    const timeout = (SATIETY_DURATION_MS * WATER_SATIETY) / MAX_SATIETY + 5000
+    await expect
+        .poll(
+            () => page.evaluate(() => window.__ratataTest!.getState().player!.resources.satiety),
+            { timeout }
+        )
+        .toBeLessThanOrEqual(MAX_SATIETY - WATER_SATIETY)
+}
 
 export async function exerciseDungeonWallFixtures(page: Page, map: DungeonMap): Promise<number> {
     const objects = mapObjects(map, 'World interactions')
@@ -48,10 +61,9 @@ export async function exerciseDungeonWallFixtures(page: Page, map: DungeonMap): 
         .toBe(true)
 
     await walkTo(page, { x: spring.x + 8, y: spring.y + 29 }, 1)
-    const satiety = () =>
-        page.evaluate(() => window.__ratataTest!.getState().player!.resources.satiety!)
-    await expect.poll(satiety, { timeout: 36_000 }).toBeLessThanOrEqual(MAX_SATIETY - WATER_SATIETY)
-    const before = await satiety()
+    const before = await page.evaluate(
+        () => window.__ratataTest!.getState().player!.resources.satiety!
+    )
     await page.evaluate(
         (id) => window.__ratataTest!.send({ type: 'world_interact', objectId: id }),
         String(property(spring, 'interactionId'))
@@ -185,17 +197,23 @@ export async function stageMarkedSecret(
     events: GameEventPayload[],
     hasSpringSlime: boolean
 ): Promise<void> {
-    const south = { x: 280, y: 248 }
-    await walkTo(page, south, 1)
     if (hasSpringSlime) {
-        await defeatSpringSlime(page, events)
-        await walkTo(page, south, 1)
+        // The torch scenario can have killed this slime in the same world.
+        await clearSpringApproach(page, events, true)
+    } else {
+        await walkTo(page, { x: 280, y: 248 }, 1)
     }
     await walkTo(page, { x: 280, y: 231 }, 1)
 }
 
-async function defeatSpringSlime(page: Page, events: GameEventPayload[]): Promise<void> {
-    const enemy = await page.waitForFunction(
+export async function clearSpringApproach(
+    page: Page,
+    events: GameEventPayload[],
+    mayBeOnCooldown = false
+): Promise<void> {
+    const south = { x: 280, y: 248 }
+    await walkTo(page, south, 1)
+    const targetId = await page.evaluate(
         () =>
             window
                 .__ratataTest!.getState()
@@ -206,7 +224,7 @@ async function defeatSpringSlime(page: Page, events: GameEventPayload[]): Promis
                         actor.relationship === 'hostile'
                 )?.id
     )
-    const targetId = await enemy.jsonValue()
+    if (targetId === undefined && mayBeOnCooldown) return
     if (targetId === undefined) throw new Error('Expected the spring slime to be visible')
     await expect
         .poll(
@@ -231,4 +249,5 @@ async function defeatSpringSlime(page: Page, events: GameEventPayload[]): Promis
             { timeout: 35_000, intervals: [150] }
         )
         .toBe(true)
+    await walkTo(page, south, 1)
 }

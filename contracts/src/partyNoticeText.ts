@@ -55,6 +55,14 @@ export const partyNoticeLines = {
         'Договор принимает и сдаёт лидер группы.',
         'The party leader accepts and turns in contracts.',
     ],
+    'party.transferUnavailable': [
+        'Передача лидерства недоступна. Проверь состав отряда.',
+        'Leadership transfer is unavailable. Check your party roster.',
+    ],
+    'party.leaderChanged': [
+        'Теперь отряд возглавляет {player}.',
+        '{player} now leads the party.',
+    ],
     'party.guildContactRequired': [
         'Подойди к живому представителю гильдии в пределах видимости.',
         'Approach a living guild representative within sight.',

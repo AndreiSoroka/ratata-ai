@@ -1,25 +1,32 @@
 import {
     type AdventureResourceNode,
+    APPLE_HARVEST,
     INVENTORY_CAPACITY,
 } from '@my-game-ratata/contracts'
 import { describe, expect, it, vi } from 'vitest'
 
 import { AdventureResources } from '../src/game/adventureResources'
 import { createAdventureState } from '../src/game/adventureState'
+import { parseAgentDecision } from '../src/game/agentDecisionParsing'
 import { GameCharacter } from '../src/game/character'
+import { snapshotControl } from '../src/game/characterControl'
 import { TREE_GROW_MS } from '../src/game/harvestWork'
 import {
     createItemInstance,
     type InventoryItemInstance,
 } from '../src/game/inventory'
+import { parseClientMessage } from '../src/game/messages'
 import { NavigationService } from '../src/game/navigation'
 import { WorldInventory } from '../src/game/worldInventory'
+import { projectWorldSound } from '../src/game/worldSound'
 import { required } from './containerTestHelpers'
+import { forestAutoActionFixture } from './forestAutoActionFixture'
 
 function fixture(
     profile: 'apple' | 'forest' | 'pine' = 'apple',
     remaining = 8,
-    roll = 0
+    roll = 0,
+    actorId = 'woodcutter'
 ) {
     const bounds = { x: 160, y: 160, width: 48, height: 32 }
     const node: AdventureResourceNode = {
@@ -46,7 +53,7 @@ function fixture(
         plantable: Array<boolean>(1024).fill(true),
     })
     const actor = new GameCharacter({
-        id: 'woodcutter',
+        id: actorId,
         nickname: 'Woodcutter',
         archetype: 'human',
         controllerKind: 'scripted',
@@ -76,10 +83,21 @@ function fixture(
         },
     })
     const state = createAdventureState()
+    // The initial crop is rolled once at world creation, independently of logging.
+    random.mockClear()
     const update = () => resources.update(clock.now, () => navigation, [actor])
     update()
     const gather = () =>
         resources.gather(actor, state, node.id, clock.now, navigation)
+    const pick = (picker = actor, pickerState = state) =>
+        resources.gather(
+            picker,
+            pickerState,
+            node.id,
+            clock.now,
+            navigation,
+            'pick_apples'
+        )
     const gatherLog = () => {
         gather()
         clock.now += 2_000
@@ -97,12 +115,198 @@ function fixture(
         realNow,
         update,
         gather,
+        pick,
         gatherLog,
         dropped,
         node,
         navigation,
     }
 }
+
+describe('apple commands', () => {
+    it('ends a controlled picking action immediately without retargeting the tree for wood', () => {
+        const f = forestAutoActionFixture(8, 'tree', 'apple')
+        f.actor.inventory = []
+        const action = {
+            kind: 'gather',
+            nodeId: 'selected',
+            operation: 'pick_apples',
+        } as const
+        const expected = required(f.read()?.appleHarvest).quantity
+        expect(f.start(action)).toBe(true)
+        f.tick(0)
+        expect(snapshotControl(f.actor).mode).toBe('none')
+        expect(f.start(action, 1_000)).toBe(false)
+        f.tick(APPLE_HARVEST.regrowMs)
+        expect(f.actor.inventory).toHaveLength(expected)
+        expect(f.actor.inventory.every((item) => item.itemId === 'food')).toBe(
+            true
+        )
+        expect(f.read()?.remaining).toBe(8)
+    })
+
+    it('accepts direct and automatic picking intentions through both parsers', () => {
+        const gather = { nodeId: 'tree', operation: 'pick_apples' }
+        for (const command of [
+            { type: 'gather', ...gather },
+            { type: 'auto_action', action: { kind: 'gather', ...gather } },
+        ]) {
+            expect(parseAgentDecision(command)).toEqual(command)
+            expect(parseClientMessage(JSON.stringify(command)).message).toEqual(
+                command
+            )
+        }
+    })
+})
+
+describe('shared standing apple harvest', () => {
+    it.each([
+        [0, 2],
+        [0.4999, 2],
+        [0.5, 3],
+        [0.9999, 3],
+    ])(
+        'roll %s gives %s fresh apples without a tool or wood loss',
+        (roll, quantity) => {
+            const f = fixture('apple', 8, roll)
+            delete f.actor.equipment.weapon
+            const energy = f.actor.energy
+            const before = required(f.resources.snapshot()[0])
+            expect(before.appleHarvest).toEqual({ quantity, readyAt: 0 })
+            const events = f.pick()
+            expect(events).toHaveLength(1)
+            expect(events[0]).toMatchObject({
+                kind: 'resource_gather',
+                itemId: 'food',
+                amount: quantity,
+            })
+            expect(
+                projectWorldSound(required(events[0]), {
+                    observer: f.actor,
+                    getCharacter: () => f.actor,
+                    now: f.clock.now,
+                    navigation: f.navigation,
+                })
+            ).toBeUndefined()
+            expect(f.actor.energy).toBe(energy - 1)
+            expect(f.actor.inventory).toHaveLength(quantity)
+            expect(
+                new Set(f.actor.inventory.map((item) => item.instanceId)).size
+            ).toBe(quantity)
+            for (const item of f.actor.inventory) {
+                expect(item).toMatchObject({
+                    itemId: 'food',
+                    expiresAt: f.realNow() + 2 * 60 * 60_000,
+                })
+            }
+            expect(f.resources.snapshot()[0]).toEqual({
+                ...before,
+                appleHarvest: { quantity: 0, readyAt: f.clock.now + 600_000 },
+            })
+            expect(f.dropped).toEqual([])
+            expect(f.random).not.toHaveBeenCalled()
+        }
+    )
+
+    it('grants the crop once across simultaneous actors and regrows on the server boundary', () => {
+        const f = fixture()
+        const other = fixture('apple', 8, 0, 'second').actor
+        const otherState = createAdventureState()
+        const energy = other.energy
+        const harvest = () => f.pick(other, otherState)
+        expect(f.pick()).toHaveLength(1)
+        expect(harvest()).toEqual([])
+        expect(f.pick()).toEqual([])
+        f.clock.now += APPLE_HARVEST.regrowMs - 1
+        f.update()
+        expect(harvest()).toEqual([])
+        expect(other.energy).toBe(energy)
+        expect(other.inventory).toEqual([])
+        f.random.mockReturnValue(0.9)
+        f.clock.now++
+        f.update()
+        f.update()
+        expect(f.resources.snapshot()[0]?.appleHarvest).toEqual({
+            quantity: 3,
+            readyAt: 0,
+        })
+        expect(harvest()[0]).toMatchObject({ amount: 3 })
+        expect(f.pick()).toEqual([])
+        expect(f.random).toHaveBeenCalledTimes(1)
+        expect(other.inventory).toHaveLength(3)
+        expect(f.actor.inventory).toHaveLength(2)
+    })
+})
+
+describe('apple harvesting limitations', () => {
+    it('does not expose fruit on small trees or saplings', () => {
+        const f = fixture()
+        for (const change of [
+            { treeSize: 'small' },
+            { phase: 'growing' },
+        ] as const) {
+            const resources = new AdventureResources([{ ...f.node, ...change }])
+            expect(resources.snapshot()[0]?.appleHarvest).toBeUndefined()
+            expect(
+                resources.gather(
+                    f.actor,
+                    f.state,
+                    f.node.id,
+                    f.clock.now,
+                    f.navigation,
+                    'pick_apples'
+                )
+            ).toEqual([])
+        }
+    })
+
+    it('preserves all ripe fruit, tool and energy if only two of three fit', () => {
+        const f = fixture('apple', 8, 0.9)
+        const before = f.resources.snapshot()[0]
+        const energy = f.actor.energy
+        const durability = f.actor.equipment.weapon?.durability
+        f.actor.inventory = Array.from({ length: INVENTORY_CAPACITY - 2 }, () =>
+            createItemInstance('wood')
+        )
+        f.random.mockReturnValue(0)
+        expect(f.pick()).toEqual([])
+        expect(f.pick()).toEqual([])
+        expect(f.resources.snapshot()[0]).toEqual(before)
+        expect(f.actor.inventory).toHaveLength(INVENTORY_CAPACITY - 2)
+        expect(f.actor.energy).toBe(energy)
+        f.actor.inventory.pop()
+        expect(f.pick()[0]).toMatchObject({ amount: 3 })
+        expect(f.actor.inventory).toHaveLength(INVENTORY_CAPACITY)
+        expect(f.actor.equipment.weapon?.durability).toBe(durability)
+        expect(f.random).not.toHaveBeenCalled()
+    })
+
+    it('preserves prior chopping progress and logging drops, then rejects the fallen tree', () => {
+        const f = fixture('apple', 7)
+        f.gather()
+        f.clock.now += 2_000
+        expect(f.pick()).toHaveLength(1)
+        f.clock.now += 2_000
+        f.gather()
+        f.clock.now += 2_000
+        expect(f.gather()[0]).toMatchObject({
+            kind: 'resource_gather',
+            itemId: 'wood',
+        })
+        expect(f.dropped[0]?.itemId).toBe('food')
+        f.clock.now += APPLE_HARVEST.regrowMs
+        f.update()
+        expect(f.resources.snapshot()[0]?.treeLog).toBeDefined()
+        expect(f.resources.snapshot()[0]?.appleHarvest).toBeUndefined()
+        expect(f.pick()).toEqual([])
+    })
+
+    it.each(['forest', 'pine'] as const)('rejects a %s tree', (profile) => {
+        const f = fixture(profile)
+        expect(f.resources.snapshot()[0]?.appleHarvest).toBeUndefined()
+        expect(f.pick()).toEqual([])
+    })
+})
 
 describe('real apple-tree food drops', () => {
     it.each([
@@ -272,7 +476,7 @@ describe('rejected logging never rolls or creates food', () => {
         }
         if (reason === 'full') {
             f.actor.inventory = Array.from(
-                { length: INVENTORY_CAPACITY - 2 },
+                { length: INVENTORY_CAPACITY - 1 },
                 () => createItemInstance('food')
             )
         }
@@ -289,6 +493,11 @@ describe('rejected logging never rolls or creates food', () => {
             f.state.gatherAllowedAt = 2000
         }
         expect(f.gather()).toEqual([])
+        if (reason !== 'broken') {
+            expect(f.pick()).toEqual([])
+        } else {
+            expect(f.pick()).toHaveLength(1)
+        }
         expect(f.random).not.toHaveBeenCalled()
         expect(f.inventory.snapshotItems()).toEqual([])
     })

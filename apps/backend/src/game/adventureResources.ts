@@ -35,6 +35,7 @@ import { genericGatherNotice } from './harvestFeedback'
 import { HarvestResources, type PlantInspection } from './harvestResources'
 import {
     type GatherInspection,
+    gatherRefusal,
     type HarvestDrops,
     inspectGather,
 } from './harvestWork'
@@ -65,7 +66,7 @@ export class AdventureResources {
         drops?: HarvestDrops,
         farmRandom?: () => number,
         private readonly herbRegrowMs?: number,
-        private readonly realNow = Date.now
+        private readonly realNow = drops?.realNow ?? Date.now
     ) {
         this.nodes = structuredClone(
             nodes ?? [
@@ -73,7 +74,7 @@ export class AdventureResources {
                 ...loadHarvestSources(),
             ]
         )
-        this.harvesting = new HarvestResources(this.nodes, drops)
+        this.harvesting = new HarvestResources(this.nodes, drops, realNow)
         this.slimeHerbs = new SlimeHerbs(
             this.nodes,
             resourceInteractionRange,
@@ -212,19 +213,15 @@ export class AdventureResources {
         nodeId: string,
         operation: GatherOperation,
         now: number,
-        navigation: NavigationService
+        nav: NavigationService
     ): GatherInspection {
         const node = this.nodes.find((candidate) => candidate.id === nodeId)
         if (node === undefined) {
-            const notice = authoredPhrase('resource.sourceGone')
-            return {
-                status: 'stop',
-                reason: notice.text,
-                reasonMessage: notice.textMessage,
-            }
+            return gatherRefusal(authoredPhrase('resource.sourceGone'))
         }
         if (node.source !== undefined) {
-            return inspectGather(actor, state, node, operation, now, navigation)
+            const rng = this.random
+            return inspectGather(actor, state, node, operation, now, nav, rng)
         }
         if (
             operation !== 'harvest' ||
@@ -236,10 +233,10 @@ export class AdventureResources {
         if (now < state.gatherAllowedAt) {
             return { status: 'cooldown' }
         }
-        if (!canPerformSkillAction(actor, now)) {
-            return { status: 'stop' }
-        }
-        if (!navigation.hasLineOfSight(actor.position, node.position)) {
+        if (
+            !canPerformSkillAction(actor, now) ||
+            !nav.hasLineOfSight(actor.position, node.position)
+        ) {
             return { status: 'stop' }
         }
         if (
@@ -247,8 +244,8 @@ export class AdventureResources {
         ) {
             return { status: 'ready' }
         }
-        return navigation.findPathWorld(actor.position, node.position).length >
-            0
+        const path = nav.findPathWorld(actor.position, node.position)
+        return path.length > 0
             ? { status: 'range', target: node.position }
             : { status: 'stop' }
     }

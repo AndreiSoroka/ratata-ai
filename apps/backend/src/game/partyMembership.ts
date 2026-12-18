@@ -1,10 +1,51 @@
-import type { PartyInvitationSnapshot } from '@my-game-ratata/contracts'
+import {
+    authoredPhrase,
+    type PartyInvitationSnapshot,
+} from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import type { ContractSlots } from './contractSlots'
 import type { GuildService } from './guild'
-import { cancelPartyInvitations, type PartyRecord } from './partyRules'
-import { shouldRemoveMember } from './partyRules'
+import type { NoticeStore } from './notices'
+import {
+    available,
+    cancelPartyInvitations,
+    type PartyRecord,
+    shouldRemoveMember,
+} from './partyRules'
+
+export function transferPartyLeadership(
+    actorId: string,
+    party: PartyRecord | undefined,
+    target: GameCharacter | undefined,
+    invitations: Map<string, PartyInvitationSnapshot>,
+    notices: NoticeStore
+): [] {
+    if (
+        party?.leaderId !== actorId ||
+        !party.members.has(actorId) ||
+        target === undefined ||
+        target.id === actorId ||
+        !party.members.has(target.id) ||
+        !available(target)
+    ) {
+        notices.set(actorId, authoredPhrase('party.transferUnavailable'))
+        return []
+    }
+    party.leaderId = target.id
+    for (const [id, invitation] of invitations) {
+        if (invitation.fromId === actorId) {
+            invitations.delete(id)
+        }
+    }
+    const notice = authoredPhrase('party.leaderChanged', {
+        player: target.nickname,
+    })
+    for (const id of party.members) {
+        notices.set(id, notice)
+    }
+    return []
+}
 
 export function rewardPartyMembers(
     members: Set<string>,

@@ -6,6 +6,7 @@ import {
     type WorldSnapshot,
 } from '@my-game-ratata/contracts'
 
+import { connectionMetrics } from '../network/connectionMetrics'
 import type { RoomSocket } from './roomMessaging'
 import {
     encodeFullSnapshot,
@@ -48,11 +49,25 @@ export function sendWorldInit(
     })
     const streamId = nextSnapshotStreamId()
     const payload = encodeWorldInit(message, normalized, streamId)
-    if (!sendState(socket, payload, false)) {
+    if (!sendState(socket, payload, 'init')) {
         return false
     }
     commitFrame(stream, normalized.snapshot, scope, streamId, 0, true)
+    const metrics = connectionMetrics(socket)
+    if (metrics !== undefined) {
+        metrics.characterId = message.playerId
+    }
     options.onSent?.({ streamId, seq: 0 }, normalized.snapshot.serverTime)
+    return true
+}
+
+function hasPendingData(socket: RoomSocket): boolean {
+    const transport: Partial<RoomSocket> = socket
+    const buffered = transport.getBufferedAmount?.() ?? 0
+    if (buffered === 0) {
+        return false
+    }
+    connectionMetrics(socket)?.skip(buffered)
     return true
 }
 
@@ -62,10 +77,10 @@ export function sendSnapshot(
     build: () => WorldSnapshot,
     options: SnapshotSendOptions = {}
 ): void {
-    const transport: Partial<RoomSocket> = socket
-    if ((transport.getBufferedAmount?.() ?? 0) > 0) {
+    if (hasPendingData(socket)) {
         return
     }
+    const started = performance.now()
     const raw = build()
     const normalized = prepareSnapshot(raw, options.stepMs ?? raw.stepMs ?? 0)
     const stream = snapshotStream(socket)
@@ -83,6 +98,7 @@ export function sendSnapshot(
         seq,
         options
     )
+    connectionMetrics(socket)?.prepared(performance.now() - started)
     if (!sendState(socket, payload)) {
         return
     }
@@ -202,13 +218,16 @@ function commitFrame(
 function sendState(
     socket: RoomSocket,
     payload: string,
-    closeOnFailure = true
+    kind: 'init' | 'snapshot' = 'snapshot'
 ): boolean {
+    const snapshot = kind === 'snapshot'
     try {
         const result = socket.send(payload, true)
+        connectionMetrics(socket)?.sent(payload, result, snapshot)
         return result > 0 || result === -1
     } catch {
-        if (closeOnFailure) {
+        connectionMetrics(socket)?.sent(payload, 0, snapshot)
+        if (snapshot) {
             closeSnapshotSocket(socket)
         }
         return false

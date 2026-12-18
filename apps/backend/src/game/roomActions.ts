@@ -106,6 +106,7 @@ function isPartyCommand(message: ClientMessage): message is PartyClientMessage {
         'party_answer',
         'party_cancel',
         'party_leave',
+        'party_transfer_leadership',
         'guild_accept',
         'guild_turn_in',
         'guild_report',

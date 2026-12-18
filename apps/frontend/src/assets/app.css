@@ -4,6 +4,14 @@
     color: #eef7ee;
 }
 
+.gameplay-party-panel {
+    position: absolute;
+    top: var(--game-hud-top, 14px);
+    left: var(--game-party-panel-left, 14px);
+    z-index: 4;
+    width: var(--game-party-panel-width, 220px);
+}
+
 .game-screen {
     --game-hud-top: max(14px, env(safe-area-inset-top, 0px));
     --game-party-panel-width: 220px;

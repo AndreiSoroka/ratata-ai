@@ -5,6 +5,7 @@ import type {
     WorldSnapshot,
 } from '@my-game-ratata/contracts'
 import {
+    APPLE_HARVEST,
     FARM_RESTORE_ENERGY,
     FARM_SOW_ENERGY,
     FARM_SOW_MS,
@@ -55,6 +56,37 @@ export function resourceActions(
 export function slimeEatHerbCommand(targetId: string): InteractionAction['command'] {
     return { type: 'slime_eat', targetKind: 'herb', targetId }
 }
+
+export function pickApplesCommand(nodeId: string): InteractionAction['command'] {
+    return { type: 'auto_action', action: { kind: 'gather', nodeId, operation: 'pick_apples' } }
+}
+
+function pickApplesAction(
+    id: string,
+    fruit: NonNullable<AdventureResourceNode['appleHarvest']>,
+    now: number
+): InteractionAction {
+    const command = pickApplesCommand(id)
+    if (fruit.quantity > 0)
+        return {
+            id: `pick-apples:${id}`,
+            label: tGame('game.world.pickApples'),
+            hint: tGame('game.world.pickApplesHint', {
+                count: fruit.quantity,
+                energy: APPLE_HARVEST.energy,
+            }),
+            command,
+        }
+    const seconds = Math.max(0, Math.ceil((fruit.readyAt - now) / 1000))
+    const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+    return {
+        id: `ripening:${id}`,
+        label: tGame('game.world.applesRipening', { time }),
+        disabled: true,
+        command,
+    }
+}
+
 export function forestResourceActions(
     node: AdventureResourceNode,
     now: number
@@ -69,6 +101,11 @@ export function forestResourceActions(
         type: 'auto_action',
         action: { kind: 'gather', nodeId: node.id, operation },
     }
+    if (node.appleHarvest)
+        return [
+            pickApplesAction(node.id, node.appleHarvest, now),
+            { id: `gather:${node.id}`, label: tGame('game.world.chopAppleTree'), command },
+        ]
     if (node.phase === 'growing')
         return [
             {

@@ -173,7 +173,7 @@ The current quest, **Сердца для колокола памяти**, is off
 
 1. Navigate to the observed **Гильдия искателей** building entrance. Once inside, find Мира (`Mira`) among observed character targets, approach her and execute the currently offered `interact` command.
 2. Read the observed dialogue choices. Submit the offered `accept_quest` choice and verify that `adventure.quest.status` becomes `active` (or `ready` if the bag already contains the required hearts).
-3. Close the conversation using its offered departure choice. Cross an observed exit to the outskirts.
+3. Close the conversation using its offered departure choice. Cross an observed exit to the outskirts. Approach a [drinking pond](play/exploration.md#drink-water) or take a sip to try to attract a wild slime. A successful drink does not guarantee a sighting. After a kill, try another pond during the ten-minute quiet period.
 4. Find a hostile slime in the received snapshot. Use ordinary `attack`, a known `use_ability`, or `{ type: 'auto_action', action: { kind: 'attack', targetId } }` with that target ID. Ability repetition uses `{ kind: 'ability', abilityId, targetId }`; prayer repetition uses `{ kind: 'prayer', abilityId, intent }` with `pray`, `pray_road`, `pray_lantern` or `pray_grave`. Cancel with `{ type: 'auto_action', action: null }`. Observe HP, energy, cooldowns and life state; retreat or stop when necessary.
 5. After a confirmed death, approach its corpse, execute `open_chest` and inspect the private `chest` view. Use `take_chest_item` or `take_all_chest_items` to transfer actual contents. If the container was struck and spilled, approach and pick up the observed loose items instead.
 6. Repeat until the player's bag contains the quest's required quantity of `slime_heart` and the authoritative quest status is `ready`. Kill credit alone does not satisfy this quest.
@@ -210,7 +210,10 @@ Built-in NPC reasoning uses Codex CLI or Claude Code. The server checks model re
 
 `{ type: 'auto_action', action: { kind: 'gather', nodeId, operation: 'harvest' } }`
 approaches the pinned visible source and repeats shared gathering. Operations also
-include `clear_stump` and `cut_sapling`; neither silently switches to another phase.
+include `clear_stump`, `cut_sapling` and `pick_apples`. Each stays pinned to its original operation.
+Use `pick_apples` once on a standing apple tree with `appleHarvest.quantity > 0` to collect
+the whole shared crop. Verify the increase in `food`, unchanged timber and the new
+`appleHarvest.readyAt` deadline in server time. On a full bag, the same crop remains available.
 `{ type: 'auto_action', action: { kind: 'plant_tree', position: { x, y } } }` walks
 to the checked plot and attempts planting once. Cancel with `cancel_control` or
 manual movement; cancellation preserves already earned loot and gather cooldowns.

@@ -1,7 +1,6 @@
 import {
     DEFAULT_WORLD_EMPTY_MODE,
     type GameEventPayload,
-    type GameLocale,
     type WorldEmptyMode,
 } from '@my-game-ratata/contracts'
 
@@ -136,7 +135,8 @@ export class GameRoom {
             this.clock,
             () => this.simulationFrame(),
             () => this.npcAi,
-            this.refreshPresence
+            this.refreshPresence,
+            options.network
         )
     }
 
@@ -203,7 +203,7 @@ export class GameRoom {
     public readonly inspectNpc = (actor: GameCharacter) =>
         this.npcAi?.inspect(actor)
 
-    public localeFor(actorId: string): GameLocale {
+    public localeFor(actorId: string) {
         return this.speechTranslations.localeFor(actorId)
     }
 

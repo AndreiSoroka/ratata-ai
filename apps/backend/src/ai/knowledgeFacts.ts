@@ -1,4 +1,5 @@
 import {
+    APPLE_HARVEST,
     ARTISAN_LUMBER_RULES,
     ARTISAN_MINING_RULES,
     BACKGROUND_MASTERY_MULTIPLIER,
@@ -12,6 +13,7 @@ import {
     heroClasses,
     HUMAN_BASE_RESOURCES,
     ITEM_DEFINITIONS,
+    POND_SLIME_POLICY,
 } from '@my-game-ratata/contracts'
 
 import { capacityFor } from '../game/harvestData'
@@ -37,6 +39,7 @@ export function knowledgeFactValues(): Readonly<Record<string, number>> {
         ...backgroundFacts(),
         ...treeYieldFacts('adult'),
         ...treeYieldFacts('small'),
+        'pondSlimes.restMs': POND_SLIME_POLICY.restMs,
         'forestry.strikesPerLog': ARTISAN_LUMBER_RULES.baseStrikes,
         'forestry.axe.energy': axe.energy,
         'forestry.axe.economyEnergy':
@@ -51,6 +54,10 @@ export function knowledgeFactValues(): Readonly<Record<string, number>> {
         'forestry.sword.durationMs': sword.durationMs,
         'forestry.sword.wear': sword.wear,
         'forestry.growthMs': TREE_GROW_MS,
+        'forestry.apples.min': APPLE_HARVEST.min,
+        'forestry.apples.max': APPLE_HARVEST.max,
+        'forestry.apples.energy': APPLE_HARVEST.energy,
+        'forestry.apples.regrowMs': APPLE_HARVEST.regrowMs,
         'forestry.sapling.stackLimit': ITEM_DEFINITIONS.sapling.maxStack ?? 1,
         'mining.regrowthMs': STONE_REGROW_MS,
         'mining.minePortions': capacityFor('stone', undefined),

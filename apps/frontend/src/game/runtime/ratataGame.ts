@@ -80,6 +80,7 @@ export class RatataGame {
             () => focusWorldInput(true)
         )
         this.world = new RuntimeWorldPresentation(options, this.planting, {
+            metrics: () => this.socket.metrics,
             send: this.send,
             inputs: {
                 keyDown: this.handleKeyDown,

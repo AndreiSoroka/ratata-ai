@@ -89,7 +89,10 @@ export function createSlimeAt(
     navigation: NavigationService,
     position: Vector2,
     idSuffix: string,
-    options?: Pick<GameCharacterOptions, 'dungeonSpringHome' | 'revivable'>
+    options?: Pick<
+        GameCharacterOptions,
+        'dungeonSpringHome' | 'revivable' | 'mortal' | 'respawnPolicy'
+    >
 ): SpawnedCharacter {
     const slime = new Character({
         archetype: 'slime',

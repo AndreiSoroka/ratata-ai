@@ -1,6 +1,25 @@
+/** Client observations only. Never used for motion correction or simulation. */
+export interface BrowserNetworkReport {
+    durationMs: number
+    hidden: boolean
+    mapLoading: boolean
+    replies: number
+    rttAvgMs: number
+    rttMaxMs: number
+    jitterMaxMs: number
+    unanswered: number
+    snapshots: number
+    gapAvgMs: number
+    gapMaxMs: number
+    fps: number
+    frameMaxMs: number
+    longFrames: number
+}
+
 export interface MotionPingClientMessage {
     type: 'motion_ping'
     id: number
+    diagnostics?: BrowserNetworkReport
 }
 
 export interface MotionPongServerMessage {

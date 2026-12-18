@@ -184,6 +184,14 @@ export const WILDERNESS_AGGRO_POLICY = {
     spawnLeashRadius: 320,
 } as const
 
+export const POND_SLIME_POLICY = {
+    approachRadius: 48,
+    resetRadius: 64,
+    approachChance: 0.1,
+    drinkChance: 0.35,
+    restMs: 10 * 60_000,
+} as const
+
 export function encounterDifficulty(dangerLevel: number): EncounterDifficulty {
     return (
         ENCOUNTER_DIFFICULTIES[dangerLevel] ?? {

@@ -1,4 +1,5 @@
 import type {
+    AdventureResourceNode,
     AgentDecision,
     Vector2,
     WorldObjectBounds,
@@ -28,6 +29,7 @@ interface EnvironmentTarget extends Omit<
     'key' | 'distance' | 'commands'
 > {
     command?: AgentDecision
+    additionalCommands?: AgentDecision[]
 }
 type Approach = (areas: readonly WorldObjectBounds[]) => Vector2 | undefined
 
@@ -49,7 +51,7 @@ export function environmentTargets(
         ...worldTargets(snapshot, actor, visible, approach),
         ...resourceTargets(snapshot, actor.locationId, approach),
         ...farmTargets(snapshot, actor.locationId),
-    ].flatMap(({ command, ...target }) => {
+    ].flatMap(({ command, additionalCommands, ...target }) => {
         if (!visible(target.position)) {
             return []
         }
@@ -68,7 +70,7 @@ export function environmentTargets(
                     ...(command !== undefined &&
                     target.kind !== 'cart' &&
                     range <= target.interactionRange
-                        ? [command]
+                        ? [command, ...(additionalCommands ?? [])]
                         : []),
                 ],
             },
@@ -206,8 +208,12 @@ function resourceTargets(
                       position: point,
                       interactionRange: 48,
                       command: { type: 'gather', nodeId: resource.id },
+                      additionalCommands: appleCommands(resource),
                       details: {
                           kind: resource.kind,
+                          ...(resource.appleHarvest === undefined
+                              ? {}
+                              : { appleHarvest: resource.appleHarvest }),
                           ...(resource.herbKind === undefined
                               ? {}
                               : { herbKind: resource.herbKind }),
@@ -217,6 +223,12 @@ function resourceTargets(
                   },
               ]
     })
+}
+
+function appleCommands(resource: AdventureResourceNode): AgentDecision[] {
+    return (resource.appleHarvest?.quantity ?? 0) > 0
+        ? [{ type: 'gather', nodeId: resource.id, operation: 'pick_apples' }]
+        : []
 }
 
 function farmTargets(

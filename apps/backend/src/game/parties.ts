@@ -30,6 +30,7 @@ import {
     resolvePartyGroup,
     rewardPartyMembers,
     samePartyMembers,
+    transferPartyLeadership,
 } from './partyMembership'
 import {
     available,
@@ -139,11 +140,14 @@ export class PartyService {
             case 'party_invite':
                 return this.invite(actor, message.targetId, now, navigation)
             case 'party_answer':
-                return this.answer(
-                    actor,
-                    message.invitationId,
-                    message.accept,
-                    now
+                return this.answer(actor, message, now)
+            case 'party_transfer_leadership':
+                return transferPartyLeadership(
+                    actor.id,
+                    this.parties.get(message.partyId),
+                    this.characters.get(message.targetId),
+                    this.invitations,
+                    this.notices
                 )
             case 'party_cancel':
                 return this.tell(
@@ -161,7 +165,6 @@ export class PartyService {
                 this.remove(actor.id)
                 return this.tell(actor.id, authoredPhrase('party.left'))
             case 'guild_accept':
-                return this.guildAction(actor, message, now)
             case 'guild_turn_in':
             case 'guild_report':
             case 'guild_abandon':
@@ -258,10 +261,10 @@ export class PartyService {
 
     private answer(
         actor: GameCharacter,
-        invitationId: string,
-        accept: boolean,
+        message: Extract<PartyClientMessage, { type: 'party_answer' }>,
         now: number
     ): GameEventPayload[] {
+        const { invitationId, accept } = message
         return this.tell(
             actor.id,
             answerPartyInvitation(actor, invitationId, accept, now, {

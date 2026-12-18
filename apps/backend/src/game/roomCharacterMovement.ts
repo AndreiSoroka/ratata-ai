@@ -57,7 +57,9 @@ export function advanceWorldCharacter(
         ...(idleDestination === undefined ? {} : { idleDestination }),
         ...(onMotionResolved === undefined ? {} : { onMotionResolved }),
         travelSteps: traces.travel,
-        onHazardMovement: traces.recordHazard,
+        onHazardMovement:
+            location.pondSlimes?.movementFor(character, now) ??
+            traces.recordHazard,
         navigation,
         ...(onEnergyRegen === undefined ? {} : { onEnergyRegen }),
     })

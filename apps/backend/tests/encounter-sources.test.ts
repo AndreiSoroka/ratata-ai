@@ -14,12 +14,8 @@ import {
     type EncounterMapObject,
     readEncounterData,
 } from '../src/game/encounterData'
-import { slimeHabitatTile } from '../src/game/encounterPlacement'
 import { distance } from '../src/game/math'
-import {
-    loadNavigationService,
-    NavigationService,
-} from '../src/game/navigation'
+import { loadNavigationService } from '../src/game/navigation'
 import { createLocationEnemies } from '../src/game/worldSpawns'
 
 interface SourceMap {
@@ -49,7 +45,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('semantic grave sources and natural-water habitats', () => {
     it.each(WORLD_LOCATION_DEFINITIONS)(
-        '$id binds initial skeletons to rendered graves and places slimes by reachable natural water',
+        '$id binds initial skeletons to rendered graves and reserves shores for future slimes',
         (location) => {
             const map = read(location.id)
             const navigation = loadNavigationService(location.id)
@@ -58,7 +54,9 @@ describe('semantic grave sources and natural-water habitats', () => {
             const sources = content?.graves ?? []
             const enemies = createLocationEnemies(navigation, location)
             expect(enemies).toHaveLength(
-                encounterDifficulty(location.dangerLevel).enemyCount
+                Math.ceil(
+                    encounterDifficulty(location.dangerLevel).enemyCount / 2
+                )
             )
             if (location.id === CENTER_LOCATION_ID) {
                 expect(sources).toEqual([])
@@ -107,32 +105,28 @@ describe('semantic grave sources and natural-water habitats', () => {
                     ?.data ?? []
             const habitats = content?.slimeHabitats ?? []
             expect(habitats.length).toBeGreaterThan(0)
-            const slimes = enemies.filter(
-                ({ character }) => character.archetype === 'slime'
-            )
-            for (const { character } of slimes) {
-                expect(habitats).toContainEqual(character.position)
-                expect(character.respawnPolicy).toBe('automatic')
-                const { x, y } = navigation.worldToTile(character.position)
+            expect(
+                enemies.every(
+                    ({ character }) => character.archetype === 'skeleton'
+                )
+            ).toBe(true)
+            for (const { x: shoreX, y: shoreY, water } of habitats) {
+                const position = { x: shoreX, y: shoreY }
+                const { x, y } = navigation.worldToTile(position)
+                const tile = navigation.worldToTile(water)
+                expect(Math.abs(tile.x - x) + Math.abs(tile.y - y)).toBe(1)
+                const waterGid = terrain[tile.y * map.width + tile.x]
+                expect(waterGid).toBeGreaterThanOrEqual(110)
+                expect(waterGid).toBeLessThan(134)
                 expect(navigation.isSolidTile({ x, y })).toBe(false)
-                expect(
-                    [
-                        terrain[y * map.width + x - 1],
-                        terrain[y * map.width + x + 1],
-                        terrain[(y - 1) * map.width + x],
-                        terrain[(y + 1) * map.width + x],
-                    ].some(
-                        (gid) => gid !== undefined && gid >= 110 && gid < 134
-                    )
-                ).toBe(true)
                 expect(
                     navigation
                         .findPathWorld(
                             { x: 48 * 16 + 8, y: 40 * 16 + 8 },
-                            character.position
+                            position
                         )
                         .at(-1)
-                ).toEqual(character.position)
+                ).toEqual(position)
             }
             expect(
                 new Set(
@@ -178,22 +172,16 @@ it('rejects unsupported, duplicate, unrendered or off-map source metadata', () =
     }
 })
 
-it('preserves custom-map spawn fallback when no authored water habitat exists or candidates are blocked', () => {
-    const navigation = new NavigationService({
-        id: 'custom',
-        width: 20,
-        height: 20,
-        tileWidth: 16,
-        tileHeight: 16,
-        solidLayerNames: [],
-        solid: Array<boolean>(400).fill(false),
-    })
-    const fallback = { x: 8, y: 8 }
-    expect(slimeHabitatTile(navigation, fallback, [])).toEqual(fallback)
-    navigation.grid.encounters = {
-        graves: [],
-        slimeHabitats: [{ x: 88, y: 88 }],
+it('rejects a shoreline with missing or unrelated water coordinates', () => {
+    const map = read('map-0-0')
+    const shore = map.layers.find(({ name }) => name === 'Slime habitats')
+        ?.objects?.[0]
+    const x = shore?.properties?.find(({ name }) => name === 'waterX')
+    if (x === undefined) {
+        throw new Error('Missing shoreline')
     }
-    navigation.grid.solid[5 * 20 + 5] = true
-    expect(slimeHabitatTile(navigation, fallback, [])).toEqual(fallback)
+    for (const value of [undefined, '1', 0, 3.5, map.width]) {
+        x.value = value
+        expect(() => readEncounterData(map, 'map-0-0')).toThrow()
+    }
 })

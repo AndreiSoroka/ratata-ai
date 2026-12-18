@@ -1,6 +1,5 @@
 import {
     type AdventureResourceNode,
-    ARTISAN_STARS,
     type AuthoredPhrase,
     authoredPhrase,
     type GameEventPayload,
@@ -11,22 +10,25 @@ import {
 
 import type { PlayerAdventure } from './adventureState'
 import type { GameCharacter } from './character'
-import { hasStar } from './constellations'
-import { effectiveMaxEnergy } from './effectiveResources'
 import {
     fieldStrikeEvent,
     gatherResultNotice,
+    missingToolNotice,
     successfulGatherEvents,
+    workEnergyRefusal,
 } from './harvestFeedback'
 import {
-    commitGatherYield,
     completeGatherOperation,
-    gatheringTool,
     growLogMoss,
+    recordLogStrike,
+    refreshApples,
+} from './harvestLifecycle'
+import {
+    commitGatherYield,
+    gatheringTool,
     harvestOutputs,
     isFieldStrikeHarvest,
     operationMatches,
-    recordLogStrike,
 } from './harvestRules'
 import { type HarvestDrops, recordFieldYield } from './harvestYield'
 import { canAddInventoryItems, type InventoryItemInstance } from './inventory'
@@ -36,7 +38,7 @@ export {
     STONE_REGROW_MS,
     stumpBounds,
     TREE_GROW_MS,
-} from './harvestRules'
+} from './harvestLifecycle'
 export type { HarvestDrops } from './harvestYield'
 
 import { recordFieldWorkSwing } from './fieldWorkRecovery'
@@ -65,36 +67,43 @@ export function workReady(
 ): boolean {
     return canPerformSkillAction(actor, now) && now >= state.gatherAllowedAt
 }
+export function gatherRefusal(
+    reason: AuthoredPhrase,
+    reasonCode?: GatherInspection['reasonCode']
+): GatherInspection {
+    return {
+        status: 'stop',
+        reason: reason.text,
+        reasonMessage: reason.textMessage,
+        ...(reasonCode === undefined ? {} : { reasonCode }),
+    }
+}
+
 export function inspectGather(
     actor: GameCharacter,
     state: PlayerAdventure,
     node: AdventureResourceNode,
     operation: GatherOperation,
     now: number,
-    navigation?: NavigationService
+    navigation?: NavigationService,
+    random?: () => number
 ): GatherInspection {
-    const stop = (
-        reason: AuthoredPhrase,
-        reasonCode?: GatherInspection['reasonCode']
-    ): GatherInspection => ({
-        status: 'stop',
-        reason: reason.text,
-        reasonMessage: reason.textMessage,
-        ...(reasonCode === undefined ? {} : { reasonCode }),
-    })
     if (
         !gatherActorAvailable(actor, node, now) ||
         navigation === undefined ||
         node.bounds === undefined
     ) {
-        return stop(authoredPhrase('resource.workUnavailable'))
+        return gatherRefusal(authoredPhrase('resource.workUnavailable'))
+    }
+    if (operation === 'pick_apples') {
+        refreshApples(node, now, random)
     }
     if (!operationMatches(node, operation)) {
-        return stop(authoredPhrase('resource.sourceChanged'))
+        return gatherRefusal(changedSourceNotice(node, operation, now))
     }
     const work = gatheringTool(actor, node, operation)
     if (work === undefined) {
-        return stop(missingToolNotice(actor, operation), 'tool')
+        return gatherRefusal(missingToolNotice(actor, operation), 'tool')
     }
     const energyRefusal = workEnergyRefusal(
         actor,
@@ -102,36 +111,36 @@ export function inspectGather(
         isFieldStrikeHarvest(node, operation)
     )
     if (energyRefusal !== undefined) {
-        return stop(energyRefusal, 'energy')
+        return gatherRefusal(energyRefusal, 'energy')
     }
     if (
         !canAddInventoryItems(actor.inventory, harvestOutputs(node, operation))
     ) {
-        return stop(authoredPhrase('resource.workNoSpacePreserved'), 'capacity')
+        return gatherRefusal(
+            authoredPhrase('resource.workNoSpacePreserved'),
+            'capacity'
+        )
     }
     if (resourceReachable(actor, node.bounds, navigation)) {
         return inspectNearbyWork(actor, state, now, work)
     }
     const target = resourceApproach(actor, node.bounds, navigation, 240)
     return target === undefined
-        ? stop(authoredPhrase('resource.workUnreachable'))
+        ? gatherRefusal(authoredPhrase('resource.workUnreachable'))
         : { status: 'range', target }
 }
 
-function workEnergyRefusal(
-    actor: GameCharacter,
-    paid: number,
-    fieldStrike: boolean
-): AuthoredPhrase | undefined {
-    if (actor.energy >= paid) {
-        return undefined
-    }
-    if (!fieldStrike) {
-        return authoredPhrase('resource.workEnergy', { energy: paid })
-    }
-    return effectiveMaxEnergy(actor) < paid
-        ? authoredPhrase('resource.workMaxEnergy')
-        : undefined
+function changedSourceNotice(
+    node: AdventureResourceNode,
+    operation: GatherOperation,
+    now: number
+) {
+    const remaining = (node.appleHarvest?.readyAt ?? 0) - now
+    return operation === 'pick_apples' && remaining > 0
+        ? authoredPhrase('resource.applesRipening', {
+              seconds: Math.ceil(remaining / 1000),
+          })
+        : authoredPhrase('resource.sourceChanged')
 }
 
 function inspectNearbyWork(
@@ -157,36 +166,19 @@ function inspectNearbyWork(
     return { status: 'ready', tool: work.tool }
 }
 
-function missingToolNotice(
-    actor: GameCharacter,
-    operation: GatherOperation
-): AuthoredPhrase {
-    const fromBag = hasStar(actor, ARTISAN_STARS.root)
-    if (operation === 'clear_stump') {
-        return authoredPhrase(
-            fromBag
-                ? 'resource.axeAvailableRequired'
-                : 'resource.axeEquippedRequired'
-        )
-    }
-    return authoredPhrase(
-        fromBag
-            ? 'resource.toolAvailableRequired'
-            : 'resource.toolEquippedRequired'
-    )
-}
-
 export function resolveGather(
     actor: GameCharacter,
     state: PlayerAdventure,
     node: AdventureResourceNode,
     now: number,
-    navigation?: NavigationService,
+    nav?: NavigationService,
     drops?: HarvestDrops,
-    operation: GatherOperation = 'harvest'
+    operation: GatherOperation = 'harvest',
+    realNow?: () => number
 ): GameEventPayload[] {
     growLogMoss(node, now)
-    const check = inspectGather(actor, state, node, operation, now, navigation)
+    const random = drops?.random
+    const check = inspectGather(actor, state, node, operation, now, nav, random)
     if (check.status !== 'ready') {
         recordGatherRefusal(state, check)
         return []
@@ -195,7 +187,7 @@ export function resolveGather(
     if (work === undefined) {
         return []
     }
-    const portion = commitGatherYield(actor, node, operation, drops?.random)
+    const portion = commitGatherYield(actor, node, operation, random, realNow)
     if (portion === undefined) {
         setAuthoredNotice(state, 'resource.workNoSpace')
         return []
@@ -236,7 +228,8 @@ export function resolveGather(
         node,
         outputs,
         notice,
-        collisionBounds
+        collisionBounds,
+        operation
     )
     if (strike !== undefined) {
         if (node.source === 'tree') {

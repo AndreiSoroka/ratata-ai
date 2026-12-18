@@ -1,16 +1,25 @@
 <script setup lang="ts">
 import type { PartySnapshot } from '@my-game-ratata/contracts'
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 
 import { characterName, tGame } from '@/shared/lib/i18n'
 import { darkPanelButtonColors, GameBar, HudFrame, UiButton } from '@/shared/ui/common'
 
 const props = defineProps<{
     party: PartySnapshot
+    playerId?: string
     selectedId?: string
     currentLocationId?: string
 }>()
-const emit = defineEmits<{ select: [id: string]; leave: [] }>()
+const emit = defineEmits<{ select: [id: string]; transfer: [id: string]; leave: [] }>()
+const namePrefix = useId()
+const canTransfer = computed(
+    () =>
+        props.playerId === props.party.leaderId &&
+        props.party.members.some(
+            (member) => member.id === props.playerId && member.online && member.alive
+        )
+)
 const members = computed(() =>
     [...props.party.members].sort(
         (a, b) => Number(b.id === props.party.leaderId) - Number(a.id === props.party.leaderId)
@@ -28,51 +37,65 @@ const members = computed(() =>
             <h2>
                 {{ tGame('game.world.party') }} <span>{{ members.length }}/4</span>
             </h2>
-            <div v-for="member in members" :key="member.id" class="party-member">
-                <UiButton
-                    class="party-member__button"
-                    appearance="panel"
-                    panel="panel-015"
-                    size="compact"
-                    align="start"
-                    stretch
-                    :colors="darkPanelButtonColors"
-                    :aria-pressed="selectedId === member.id"
-                    :selected="selectedId === member.id"
-                    @click="emit('select', member.id)"
-                >
-                    <span class="party-member__name">
-                        <span
-                            v-if="member.id === party.leaderId"
-                            role="img"
-                            :aria-label="tGame('game.world.leader')"
-                        >
-                            <svg width="14" height="12" viewBox="0 0 14 12" aria-hidden="true">
-                                <path
-                                    fill="currentColor"
-                                    d="M1 2L4 5L7 0L10 5L13 2L11 9H3ZM3 10H11V12H3Z"
-                                />
-                            </svg>
-                        </span>
-                        {{ characterName(member.id, member.nickname) }}
-                    </span>
-                    <small v-if="!member.alive">{{ tGame('game.world.waitingForRescue') }}</small>
-                    <small v-else-if="!member.online">{{ tGame('game.world.offline') }}</small>
-                    <small
-                        v-else-if="currentLocationId && member.locationId !== currentLocationId"
-                        >{{ tGame('game.world.anotherLocation') }}</small
+            <template v-for="member in members" :key="member.id">
+                <div class="party-member">
+                    <UiButton
+                        class="party-member__button"
+                        appearance="panel"
+                        panel="panel-015"
+                        size="compact"
+                        align="start"
+                        stretch
+                        :colors="darkPanelButtonColors"
+                        :aria-pressed="selectedId === member.id"
+                        :selected="selectedId === member.id"
+                        @click="emit('select', member.id)"
                     >
+                        <span class="party-member__name" :id="namePrefix + member.id">
+                            <span
+                                v-if="member.id === party.leaderId"
+                                role="img"
+                                :aria-label="tGame('game.world.leader')"
+                            >
+                                <svg width="14" height="12" viewBox="0 0 14 12" aria-hidden="true">
+                                    <path
+                                        fill="currentColor"
+                                        d="M1 2L4 5L7 0L10 5L13 2L11 9H3ZM3 10H11V12H3Z"
+                                    />
+                                </svg>
+                            </span>
+                            {{ characterName(member.id, member.nickname) }}
+                        </span>
+                        <small v-if="!member.alive">{{
+                            tGame('game.world.waitingForRescue')
+                        }}</small>
+                        <small v-else-if="!member.online">{{ tGame('game.world.offline') }}</small>
+                        <small
+                            v-else-if="currentLocationId && member.locationId !== currentLocationId"
+                            >{{ tGame('game.world.anotherLocation') }}</small
+                        >
+                    </UiButton>
+                    <GameBar
+                        class="party-member__health"
+                        :value="member.hpPercent"
+                        :height="5"
+                        color="var(--ui-dark-panel-positive)"
+                        track-color="var(--ui-dark-panel-surface)"
+                        :shadow="false"
+                        aria-hidden="true"
+                    />
+                </div>
+                <UiButton
+                    v-if="canTransfer && member.id !== playerId && member.alive && member.online"
+                    size="compact"
+                    class="party-transfer"
+                    :aria-describedby="namePrefix + member.id"
+                    :colors="darkPanelButtonColors"
+                    @click="emit('transfer', member.id)"
+                >
+                    {{ tGame('game.world.transferLeadership') }}
                 </UiButton>
-                <GameBar
-                    class="party-member__health"
-                    :value="member.hpPercent"
-                    :height="5"
-                    color="var(--ui-dark-panel-positive)"
-                    track-color="var(--ui-dark-panel-surface)"
-                    :shadow="false"
-                    aria-hidden="true"
-                />
-            </div>
+            </template>
             <UiButton
                 size="compact"
                 class="party-leave"
@@ -106,6 +129,10 @@ h2 {
 }
 .party-leave {
     margin-top: 3px;
+}
+.party-transfer {
+    margin-top: -3px;
+    font-size: 11px;
 }
 .party-member__name {
     display: block;

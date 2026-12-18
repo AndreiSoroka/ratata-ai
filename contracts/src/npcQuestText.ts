@@ -184,8 +184,8 @@ export const npcQuestText: Readonly<Record<string, Pair>> = {
         'Clear the Trails',
     ],
     'authored.guild.quest.slimeHuntDescription': [
-        'Победите трёх враждебных слизней. Для общего прогресса участник отряда должен быть рядом с победой.',
-        'Defeat three hostile slimes. A party member must be nearby for the victory to count toward shared progress.',
+        'Победите трёх враждебных слизней. Их можно выманить, подойдя к пруду или выпив из него. Для общего зачёта участник отряда должен быть рядом в момент победы.',
+        'Defeat three hostile slimes. Approach a pond or drink from it to try to lure one out. A party member must be nearby for the victory to count toward shared progress.',
     ],
     'authored.guild.quest.skeletonHuntTitle': [
         'Кости старого тракта',

@@ -12,11 +12,12 @@ import { kaplyaSafetyActive } from '../src/game/companionSafety'
 import { hasStar } from '../src/game/constellations'
 import { distance } from '../src/game/math'
 import { NavigationService } from '../src/game/navigation'
-import { GameRoom } from '../src/game/room'
+import type { GameRoom } from '../src/game/room'
 import { WorldMaps } from '../src/game/worldMaps'
 import { outsideUnchosenPassages } from '../src/game/worldPassages'
 import { existingNpc, waitForNpcAi } from './npcAiRoomHelpers'
 import { joinScenarioRoom } from './scenarioRoomHelpers'
+import { createSlimeTestRoom } from './slimeRoomFixture'
 
 const rooms: GameRoom[] = []
 beforeEach(() => {
@@ -44,7 +45,11 @@ function fixture(id: string, heroClass?: HeroClass, worldMaps?: WorldMaps) {
             tileWidth: 16,
             width: 20,
         })
-    const room = new GameRoom(navigation, {
+    const east = worldLocationNeighbor(CENTER_LOCATION_ID, 'east')
+    if (east === undefined) {
+        throw new Error('The city needs an eastern route')
+    }
+    const room = createSlimeTestRoom(east.id, navigation, {
         ...(worldMaps === undefined ? {} : { worldMaps }),
         ai: {
             config: parseNpcAiConfig(
@@ -81,7 +86,7 @@ function fixture(id: string, heroClass?: HeroClass, worldMaps?: WorldMaps) {
     rooms.push(room)
     const player = joinScenarioRoom(room, 'Спутник', heroClass)
     const npc = existingNpc(room, id)
-    return { player, npc, room }
+    return { player, npc, room, east }
 }
 
 it('lets Leia cast the Road prayer while following a depleted ally', async () => {
@@ -313,11 +318,7 @@ it('sends Kaplya through an ordinary border and back home once the leader dies',
 })
 
 it('lets visible danger interrupt Kaplya’s route and increases separation from it', async () => {
-    const { npc, room } = fixture('npc_magic_slime_1')
-    const east = worldLocationNeighbor(CENTER_LOCATION_ID, 'east')
-    if (east === undefined) {
-        throw new Error('The city needs an eastern route')
-    }
+    const { npc, room, east } = fixture('npc_magic_slime_1')
     const enemyId = room
         .snapshot(room.gameplayNow(), east.id)
         .characters.find((actor) => actor.creatureType === 'ooze')?.id
@@ -343,11 +344,7 @@ it('lets visible danger interrupt Kaplya’s route and increases separation from
 })
 
 it('makes a real ranged attack with Bran and a real melee attack once the enemy closes', async () => {
-    const { player, npc, room } = fixture('npc_veteran_1')
-    const east = worldLocationNeighbor(CENTER_LOCATION_ID, 'east')
-    if (east === undefined) {
-        throw new Error('The city needs an eastern route')
-    }
+    const { player, npc, room, east } = fixture('npc_veteran_1')
     npc.locationId = east.id
     const enemies = room
         .charactersFor(npc)

@@ -190,13 +190,16 @@ export interface AdventureSnapshot {
     wardRestored: boolean
 }
 
-export type GatherOperation = 'harvest' | 'clear_stump' | 'cut_sapling'
+export type GatherOperation =
+    'harvest' | 'clear_stump' | 'cut_sapling' | 'pick_apples'
 
 export interface AdventureResourceNode {
     /** Identified species, omitted for observers who have not learned Herbalist. */
     herbKind?: HerbKind
     treeSize?: 'adult' | 'small'
     treeProfile?: TreeProfile
+    /** Present only on standing mature apple trees. Zero quantity until readyAt. */
+    appleHarvest?: { quantity: number; readyAt: number }
     treeLog?: { length: 'long' | 'short'; mossy: boolean }
     source?: 'tree' | 'stone' | 'bush' | 'branches'
     phase?: 'ready' | 'stump' | 'growing' | 'depleted' | 'removed'

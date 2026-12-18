@@ -151,6 +151,15 @@ watch(
 )
 onMounted(async () => {
     await nextTick()
+    if ((props.chest.kind ?? 'chest') === 'chest') {
+        const actions = buttons()
+        const first =
+            actions.find((button) => button.dataset.dialogAction === 'all') ??
+            actions.find((button) => button.dataset.dialogAction !== 'close') ??
+            actions[0]
+        first?.focus()
+        return
+    }
     focusAction(
         props.chest.items[0]
             ? `chest:${props.chest.items[0].instanceId}`
@@ -271,6 +280,7 @@ onBeforeUnmount(() => {
                         class="chest-take-all"
                         type="button"
                         data-dialog-action="all"
+                        :highlighted="focusedId === 'all' ? true : undefined"
                         :disabled="!takeableItems.length && !hasGold"
                         @click="takeAll"
                     >

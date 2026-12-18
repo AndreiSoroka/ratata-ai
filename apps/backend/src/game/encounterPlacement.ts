@@ -27,21 +27,3 @@ export function graveChildTile(
     }
     return undefined
 }
-
-export function slimeHabitatTile(
-    navigation: NavigationService,
-    fallback: TileCoordinate,
-    occupied: readonly Vector2[]
-): TileCoordinate {
-    const desired = navigation.tileToWorld(fallback)
-    const candidates = [...(navigation.grid.encounters?.slimeHabitats ?? [])]
-        .filter(
-            (point) =>
-                !navigation.isSolidTile(navigation.worldToTile(point)) &&
-                occupied.every((position) => distance(position, point) >= 24)
-        )
-        .sort((a, b) => distance(desired, a) - distance(desired, b))
-    return candidates[0] === undefined
-        ? fallback
-        : navigation.worldToTile(candidates[0])
-}

@@ -17,7 +17,7 @@ describe('ambient speech keyboard ownership', () => {
         document.body.append(canvas, speech)
         const release = vi.fn<() => void>()
         const engine = {
-            input: { pointers: { primary: { on: vi.fn<() => void>(), off: vi.fn<() => void>() } } },
+            input: { pointers: { on: vi.fn<() => void>(), off: vi.fn<() => void>() } },
         } as unknown as Engine
         const remove = installRuntimeInputs(engine, canvas, {
             release,

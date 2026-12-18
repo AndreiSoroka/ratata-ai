@@ -1,6 +1,7 @@
 import {
     type AdventureMaterial,
     type AdventureResourceNode,
+    ARTISAN_STARS,
     type AuthoredPhrase,
     authoredPhrase,
     type GameEventPayload,
@@ -9,8 +10,45 @@ import {
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
+import { hasStar } from './constellations'
+import { effectiveMaxEnergy } from './effectiveResources'
 import type { InventoryItemInstance } from './inventory'
 import { withWorldSound } from './worldSound'
+
+export function workEnergyRefusal(
+    actor: GameCharacter,
+    paid: number,
+    fieldStrike: boolean
+): AuthoredPhrase | undefined {
+    if (actor.energy >= paid) {
+        return undefined
+    }
+    if (!fieldStrike) {
+        return authoredPhrase('resource.workEnergy', { energy: paid })
+    }
+    return effectiveMaxEnergy(actor) < paid
+        ? authoredPhrase('resource.workMaxEnergy')
+        : undefined
+}
+
+export function missingToolNotice(
+    actor: GameCharacter,
+    operation: GatherOperation
+): AuthoredPhrase {
+    const fromBag = hasStar(actor, ARTISAN_STARS.root)
+    if (operation === 'clear_stump') {
+        return authoredPhrase(
+            fromBag
+                ? 'resource.axeAvailableRequired'
+                : 'resource.axeEquippedRequired'
+        )
+    }
+    return authoredPhrase(
+        fromBag
+            ? 'resource.toolAvailableRequired'
+            : 'resource.toolEquippedRequired'
+    )
+}
 
 export function gatherResultNotice(
     node: AdventureResourceNode,
@@ -140,7 +178,8 @@ export function successfulGatherEvents(
     node: AdventureResourceNode,
     outputs: InventoryItemInstance[],
     notice: AuthoredPhrase,
-    collisionBounds: AdventureResourceNode['collisionBounds']
+    collisionBounds: AdventureResourceNode['collisionBounds'],
+    operation: GatherOperation = 'harvest'
 ): GameEventPayload[] {
     const events: GameEventPayload[] =
         outputs.length === 0
@@ -156,6 +195,7 @@ export function successfulGatherEvents(
     const sourceBounds = collisionBounds ?? node.bounds
     if (
         first !== undefined &&
+        operation !== 'pick_apples' &&
         (node.source === 'tree' || node.source === 'stone')
     ) {
         withWorldSound(

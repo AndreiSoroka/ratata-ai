@@ -2,6 +2,15 @@ import type { ItemId } from './inventory'
 
 export type TreeProfile = 'forest' | 'apple' | 'pine'
 
+/** Hand picking is independent of the side drop for a completed log. */
+export const APPLE_HARVEST = {
+    min: 2,
+    max: 3,
+    energy: 1,
+    durationMs: 800,
+    regrowMs: 10 * 60_000,
+} as const
+
 export interface TreeSideDrop {
     readonly itemId: ItemId
     readonly chance: number

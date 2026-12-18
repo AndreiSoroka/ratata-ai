@@ -213,7 +213,12 @@ export const abilityDecisionSchemas = [
                             kind: { const: 'gather' },
                             nodeId: targetId,
                             operation: {
-                                enum: ['harvest', 'clear_stump', 'cut_sapling'],
+                                enum: [
+                                    'harvest',
+                                    'clear_stump',
+                                    'cut_sapling',
+                                    'pick_apples',
+                                ],
                             },
                         },
                     },

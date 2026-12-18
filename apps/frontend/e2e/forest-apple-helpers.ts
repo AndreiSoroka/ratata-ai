@@ -231,6 +231,7 @@ async function faceTestTree(
                 .filter(
                     (node) =>
                         node.source === 'tree' &&
+                        node.appleHarvest === undefined &&
                         node.phase === 'ready' &&
                         node.remaining >= 2 &&
                         node.bounds !== undefined &&

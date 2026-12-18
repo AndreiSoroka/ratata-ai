@@ -24,6 +24,10 @@ export const resourceNoticeLines = {
         'Дерево надрублено.',
         'The tree has been notched.',
     ],
+    'resource.applesRipening': [
+        'Яблоки ещё созревают. Осталось {seconds} сек.',
+        'Apples are still ripening. Ready in {seconds} sec.',
+    ],
     'resource.saplingCleared': [
         'Саженец удалён без добычи.',
         'The sapling was removed without yielding any materials.',

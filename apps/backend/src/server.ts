@@ -8,6 +8,7 @@ import type { ServerWebSocket } from 'bun'
 import { handleAgentRequest } from './agentBridge'
 import type { GameRoom } from './game/room'
 import type { RoomSocketData } from './game/roomMessaging'
+import type { NetworkDiagnostics } from './network/networkDiagnostics'
 import type { WorldAdmin } from './worldAdmin'
 import { worldMapResponse } from './worldMapResponse'
 
@@ -115,11 +116,13 @@ function websocketResponse(
 }
 
 export function createWebSocketHandlers(
-    ref: RoomRef
+    ref: RoomRef,
+    network?: NetworkDiagnostics
 ): Bun.WebSocketHandler<RoomSocketData> {
     return {
         perMessageDeflate: true,
-        close(ws) {
+        close(ws, code) {
+            network?.close(ws, code)
             activeRoom(ref)?.handleClose(ws)
         },
         data: {} as RoomSocketData,
@@ -127,6 +130,7 @@ export function createWebSocketHandlers(
             activeRoom(ref)?.handleMessage(ws, message)
         },
         open(ws) {
+            network?.open(ws)
             activeRoom(ref)?.handleOpen(ws)
         },
     }

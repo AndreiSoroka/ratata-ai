@@ -3,6 +3,7 @@ import type { CharacterArchetype, ClientMessage, HeroClass } from '@my-game-rata
 import { provide, ref } from 'vue'
 
 import { provideItemFreshnessClock } from '@/entities/items'
+import { PartyPanel } from '@/entities/parties'
 import { tGame } from '@/shared/lib/i18n'
 
 import { useCartographyShortcut } from '../model/cartographyView'
@@ -171,6 +172,17 @@ function interact(command: ClientMessage): void {
                     @close="planting = false"
                     @command="game.sendCommand($event)"
                 />
+                <PartyPanel
+                    v-if="snapshot?.party && localCharacter"
+                    class="gameplay-party-panel"
+                    :party="snapshot.party"
+                    :player-id="localCharacter.id"
+                    :current-location-id="snapshot.location?.id"
+                    :selected-id="gameplay?.selectedId"
+                    @select="gameplay?.select($event)"
+                    @transfer="gameWindows?.requestTransfer($event)"
+                    @leave="game?.sendCommand({ type: 'party_leave' })"
+                />
                 <GameplayOverlay
                     v-if="snapshot && localCharacter"
                     ref="gameplay"
@@ -223,6 +235,7 @@ function interact(command: ClientMessage): void {
                 />
                 <ChestContainer
                     v-if="chest && localCharacter && !inventoryOpen"
+                    :key="chest.chestId"
                     :chest="chest"
                     :player="localCharacter"
                     @close="closeChest"

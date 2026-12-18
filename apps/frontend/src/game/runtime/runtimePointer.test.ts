@@ -4,7 +4,14 @@ import type {
     WorldObjectSnapshot,
     WorldSnapshot,
 } from '@my-game-ratata/contracts'
-import { type Engine, GlobalCoordinates, PointerButton, type PointerEvent, vec } from 'excalibur'
+import {
+    type Engine,
+    GlobalCoordinates,
+    PointerButton,
+    type PointerEvent,
+    PointerType,
+    vec,
+} from 'excalibur'
 import { describe, expect, it, vi } from 'vitest'
 
 import { atlasFixture } from '../testing/cartographyFixtures'
@@ -211,6 +218,40 @@ it('uses the clicked mastery stone only when within reach and preserves modified
     handleRuntimePointer(pointer(), context)
     expect(context.send).toHaveBeenLastCalledWith({ type: 'move_to', target: stone.position })
 })
+
+it.each([PointerType.Mouse, PointerType.Touch])(
+    'picks fruit by %s and never chops on a repeat',
+    (pointerType) => {
+        const node: AdventureResourceNode = {
+            id: 'orchard',
+            kind: 'wood',
+            source: 'tree',
+            treeProfile: 'apple',
+            phase: 'ready',
+            remaining: 8,
+            locationId: 'map-2-2',
+            position: { x: 100, y: 150 },
+            appleHarvest: { quantity: 2, readyAt: 0 },
+        }
+        const context = {
+            ...setup(),
+            resourceVisible: () => true,
+            snapshot: {
+                ...worldFixture([characterFixture('hero')]),
+                adventure: { ...adventureFixture(), resourceNodes: [node] },
+            },
+        }
+        const event = Object.assign(pointer(), { pointerType })
+        handleRuntimePointer(event, context)
+        node.appleHarvest = { quantity: 0, readyAt: 600_000 }
+        handleRuntimePointer(event, context)
+        const command = {
+            type: 'auto_action',
+            action: { kind: 'gather', nodeId: 'orchard', operation: 'pick_apples' },
+        }
+        expect(context.send.mock.calls).toEqual([[command], [command]])
+    }
+)
 
 it('starts only the clicked visible source, clears stumps separately, and leaves saplings for their menu', () => {
     const node: AdventureResourceNode = {

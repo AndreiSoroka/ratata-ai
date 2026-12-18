@@ -63,6 +63,10 @@ it('allocates stable spring identities only on mixed floors and keeps their drin
     }
 
     for (const actor of spawned) {
+        expect(actor.config.combat).toMatchObject({
+            minDamage: 12,
+            maxDamage: 24,
+        })
         const { dungeonSpringHome: home, locationId, position } = actor
         assert(home !== undefined)
         const { navigation, inventory } = world.get(locationId)
@@ -164,13 +168,13 @@ it('keeps the debug slime defeated for ten minutes and respawns the same identit
     }
 })
 
-it('keeps an ordinary slime on the standard respawn duration', () => {
+it('keeps a dedicated debug combat slime on its standard respawn schedule', () => {
     const maps = new WorldMaps({ profile: 'debug', seed: 'surface-slime' })
     const navigation = maps.navigation(CENTER_LOCATION_ID)
     const { character: slime } = createSlimeAt(
         navigation,
         { x: 40, y: 40 },
-        '_outdoor'
+        '_debug_combat'
     )
     slime.applyDamage(10_000, now)
     slime.queueRespawn(now, 15_000)

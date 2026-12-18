@@ -1,6 +1,37 @@
-import type { ServerMessage } from '@my-game-ratata/contracts'
+import type {
+    GameEventPayload,
+    GameLocale,
+    MapSummary,
+    PlantTreePreview,
+    ServerMessage,
+    SpeechTranslationServerMessage,
+    WorldSnapshot,
+} from '@my-game-ratata/contracts'
 
 import { tGame, tLocalized } from '@/shared/lib/i18n'
+
+import type { SnapshotReference } from './runtimeSnapshotStream'
+
+export interface RuntimeSocketHandlers {
+    isStopped: () => boolean
+    onError: (message: string, code?: string) => void
+    onEvent: (event: GameEventPayload, serverTime: number) => void
+    onSpeechTranslation?: (translation: SpeechTranslationServerMessage) => void
+    getLocale?: () => GameLocale
+    onSnapshot: (snapshot: WorldSnapshot, reference: SnapshotReference) => void
+    onStreamReset?: (snapshot?: WorldSnapshot) => void
+    onSnapshotInvalidated?: () => void
+    onPlantingPreview?: (preview: PlantTreePreview) => void
+    onStatus: (message: string) => void
+    onWorldInit: (
+        playerId: string,
+        snapshot: WorldSnapshot,
+        map: MapSummary,
+        reference: SnapshotReference,
+        tickMs: number,
+        resumeToken?: string
+    ) => void
+}
 
 export type SocketErrorMessage = Extract<ServerMessage, { type: 'error' }>
 

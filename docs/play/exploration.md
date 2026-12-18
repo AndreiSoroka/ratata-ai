@@ -18,6 +18,17 @@ satiety. Pond water can poison you, especially if the pond has plants. A third d
 one minute causes **Overfull** for 30 seconds. You move 20% slower and can drink again when the
 effect ends. The timer appears in the effect strip.
 
+On the surface, a wild slime can appear when anyone, including a worker, comes within 48 pixels
+of a drinking pond (10% chance) or takes a successful drink there (35% chance per sip).
+Walk more than 64 pixels away before approaching again. Each pond supports one living slime
+at a time, subject to the location's danger limit and a free spot on its shore.
+
+Workers flee and seek help as soon as they see a hostile slime. After you defeat it, take the
+heart from its body. The pond stays quiet for ten minutes of game time. Only a fresh approach
+or drink can then attract another slime. Underground springs keep their own respawn schedule.
+All slimes, including Kaplya and player slimes, deal 12–24 base damage per strike before
+bonuses and protection. Poison damage is separate.
+
 Novogorod residents sometimes take a break to drink once at the town well, then return to
 their work or walk. They visit one at a time. You can still drink while a resident is there.
 

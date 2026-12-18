@@ -10,7 +10,7 @@ afterEach(() => vi.unstubAllGlobals())
 describe('city and wilderness initial snapshots', () => {
     it('uses localized labels for generated actors and leaves player names to their owners', () => {
         expect(npcDisplayName('mob_skeleton_1_map-2-1', 'ru')).toBe('Скелет')
-        expect(npcDisplayName('mob_slime_1_map-2-1', 'en')).toBe('Slime')
+        expect(npcDisplayName('mob_slime_1_pond_map-2-1_1', 'en')).toBe('Slime')
         expect(
             npcDisplayName('mob_fat_zombie_1_dungeon-small-floor-2_1', 'en')
         ).toBe('Fat Zombie')
@@ -26,7 +26,7 @@ describe('city and wilderness initial snapshots', () => {
         expect(npcDisplayName('player_1', 'en')).toBeUndefined()
     })
 
-    it('starts players in a peaceful city and keeps skeletons and slimes outside it', () => {
+    it('starts players in a peaceful city with only skeletons in the outskirts', () => {
         vi.stubGlobal('Bun', { env: {} })
         const room = new GameRoom()
         const sent: ServerMessage[] = []
@@ -65,16 +65,15 @@ describe('city and wilderness initial snapshots', () => {
         const skeleton = wilderness.find(
             (character) => character.id === 'mob_skeleton_1_map-3-2'
         )
-        const slime = wilderness.find(
-            (character) => character.id === 'mob_slime_1_map-3-2'
+        expect(wilderness.some(({ archetype }) => archetype === 'slime')).toBe(
+            false
         )
         const wildernessNavigation = loadNavigationService('map-3-2')
 
         if (
             player === undefined ||
             girl === undefined ||
-            skeleton === undefined ||
-            slime === undefined
+            skeleton === undefined
         ) {
             throw new Error('Missing city residents or wilderness enemies')
         }
@@ -97,17 +96,6 @@ describe('city and wilderness initial snapshots', () => {
         expect(room.getCharacter(skeleton.id)?.config.resources.maxEnergy).toBe(
             225
         )
-        expect(slime.archetype).toBe('slime')
-        expect(slime.faction).toBe('monsters')
-        expect(slime.resources.energy).toEqual({
-            kind: 'percent',
-            percent: 100,
-            hasCapacity: true,
-        })
-        expect(room.getCharacter(slime.id)?.config.resources.maxEnergy).toBe(60)
-
-        expect(skeleton).toBeDefined()
-        expect(slime).toBeDefined()
         expect(girl).toBeDefined()
 
         expect(
@@ -121,11 +109,6 @@ describe('city and wilderness initial snapshots', () => {
         expect(
             wildernessNavigation.isSolidTile(
                 wildernessNavigation.worldToTile(skeleton.position)
-            )
-        ).toBe(false)
-        expect(
-            wildernessNavigation.isSolidTile(
-                wildernessNavigation.worldToTile(slime.position)
             )
         ).toBe(false)
     })

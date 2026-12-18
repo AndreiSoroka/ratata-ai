@@ -133,12 +133,13 @@ export function worldTargetCandidates(
                 key: `resource:${node.id}`,
                 id: node.id,
                 kind: 'resource',
-                name:
-                    node.phase === 'stump'
-                        ? tGame('game.world.stump')
-                        : node.phase === 'growing'
-                          ? tGame('game.world.saplingWorldTargetSelection')
-                          : itemName(node.kind === 'herbs' ? herbItemForNode(node) : node.kind),
+                name: node.appleHarvest
+                    ? tGame('game.world.appleTree')
+                    : node.phase === 'stump'
+                      ? tGame('game.world.stump')
+                      : node.phase === 'growing'
+                        ? tGame('game.world.saplingWorldTargetSelection')
+                        : itemName(node.kind === 'herbs' ? herbItemForNode(node) : node.kind),
                 position: node.position,
                 bounds: node.bounds,
             })),

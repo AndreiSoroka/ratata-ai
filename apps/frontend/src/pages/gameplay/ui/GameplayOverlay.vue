@@ -11,7 +11,6 @@ import {
 } from '@my-game-ratata/contracts'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-import { PartyPanel } from '@/entities/parties'
 import { tGame } from '@/shared/lib/i18n'
 
 import { movementKeys } from '../../../game/runtime/input'
@@ -225,15 +224,6 @@ defineExpose({
 })
 </script>
 <template>
-    <PartyPanel
-        v-if="snapshot.party"
-        class="gameplay-party-panel"
-        :party="snapshot.party"
-        :current-location-id="snapshot.location?.id"
-        :selected-id="selectedId"
-        @select="select"
-        @leave="send({ type: 'party_leave' })"
-    />
     <ActionChannelStatus
         :player="player"
         :server-time="snapshot.serverTime"

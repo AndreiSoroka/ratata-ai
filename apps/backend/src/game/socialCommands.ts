@@ -12,6 +12,12 @@ export function parseSocialCommand(
     if (type === 'party_leave') {
         return { message: { type } }
     }
+    if (type === 'party_transfer_leadership') {
+        const partyId = record['partyId']
+        return validId(partyId) && validId(targetId)
+            ? { message: { type, partyId, targetId } }
+            : { error: 'A party and a new leader are required.' }
+    }
     if (type === 'party_invite' && validId(targetId)) {
         return { message: { type, targetId } }
     }

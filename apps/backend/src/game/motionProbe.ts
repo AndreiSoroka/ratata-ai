@@ -1,13 +1,65 @@
+import type { BrowserNetworkReport } from '@my-game-ratata/contracts'
+
 import type { ParseResult } from './messages'
 import { type RoomSocket, send } from './roomMessaging'
 
 const minReplyIntervalMs = 500
 const lastReplyTimes = new WeakMap<RoomSocket, number>()
 
-export function parseMotionPing(id: unknown): ParseResult {
-    return typeof id === 'number' && Number.isSafeInteger(id) && id > 0
-        ? { message: { type: 'motion_ping', id } }
-        : { error: 'Invalid motion probe id' }
+export function parseMotionPing(id: unknown, report?: unknown): ParseResult {
+    if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) {
+        return { error: 'Invalid motion probe id' }
+    }
+    const diagnostics = parseReport(report)
+    return {
+        message: {
+            type: 'motion_ping',
+            id,
+            ...(diagnostics === undefined ? {} : { diagnostics }),
+        },
+    }
+}
+
+const numericFields = [
+    'durationMs',
+    'replies',
+    'rttAvgMs',
+    'rttMaxMs',
+    'jitterMaxMs',
+    'unanswered',
+    'snapshots',
+    'gapAvgMs',
+    'gapMaxMs',
+    'fps',
+    'frameMaxMs',
+    'longFrames',
+] as const
+
+/** Ignore malformed reports without breaking a valid movement probe. */
+function parseReport(input: unknown): BrowserNetworkReport | undefined {
+    if (input === null || typeof input !== 'object') {
+        return
+    }
+    const record = input as Record<string, unknown>
+    const hidden = record['hidden']
+    const mapLoading = record['mapLoading']
+    if (typeof hidden !== 'boolean' || typeof mapLoading !== 'boolean') {
+        return
+    }
+    const metrics = {} as Record<(typeof numericFields)[number], number>
+    for (const key of numericFields) {
+        const n = record[key]
+        if (
+            typeof n !== 'number' ||
+            !Number.isFinite(n) ||
+            n < 0 ||
+            n > 86_400_000
+        ) {
+            return
+        }
+        metrics[key] = n
+    }
+    return { ...metrics, hidden, mapLoading }
 }
 
 export function replyToMotionPing(

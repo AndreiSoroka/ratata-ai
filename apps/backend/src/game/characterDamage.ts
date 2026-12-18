@@ -61,7 +61,7 @@ export function applyCharacterDamage(
         clearAshExhaustion(character)
         clearCombatTransient(character, now)
         character.combat.stunImmuneUntil = 0
-        notifyCharacterDeath(character)
+        notifyCharacterDeath(character, now)
         character.actionLockUntil = 0
         character.setAnimation('death', now)
         character.clearPath()

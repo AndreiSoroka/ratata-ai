@@ -4,8 +4,36 @@ import { bindingUnavailable } from '../../pages/gameplay/model/hotbarActions'
 import { characterFixture, worldFixture } from '../testing/characterFixture'
 import { graveFixture } from '../testing/graveFixture'
 import { gravePrayerPreview } from './graveInteractions'
-import { farmAction } from './nearbyMaterialActions'
+import { farmAction, forestResourceActions } from './nearbyMaterialActions'
 import { theftActions } from './theftActions'
+
+it('offers picking before chopping and counts down shared fruit in server time', () => {
+    const tree = {
+        id: 'apple',
+        kind: 'wood',
+        locationId: 'map-1-2',
+        position: { x: 0, y: 0 },
+        source: 'tree',
+        treeProfile: 'apple',
+        phase: 'ready',
+        remaining: 8,
+    } as const
+    const ripe = forestResourceActions(
+        { ...tree, appleHarvest: { quantity: 3, readyAt: 0 } },
+        1_000
+    )
+    expect(ripe).toMatchObject([
+        { label: 'Собрать яблоки', command: { action: { operation: 'pick_apples' } } },
+        { label: 'Рубить яблоню', command: { action: { operation: 'harvest' } } },
+    ])
+    const unripe = { ...tree, appleHarvest: { quantity: 0, readyAt: 601_000 } }
+    expect(forestResourceActions(unripe, 1_000)[0]).toMatchObject({
+        label: 'Яблоки созреют через 10:00',
+        disabled: true,
+    })
+    expect(forestResourceActions(unripe, 600_999)[0]?.label).toBe('Яблоки созреют через 0:01')
+    expect(forestResourceActions(unripe, 600_999)[1]).toEqual(ripe[1])
+})
 
 function abilityPlayer() {
     return characterFixture('hero', {

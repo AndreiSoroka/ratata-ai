@@ -6,7 +6,9 @@
 
 Stand within reach, face the chest and press **F** or tap **Open chest**. Your bag is on the left
 and the contents are on the right. Click or tap an item to move it, or use the [container shortcuts](keyboard-and-mouse.md#menus-and-inventory).
-**Take all** takes what fits and leaves the rest in the chest. Moving out of reach closes the window.
+**Take all** is highlighted on opening if anything fits. Release the opening key and press **F**,
+**Enter** or **Space**, or tap **Take all**. Anything that does not fit stays in the chest.
+Moving out of reach closes the window.
 
 Use **Search body** or **Search [name]** on a corpse. You can take remaining items and use
 **Take gold** if offered. Corpses cannot accept deposits.
@@ -14,6 +16,12 @@ Use **Search body** or **Search [name]** on a corpse. You can take remaining ite
 
 ## Gather and plant
 
+- To pick apples by hand, click or tap a standing adult apple tree, or select it and press
+  **F** → **Pick apples**. Each shared harvest costs 1 energy and puts 2–3 apples into your bag.
+  Leave room for all of them. Otherwise the fruit stays on the branches. No axe is needed.
+  The tree stays intact. The interaction menu shows how much of the 10-minute wait remains.
+  Choose **Chop apple tree** separately to cut wood. Logging can still drop an apple on the ground.
+  [Fruit trees and brushwood](../../knowledge/forestry/brushwood.md)
 - Equip the right tool, then click or tap a resource, or select it and press **F**. Your character
   approaches and keeps working while they can. Move manually or press **Esc** to stop. If work
   stops on its own, check your tool condition, energy and bag space before trying again.
@@ -66,6 +74,11 @@ before the baker’s reservation runs out. After that, anyone nearby can take th
 
 ## Trade and complete quests
 
+- To pass the crown, choose **Transfer leadership** beside a party member and confirm their name.
+  The new leader can immediately accept and turn in party quests. Both players must be alive and
+  online, even if they are in different locations. Only the current leader needs to confirm.
+  Their pending invitations are cancelled. Membership, quest progress and reward terms stay the same.
+  [Party](../../knowledge/social/party.md)
 - If the Bell of Memory is silent, ask Mira at the guild about the city order. Accept it, bring three
   slime hearts in your bag and turn them in. The first successful delivery prepares the
   bell. Go into the chapel and use **Awaken** on the bell to open city trade, repairs and artisan

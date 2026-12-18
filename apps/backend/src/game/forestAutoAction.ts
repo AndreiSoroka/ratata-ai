@@ -39,17 +39,30 @@ export function setForestAction(
         return false
     }
     const navigation = world.navigationFor(actor)
-    const valid =
-        action.kind === 'gather'
-            ? service.inspectGather(
-                  actor,
-                  action.nodeId,
-                  gatherOperation(action),
-                  now,
-                  navigation
-              ).status !== 'stop'
-            : service.previewPlant(actor, action.position, navigation).available
-    if (!valid) {
+    if (action.kind === 'gather') {
+        const inspection = service.inspectGather(
+            actor,
+            action.nodeId,
+            gatherOperation(action),
+            now,
+            navigation
+        )
+        if (inspection.status === 'stop') {
+            if (
+                action.operation === 'pick_apples' &&
+                inspection.reason !== undefined
+            ) {
+                service.reportWorkProblem(
+                    actor,
+                    inspection.reason,
+                    inspection.reasonMessage
+                )
+            }
+            return false
+        }
+    } else if (
+        !service.previewPlant(actor, action.position, navigation).available
+    ) {
         return false
     }
     work.set(actor, {
@@ -150,6 +163,9 @@ function advanceGather(
         return finish(actor)
     }
     state.ownsLock = true
+    if (message.operation === 'pick_apples') {
+        return finish(actor)
+    }
     if (inspection.tool !== undefined && isItemBroken(inspection.tool)) {
         return finish(actor)
     }

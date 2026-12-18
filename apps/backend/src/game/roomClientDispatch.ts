@@ -3,6 +3,7 @@ import type {
     JoinClientMessage,
 } from '@my-game-ratata/contracts'
 
+import { connectionMetrics } from '../network/connectionMetrics'
 import type { GameCharacter } from './character'
 import { parseClientMessage, readSocketMessage } from './messages'
 import { replyToMotionPing } from './motionProbe'
@@ -53,6 +54,12 @@ export function createRoomMessageHandler(
         const now = current.room.gameplayNow()
         if (message.type === 'motion_ping') {
             if (current.characters.has(current.connections.get(ws) ?? '')) {
+                if (message.diagnostics !== undefined) {
+                    connectionMetrics(ws)?.observeBrowser(message.diagnostics)
+                    if (message.diagnostics.hidden) {
+                        return
+                    }
+                }
                 replyToMotionPing(ws, message.id, now, current.room.realNow())
             }
             return

@@ -8,8 +8,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createItemInstance } from '../src/game/inventory'
 import { distance } from '../src/game/math'
 import { NavigationService } from '../src/game/navigation'
-import { GameRoom } from '../src/game/room'
+import type { GameRoom } from '../src/game/room'
 import { joinScenarioRoom } from './scenarioRoomHelpers'
+import { createSlimeTestRoom } from './slimeRoomFixture'
 
 let room: GameRoom | undefined
 
@@ -98,7 +99,8 @@ function threatenedSlime(
     const width = 20
     const height = 20
     const tileSize = 16
-    const game = new GameRoom(
+    const game = createSlimeTestRoom(
+        locationId,
         new NavigationService({
             id: 'slime-flight-test',
             width,

@@ -257,7 +257,7 @@ function resourceTargets(snapshot: WorldSnapshot, player: CharacterSnapshot): Ta
         )
         return {
             key: `resource:${node.id}`,
-            name: actions[0]?.label ?? '',
+            name: node.appleHarvest ? tGame('game.world.appleTree') : (actions[0]?.label ?? ''),
             position: node.position,
             ...(node.bounds === undefined ? {} : { bounds: node.bounds }),
             range: 48,

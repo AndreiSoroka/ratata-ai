@@ -11,6 +11,7 @@ export function validResourceId(value: unknown): value is string {
 export function isGatherOperation(value: unknown): value is GatherOperation {
     return (
         value === 'harvest' ||
+        value === 'pick_apples' ||
         value === 'clear_stump' ||
         value === 'cut_sapling'
     )

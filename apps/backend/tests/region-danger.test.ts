@@ -1,5 +1,6 @@
 import {
     CENTER_LOCATION_ID,
+    encounterDifficulty,
     GRID_SIZE,
     REGION_NAME,
     WORLD_LOCATION_DEFINITIONS,
@@ -11,9 +12,12 @@ import { GameCharacter } from '../src/game/character'
 import { CHARACTER_CONFIG } from '../src/game/characterConfig'
 import { NavigationService } from '../src/game/navigation'
 import { slimeBonuses } from '../src/game/slimeProgression'
-import { createSkeleton } from '../src/game/spawns'
+import { createSkeleton, createSlime } from '../src/game/spawns'
 import { WorldLocations } from '../src/game/worldLocations'
-import { createLocationEnemies } from '../src/game/worldSpawns'
+import {
+    applyEncounterDifficulty,
+    createLocationEnemies,
+} from '../src/game/worldSpawns'
 
 function openMap(id = 'region-test'): NavigationService {
     return new NavigationService({
@@ -84,14 +88,13 @@ describe('wilderness encounter tiers and travel', () => {
             const skeletons = monsters.filter(
                 ({ character }) => character.archetype === 'skeleton'
             )
-            const slime = monsters.find(
-                ({ character }) => character.archetype === 'slime'
-            )?.character
-            if (slime === undefined) {
-                throw new Error('Missing slime')
-            }
+            const { character: slime } = createSlime(openMap(location.id))
+            applyEncounterDifficulty(slime, location)
             const slimeStats = slime.snapshot(0).stats
-            expect(monsters.length).toBeGreaterThan(previousCount)
+            const total = encounterDifficulty(dangerLevel).enemyCount
+            expect(total).toBeGreaterThan(previousCount)
+            expect(skeletons.length).toBe(Math.ceil(total / 2))
+            expect(monsters).toEqual(skeletons)
             expect(skeletons.length).toBeGreaterThan(0)
             for (const { character } of skeletons) {
                 expect(character.maxHp).toBe(50)
@@ -112,8 +115,8 @@ describe('wilderness encounter tiers and travel', () => {
                 magicResistance: 0,
                 poisonDamage: 0,
             })
-            expect(slimeStats.minDamage).toBe(dangerLevel === 4 ? 6 : 5)
-            previousCount = monsters.length
+            expect(slimeStats.minDamage).toBe(dangerLevel === 4 ? 18 : 14)
+            previousCount = total
         }
         expect(CHARACTER_CONFIG.skeleton.combat.maxHp).toBe(10)
         expect(

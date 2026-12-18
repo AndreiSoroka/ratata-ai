@@ -24,9 +24,12 @@ import {
     isWallFixture,
 } from './worldObjectReach'
 import { takeWallTorch } from './worldTorch'
-import { WorldWater } from './worldWater'
+import { isPond, WorldWater } from './worldWater'
 
 export class WorldObjects {
+    public set onPondDrink(callback: NonNullable<WorldWater['onPondDrink']>) {
+        this.water.onPondDrink = callback
+    }
     public readonly constructed = new Map<string, WorldObjectDefinition>()
     private readonly water: WorldWater
     private readonly takenTorches = new Set<string>()
@@ -135,6 +138,10 @@ export class WorldObjects {
                     ? !this.constructed.has(object.id)
                     : object.id === objectId)
         )
+    }
+
+    public ponds(locationId: string): WorldObjectDefinition[] {
+        return this.inLocation(locationId).filter(isPond)
     }
 
     public well(locationId: string): WorldObjectDefinition | undefined {

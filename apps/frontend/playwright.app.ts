@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import process from 'node:process'
 
 import { defineConfig, devices } from '@playwright/test'
@@ -60,6 +61,7 @@ export function createAppPlaywrightConfig(
                 command: 'bun run --cwd ../backend start:e2e',
                 env: {
                     ...backendEnvironment(),
+                    GAME_NETWORK_LOG_FILE: resolve('test-results', phase, 'network.jsonl'),
                     PORT: String(backendPort),
                     GAME_LOCAL_ADMIN_PORT: String(adminPort),
                     GAME_LOCAL_ADMIN_ORIGIN: `http://127.0.0.1:${String(frontendPort)}`,

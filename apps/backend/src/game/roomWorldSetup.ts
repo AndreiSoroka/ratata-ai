@@ -8,6 +8,7 @@ import { createItemInstance } from './inventory'
 import type { NavigationService } from './navigation'
 import { resolveNpcIdentitySeed } from './npcIdentityProfiles'
 import { resolveNpcSpeechSeed } from './npcSpeechProfiles'
+import { bindPondSlimes } from './pondSlimes'
 import { bindBoneSkeletonSpawns } from './roomBoneSkeletons'
 import { bindCityActivationSpawns } from './roomCityActivationSpawns'
 import { bindDungeonSecretGuards } from './roomDungeonSecrets'
@@ -110,6 +111,12 @@ export function initializeRoomCharacters(environment: SpawnEnvironment): void {
         character.animationStartedAt = spawnedAt
     }
     bindBoneSkeletonSpawns(world, environment)
+    bindPondSlimes(
+        world,
+        adventure.plotEnvironment.objects,
+        environment,
+        options.pondSlimeRandom
+    )
     bindDungeonSecretGuards(world, environment)
     bindCityActivationSpawns({ ...environment, speechSeed, identitySeed })
     environment.life.registerGraves(graves, environment.now())

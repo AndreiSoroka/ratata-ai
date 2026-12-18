@@ -1,3 +1,4 @@
+import { WESTERN_RUINS_LOCATION_ID } from '@my-game-ratata/contracts'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { getNpcRecorder } from '../src/ai/adminTurns'
@@ -19,10 +20,11 @@ import {
     type NecromancerScene,
     observeNecromancerScene,
 } from '../src/game/necromancerTactics'
-import { GameRoom } from '../src/game/room'
+import type { GameRoom } from '../src/game/room'
 import { WorldMaps } from '../src/game/worldMaps'
 import { controlledNpcProvider, npcReply } from './npcAiRuntimeFixture'
 import { joinScenarioRoom } from './scenarioRoomHelpers'
+import { createSlimeTestRoom } from './slimeRoomFixture'
 
 let room: GameRoom | undefined
 
@@ -51,7 +53,7 @@ function fixture(
             return promise
         },
     }
-    const game = new GameRoom(undefined, {
+    const game = createSlimeTestRoom(WESTERN_RUINS_LOCATION_ID, undefined, {
         worldMaps: new WorldMaps({ seed: 'savva-ai-fixture' }),
         ai: {
             config: parseNpcAiConfig(

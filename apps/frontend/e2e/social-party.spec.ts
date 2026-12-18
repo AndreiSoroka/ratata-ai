@@ -9,7 +9,7 @@ for (const viewport of [
     { width: 1280, height: 800, name: 'desktop' },
     { width: 390, height: 844, name: 'mobile' },
 ]) {
-    test(`cancels, declines and accepts party invitations from their cards (${viewport.name})`, async ({
+    test(`handles party invitations and transfers leadership (${viewport.name})`, async ({
         browser,
     }, info) => {
         test.setTimeout(viewport.name === 'desktop' ? 150_000 : 120_000)
@@ -95,7 +95,7 @@ for (const viewport of [
                 expect(leaderToast).toHaveText(`${guestName} присоединился к группе.`),
                 expect(guestToast).toHaveText('Ты вступил в группу по собственной воле.'),
             ])
-            async function expectParty(page: Page, partnerName: string) {
+            async function expectParty(page: Page, partnerName: string, expectedLeader = leaderId) {
                 await expect
                     .poll(() =>
                         page.evaluate(() => {
@@ -106,16 +106,44 @@ for (const viewport of [
                             }
                         })
                     )
-                    .toEqual({ leaderId, members: [leaderId, guestId].sort() })
+                    .toEqual({ leaderId: expectedLeader, members: [leaderId, guestId].sort() })
                 await expect(
                     page.getByLabel('Мой отряд').getByRole('button', { name: partnerName })
                 ).toBeVisible()
             }
             await Promise.all([expectParty(leader, guestName), expectParty(guest, leaderName)])
+            await transferLeadership(leader, guest, guestName)
+            await Promise.all([
+                expectParty(leader, guestName, guestId),
+                expectParty(guest, leaderName, guestId),
+            ])
         } finally {
             await context.close()
         }
     })
+}
+
+async function transferLeadership(leader: Page, guest: Page, guestName: string) {
+    const name = 'Передать лидерство'
+    const transfer = leader.getByRole('button', { name, exact: true })
+    const guestTransfer = guest.getByRole('button', { name, exact: true })
+    const dialog = leader.getByRole('dialog', { name, exact: true })
+    await expect(guestTransfer).toHaveCount(0)
+    await expect(transfer).toBeInViewport({ ratio: 1 })
+    await transfer.click()
+    await expect(dialog).toContainText(guestName)
+    await leader.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect(transfer).toBeVisible()
+    await transfer.click()
+    await dialog.getByRole('button', { name: 'Подтвердить', exact: true }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(guestTransfer).toBeVisible()
+    await expect(transfer).toHaveCount(0)
+    for (const page of [leader, guest]) {
+        const promoted = page.getByLabel('Мой отряд').getByRole('button', { name: guestName })
+        await expect(promoted.getByRole('img', { name: 'Лидер' })).toBeVisible()
+    }
 }
 
 async function assertToastBelowInvitations(page: Page, toast: Locator) {

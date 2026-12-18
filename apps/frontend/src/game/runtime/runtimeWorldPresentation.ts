@@ -1,6 +1,7 @@
 import type { ClientMessage, WorldSnapshot } from '@my-game-ratata/contracts'
 
 import { focusWorldInput } from '../ui/keyboardOwnership'
+import type { BrowserNetworkMetrics } from './browserNetworkMetrics'
 import { BuildingEntrances } from './buildingEntrances'
 import type { MotionTiming } from './ownerMotionLead'
 import type { PlantingPreview } from './plantingPreview'
@@ -19,6 +20,7 @@ import type { SnapshotReference } from './runtimeSnapshotStream'
 import type { RenderedTiledMap } from './tiledMap'
 
 interface WorldPresentationContext {
+    metrics?: () => BrowserNetworkMetrics
     send: (message: ClientMessage) => void
     inputs: Parameters<typeof installRuntimeInputs>[2]
     active: () => boolean
@@ -99,6 +101,11 @@ export class RuntimeWorldPresentation {
             inputs: this.context.inputs,
             mounted: (view) => {
                 this.view = view
+                const metrics = this.context.metrics?.()
+                if (metrics) {
+                    view.engine.on('postdraw', metrics.frame)
+                    view.run.addCleanup(() => view.engine.off('postdraw', metrics.frame))
+                }
                 const { motionTiming } = this.context.latest()
                 if (motionTiming) view.sceneActors.setMotionTiming(motionTiming)
                 this.setMapGeometry(map, mapId)
@@ -125,6 +132,7 @@ export class RuntimeWorldPresentation {
     }
 
     private suspend(): void {
+        this.context.metrics?.()?.setMapLoading(true)
         this.context.suspendInput(this.graphics.state !== undefined)
         suspendRuntimePresentation(this.view)
         this.options.onMapError?.(null)
@@ -141,6 +149,7 @@ export class RuntimeWorldPresentation {
     }
 
     private resume(): void {
+        this.context.metrics?.()?.setMapLoading(false)
         const view = this.view
         const { snapshot, playerId, reference, audioValid } = this.context.latest()
         if (!this.context.active() || !view || !snapshot) return

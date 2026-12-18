@@ -2,7 +2,7 @@ import type { GraveSourceDefinition, Vector2 } from '@my-game-ratata/contracts'
 
 export interface AuthoredEncounters {
     graves: GraveSourceDefinition[]
-    slimeHabitats: Vector2[]
+    slimeHabitats: Array<Vector2 & { water: Vector2 }>
     ashRefuge?: { home: Vector2; chestId: string; chest: Vector2 }
 }
 export interface EncounterMapObject {
@@ -68,10 +68,7 @@ export function readEncounterData(
     })
     const slimeHabitats = (habitatLayer?.objects ?? []).map((object) => {
         sourceId(object, 'habitatId', ids)
-        if (object.type !== 'slime_shore' || !validPoint(object, map)) {
-            throw new Error(`Invalid slime habitat in ${locationId}`)
-        }
-        return { x: object.x, y: object.y }
+        return readShore(object, map, locationId)
     })
     const ashRefuge =
         refugeLayer === undefined
@@ -82,6 +79,38 @@ export function readEncounterData(
         slimeHabitats,
         ...(ashRefuge === undefined ? {} : { ashRefuge }),
     }
+}
+
+function readShore(
+    object: EncounterMapObject,
+    map: EncounterMap,
+    locationId: string
+) {
+    const x = property(object, 'waterX')
+    const y = property(object, 'waterY')
+    if (
+        object.type !== 'slime_shore' ||
+        !validPoint(object, map) ||
+        typeof x !== 'number' ||
+        typeof y !== 'number' ||
+        !Number.isInteger(x) ||
+        !Number.isInteger(y)
+    ) {
+        throw new Error(`Invalid slime habitat in ${locationId}`)
+    }
+    const water = {
+        x: (x + 0.5) * map.tilewidth,
+        y: (y + 0.5) * map.tileheight,
+    }
+    if (
+        !validPoint(water, map) ||
+        Math.abs(Math.floor(object.x / map.tilewidth) - x) +
+            Math.abs(Math.floor(object.y / map.tileheight) - y) !==
+            1
+    ) {
+        throw new Error(`Invalid slime shoreline in ${locationId}`)
+    }
+    return { x: object.x, y: object.y, water }
 }
 
 function readAshRefuge(

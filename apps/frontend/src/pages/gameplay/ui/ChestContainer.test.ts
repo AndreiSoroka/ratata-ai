@@ -33,6 +33,9 @@ it('plays the inventory cue only when directional keys move focus', async () => 
         const food = wrapper.get('[data-dialog-action="chest:food-1"]')
         const sword = wrapper.get('[data-dialog-action="chest:sword-2"]')
         const backpack = wrapper.get('[data-dialog-action="bag:bag-sword"]')
+        const takeAll = wrapper.get('[data-dialog-action="all"]')
+        expect(document.activeElement).toBe(takeAll.element)
+        await takeAll.trigger('keydown', { code: 'Home' })
         expect(document.activeElement).toBe(food.element)
         expect(playUiSound).not.toHaveBeenCalled()
 
@@ -47,7 +50,6 @@ it('plays the inventory cue only when directional keys move focus', async () => 
         await backpack.trigger('keydown', { code: 'Tab' })
         expect(document.activeElement).toBe(food.element)
         await food.trigger('keydown', { code: 'End' })
-        const takeAll = wrapper.get('[data-dialog-action="all"]')
         expect(document.activeElement).toBe(takeAll.element)
         await takeAll.trigger('keydown', { code: 'Home' })
         expect(document.activeElement).toBe(food.element)
@@ -241,6 +243,56 @@ it('labels a jar and allows a projected herb while disabling incompatible deposi
     }
 })
 
+describe('initial chest focus', () => {
+    it.each(['KeyF', 'Enter', 'Space'])(
+        'focuses and highlights Take all and waits for a new %s press',
+        async (code) => {
+            const wrapper = mount(ChestContainer, {
+                props: {
+                    chest: { chestId: 'chest', kind: 'chest', items },
+                    player: characterFixture('self', { inventory: [bagItem] }),
+                },
+                attachTo: document.body,
+            })
+            try {
+                await flushPromises()
+                const all = wrapper.get('[data-dialog-action="all"]')
+                expect(document.activeElement).toBe(all.element)
+                expect(all.attributes('data-highlighted')).toBe('true')
+                await all.trigger('keydown', { code, repeat: true })
+                await all.trigger('keyup', { code })
+                expect(wrapper.emitted('command')).toBeUndefined()
+                await all.trigger('keydown', { code })
+                expect(wrapper.emitted('command')).toEqual([
+                    [{ type: 'take_all_chest_items', chestId: 'chest' }],
+                ])
+                await all.trigger('keydown', { code: 'ArrowDown' })
+                expect(all.attributes('data-highlighted')).not.toBe('true')
+                expect(document.activeElement).toBe(
+                    wrapper.get('[data-dialog-action="chest:food-1"]').element
+                )
+            } finally {
+                wrapper.unmount()
+            }
+        }
+    )
+    it('focuses Close when both sides are empty', async () => {
+        const wrapper = mount(ChestContainer, {
+            props: {
+                chest: { chestId: 'chest', items: [] },
+                player: characterFixture('self', { inventory: [] }),
+            },
+            attachTo: document.body,
+        })
+        try {
+            await flushPromises()
+            expect(document.activeElement).toBe(wrapper.get('[data-dialog-action="close"]').element)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+})
+
 describe('two-sided chest keyboard interaction', () => {
     it('switches sides with A/D or arrows and confirms exactly one put or take with F', async () => {
         const player = characterFixture('self', { inventory: [bagItem] })
@@ -252,8 +304,9 @@ describe('two-sided chest keyboard interaction', () => {
             await flushPromises()
             const food = wrapper.get('[data-dialog-action="chest:food-1"]')
             const own = wrapper.get('[data-dialog-action="bag:bag-sword"]')
-            expect(document.activeElement).toBe(food.element)
-            await food.trigger('keydown', { code: 'ArrowLeft' })
+            await wrapper
+                .get('[data-dialog-action="all"]')
+                .trigger('keydown', { code: 'ArrowLeft' })
             expect(document.activeElement).toBe(own.element)
             await own.trigger('keydown', { code: 'ArrowRight' })
             expect(document.activeElement).toBe(food.element)
@@ -286,6 +339,7 @@ describe('two-sided chest keyboard interaction', () => {
         })
         try {
             await flushPromises()
+            await wrapper.get('[data-dialog-action="all"]').trigger('keydown', { code: 'Home' })
             await wrapper
                 .get('[data-dialog-action="chest:food-1"]')
                 .trigger('keydown', { code: 'KeyS', key: 'ы' })
@@ -358,7 +412,7 @@ describe('chest interaction with a full bag', () => {
             expect(wrapper.get('[data-dialog-action="all"]').attributes('disabled')).toBeDefined()
             expect(wrapper.find('[data-dialog-action="bag:equipped-sword"]').exists()).toBe(false)
             const own = wrapper.get<HTMLButtonElement>('[data-dialog-action="bag:bag-0"]')
-            own.element.focus()
+            expect(document.activeElement).toBe(own.element)
             await own.trigger('keydown', { code: 'KeyQ' })
             expect(worldKey).not.toHaveBeenCalled()
             await own.trigger('keydown', { code: 'KeyF' })

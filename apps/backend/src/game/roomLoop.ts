@@ -1,4 +1,5 @@
 import type { NpcAiCoordinator } from '../ai/coordinator'
+import type { NetworkDiagnostics } from '../network/networkDiagnostics'
 import { spoilFoodAfterPause } from './foodSpoilage'
 import { advanceRoomSimulation, type SimulationContext } from './roomSimulation'
 import { forgetWellVisits } from './roomWellVisits'
@@ -19,7 +20,8 @@ export class RoomLoop {
             'now' | 'deltaMs' | 'advanceAmbient'
         >,
         private readonly ai: () => NpcAiCoordinator | undefined,
-        private readonly refreshPresence: () => boolean
+        private readonly refreshPresence: () => boolean,
+        private readonly network?: NetworkDiagnostics
     ) {
         this.lastTickAt = clock.now()
     }
@@ -28,7 +30,13 @@ export class RoomLoop {
         if (this.timer !== undefined) {
             return
         }
-        this.timer = setInterval(() => this.advance(), roomTickMs)
+        this.network?.start()
+        this.timer = setInterval(() => {
+            const start = performance.now()
+            const paused = this.clock.paused
+            this.advance()
+            this.network?.tick(start, performance.now(), paused)
+        }, roomTickMs)
         this.ai()?.start()
     }
 
@@ -38,6 +46,7 @@ export class RoomLoop {
         if (this.timer !== undefined) {
             clearInterval(this.timer)
             this.timer = undefined
+            this.network?.stop()
         }
     }
 

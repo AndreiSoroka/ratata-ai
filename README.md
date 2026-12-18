@@ -28,6 +28,7 @@ The frontend listens on port `4173` and the backend on port `3000`. Both bind to
 - On the host: [http://127.0.0.1:4173](http://127.0.0.1:4173/)
 - On another device: `http://<computer-ip>:4173`
 - Controls and gameplay: [Playable world guide](docs/playable-world.md)
+- [Diagnosing multiplayer lag](docs/network-diagnostics.md) explains how to compare players in the server's automatic `apps/backend/logs/network.jsonl` log.
 
 ## Advanced settings
 

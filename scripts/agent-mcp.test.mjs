@@ -28,6 +28,10 @@ test('MCP exposes planting, clearing, seed purchases, and municipal supply as bo
         'restore',
     ])
     assert.equal(farming.additionalProperties, false)
+    const gathering = decisions.find(
+        (entry) => entry.properties.type.const === 'gather'
+    )
+    assert.ok(gathering.properties.operation.enum.includes('pick_apples'))
     const trade = decisions.find(
         (entry) => entry.properties.type.const === 'market_trade'
     )
@@ -294,6 +298,10 @@ test('MCP exposes pinned abilities and cancelable ordinary character control', (
     )
     assert.deepEqual(automatic.required, ['type', 'action'])
     assert.equal(automatic.additionalProperties, false)
+    const gathering = automatic.properties.action.oneOf.find(
+        (entry) => entry.properties?.kind.const === 'gather'
+    )
+    assert.ok(gathering.properties.operation.enum.includes('pick_apples'))
     assert.ok(
         automatic.properties.action.oneOf.some((entry) => entry.type === 'null')
     )

@@ -1,10 +1,10 @@
 import type { GameCharacter } from './character'
 
-const listeners = new WeakMap<GameCharacter, Set<() => void>>()
+const listeners = new WeakMap<GameCharacter, Set<(now: number) => void>>()
 
 export function onCharacterDeath(
     actor: GameCharacter,
-    callback: () => void
+    callback: (now: number) => void
 ): () => void {
     const callbacks = listeners.get(actor) ?? new Set()
     callbacks.add(callback)
@@ -15,8 +15,8 @@ export function onCharacterDeath(
 }
 
 /** Resolve promises before any death loot can inspect or drain possessions. */
-export function notifyCharacterDeath(actor: GameCharacter): void {
+export function notifyCharacterDeath(actor: GameCharacter, now: number): void {
     for (const callback of [...(listeners.get(actor) ?? [])]) {
-        callback()
+        callback(now)
     }
 }

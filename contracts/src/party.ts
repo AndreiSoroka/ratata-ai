@@ -5,6 +5,7 @@ export type PartyClientMessage =
     | { type: 'party_answer'; invitationId: string; accept: boolean }
     | { type: 'party_cancel'; invitationId: string }
     | { type: 'party_leave' }
+    | { type: 'party_transfer_leadership'; partyId: string; targetId: string }
     | { type: 'guild_accept'; questId: string; rewardMode?: QuestRewardMode }
     | { type: 'guild_turn_in'; instanceId: string }
     | { type: 'guild_report'; instanceId: string }

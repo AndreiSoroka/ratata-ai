@@ -38,7 +38,12 @@ function party(members: PartyMemberSnapshot[]): PartySnapshot {
     }
 }
 
-type Args = { party: PartySnapshot; selectedId?: string; currentLocationId?: string }
+type Args = {
+    party: PartySnapshot
+    playerId?: string
+    selectedId?: string
+    currentLocationId?: string
+}
 const meta = {
     title: 'Entities/parties/PartyPanel',
     parameters: { backgrounds: { disable: false } },
@@ -49,6 +54,7 @@ const meta = {
             member('vera', 'Вера', 82),
         ]),
         currentLocationId: CENTER_LOCATION_ID,
+        playerId: 'ignat',
         selectedId: 'mira',
     },
     render: (args) => {
@@ -61,6 +67,16 @@ export default meta
 type Story = StoryObj<Args>
 
 export const Default: Story = {}
+export const Leader: Story = {
+    args: {
+        playerId: 'mira',
+        party: party([
+            member('mira', 'Мира', 100),
+            member('ignat', 'Игнат', 67),
+            member('vera', 'Вера', 0),
+        ]),
+    },
+}
 export const DownedMember: Story = {
     args: { party: party([member('mira', 'Мира', 74), member('vera', 'Вера', 0)]) },
 }

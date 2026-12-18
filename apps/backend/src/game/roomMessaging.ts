@@ -6,6 +6,7 @@ import {
 } from '@my-game-ratata/contracts'
 import type { ServerWebSocket } from 'bun'
 
+import { connectionMetrics } from '../network/connectionMetrics'
 import type { GameCharacter } from './character'
 import { canObserveRoomCharacter } from './characterSight'
 import { resolveChatText } from './chat'
@@ -26,7 +27,9 @@ export interface RoomSocketData {
 export type RoomSocket = ServerWebSocket<RoomSocketData>
 
 export function send(ws: RoomSocket, message: ServerMessage): void {
-    ws.send(JSON.stringify(message), true)
+    const payload = JSON.stringify(message)
+    const result = ws.send(payload, true)
+    connectionMetrics(ws)?.sent(payload, result)
 }
 
 export function sendObservedEvent(
@@ -75,7 +78,8 @@ export function broadcast(
     const payload = JSON.stringify(message)
 
     for (const ws of connections) {
-        ws.send(payload, true)
+        const result = ws.send(payload, true)
+        connectionMetrics(ws)?.sent(payload, result)
     }
 }
 
