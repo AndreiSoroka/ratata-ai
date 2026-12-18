@@ -1,4 +1,5 @@
 import type { GameCharacter } from '../game/character'
+import { isForagingForCity } from '../game/cityAppleForaging'
 import { distance } from '../game/math'
 import { NPC_OBSERVATION_RADIUS } from '../game/queries'
 import type { GameRoom } from '../game/room'
@@ -136,6 +137,7 @@ function canContinue(
     scarce: boolean
 ): boolean {
     return (
+        !isForagingForCity(actor) &&
         room.allowsAutonomousNpcAi() &&
         (state.budgetUntil ?? 0) <= wall &&
         continuationAvailable(room, state, now) &&

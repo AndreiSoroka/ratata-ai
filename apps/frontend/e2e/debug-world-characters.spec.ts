@@ -10,7 +10,7 @@ import { expect, type Page, test } from '@playwright/test'
 
 import { collapseTestControls } from './forest-work-helpers'
 import { captureInitialSnapshot, walkTo } from './world-navigation'
-import { selectedWorldTarget } from './world-target-ui'
+import { selectWorldTarget } from './world-target-ui'
 
 const canvasSelector = 'canvas[data-game-canvas=true]'
 const dummyId = 'debug:training-dummy'
@@ -56,7 +56,7 @@ for (const { archetype, creatureType, stone } of roster) {
         const dummy = initial()?.characters.find(({ id }) => id === dummyId)
         assert(dummy)
         await walkTo(page, { x: dummy.position.x, y: dummy.position.y + 12 }, 2)
-        await selectTarget(page, `character:${dummyId}`)
+        await selectWorldTarget(page, `character:${dummyId}`)
         await page.keyboard.press('1')
         await expect.poll(() => hits.some(({ actorId }) => actorId === original.id)).toBe(true)
 
@@ -66,7 +66,7 @@ for (const { archetype, creatureType, stone } of roster) {
         assert(masteryStone)
         const before = await development(page, stone)
         await walkTo(page, { x: masteryStone.position.x, y: masteryStone.position.y + 16 }, 2)
-        await selectTarget(page, `world:${masteryStone.id}`)
+        await selectWorldTarget(page, `world:${masteryStone.id}`)
         await page.keyboard.press('KeyF')
         await expect.poll(() => development(page, stone)).toBe(before + 1)
     })
@@ -92,7 +92,7 @@ test('preserves slime feeding progress and gives a new species its own identity'
     const experience = await slimeExperience(page)
     assert(experience !== undefined)
     await walkTo(page, { x: herb.position.x, y: herb.position.y + 16 }, 2)
-    await selectTarget(page, `resource:${herb.id}`)
+    await selectWorldTarget(page, `resource:${herb.id}`)
     await page.keyboard.press('KeyF')
     await expect.poll(async () => (await getPlayer(page))?.feeding?.kind).toBe('herb')
     await expect.poll(() => slimeExperience(page), { timeout: 10_000 }).not.toBe(experience)
@@ -166,25 +166,6 @@ async function development(page: Page, id: ConstellationId): Promise<number> {
 async function slimeExperience(page: Page): Promise<string | undefined> {
     return (await getPlayer(page))?.progression?.masteries.find(({ id }) => id === 'slime')
         ?.totalExperience
-}
-
-async function selectTarget(page: Page, key: string): Promise<void> {
-    await page.waitForFunction(
-        (key) => window.__ratataTest!.observe().targets.some((target) => target.key === key),
-        key
-    )
-    await page.locator(canvasSelector).focus()
-    const selected = selectedWorldTarget(page)
-    const limit = await page.evaluate(() => window.__ratataTest!.observe().targets.length + 1)
-    for (let attempt = 0; attempt < limit; attempt++) {
-        if (
-            (await selected.count()) &&
-            (await selected.getAttribute('data-selected-target-key')) === key
-        )
-            break
-        await page.keyboard.press('Tab')
-    }
-    await expect(selected).toHaveAttribute('data-selected-target-key', key)
 }
 
 async function leaveWorld(page: Page): Promise<void> {

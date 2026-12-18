@@ -21,7 +21,8 @@ const calls = new WeakMap<object, UpdateAttempt>()
 export function observeCliInvocation(
     input: object,
     settings: AdminModelSettings,
-    prompt: AdminPrompt
+    prompt: AdminPrompt,
+    wireInput = input
 ) {
     const update = calls.get(input)
     if (update === undefined) {
@@ -30,6 +31,7 @@ export function observeCliInvocation(
     update((attempt) => {
         attempt.settings = settings
         attempt.prompt = prompt
+        attempt.input = snapshot(wireInput)
         attempt.sent = false
     })
     return {

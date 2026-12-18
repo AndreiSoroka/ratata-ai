@@ -6,7 +6,11 @@ import { tGame } from '@/shared/lib/i18n'
 import { characterOverhead } from './characterPresentationGeometry'
 import { EFFECT_BUDGET } from './effectBudget'
 
-type StatusTitle = 'game.canvas.stun' | 'game.canvas.feedingHerb' | 'game.canvas.feedingCorpse'
+type StatusTitle =
+    | 'game.canvas.stun'
+    | 'game.canvas.feedingHerb'
+    | 'game.canvas.feedingCorpse'
+    | 'game.canvas.feedingApple'
 
 interface StatusView {
     label: Label
@@ -101,7 +105,12 @@ function visibleStatus(character: CharacterSnapshot):
     const meal = character.feeding
     if (!meal || meal.msLeft <= 0) return undefined
     return {
-        title: meal.kind === 'corpse' ? 'game.canvas.feedingCorpse' : 'game.canvas.feedingHerb',
+        title:
+            meal.kind === 'corpse'
+                ? 'game.canvas.feedingCorpse'
+                : meal.kind === 'apple'
+                  ? 'game.canvas.feedingApple'
+                  : 'game.canvas.feedingHerb',
         msLeft: meal.msLeft,
         offset: characterOverhead(character.visualId).label + 8,
     }

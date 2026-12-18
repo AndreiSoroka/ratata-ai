@@ -1,6 +1,7 @@
 import type { GameEventPayload } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from '../game/character'
+import { isForagingForCity } from '../game/cityAppleForaging'
 import type { CompanionService } from '../game/companions'
 import type { GameRoom } from '../game/room'
 import { reconcileNpcAction } from './actionResolution'
@@ -24,7 +25,6 @@ import {
 } from './followRefusal'
 import { npcReplyActivities, rememberHeardSpeech } from './memoryObservation'
 import { reviewNpcIdleActivity } from './npcAutonomy'
-import { buildNpcAiObservation } from './observation'
 import { createNpcAiStates, npcAiActorAvailable } from './runtimeState'
 import { NpcAiScheduler } from './scheduler'
 import { NpcAiSessionActions } from './session'
@@ -100,6 +100,11 @@ export class NpcAiCoordinator {
             this.active,
             this.scheduler
         )
+    }
+
+    public hasRequest(id: string): boolean {
+        const state = this.states.get(id)
+        return state?.task?.requesterId != null || state?.dialogue !== undefined
     }
 
     public readonly observeAttackResolution = (
@@ -261,23 +266,15 @@ export class NpcAiCoordinator {
             this.nextObservation = now + 250
         }
         for (const state of this.states.values()) {
-            if (!npcAiActorAvailable(state.actor)) {
+            if (
+                !npcAiActorAvailable(state.actor) ||
+                isForagingForCity(state.actor)
+            ) {
                 continue
             }
-            if (observe && state.config.mode !== 'dialogue_only') {
-                const observation = buildNpcAiObservation(
-                    this.room,
-                    state.actor,
-                    state.config.role,
-                    now
-                )
-                rememberAndGreet(
-                    this.room,
-                    state,
-                    observation,
-                    now,
-                    proactive,
-                    (kind) => this.id(kind)
+            if (observe) {
+                rememberAndGreet(this.room, state, now, proactive, (kind) =>
+                    this.id(kind)
                 )
             }
             reconcileNpcAction(

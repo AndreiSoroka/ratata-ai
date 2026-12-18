@@ -191,7 +191,11 @@ export interface AdventureSnapshot {
 }
 
 export type GatherOperation =
-    'harvest' | 'clear_stump' | 'cut_sapling' | 'pick_apples'
+    | 'harvest'
+    | 'clear_stump'
+    | 'cut_sapling'
+    | 'pick_apples'
+    | 'shake_apple_tree'
 
 export interface AdventureResourceNode {
     /** Identified species, omitted for observers who have not learned Herbalist. */

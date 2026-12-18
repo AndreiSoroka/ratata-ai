@@ -14,7 +14,8 @@ import {
     parseNpcAiReply,
 } from '../src/ai/codexCliProvider'
 import { defaultNpcAiSettings } from '../src/ai/config'
-import type { NpcAiContext, NpcAiReply } from '../src/ai/types'
+import type { NpcAiReply } from '../src/ai/types'
+import { npcPromptFixture } from './npcPromptFixture'
 
 const reply: NpcAiReply = {
     decision: { type: 'move_to', target: { x: 123, y: 456 } },
@@ -40,17 +41,7 @@ it('accepts only the closed set of relationship signals', () => {
     ).toThrow()
 })
 
-// The provider treats observations as opaque JSON; game projection is tested separately.
-const context = {
-    actorId: 'npc_magic_slime_1',
-    role: 'companion',
-    personality: 'Мирный любознательный слизень.',
-    task: null,
-    events: [],
-    memory: '',
-    facts: [],
-    observation: {},
-} as unknown as NpcAiContext
+const context = npcPromptFixture()
 
 function jsonl(result: unknown = reply, completed = true): string {
     return [

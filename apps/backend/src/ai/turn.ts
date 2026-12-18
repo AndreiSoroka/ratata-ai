@@ -16,7 +16,7 @@ import type { NpcAiContext, NpcAiProvider, NpcAiReply } from './types'
 function boundedNpcContext(context: NpcAiContext): NpcAiContext {
     const bounded = structuredClone(context)
     if (bounded.conversation !== undefined) {
-        trimContext(bounded, bounded.conversation.recent)
+        trimContext(bounded, bounded.conversation.recent, true)
         trimContext(bounded, bounded.conversation.relevant)
     }
     if (bounded.knowledge !== undefined) {
@@ -32,12 +32,20 @@ function boundedNpcContext(context: NpcAiContext): NpcAiContext {
     return bounded
 }
 
-function trimContext(context: NpcAiContext, items: unknown[]): void {
+function trimContext(
+    context: NpcAiContext,
+    items: unknown[],
+    oldest = false
+): void {
     while (
         Buffer.byteLength(JSON.stringify(context)) > 62 * 1024 &&
         items.length > 0
     ) {
-        items.pop()
+        if (oldest) {
+            items.shift()
+        } else {
+            items.pop()
+        }
     }
 }
 
@@ -197,12 +205,17 @@ function turnDecider(
     return async (input: NpcAiContext) => {
         signal.throwIfAborted()
         reserveInputCall(state, sourceId)
-        const bounded = boundedNpcContext(input)
+        const settings = state.config.settings
+        const kind = provider.modelInfo?.(input.actorId, settings)?.provider
+        const context =
+            kind === 'codex' || kind === 'claude'
+                ? input
+                : boundedNpcContext(input)
         const event = state.dialogue
         try {
             return await Promise.race([
-                traceNpcCall(trace, bounded, state.config.settings, () =>
-                    provider.decide(bounded, state.config.settings, signal)
+                traceNpcCall(trace, context, settings, () =>
+                    provider.decide(context, settings, signal)
                 ),
                 aborted,
             ])

@@ -265,8 +265,12 @@ export class WorldInventory {
         chest: WorldChest
     ): GameEventPayload[] {
         this.containers.invalidate(chest.id)
-        return revealChestContents(actor, chest, (item, position) =>
-            this.dropAtReachablePosition(item, position, actor.position)
+        return revealChestContents(
+            actor,
+            chest,
+            (item, position) =>
+                this.dropAtReachablePosition(item, position, actor.position)
+                    .position
         )
     }
 
@@ -275,6 +279,14 @@ export class WorldInventory {
         origin: Vector2,
         harvestedBy?: string
     ): Vector2 => {
+        return this.dropNear(item, origin, harvestedBy).position
+    }
+
+    public dropNear(
+        item: InventoryItemInstance,
+        origin: Vector2,
+        harvestedBy?: string
+    ): LooseWorldItem {
         const position = dropPosition(origin, this.nextLooseItemIndex)
         return this.dropAtReachablePosition(item, position, origin, harvestedBy)
     }
@@ -284,7 +296,7 @@ export class WorldInventory {
         position: Vector2,
         origin: Vector2,
         harvestedBy?: string
-    ): Vector2 {
+    ): LooseWorldItem {
         const landed = looseItemLanding(this.navigation, position, origin)
         const id = `${this.locationId}:world_item_${String(this.nextLooseItemIndex)}`
         this.nextLooseItemIndex += 1
@@ -301,6 +313,6 @@ export class WorldInventory {
             this.navigation,
             this.raiseBoneSkeletons
         )
-        return landed
+        return looseItem
     }
 }

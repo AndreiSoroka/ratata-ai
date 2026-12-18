@@ -46,6 +46,26 @@ export function refreshApples(
     }
 }
 
+/** Consume a single fruit, starting the next shared crop when the last one is gone. */
+export function takeRipeApple(
+    node: AdventureResourceNode,
+    now: number
+): boolean {
+    const fruit = node.appleHarvest
+    if (
+        !standingAppleTree(node) ||
+        fruit === undefined ||
+        fruit.quantity <= 0
+    ) {
+        return false
+    }
+    fruit.quantity -= 1
+    if (fruit.quantity === 0) {
+        fruit.readyAt = now + APPLE_HARVEST.regrowMs
+    }
+    return true
+}
+
 export function completeGatherOperation(
     node: AdventureResourceNode,
     operation: GatherOperation,

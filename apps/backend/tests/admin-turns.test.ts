@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { Readable } from 'node:stream'
 
+import type { AdminPrompt, AdminTurnAttempt } from '@my-game-ratata/contracts'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import {
@@ -23,6 +24,7 @@ import {
     npcReply,
     npcRuntimeFixture,
 } from './npcAiRuntimeFixture'
+import { npcPromptFixture } from './npcPromptFixture'
 import { nearbyScenarioPoint } from './scenarioRoomHelpers'
 
 const fixtures: Array<ReturnType<typeof npcRuntimeFixture>> = []
@@ -338,6 +340,42 @@ function cliOutput(
           })
 }
 
+function expectRecordedWirePrompt(
+    attempt: AdminTurnAttempt | undefined,
+    wire: { input: string; instructions: string; schema: string },
+    base: AdminPrompt | undefined
+) {
+    expect(attempt?.prompt).toMatchObject({
+        instructions: wire.instructions,
+        schema: wire.schema,
+    })
+    expect(attempt?.prompt?.instructions).toContain(
+        'Classify only the current player message'
+    )
+    expect(attempt?.prompt?.instructions).toContain(
+        base?.instructions.split('\n')[0]
+    )
+    expect(base?.instructions).not.toContain(
+        'Classify only the current player message'
+    )
+    expect(attempt?.input['observation']).toMatchObject({
+        knownPlaces: {
+            rows: [
+                [
+                    'location:map-2-2',
+                    'location',
+                    'Новогород',
+                    'map-2-2',
+                    'Здесь',
+                ],
+            ],
+        },
+    })
+    expect(wire.input).toBe(
+        (attempt?.prompt?.inputPrefix ?? '') + JSON.stringify(attempt?.input)
+    )
+}
+
 it.each(['codex', 'claude'] as const)(
     'captures %s wire instructions, actual model settings and numeric usage without CLI or credential data',
     async (name) => {
@@ -402,9 +440,20 @@ it.each(['codex', 'claude'] as const)(
             expect(recorder.status().count).toBe(0)
             const trace = beginNpcTrace(room, kaplyaId, 'dialogue')
             const context = {
+                ...npcPromptFixture(),
                 actorId: kaplyaId,
                 memory: 'Известные факты',
-            } as NpcAiContext
+                relationshipUtteranceId: 'player-message',
+            }
+            context.observation.knownPlaces = [
+                {
+                    key: 'location:map-2-2',
+                    kind: 'location',
+                    locationId: 'map-2-2',
+                    name: 'Новогород',
+                    direction: 'Здесь',
+                },
+            ]
             await traceNpcCall(trace, context, settings, () =>
                 provider.decide(context, settings, new AbortController().signal)
             )
@@ -413,8 +462,9 @@ it.each(['codex', 'claude'] as const)(
                 recorder.list(kaplyaId).items[0]?.id ?? ''
             )
             const attempt = detail?.attempts[0]
-            expect(attempt?.prompt).toMatchObject({ instructions, schema })
-            expect(attempt?.prompt).toEqual(
+            expectRecordedWirePrompt(
+                attempt,
+                { input, instructions, schema },
                 adminPrompts(room, kaplyaId).prompts[0]
             )
             expect(attempt?.settings).toEqual(
@@ -430,10 +480,6 @@ it.each(['codex', 'claude'] as const)(
                     reasoningEffort: name === 'claude' ? 'max' : 'ultra',
                 },
             })
-            expect(input).toBe(
-                (attempt?.prompt?.inputPrefix ?? '') +
-                    JSON.stringify(attempt?.input)
-            )
             expect(JSON.stringify(detail)).not.toContain('SECRET_')
             expect(JSON.stringify(adminPrompts(room, kaplyaId))).not.toContain(
                 'SECRET_'

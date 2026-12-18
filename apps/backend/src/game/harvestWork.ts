@@ -48,10 +48,12 @@ import { setAuthoredNotice, setNotice } from './notices'
 import { startProfessionAction } from './professionAction'
 import { resourceApproach, resourceReachable } from './resourcePlacement'
 import { recordLifeWorkSpend } from './resourcePractice'
+import { shakeAppleTree } from './shakeAppleTree'
 import { canPerformSkillAction } from './skillProgression'
 import { parkCart } from './worldCart'
 
-const workLocks = new WeakMap<GameCharacter, number>()
+export { releaseWorkLock, workAnimation } from './workAnimation'
+import { workAnimation } from './workAnimation'
 export interface GatherInspection {
     status: 'ready' | 'range' | 'cooldown' | 'energy' | 'stop'
     target?: Vector2
@@ -95,7 +97,7 @@ export function inspectGather(
     ) {
         return gatherRefusal(authoredPhrase('resource.workUnavailable'))
     }
-    if (operation === 'pick_apples') {
+    if (operation === 'pick_apples' || operation === 'shake_apple_tree') {
         refreshApples(node, now, random)
     }
     if (!operationMatches(node, operation)) {
@@ -136,7 +138,8 @@ function changedSourceNotice(
     now: number
 ) {
     const remaining = (node.appleHarvest?.readyAt ?? 0) - now
-    return operation === 'pick_apples' && remaining > 0
+    return (operation === 'pick_apples' || operation === 'shake_apple_tree') &&
+        remaining > 0
         ? authoredPhrase('resource.applesRipening', {
               seconds: Math.ceil(remaining / 1000),
           })
@@ -187,6 +190,9 @@ export function resolveGather(
     if (work === undefined) {
         return []
     }
+    if (operation === 'shake_apple_tree') {
+        return shakeAppleTree(actor, state, node, now, work.duration, drops)
+    }
     const portion = commitGatherYield(actor, node, operation, random, realNow)
     if (portion === undefined) {
         setAuthoredNotice(state, 'resource.workNoSpace')
@@ -231,15 +237,7 @@ export function resolveGather(
         collisionBounds,
         operation
     )
-    if (strike !== undefined) {
-        if (node.source === 'tree') {
-            recordLogStrike(node, now)
-        }
-        if (outputs.length > 0) {
-            events.push(...recordFieldYield(actor, node, now, drops))
-        }
-        events.push(strike)
-    }
+    appendStrike(events, strike, actor, node, now, drops, outputs.length > 0)
     return events
 }
 
@@ -256,29 +254,6 @@ function recordGatherRefusal(
     }
 }
 
-export function releaseWorkLock(actor: GameCharacter): void {
-    if (actor.actionLockUntil === workLocks.get(actor)) {
-        actor.actionLockUntil = 0
-    }
-    workLocks.delete(actor)
-}
-export function workAnimation(
-    actor: GameCharacter,
-    state: PlayerAdventure,
-    now: number,
-    duration: number
-): void {
-    state.gatherAllowedAt = now + duration
-    actor.setMoveInput({ x: 0, y: 0 })
-    actor.clearPath()
-    const prior = actor.actionLockUntil
-    actor.lockAction(now, duration)
-    if (actor.actionLockUntil > prior) {
-        workLocks.set(actor, actor.actionLockUntil)
-    }
-    actor.setAnimation('attack', now, 400)
-}
-
 function gatherActorAvailable(
     actor: GameCharacter,
     node: AdventureResourceNode,
@@ -291,4 +266,24 @@ function gatherActorAvailable(
         actor.stunUntil <= now &&
         actor.locationId === node.locationId
     )
+}
+
+function appendStrike(
+    events: GameEventPayload[],
+    strike: GameEventPayload | undefined,
+    actor: GameCharacter,
+    node: AdventureResourceNode,
+    now: number,
+    drops: HarvestDrops | undefined,
+    yielded: boolean
+): void {
+    if (strike !== undefined) {
+        if (node.source === 'tree') {
+            recordLogStrike(node, now)
+        }
+        if (yielded) {
+            events.push(...recordFieldYield(actor, node, now, drops))
+        }
+        events.push(strike)
+    }
 }

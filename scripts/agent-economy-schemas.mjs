@@ -40,7 +40,13 @@ const ovenStart = command('oven_start', {
 })
 ovenStart.properties.quantity = { type: 'integer', minimum: 1, maximum: 3 }
 gather.properties.operation = {
-    enum: ['harvest', 'clear_stump', 'cut_sapling', 'pick_apples'],
+    enum: [
+        'harvest',
+        'clear_stump',
+        'cut_sapling',
+        'pick_apples',
+        'shake_apple_tree',
+    ],
 }
 export const economyDecisionSchemas = [
     gather,

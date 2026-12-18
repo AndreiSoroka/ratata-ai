@@ -16,11 +16,13 @@ Use **Search body** or **Search [name]** on a corpse. You can take remaining ite
 
 ## Gather and plant
 
-- To pick apples by hand, click or tap a standing adult apple tree, or select it and press
-  **F** → **Pick apples**. Each shared harvest costs 1 energy. You receive one apple (85%), two (12%) or three (3%) in your bag.
-  Leave room for all of them. Otherwise the fruit stays on the branches. No axe is needed.
-  The tree stays intact. The interaction menu shows how much of the 10-minute wait remains.
-  Choose **Chop apple tree** separately to cut wood. Logging can still drop an apple on the ground.
+- A ripe adult apple tree carries one apple (85%), two (12%) or three (3%).
+  Click or tap the tree, or select it and press **F**.
+  Choose **Pick apples** to take all remaining fruit for 1 energy. Leave room in your bag for the
+  whole harvest. Choose **Shake apple tree** to drop one apple without spending energy, then
+  pick it up from the ground. Hungry slimes can eat fruit straight from the branches. Once the
+  last apple is gone, the next crop ripens in 10 minutes. The tree menu shows the time remaining.
+  Choose **Chop apple tree** to cut wood. Logging can still drop an extra apple on the ground.
   [Fruit trees and brushwood](../../knowledge/forestry/brushwood.md)
 - Equip the right tool, then click or tap a resource, or select it and press **F**. Your character
   approaches and keeps working while they can. Move manually or press **Esc** to stop. If work
@@ -66,6 +68,12 @@ and the deed alone cannot open a locked house. Plots last until the world resets
 Watch **Satiety** on the HUD. A living hero can starve, including as an Echo after disconnecting.
 Use fresh food from the bag to restore satiety or another resource. Check the tooltip for shelf
 life. Food keeps aging even when the server pauses world activity.
+
+When Novogorod runs out of fresh food, watch the apple trees and the shop entrance. If at least
+two residents need food and the stores have been empty for 30 seconds, available townsfolk
+start gathering apples. If anyone is critically hungry, they go as soon as the stores are empty.
+They carry their harvest to the shop entrance for the city to distribute. Deliveries work while
+the merchant is away and while the Bell of Memory is silent.
 
 At Elisey’s bakery in Novogorod, open the **Baking oven**, choose a recipe and number of portions,
 and check the listed ingredients and fuel before choosing **Start baking**. Portions can burn.
@@ -121,5 +129,7 @@ to the guard if you describe where you saw a skeleton.
 - **Start over** gives up the chance of rescue. The new hero starts without the old hero’s equipment,
   skills or quests. [Rescue](../../knowledge/life/death-rescue.md) · [Resurrection](../../knowledge/life/resurrection.md)
 - A victim may see **Call guards on [name]** after a witnessed theft. To file a formal report,
-  approach a city guard with valid evidence and choose **Report [name]**. A blacklisted hero can
+  approach a city guard with valid evidence and choose **Report [name]**. Look for Rada at the
+  north gate, Yana at the east, Alyona at the south and Lada at the west. A guard who leaves
+  to investigate or pursue an offender returns to her gate when the incident ends. A blacklisted hero can
   choose **Ask for absolution** near Sister Vera and pay the listed price. [Theft](../../knowledge/law/theft.md) · [City justice](../../knowledge/law/justice.md) · [Absolution](../../knowledge/law/absolution.md)

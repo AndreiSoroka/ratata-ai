@@ -1,5 +1,8 @@
 import { MARKET_CART_ANCHOR } from '../contracts/src/carts.ts'
-import { worldLocationNeighbor } from '../contracts/src/world.ts'
+import {
+    WORLD_DIRECTIONS,
+    worldLocationNeighbor,
+} from '../contracts/src/world.ts'
 import { addInteriorBuilding, doorInteraction } from './generate-interiors.mjs'
 import { addTrainingGround } from './generate-training.mjs'
 import {
@@ -369,6 +372,19 @@ export function addNovogorod(ctx, location) {
             y,
             direction
         )
+    for (const { node, opening } of fort.gates) {
+        const direction = node.name
+        const outward = WORLD_DIRECTIONS[direction]
+        // Two tiles off the road centre, one tile inside the opening.
+        const x =
+            opening.x + Math.floor(opening.w / 2) - outward.x + 2 * outward.y
+        const y =
+            opening.y + Math.floor(opening.h / 2) - outward.y - 2 * outward.x
+        anchors.push(cityAnchor(nextId(), `guard.${direction}`, x, y))
+    }
+    const shopFront =
+        fronts[CITY_BUILDINGS.findIndex(({ key }) => key === 'shop')]
+    anchors.push(cityAnchor(nextId(), 'supply.food', ...shopFront))
     const signExclusion = fort.reserved.slice()
     for (const rectangle of plan.plots) {
         const padding = plan.plots.includes(rectangle) ? 2 : 0

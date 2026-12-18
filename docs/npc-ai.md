@@ -330,8 +330,12 @@ session and reset for a replacement identity.
 ## Feedback and operating cost
 
 The CLI prints `NPC AI CLI` telemetry with character ID, model, elapsed time,
-outcome and available token usage. Usage is retained even when a completed model
-reply fails local validation. It does not print the full prompt or credentials.
+outcome, input JSON bytes, instruction file bytes, CLI response schema bytes, and available
+token usage. For Claude, the instruction file includes the schema. Usage is retained
+even when a completed model reply fails local validation. Telemetry omits prompt text
+and credentials. The admin prompt tab shows the role template. A recorded turn
+shows the exact instructions, schema and compact JSON sent to the CLI, including
+the blocks selected for that turn.
 
 The coordinator appends local feedback to
 `apps/backend/logs/npc-ai.jsonl` (ignored by Git). Each versioned JSONL entry has
@@ -486,8 +490,10 @@ spoken nor remembered, and exhausted correction is terminal rather than queued a
 a provider retry. `taskConsent` communicates allowed acceptance values across public
 and private channels without revealing another speaker or task.
 
-Recent conversational context contains the last 20 addressed spoken records for the actual interlocutor, excluding movement
-observations. Public speech remains public; its server-only addressee attribution does not open a whisper. A peaceful inspection uses ordinary movement and earns fresh, bounded
+The CLI usually receives the six newest addressed spoken records for the actual
+interlocutor and up to four additional relevant records with distinct IDs. The
+current utterance, character summary, active task and verified results stay in
+the projection. Server memory retains older conversations for deep lookup. Public speech remains public; its server-only addressee attribution does not open a whisper. A peaceful inspection uses ordinary movement and earns fresh, bounded
 `scouting` facts after arrival: visible targets, position, location and observation time.
 Building interiors remain hidden until the actor enters. Return/report uses the
 requester's last earned position; unseen absence is never proof of global absence.
@@ -630,8 +636,15 @@ Knowledge and owner-memory retrieval combine vector similarity with name/text
 matches. Only granted passages are ranked; grants are rechecked
 after asynchronous retrieval. The bounded indexing queue defers excess work while
 lexical search continues. Missing Node, missing/corrupt model files and worker
-failure report a diagnostic and preserve structured and lexical answers. The normal
-64 KiB model-context limit remains; optional retrieval excerpts are pruned first.
+failure report a diagnostic and preserve structured and lexical answers. NPC dialogue
+instructions are selected by role and turn. Advisor and necromancer dialogue use a
+smaller decision schema. Both CLIs pack market rows, known places and navigation
+targets into tables with named columns, retaining prices, quantities and exact
+route options. They aim
+for 24 KiB of input JSON by dropping unrelated targets and extra memories first. If more space is needed they keep the
+newest dialogue ahead of older messages and keep retrieved passages whole. Protected
+task, route and current transaction data may exceed the target. The CLI rejects
+input JSON above 64 KiB.
 
 `bun run build:backend` copies the separate Node worker entry and model settings to
 `dist/backend` and compiles the source corpus into `knowledge.json`. Keep installed backend workspace dependencies and the prepared

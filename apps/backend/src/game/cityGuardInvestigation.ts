@@ -14,6 +14,7 @@ import { sayToListener } from './citySafetySpeech'
 import { isTargetInAttackRange } from './combat'
 import { available } from './crimeRules'
 import { findActorPath } from './doorNavigation'
+import { guardForCityWarning } from './guardSelection'
 import type { MapBuildingDefinition } from './mapBuildings'
 import { distance } from './math'
 import type { GameRoom } from './room'
@@ -65,10 +66,7 @@ export class CityGuardInvestigation {
         if ((this.deliveredPlaces.get(`${cityId}:${place.id}`) ?? 0) > now) {
             return 'duplicate'
         }
-        const guard = this.room
-            .charactersFor(coordinator)
-            .find(availableCityGuard)
-        return guard ?? 'unavailable'
+        return guardForCityWarning(coordinator, this.room, now) ?? 'unavailable'
     }
 
     public start(

@@ -79,7 +79,9 @@ function parseSlimeMealCommand(
         return undefined
     }
     return validId(targetId) &&
-        (targetKind === 'herb' || targetKind === 'corpse') &&
+        (targetKind === 'herb' ||
+            targetKind === 'corpse' ||
+            targetKind === 'apple') &&
         Object.keys(record).length === 3
         ? { message: { type, targetId, targetKind } }
         : { error: 'Invalid slime meal target.' }

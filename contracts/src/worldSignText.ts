@@ -92,8 +92,8 @@ const landmarks = {
     square: {
         name: ['Площадь Новогорода', 'Novogorod Square'],
         text: [
-            'Стражница Рада принимает жалобы на замеченных воров.',
-            'Rada of the city watch takes reports of witnessed thefts.',
+            'Если заметишь кражу, сообщи страже. У каждых ворот Новогорода есть пост.',
+            'Report any theft you witness to the city watch. There is a guard post at each gate.',
         ],
     },
     training: {

@@ -38,6 +38,12 @@ export function registerConflictFixture() {
         const player = joinScenarioRoom(game, 'Witness tester')
         const merchant = npc(game, 'npc_merchant_1')
         const guard = npc(game, 'npc_guard_1')
+        // These conflict scenarios control the availability of one duty guard.
+        for (const actor of game.charactersFor(merchant)) {
+            if (actor !== guard && actor.tags.has('guard')) {
+                actor.tags.add('offline')
+            }
+        }
         player.actor.position = { x: 72, y: 80 }
         merchant.position = { x: 80, y: 80 }
         guard.position = { x: 192, y: 80 }

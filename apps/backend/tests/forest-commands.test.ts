@@ -12,6 +12,7 @@ it('parses synchronous and automatic gathering with the same operations and back
         'harvest',
         'clear_stump',
         'cut_sapling',
+        'shake_apple_tree',
     ]) {
         const fields = {
             nodeId: 'tree',

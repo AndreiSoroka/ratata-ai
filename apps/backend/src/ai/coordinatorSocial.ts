@@ -1,17 +1,26 @@
 import type { GameRoom } from '../game/room'
 import { rememberVisiblePeople } from './memoryObservation'
 import { markNpcGreetingAttempt, selectNpcGreeting } from './npcInitiative'
-import type { NpcAiObservation } from './observationTypes'
+import { buildNpcAiObservation } from './observation'
 import type { NpcAiActorState } from './runtimeState'
 
 export function rememberAndGreet(
     room: GameRoom,
     state: NpcAiActorState,
-    observation: NpcAiObservation,
     now: number,
     enabled: boolean,
     nextId: (kind: string) => string
 ): void {
+    const actor = state.actor
+    if (actor === undefined || state.config.mode === 'dialogue_only') {
+        return
+    }
+    const observation = buildNpcAiObservation(
+        room,
+        actor,
+        state.config.role,
+        now
+    )
     rememberVisiblePeople(
         state,
         observation.targets,

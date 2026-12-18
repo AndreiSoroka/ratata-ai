@@ -22,6 +22,7 @@ import { CompanionController } from './companionControllers'
 import { companionProfiles, companionSoul } from './companionProfiles'
 import type { CompanionService } from './companions'
 import { NetworkPlayerController } from './controllers'
+import { gateGuardIds, gateGuards } from './gateGuards'
 import { createItemInstance, equipDirect } from './inventory'
 import { citySpawnPosition } from './mapCityAnchors'
 import type { NavigationService, TileCoordinate } from './navigation'
@@ -92,16 +93,15 @@ const definitions: SupportDefinition[] = [
         visualId: 'male_player_2',
         tile: { x: 30, y: 50 },
     },
-    {
+    ...gateGuards.map(({ id, direction, tile }): SupportDefinition => ({
         creatureType: 'humanoid',
-        id: 'npc_guard_1',
-        anchorId: 'service.guild',
-        spawnOffset: { x: 16, y: 16 },
-        nickname: NPC_NAMES.npc_guard_1[0],
+        id,
+        anchorId: `guard.${direction}`,
+        nickname: NPC_NAMES[id][0],
         heroClass: 'ranger',
         visualId: 'female_player',
-        tile: { x: 45, y: 43 },
-    },
+        tile,
+    })),
     {
         creatureType: 'ooze',
         id: 'npc_magic_slime_1',
@@ -160,7 +160,7 @@ export function createSupportNpcs(
             spawnPosition: supportSpawnPosition(navigation, definition),
             visualId: definition.visualId,
         })
-        if (definition.id === 'npc_guard_1') {
+        if (gateGuardIds.has(definition.id)) {
             character.tags.add('guard')
         }
         if (definition.id === 'npc_cleric_1') {

@@ -12,6 +12,13 @@ import { expect, type Page, test, type TestInfo } from '@playwright/test'
 
 import { RuntimeSnapshotStream } from '../src/game/runtime/runtimeSnapshotStream'
 
+const guardIds: Record<WorldDirection, string> = {
+    north: 'npc_guard_1',
+    east: 'npc_guard_east',
+    south: 'npc_guard_south',
+    west: 'npc_guard_west',
+}
+
 interface MapObject {
     id: number
     type: string
@@ -85,6 +92,23 @@ for (const viewport of [
                 y: center.y + normal.y * city.tileheight * 4,
             }
             await walk(page, inside)
+            const post = city.layers
+                .find((layer) => layer.name === 'City anchors')!
+                .objects!.find((anchor) => property(anchor, 'anchorId') === `guard.${direction}`)!
+            const guardsAtPost = await page.evaluate(
+                ({ x, y }) =>
+                    window
+                        .__ratataTest!.getState()
+                        .snapshot?.characters.filter(
+                            (actor) =>
+                                actor.alive &&
+                                actor.tags.includes('guard') &&
+                                Math.hypot(actor.position.x - x, actor.position.y - y) <= 16
+                        )
+                        .map((actor) => actor.id),
+                { x: post.x, y: post.y }
+            )
+            expect(guardsAtPost).toEqual([guardIds[direction]])
             await screenshot(page, `gate-${direction}`, viewport.width, info)
             const start = positions.length
             await walk(page, outside)

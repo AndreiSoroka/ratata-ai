@@ -14,6 +14,7 @@ import {
     humanControlled,
     isCityBlacklisted,
 } from './crimeRules'
+import { nearestReachableGuard } from './guardSelection'
 import { interactionRangeText } from './interactionRangeText'
 import { distance } from './math'
 import type { NavigationService } from './navigation'
@@ -79,19 +80,16 @@ export function reachableCityGuard(
     if (actor.locationId !== CENTER_LOCATION_ID || !actor.soul.canSpeak) {
         return undefined
     }
-    return [...context.characters].find(
-        (guard) =>
-            isReportGuard(actor, guard, accusedId) &&
-            (withinOfficialReach(
-                actor,
-                guard,
-                THEFT_RULES.reportRange,
-                context
-            ) ||
-                context.navigation.findPathWorld(
-                    actor.position,
-                    reportPosition(actor, guard, context)
-                ).length > 0)
+    const candidates = [...context.characters].filter((guard) =>
+        isReportGuard(actor, guard, accusedId)
+    )
+    return (
+        candidates.find((guard) =>
+            withinOfficialReach(actor, guard, THEFT_RULES.reportRange, context)
+        ) ??
+        nearestReachableGuard(actor, context.navigation, candidates, (guard) =>
+            reportPosition(actor, guard, context)
+        )
     )
 }
 

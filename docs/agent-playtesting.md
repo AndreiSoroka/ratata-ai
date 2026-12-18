@@ -210,10 +210,13 @@ Built-in NPC reasoning uses Codex CLI or Claude Code. The server checks model re
 
 `{ type: 'auto_action', action: { kind: 'gather', nodeId, operation: 'harvest' } }`
 approaches the pinned visible source and repeats shared gathering. Operations also
-include `clear_stump`, `cut_sapling` and `pick_apples`. Each stays pinned to its original operation.
+include `clear_stump`, `cut_sapling`, `pick_apples` and `shake_apple_tree`. Each stays pinned to its original operation.
 Use `pick_apples` once on a standing apple tree with `appleHarvest.quantity > 0` to collect
 the whole shared crop. Verify the increase in `food`, unchanged timber and the new
 `appleHarvest.readyAt` deadline in server time. On a full bag, the same crop remains available.
+A single `shake_apple_tree` releases one fruit from that same crop. Its `apple_shake`
+event supplies the ground `worldItemId` for pickup and the matching `itemInstanceId`
+to verify in the bag.
 `{ type: 'auto_action', action: { kind: 'plant_tree', position: { x, y } } }` walks
 to the checked plot and attempts planting once. Cancel with `cancel_control` or
 manual movement; cancellation preserves already earned loot and gather cooldowns.

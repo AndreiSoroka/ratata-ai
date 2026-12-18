@@ -13,7 +13,8 @@ export function isGatherOperation(value: unknown): value is GatherOperation {
         value === 'harvest' ||
         value === 'pick_apples' ||
         value === 'clear_stump' ||
-        value === 'cut_sapling'
+        value === 'cut_sapling' ||
+        value === 'shake_apple_tree'
     )
 }
 

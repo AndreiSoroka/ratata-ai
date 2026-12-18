@@ -1,11 +1,13 @@
 import { expect, it, vi } from 'vitest'
 
 import { assertsCalmCity } from '../src/ai/citySpeechValidation'
+import { GameCharacter } from '../src/game/character'
 import { CityGuardInvestigation } from '../src/game/cityGuardInvestigation'
 import {
     containsBuildingPoint,
     type MapBuildingDefinition,
 } from '../src/game/mapBuildings'
+import { distance } from '../src/game/math'
 import { advanceCharacter } from '../src/game/movement'
 import { createSkeleton } from '../src/game/spawns'
 import {
@@ -57,6 +59,56 @@ function fixture() {
         investigation,
     }
 }
+
+it('sends the nearer available guard to the bakery and returns her to her own gate', () => {
+    const f = fixture()
+    f.guard.position = { ...f.guard.spawnPosition }
+    const near = new GameCharacter({
+        id: 'npc_guard_east',
+        nickname: 'Яна',
+        archetype: 'human',
+        controllerKind: 'scripted',
+        spawnPosition: { x: 64, y: 184 },
+    })
+    const unavailable = cityActor('npc_guard_south', 'scripted', 'Алёна')
+    unavailable.position = { ...f.mira.position }
+    unavailable.tags.add('offline')
+    f.actors.push(unavailable, near)
+    expect(f.investigation.checkReport(f.mira, bakery, 1000)).toBe(near)
+    expect(
+        f.investigation.start(f.mira, bakery, bakery.entry, 1000, f.delivered)
+    ).toBe('scheduled')
+    f.investigation.advance(f.mira, 1000)
+    expect(f.delivered).toHaveBeenCalledExactlyOnceWith(true)
+    expect(f.investigation.handles(near)).toBe(true)
+    expect(f.investigation.handles(f.guard)).toBe(false)
+
+    let visitedBakery = false
+    for (
+        let now = 1050;
+        now <= 30_000 && f.investigation.handles(near);
+        now += 50
+    ) {
+        f.investigation.update(now)
+        f.investigation.advance(near, now)
+        advanceCharacter({
+            character: near,
+            navigation: f.navigation,
+            deltaMs: 50,
+            now,
+        })
+        visitedBakery ||= containsBuildingPoint(bakery.bounds, near.position)
+    }
+    expect(visitedBakery).toBe(true)
+    expect(f.investigation.handles(near)).toBe(false)
+    expect(distance(near.position, near.spawnPosition)).toBeLessThanOrEqual(
+        f.navigation.grid.tileWidth
+    )
+    expect(distance(near.position, f.guard.spawnPosition)).toBeGreaterThan(
+        f.navigation.grid.tileWidth
+    )
+    expect(f.guard.position).toEqual(f.guard.spawnPosition)
+})
 
 it('walks to a guard before delivery and uses ordinary pursuit only after a real sighting', () => {
     const f = fixture()

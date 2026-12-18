@@ -17,6 +17,7 @@ import {
 import {
     CENTER_LOCATION_ID,
     QUEST_BOARD_OBJECT_ID,
+    WORLD_DIRECTIONS,
     WORLD_LOCATION_DEFINITIONS,
     worldLocationNeighbor,
 } from '../contracts/src/world.ts'
@@ -331,8 +332,23 @@ function verify(map, style, label) {
         )
     }
 
+    const posts = layer(map, 'City anchors').objects.filter((anchor) =>
+        anchor.name.startsWith('guard.')
+    )
+    assert.equal(posts.length, 4, label)
     for (const gate of gates) {
+        const post = posts.find(
+            (anchor) => anchor.name === `guard.${value(gate, 'direction')}`
+        )
+        assert.ok(post, label)
         const opening = JSON.parse(value(gate, 'opening'))
+        const dx =
+            Math.floor(post.x / 16) - opening.x - Math.floor(opening.w / 2)
+        const dy =
+            Math.floor(post.y / 16) - opening.y - Math.floor(opening.h / 2)
+        const normal = WORLD_DIRECTIONS[value(gate, 'direction')]
+        assert.equal(dx * normal.x + dy * normal.y, -1, label)
+        assert.equal(Math.abs(dx * normal.y - dy * normal.x), 2, label)
         assert.equal(value(gate, 'openingWidth'), 7, label)
         for (const [x, y] of cells(opening)) {
             assert.equal(
@@ -369,6 +385,15 @@ function verify(map, style, label) {
                 )
             }
     const anchors = layer(map, 'City anchors').objects
+    const supply = anchors.find(
+        (entry) => value(entry, 'anchorId') === 'supply.food'
+    )
+    const shop = buildings.find(
+        (entry) => value(entry, 'semanticId') === 'novogorod.shop'
+    )
+    assert.ok(supply, label)
+    assert.equal(supply.x, value(shop, 'entryX'), label)
+    assert.equal(supply.y, value(shop, 'entryY') + map.tileheight, label)
     const cart = anchors.find(
         (entry) => value(entry, 'anchorId') === MARKET_CART_ANCHOR
     )

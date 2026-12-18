@@ -14,7 +14,11 @@ import type { GameCharacter } from '../game/character'
 import type { GameRoom } from '../game/room'
 import { adminActor } from './adminActor'
 import { NpcTurnTrace } from './adminTurnTrace'
-import { npcCliPrompt, publicModelSettings } from './npcPrompts'
+import {
+    npcCliPrompt,
+    npcDialoguePromptTemplate,
+    publicModelSettings,
+} from './npcPrompts'
 import type { NpcAiConfig, NpcAiProvider } from './types'
 
 const maxPerActor = 50
@@ -54,7 +58,14 @@ export function adminPrompts(room: GameRoom, actorId: string): AdminPrompts {
         return { settings, prompts: [] }
     }
     const kinds = promptKinds(config, provider, npc)
-    return { settings, prompts: kinds.map((kind) => npcCliPrompt(kind, name)) }
+    return {
+        settings,
+        prompts: kinds.map((kind) =>
+            kind === 'dialogue'
+                ? npcDialoguePromptTemplate(name, npc)
+                : npcCliPrompt(kind, name)
+        ),
+    }
 }
 
 function promptKinds(

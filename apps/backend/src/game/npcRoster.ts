@@ -6,6 +6,7 @@ import {
 } from '@my-game-ratata/contracts'
 
 import type { NpcAiRole } from '../ai/types'
+import { gateGuardIds } from './gateGuards'
 
 interface NpcRoleConfig {
     role: NpcAiRole
@@ -36,7 +37,7 @@ const scriptedResidents = new Set([
     'npc_lumberjack_1',
     'npc_miner_1',
     'npc_farmer_1',
-    'npc_guard_1',
+    ...gateGuardIds,
     'npc_wanderer_1',
     'npc_wanderer_2',
 ])

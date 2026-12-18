@@ -9,6 +9,7 @@ import {
     reportPosition,
 } from './cityJustice'
 import type { CrimeOffense } from './crimeEvidence'
+import { findActorPath } from './doorNavigation'
 import { distance } from './math'
 import type { GameRoom } from './room'
 import { canPerformSkillAction } from './skillProgression'
@@ -89,7 +90,7 @@ export function advanceNpcCrimeReport(
         return true
     }
     const destination = reportPosition(actor, guard, context)
-    const path = context.navigation.findPathWorld(actor.position, destination)
+    const path = findActorPath(context.navigation, actor, destination)
     if (distance(actor.position, destination) <= 1 || path.length === 0) {
         return false
     }

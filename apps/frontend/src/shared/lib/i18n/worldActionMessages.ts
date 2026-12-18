@@ -3,6 +3,8 @@ import { containerLabels, farmPlotNameTemplate } from '@my-game-ratata/contracts
 export const worldActionMessages = {
     ...containerLabels,
     searchUnnamedBody: ['Обыскать тело', 'Search body'],
+    shakeAppleTree: ['Потрясти яблоню', 'Shake apple tree'],
+    eatTreeApple: ['Съесть яблоко с дерева', 'Eat an apple from the tree'],
     eatWildHerb: ['Съесть траву', 'Eat herb'],
     devourCorpse: ['Поглотить тело', 'Devour body'],
     namedFarmPlot: farmPlotNameTemplate,

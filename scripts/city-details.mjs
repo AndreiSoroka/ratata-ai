@@ -118,10 +118,11 @@ export function addCityResources(ctx) {
             4,
             Array.from(
                 { length: 12 },
-                (_, cell) => 198 + (5 + Math.floor(cell / 3)) * 16 + (cell % 3)
+                (_, cell) =>
+                    198 + (5 + Math.floor(cell / 3)) * 16 + 3 + (cell % 3)
             ),
             'tree',
-            'forest'
+            'apple'
         )
     index = 1
     for (const [x, y] of [

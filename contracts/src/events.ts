@@ -42,6 +42,7 @@ export type GameEventKind =
     | 'door_interact'
     | 'resource_gather'
     | 'tree_chop'
+    | 'apple_shake'
     | 'stone_mine'
     | 'tree_plant'
     | 'heal'
@@ -96,6 +97,9 @@ export interface GameEventPayload {
     delivery?: import('./combat').AttackDelivery
     attackGeometry?: import('./combat').AttackGeometry
     objectId?: string
+    nodeId?: string
+    worldItemId?: string
+    itemInstanceId?: string
     /** Server time of a dungeon spike strike. */
     activatedAt?: number
     /** Tree artwork at the moment the chop was accepted. */

@@ -26,7 +26,16 @@ import {
     spawnCli,
 } from './npcCliProcess'
 import { parseNpcAiReply } from './npcCliProtocol'
-import { buildPrompt, npcCliPrompt, publicModelSettings } from './npcPrompts'
+import {
+    NPC_CLI_INPUT_LIMIT,
+    projectNpcPromptContext,
+} from './npcPromptContext'
+import {
+    buildPrompt,
+    npcCliPrompt,
+    npcDialoguePrompt,
+    publicModelSettings,
+} from './npcPrompts'
 import type {
     NpcAiContext,
     NpcAiModelSettings,
@@ -64,6 +73,9 @@ export interface NpcAiTelemetry {
     model: string
     durationMs: number
     outcome: 'completed' | 'failed' | 'cancelled' | 'timeout'
+    inputBytes: number
+    instructionsBytes: number
+    schemaBytes: number
     usage?: Record<string, number>
 }
 
@@ -142,8 +154,9 @@ export class NpcCliProvider implements NpcAiProvider {
             context,
             settings,
             signal,
-            npcCliPrompt('dialogue', this.protocol.name),
-            parseNpcAiReply
+            npcDialoguePrompt(this.protocol.name, context),
+            parseNpcAiReply,
+            projectNpcPromptContext(context)
         )
     }
 
@@ -195,25 +208,30 @@ export class NpcCliProvider implements NpcAiProvider {
         settings: NpcAiModelSettings,
         signal: AbortSignal,
         prompt: AdminPrompt,
-        validate: (output: unknown) => Reply
+        validate: (output: unknown) => Reply,
+        wireInput: object = context
     ): Promise<Reply> {
         const startedAt = this.now()
+        const input = JSON.stringify(wireInput)
         const telemetry: NpcAiTelemetry = {
             actorId: context.actorId,
             model: settings.model,
             durationMs: 0,
+            inputBytes: Buffer.byteLength(input),
+            instructionsBytes: Buffer.byteLength(prompt.instructions),
+            schemaBytes: Buffer.byteLength(prompt.schema),
             outcome: 'failed',
         }
         const call = observeCliInvocation(
             context,
             this.modelInfo(context.actorId, settings),
-            prompt
+            prompt,
+            wireInput
         )
         let directory: string | undefined
         try {
             signal.throwIfAborted()
-            const input = JSON.stringify(context)
-            if (Buffer.byteLength(input) > 64 * 1024) {
+            if (telemetry.inputBytes > NPC_CLI_INPUT_LIMIT) {
                 throw new Error('NPC AI context exceeds the input limit')
             }
             const child = await this.processGate.start(async () => {
@@ -294,9 +312,7 @@ function validateProbeReply(
     if (!isDeepStrictEqual(output, expected)) {
         throw new Error('NPC AI startup reply failed validation')
     }
-    if (schema === 'necromancer') {
-        parseNecromancerDecision(output)
-    } else {
-        parseNpcAiReply(output)
-    }
+    const validate =
+        schema === 'necromancer' ? parseNecromancerDecision : parseNpcAiReply
+    validate(output)
 }

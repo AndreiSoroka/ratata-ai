@@ -126,8 +126,8 @@ export class AdventureService {
         (events) => this.farmSupply.observe(events)
     )
     public readonly resourceSnapshot = this.forest.resourceSnapshot
-    public get slimeHerbs() {
-        return this.resources.slimeHerbs
+    public get slimeForage() {
+        return this.resources.slimeForage
     }
     public readonly selectResourceSnapshot = this.forest.selectResourceSnapshot
     public readonly inspectGather = this.forest.inspectGather

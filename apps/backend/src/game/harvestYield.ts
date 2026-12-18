@@ -10,6 +10,7 @@ import {
     recordWoodHarvest,
 } from './artisanProgression'
 import type { GameCharacter } from './character'
+import { takeRipeApple } from './harvestLifecycle'
 import { STONE_ORE_CHANCE } from './harvestRules'
 import { createItemInstance, type InventoryItemInstance } from './inventory'
 import { oreDiscoveryChance } from './oreSight'
@@ -21,7 +22,7 @@ export interface HarvestDrops {
         actor: GameCharacter,
         item: InventoryItemInstance,
         node: AdventureResourceNode
-    ) => void
+    ) => string | undefined
 }
 
 export function recordFieldYield(
@@ -69,4 +70,23 @@ function dropTreeLoot(
             )
         }
     }
+}
+
+/** A fruit leaves its source only when the world inventory actually places it. */
+export function dropRipeApple(
+    actor: GameCharacter,
+    node: AdventureResourceNode,
+    now: number,
+    drops: HarvestDrops
+) {
+    if ((node.appleHarvest?.quantity ?? 0) <= 0) {
+        return undefined
+    }
+    const apple = createItemInstance('food', 1, drops.realNow?.())
+    const worldItemId = drops.drop(actor, apple, node)
+    if (worldItemId === undefined) {
+        return undefined
+    }
+    takeRipeApple(node, now)
+    return { worldItemId, itemInstanceId: apple.instanceId }
 }

@@ -1,5 +1,6 @@
 import type { GameCharacter } from './character'
 import { advanceCharacterControl } from './characterControl'
+import { cityForagingFor } from './cityAppleForaging'
 import type { CharacterController } from './controllers'
 import { EchoController } from './echoController'
 import { equipmentChangeFor } from './equipmentChange'
@@ -19,6 +20,8 @@ export function advanceControllers(
     conversations: ReadonlySet<string>
 ): Set<string> {
     const { characters, controllers, room, now } = context
+    const foraging = cityForagingFor(room)
+    foraging.update(characters.values(), now)
     const yielding = new Set<string>()
     for (const [id, controller] of controllers) {
         const character = characters.get(id)
@@ -30,14 +33,16 @@ export function advanceControllers(
             controller.update(character, room, now, conversations.has(id))
             continue
         }
+        if (priorityOwnsTick(context, character, reacting.has(id))) {
+            foraging.interrupt(character)
+            continue
+        }
         if (
-            priorityOwnsTick(context, character, reacting.has(id)) ||
             advanceResidentRoutine(
+                context,
                 controller,
                 character,
-                room,
-                conversations.has(id),
-                now
+                conversations.has(id)
             )
         ) {
             continue
@@ -79,35 +84,40 @@ function priorityOwnsTick(
 }
 
 function advanceResidentRoutine(
+    context: SimulationContext,
     controller: CharacterController,
     actor: GameCharacter,
-    room: GameRoom,
-    conversing: boolean,
-    now: number
+    conversing: boolean
 ): boolean {
+    const { room, now } = context
     const { id } = actor
     const wellVisits = wellVisitsFor(room)
+    const foraging = cityForagingFor(room)
     if (
         !conversing &&
         room.scenarios.busy(id) &&
         !room.scenarios.busy(id, true) &&
         wellVisits.advance(actor, controller, now)
     ) {
+        foraging.interrupt(actor)
         room.scenarios.defer(id, now)
         return true
     }
     if (scenarioOwnsTick(controller, actor, room, conversing, now)) {
+        foraging.interrupt(actor)
         return true
     }
     if (conversing) {
+        foraging.interrupt(actor)
         pauseWorkerActivity(actor, 'conversation', now)
         return true
     }
     if (advanceCharacterControl(actor, room, now)) {
+        foraging.interrupt(actor)
         pauseWorkerActivity(actor, 'control', now)
         return true
     }
-    if (advanceCivilianController(actor, room, now)) {
+    if (advanceCivilianController(context, actor)) {
         return true
     }
     if (actor.tags.has('cleric')) {
@@ -125,14 +135,33 @@ function prepareSafetyOrMeal(
 }
 
 function advanceCivilianController(
-    actor: GameCharacter,
-    room: GameRoom,
-    now: number
+    { room, companions, now }: SimulationContext,
+    actor: GameCharacter
 ): boolean {
+    const foraging = cityForagingFor(room)
     if (
         room.social.citySafety.guard.advance(actor, now) ||
         room.social.merchantVisits.advance(actor, now)
     ) {
+        foraging.interrupt(actor)
+        return true
+    }
+    if (room.social.society.controlsVisit(actor)) {
+        foraging.interrupt(actor)
+        pauseWorkerActivity(actor, 'conversation', now)
+        return true
+    }
+    if (advancePayoutVisit(actor, room, now)) {
+        foraging.interrupt(actor)
+        return true
+    }
+    if (
+        room.social.npcSpeech.hasRequest(actor.id) ||
+        room.social.npcSpeech.turns.hasPendingFor(actor) ||
+        companions.hasActiveLease(actor, now, room)
+    ) {
+        foraging.interrupt(actor)
+    } else if (foraging.advance(actor, now)) {
         return true
     }
     return advanceIdleController(actor, room, now)
@@ -143,13 +172,6 @@ function advanceIdleController(
     room: GameRoom,
     now: number
 ): boolean {
-    if (room.social.society.controlsVisit(actor)) {
-        pauseWorkerActivity(actor, 'conversation', now)
-        return true
-    }
-    if (advancePayoutVisit(actor, room, now)) {
-        return true
-    }
     if (
         actor.id === 'npc_magic_slime_1' &&
         slimeFeedingFor(room)?.seek(actor, now) === true

@@ -9,7 +9,8 @@ import {
     type NpcAiSpawn,
 } from '../src/ai/codexCliProvider'
 import { defaultNpcAiSettings } from '../src/ai/config'
-import type { NpcAiContext, NpcAiReply } from '../src/ai/types'
+import type { NpcAiReply } from '../src/ai/types'
+import { npcPromptFixture } from './npcPromptFixture'
 
 vi.mock('node:fs/promises', async (importOriginal) => ({
     ...(await importOriginal<typeof import('node:fs/promises')>()),
@@ -18,7 +19,7 @@ vi.mock('node:fs/promises', async (importOriginal) => ({
     rm: () => Promise.resolve(),
 }))
 
-const context = { actorId: 'test-actor' } as NpcAiContext
+const context = npcPromptFixture()
 const reply: NpcAiReply = { decision: null, memory: '', done: true, waitMs: 0 }
 const transcript = [
     JSON.stringify({

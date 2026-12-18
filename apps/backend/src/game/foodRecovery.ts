@@ -174,6 +174,26 @@ function consumeFreshMeal(
     return recoverFromFood(actor, item.itemId, recovery, now)
 }
 
+/** The ripe apple remains on its tree until a slime completes the meal. */
+export function eatTreeApple(
+    actor: GameCharacter,
+    now: number,
+    take: () => boolean
+): GameEventPayload[] {
+    if (
+        !canPerformSkillAction(actor, now) ||
+        !settleSatietyBeforeMeal(actor, now)
+    ) {
+        return []
+    }
+    const recovery = foodRecoveryFor(actor, 'food')
+    if (recovery === undefined || !take()) {
+        return []
+    }
+    resetMartyrStreak(actor)
+    return recoverFromFood(actor, 'food', recovery, now)
+}
+
 function recoverFromFood(
     actor: GameCharacter,
     itemId: ItemId,

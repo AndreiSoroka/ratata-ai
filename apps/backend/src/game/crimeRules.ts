@@ -1,6 +1,7 @@
 import { authoredRussian, CENTER_LOCATION_ID } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
+import { gateGuardIds } from './gateGuards'
 
 export function humanControlled(character: GameCharacter): boolean {
     return (
@@ -21,7 +22,7 @@ export function available(
 }
 
 export function cityGuard(character: GameCharacter): boolean {
-    return character.tags.has('guard') || character.id === 'npc_guard_1'
+    return character.tags.has('guard') || gateGuardIds.has(character.id)
 }
 
 export function cityCleric(character: GameCharacter): boolean {

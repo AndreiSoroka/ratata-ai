@@ -217,7 +217,7 @@ export interface CharacterSnapshot
     }
     /** The owner can choose a meal on the proving grounds. */
     canStartSlimeMeal?: true
-    feeding?: { kind: 'herb' | 'corpse'; msLeft: number }
+    feeding?: { kind: 'herb' | 'corpse' | 'apple'; msLeft: number }
     soul?: SoulSnapshot
     progression?: ProgressionSnapshot
     heroClass?: HeroClass | null

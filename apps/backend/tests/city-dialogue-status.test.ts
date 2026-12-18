@@ -66,7 +66,11 @@ it('lets the model clarify a report and sends Mira to the guard only after an au
                 ? [message.event.requestStatus]
                 : []
         )
-    expect(statuses().map(({ state }) => state)).toContain('accepted')
+    expect(statuses().at(-1)?.state).toBe('accepted')
+    expect(guard.reporting(mira)).toBe(true)
+    for (let second = 0; second < 30 && guard.reporting(mira); second++) {
+        await f.advance(1000)
+    }
     expect(guard.reporting(mira)).toBe(false)
     expect(statuses().at(-1)).toMatchObject({
         state: 'completed',

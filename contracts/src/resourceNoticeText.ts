@@ -11,6 +11,10 @@ export const resourceNoticeLines = {
         'В рюкзаке нет места для ресурса. Освободи ячейку.',
         'Your bag is full. Free an inventory slot to gather this resource.',
     ],
+    'resource.appleFell': [
+        'С яблони упало яблоко.',
+        'An apple fell from the tree.',
+    ],
     'resource.gathered': [
         'Собрано: {material} +1.',
         'Gathered: {material} +1.',

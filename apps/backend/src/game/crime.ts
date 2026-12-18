@@ -75,16 +75,22 @@ export class CrimeService {
         if (proof.called) {
             return []
         }
-        const guard = all.find(
-            (character) =>
-                character.id !== thiefId &&
-                cityGuard(character) &&
-                !humanControlled(character) &&
-                available(character) &&
-                character.locationId === actor.locationId &&
-                distance(actor.position, character.position) <=
-                    THEFT_RULES.guardHearingRadius
-        )
+        const guard = all
+            .filter(
+                (character) =>
+                    character.id !== thiefId &&
+                    cityGuard(character) &&
+                    !humanControlled(character) &&
+                    available(character) &&
+                    character.locationId === actor.locationId &&
+                    distance(actor.position, character.position) <=
+                        THEFT_RULES.guardHearingRadius
+            )
+            .sort(
+                (a, b) =>
+                    distance(actor.position, a.position) -
+                    distance(actor.position, b.position)
+            )[0]
         if (guard === undefined) {
             return [
                 privateTheftNotice(

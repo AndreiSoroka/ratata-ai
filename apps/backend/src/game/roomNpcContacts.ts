@@ -22,6 +22,8 @@ export class RoomNpcContacts {
     public readonly turns: RoomNpcConversations
     private sequence = 0
 
+    public hasRequest = (id: string) => this.ai()?.hasRequest(id) ?? false
+
     public constructor(
         private readonly room: GameRoom,
         private readonly adventure: AdventureService,

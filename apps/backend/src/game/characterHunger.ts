@@ -3,6 +3,7 @@ import {
     authoredPhrase,
     BAKED_SATIETY_DURATION_MS,
     type GameEventPayload,
+    HUNGRY_SATIETY,
     MAX_SATIETY,
     REVIVAL_SATIETY,
     SATIETY_DURATION_MS,
@@ -53,7 +54,7 @@ export function satietyPoints(actor: GameCharacter): number {
 
 export function satietyNeedsFood(
     actor: GameCharacter,
-    threshold = 25
+    threshold = HUNGRY_SATIETY
 ): boolean {
     const clock = clocks.get(actor)
     return (

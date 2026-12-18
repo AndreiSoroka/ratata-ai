@@ -196,11 +196,7 @@ function workerAdventure(
                   harvestDrops: {
                       random: harvestRandom,
                       drop: (actor, item) =>
-                          inventory.dropItemNear(
-                              item,
-                              actor.position,
-                              actor.id
-                          ),
+                          inventory.dropNear(item, actor.position, actor.id).id,
                   },
               }),
     })

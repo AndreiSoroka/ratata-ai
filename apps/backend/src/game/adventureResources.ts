@@ -45,12 +45,12 @@ import { distance } from './math'
 import type { NavigationService } from './navigation'
 import { setAuthoredNotice, setNotice } from './notices'
 import { canPerformSkillAction } from './skillProgression'
-import { SlimeHerbs } from './slimeHerbs'
+import { createSlimeForage } from './slimeHerbs'
 
 export const resourceInteractionRange = 48
 
 export class AdventureResources {
-    public readonly slimeHerbs: SlimeHerbs
+    public readonly slimeForage: ReturnType<typeof createSlimeForage>
     private readonly nodes: AdventureResourceNode[]
     public readonly farms: AdventureFarming
     private readonly harvesting: HarvestResources
@@ -75,7 +75,7 @@ export class AdventureResources {
             ]
         )
         this.harvesting = new HarvestResources(this.nodes, drops, realNow)
-        this.slimeHerbs = new SlimeHerbs(
+        this.slimeForage = createSlimeForage(
             this.nodes,
             resourceInteractionRange,
             herbRegrowMs

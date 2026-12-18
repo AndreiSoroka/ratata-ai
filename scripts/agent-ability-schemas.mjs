@@ -218,6 +218,7 @@ export const abilityDecisionSchemas = [
                                     'clear_stump',
                                     'cut_sapling',
                                     'pick_apples',
+                                    'shake_apple_tree',
                                 ],
                             },
                         },

@@ -39,7 +39,7 @@ test('keeps a closer apple from interrupting an active chop or taking the F prom
         await page.locator('canvas[data-game-canvas=true]').focus()
         const hotbar = page.locator('.hotbar')
         await expect(hotbar).toHaveAttribute('data-focused-target-key', key)
-        await page.keyboard.press('KeyF')
+        await startChoppingFocusedTree(page)
         await expect
             .poll(() =>
                 page.evaluate(() => window.__ratataTest!.getState().player?.control?.action)
@@ -471,4 +471,10 @@ async function approachForestSource(page: Page, source: AdventureResourceNode) {
         },
         { source, timeoutMs: forestNavigationTimeoutMs }
     )
+}
+
+async function startChoppingFocusedTree(page: Page): Promise<void> {
+    await page.keyboard.press('KeyF')
+    const action = page.getByRole('menuitem', { name: /Рубить яблоню|древесину/iu })
+    if (await action.isVisible()) await action.click()
 }

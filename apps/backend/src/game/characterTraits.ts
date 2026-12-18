@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto'
 
 import type { CharacterArchetype } from '@my-game-ratata/contracts'
 
+import { gateGuardIds } from './gateGuards'
+
 const traitNames = [
     'temper',
     'selfControl',
@@ -94,11 +96,16 @@ const authoredRanges: Readonly<Record<string, TraitRanges>> = {
         kindness: [82, 98],
         resentment: [5, 22],
     },
-    npc_guard_1: {
-        selfControl: [65, 86],
-        courage: [77, 96],
-        lawfulness: [82, 99],
-    },
+    ...Object.fromEntries(
+        [...gateGuardIds].map((id) => [
+            id,
+            {
+                selfControl: [65, 86],
+                courage: [77, 96],
+                lawfulness: [82, 99],
+            } satisfies TraitRanges,
+        ])
+    ),
     npc_herbalist_1: { kindness: [70, 91], aggression: [8, 24] },
     npc_baker_1: { kindness: [65, 86], newsSharing: [60, 82] },
     npc_cartographer_1: { courage: [24, 47], credulity: [15, 30] },

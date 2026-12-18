@@ -50,7 +50,10 @@ function actor(id: string, archetype: 'slime' | 'human' = 'slime') {
     })
 }
 
-function fixture(herbRegrowMs?: number) {
+function fixture(
+    herbRegrowMs?: number,
+    nodes: AdventureResourceNode[] = [plant]
+) {
     const navigation = new NavigationService({
         id: CENTER_LOCATION_ID,
         width: 10,
@@ -61,26 +64,36 @@ function fixture(herbRegrowMs?: number) {
         solidLayerNames: [],
     })
     const resources = new AdventureResources(
-        [plant],
+        nodes,
         undefined,
-        undefined,
+        { random: () => 0, drop: (_, item) => 'drop-' + item.instanceId },
         undefined,
         herbRegrowMs
     )
     const corpses = new Map<string, { id: string; position: Vector2 }>()
     const eatCorpse = vi.fn(() => [])
     const threatened = vi.fn(() => false)
+    const hasErrand = vi.fn(() => false)
     const feeding = new SlimeFeeding(
-        () => resources.slimeHerbs,
+        () => resources.slimeForage,
         {
             slimeCorpses: () => [...corpses.values()],
             slimeCorpse: (_actor, id) => corpses.get(id),
             eatSlimeCorpse: eatCorpse,
         },
         () => navigation,
-        threatened
+        threatened,
+        hasErrand
     )
-    return { navigation, resources, corpses, eatCorpse, threatened, feeding }
+    return {
+        navigation,
+        resources,
+        corpses,
+        eatCorpse,
+        threatened,
+        feeding,
+        hasErrand,
+    }
 }
 
 describe('shared slime feeding', () => {
@@ -219,13 +232,22 @@ it('supplies Kaplya with actual allied meals, without feeding her dialogue text 
     expect(eatenSlimeAllies(ally)).toEqual([])
 })
 
-it('parses only an explicit herb or corpse ID as a slime meal', () => {
+it('parses explicit herb, corpse and apple targets as slime meals', () => {
     const message = {
         type: 'slime_eat',
         targetKind: 'corpse',
         targetId: 'corpse:player_1:1',
     } as const
-    expect(parseClientMessage(JSON.stringify(message))).toEqual({ message })
+    for (const [targetKind, targetId] of [
+        ['corpse', message.targetId],
+        ['herb', 'wild-herb'],
+        ['apple', 'orchard'],
+    ] as const) {
+        const request = { ...message, targetKind, targetId }
+        expect(parseClientMessage(JSON.stringify(request))).toEqual({
+            message: request,
+        })
+    }
     for (const invalid of [
         { targetKind: 'character' },
         { targetId: '' },
@@ -330,3 +352,98 @@ function joinMealRoom(
     assert(actor !== undefined)
     return { actor, send }
 }
+
+describe('slimes eating apples on the tree', () => {
+    const tree: AdventureResourceNode = {
+        id: 'orchard',
+        kind: 'wood',
+        source: 'tree',
+        treeProfile: 'apple',
+        phase: 'ready',
+        remaining: 8,
+        appleHarvest: { quantity: 1, readyAt: 0 },
+        locationId: CENTER_LOCATION_ID,
+        position: { x: 80, y: 40 },
+        bounds: { x: 64, y: 32, width: 32, height: 16 },
+    }
+    function orchard() {
+        const f = fixture(undefined, [tree])
+        const slime = actor('slime')
+        slime.satietyReserveMs = SATIETY_DURATION_MS / 5
+        slime.hp -= 15
+        return { ...f, slime }
+    }
+    it('lets just one hungry slime consume the last apple and recover normal HP and satiety', () => {
+        const f = orchard()
+        const second = actor('another')
+        second.satietyReserveMs = SATIETY_DURATION_MS / 5
+        expect(f.feeding.seek(f.slime, 1000)).toBe(true)
+        expect(f.feeding.seek(second, 1000)).toBe(true)
+        expect(snapshotSlimeFeeding(f.slime, 1000)?.kind).toBe('apple')
+        expect(f.feeding.advance(f.slime, 5999)).toEqual([])
+        expect(f.feeding.advance(f.slime, 6000)).toContainEqual(
+            expect.objectContaining({
+                kind: 'item_eat',
+                amount: 10,
+                itemId: 'food',
+            })
+        )
+        expect(f.feeding.advance(second, 6000)).toEqual([])
+        expect(satietyPoints(f.slime)).toBe(35)
+        expect(f.slime.hp).toBe(f.slime.maxHp - 5)
+        expect(f.slime.progression.slime?.herbMeals ?? {}).toEqual({})
+        expect(f.resources.snapshot()[0]?.appleHarvest?.quantity).toBe(0)
+    })
+    it('yields to an accepted errand both at the tree and during a meal', () => {
+        const f = orchard()
+        f.hasErrand.mockReturnValue(true)
+        expect(f.feeding.seek(f.slime, 1000)).toBe(false)
+        f.hasErrand.mockReturnValue(false)
+        expect(f.feeding.seek(f.slime, 2000)).toBe(true)
+        f.hasErrand.mockReturnValue(true)
+        expect(f.feeding.advance(f.slime, 7000)).toEqual([])
+        expect(f.resources.snapshot()[0]?.appleHarvest?.quantity).toBe(1)
+    })
+    it.each(['threat', 'damage', 'los', 'new owner', 'shake'] as const)(
+        'leaves the fruit unconsumed on %s',
+        (cause) => {
+            const f = orchard()
+            const meal = f.feeding
+            expect(meal.seek(f.slime, 1000)).toBe(true)
+            if (cause === 'threat') {
+                f.threatened.mockReturnValue(true)
+            }
+            if (cause === 'damage') {
+                applyCharacterDamage(f.slime, 1, 5999, 'periodic')
+            }
+            if (cause === 'los') {
+                vi.spyOn(f.navigation, 'hasLineOfSight').mockReturnValue(false)
+            }
+            if (cause === 'new owner') {
+                f.slime.soul.companion = {
+                    leaderId: 'player',
+                    order: 'follow',
+                    lastReply: null,
+                    canFight: false,
+                }
+            }
+            if (cause === 'shake') {
+                expect(
+                    f.resources.gather(
+                        actor('person', 'human'),
+                        createAdventureState(),
+                        tree.id,
+                        5999,
+                        f.navigation,
+                        'shake_apple_tree'
+                    )[0]?.kind
+                ).toBe('apple_shake')
+            }
+            expect(meal.advance(f.slime, 6000)).toEqual([])
+            expect(f.resources.snapshot()[0]?.appleHarvest?.quantity).toBe(
+                cause === 'shake' ? 0 : 1
+            )
+            expect(satietyPoints(f.slime)).toBe(20)
+        }
+    )
+})

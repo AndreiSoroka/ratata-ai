@@ -21,6 +21,7 @@ import {
     work,
     type WorkState,
 } from './forestWorkState'
+import type { GatherInspection } from './harvestWork'
 import { distance } from './math'
 export {
     clearForestAction,
@@ -48,15 +49,8 @@ export function setForestAction(
             navigation
         )
         if (inspection.status === 'stop') {
-            if (
-                action.operation === 'pick_apples' &&
-                inspection.reason !== undefined
-            ) {
-                service.reportWorkProblem(
-                    actor,
-                    inspection.reason,
-                    inspection.reasonMessage
-                )
+            if (action.operation === 'pick_apples') {
+                reportGatherProblem(service, actor, inspection)
             }
             return false
         }
@@ -139,13 +133,7 @@ function advanceGather(
     }
     stopFieldWorkEnergyWait(actor, 'automatic', now)
     if (inspection.status === 'stop') {
-        if (inspection.reason !== undefined) {
-            service.reportWorkProblem(
-                actor,
-                inspection.reason,
-                inspection.reasonMessage
-            )
-        }
+        reportGatherProblem(service, actor, inspection)
         return finish(actor)
     }
     if (inspection.status === 'range') {
@@ -162,6 +150,9 @@ function advanceGather(
     if (!result.accepted) {
         return finish(actor)
     }
+    if (message.operation === 'shake_apple_tree') {
+        return finish(actor)
+    }
     state.ownsLock = true
     if (message.operation === 'pick_apples') {
         return finish(actor)
@@ -175,6 +166,15 @@ function advanceGather(
         return finish(actor)
     }
     return true
+}
+function reportGatherProblem(
+    service: AdventureService,
+    actor: GameCharacter,
+    { reason, reasonMessage }: GatherInspection
+): void {
+    if (reason !== undefined) {
+        service.reportWorkProblem(actor, reason, reasonMessage)
+    }
 }
 function advancePlant(
     actor: GameCharacter,

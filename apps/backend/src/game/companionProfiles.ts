@@ -6,6 +6,7 @@ import type {
 
 import type { SoulProfile } from './characterSoul'
 import { cityResidents } from './cityResidents'
+import { gateGuardNames, gateGuards } from './gateGuards'
 import { recruitableNpc } from './npcRoster'
 
 export interface CompanionProfile {
@@ -82,18 +83,22 @@ export const companionProfiles: Record<string, CompanionProfile> = {
         greeting:
             'Бран. Если идём вместе — прикрою. Но я товарищ, а не чья-то собственность.',
     },
-    npc_guard_1: {
-        dialogueNames: ['Рада', 'Rada'],
-        canFight: true,
-        canFollow: false,
-        needsIntroduction: false,
-        stationary: true,
-        assistancePolicy: { kind: 'never' },
-        personality:
-            'Стражница Рада хранит пост. Преследует нарушителя недолго за городской чертой и возвращается; в спутники не нанимается.',
-        greeting:
-            'Рада, стражница Новогорода. Помогу у ворот. За замеченным нарушителем ненадолго выйду за город, затем вернусь на пост. В походы со спутниками не хожу.',
-    },
+    ...Object.fromEntries(
+        gateGuards.map(({ id }) => {
+            const dialogueNames = gateGuardNames(id)
+            return [
+                id,
+                {
+                    ...residentProfile,
+                    dialogueNames,
+                    canFight: true,
+                    personality:
+                        'Стражница хранит пост. Преследует нарушителя недолго за городской чертой и возвращается; в спутники не нанимается.',
+                    greeting: `${dialogueNames[0]}, стражница Новогорода. Помогу у ворот. За замеченным нарушителем ненадолго выйду за город, затем вернусь на пост. В походы со спутниками не хожу.`,
+                },
+            ]
+        })
+    ),
     npc_magic_slime_1: {
         canFight: false,
         canFollow: recruitableNpc('npc_magic_slime_1'),

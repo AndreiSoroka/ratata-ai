@@ -8,6 +8,7 @@ import {
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
+import { isForagingForCity } from './cityAppleForaging'
 import type { GameRoom } from './room'
 import type { RoomLife } from './roomLife'
 import { SlimeFeeding } from './slimeFeeding'
@@ -20,7 +21,7 @@ export function registerRoomSlimeFeeding(room: GameRoom, life: RoomLife): void {
     roomFeeding.set(
         room,
         new SlimeFeeding(
-            () => room.adventureForWorkers().slimeHerbs,
+            () => room.adventureForWorkers().slimeForage,
             life,
             room.navigationFor,
             (actor, now) =>
@@ -30,7 +31,13 @@ export function registerRoomSlimeFeeding(room: GameRoom, life: RoomLife): void {
                         ? 240
                         : WILDERNESS_AGGRO_POLICY.sightRadius,
                     now
-                ) !== undefined
+                ) !== undefined,
+            (actor) =>
+                actor.id === 'npc_magic_slime_1' &&
+                (room.social.npcSpeech.hasRequest(actor.id) ||
+                    room.social.npcSpeech.turns.hasPendingFor(actor) ||
+                    room.scenarios.busy(actor.id) ||
+                    isForagingForCity(actor))
         )
     )
 }

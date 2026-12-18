@@ -2822,7 +2822,7 @@
                         {
                             "name": "treeProfile",
                             "type": "string",
-                            "value": "forest"
+                            "value": "apple"
                         },
                         {
                             "name": "visual",
@@ -2861,7 +2861,7 @@
                         {
                             "name": "treeProfile",
                             "type": "string",
-                            "value": "forest"
+                            "value": "apple"
                         },
                         {
                             "name": "visual",
@@ -2900,7 +2900,7 @@
                         {
                             "name": "treeProfile",
                             "type": "string",
-                            "value": "forest"
+                            "value": "apple"
                         },
                         {
                             "name": "visual",
@@ -2939,7 +2939,7 @@
                         {
                             "name": "treeProfile",
                             "type": "string",
-                            "value": "forest"
+                            "value": "apple"
                         },
                         {
                             "name": "visual",
@@ -4998,6 +4998,101 @@
                             "name": "anchorId",
                             "type": "string",
                             "value": "plaza"
+                        }
+                    ]
+                },
+                {
+                    "id": 60030,
+                    "name": "guard.north",
+                    "type": "city_anchor",
+                    "point": true,
+                    "x": 744,
+                    "y": 216,
+                    "width": 0,
+                    "height": 0,
+                    "rotation": 0,
+                    "visible": false,
+                    "properties": [
+                        {
+                            "name": "anchorId",
+                            "type": "string",
+                            "value": "guard.north"
+                        }
+                    ]
+                },
+                {
+                    "id": 60031,
+                    "name": "guard.south",
+                    "type": "city_anchor",
+                    "point": true,
+                    "x": 808,
+                    "y": 1064,
+                    "width": 0,
+                    "height": 0,
+                    "rotation": 0,
+                    "visible": false,
+                    "properties": [
+                        {
+                            "name": "anchorId",
+                            "type": "string",
+                            "value": "guard.south"
+                        }
+                    ]
+                },
+                {
+                    "id": 60032,
+                    "name": "guard.west",
+                    "type": "city_anchor",
+                    "point": true,
+                    "x": 216,
+                    "y": 680,
+                    "width": 0,
+                    "height": 0,
+                    "rotation": 0,
+                    "visible": false,
+                    "properties": [
+                        {
+                            "name": "anchorId",
+                            "type": "string",
+                            "value": "guard.west"
+                        }
+                    ]
+                },
+                {
+                    "id": 60033,
+                    "name": "guard.east",
+                    "type": "city_anchor",
+                    "point": true,
+                    "x": 1336,
+                    "y": 616,
+                    "width": 0,
+                    "height": 0,
+                    "rotation": 0,
+                    "visible": false,
+                    "properties": [
+                        {
+                            "name": "anchorId",
+                            "type": "string",
+                            "value": "guard.east"
+                        }
+                    ]
+                },
+                {
+                    "id": 60034,
+                    "name": "supply.food",
+                    "type": "city_anchor",
+                    "point": true,
+                    "x": 1208,
+                    "y": 424,
+                    "width": 0,
+                    "height": 0,
+                    "rotation": 0,
+                    "visible": false,
+                    "properties": [
+                        {
+                            "name": "anchorId",
+                            "type": "string",
+                            "value": "supply.food"
                         }
                     ]
                 }
@@ -7075,7 +7170,7 @@
                         {
                             "name": "treeProfile",
                             "type": "string",
-                            "value": "forest"
+                            "value": "apple"
                         },
                         {
                             "name": "propId",
@@ -7087,7 +7182,7 @@
                         {
                             "name": "tiles",
                             "type": "string",
-                            "value": "[278,279,280,294,295,296,310,311,312,326,327,328]"
+                            "value": "[281,282,283,297,298,299,313,314,315,329,330,331]"
                         }
                     ]
                 },
@@ -7105,7 +7200,7 @@
                         {
                             "name": "treeProfile",
                             "type": "string",
-                            "value": "forest"
+                            "value": "apple"
                         },
                         {
                             "name": "propId",
@@ -7117,7 +7212,7 @@
                         {
                             "name": "tiles",
                             "type": "string",
-                            "value": "[278,279,280,294,295,296,310,311,312,326,327,328]"
+                            "value": "[281,282,283,297,298,299,313,314,315,329,330,331]"
                         }
                     ]
                 },
@@ -7135,7 +7230,7 @@
                         {
                             "name": "treeProfile",
                             "type": "string",
-                            "value": "forest"
+                            "value": "apple"
                         },
                         {
                             "name": "propId",
@@ -7147,7 +7242,7 @@
                         {
                             "name": "tiles",
                             "type": "string",
-                            "value": "[278,279,280,294,295,296,310,311,312,326,327,328]"
+                            "value": "[281,282,283,297,298,299,313,314,315,329,330,331]"
                         }
                     ]
                 },
@@ -7165,7 +7260,7 @@
                         {
                             "name": "treeProfile",
                             "type": "string",
-                            "value": "forest"
+                            "value": "apple"
                         },
                         {
                             "name": "propId",
@@ -7177,7 +7272,7 @@
                         {
                             "name": "tiles",
                             "type": "string",
-                            "value": "[278,279,280,294,295,296,310,311,312,326,327,328]"
+                            "value": "[281,282,283,297,298,299,313,314,315,329,330,331]"
                         }
                     ]
                 },
@@ -10978,7 +11073,7 @@
                         {
                             "name": "text",
                             "type": "string",
-                            "value": "Стражница Рада принимает жалобы на замеченных воров."
+                            "value": "Если заметишь кражу, сообщи страже. У каждых ворот Новогорода есть пост."
                         },
                         {
                             "name": "nameMessageKey",

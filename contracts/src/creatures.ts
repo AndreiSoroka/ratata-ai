@@ -67,6 +67,6 @@ export const SLIME_FEEDING_RANGE = 48
 
 export interface SlimeEatClientMessage {
     type: 'slime_eat'
-    targetKind: 'herb' | 'corpse'
+    targetKind: 'herb' | 'corpse' | 'apple'
     targetId: string
 }

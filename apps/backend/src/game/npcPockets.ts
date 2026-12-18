@@ -2,6 +2,7 @@ import type { ItemId } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import { cityResidents } from './cityResidents'
+import { gateGuardIds } from './gateGuards'
 import {
     addInventoryItem,
     createItemInstance,
@@ -18,7 +19,9 @@ const contents: Record<string, readonly ItemId[]> = {
     npc_scholar_1: ['food'],
     npc_princess_1: ['food', 'boots'],
     npc_veteran_1: ['food', 'old_sword'],
-    npc_guard_1: ['food'],
+    ...Object.fromEntries(
+        [...gateGuardIds].map((id) => [id, ['food'] as const])
+    ),
     npc_magic_slime_1: ['food'],
 }
 const pocketGear = new WeakMap<GameCharacter, ReadonlySet<string>>()

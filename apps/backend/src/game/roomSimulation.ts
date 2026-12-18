@@ -5,6 +5,7 @@ import { expireAshExhaustion } from './ashExhaustion'
 import type { GameCharacter } from './character'
 import { resolveRespawnDelayMs } from './characterDamage'
 import { refreshAstralSatiety } from './characterHunger'
+import { isForagingForCity } from './cityAppleForaging'
 import { resolvePendingAttackHit } from './combat'
 import { takeProjectileInterruptions } from './combatInterruption'
 import type { CompanionService } from './companions'
@@ -95,6 +96,7 @@ export function advanceRoomSimulation(context: SimulationContext): void {
         room.scenarios.busy(actor.id) ||
         wellVisits.controls(actor) ||
         room.social.exchanges.isPaused(actor.id) ||
+        isForagingForCity(actor) ||
         context.companions.blocksScenario(actor, now, room)
     room.social.society.prepareMeetings(now, busyResident)
     for (const character of characters.values()) {

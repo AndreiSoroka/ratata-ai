@@ -60,7 +60,7 @@ export function operationMatches(
     node: AdventureResourceNode,
     operation: GatherOperation
 ): boolean {
-    if (operation === 'pick_apples') {
+    if (operation === 'pick_apples' || operation === 'shake_apple_tree') {
         return standingAppleTree(node) && (node.appleHarvest?.quantity ?? 0) > 0
     }
     return operation === 'harvest'
@@ -81,7 +81,7 @@ export function harvestOutputs(
             ? [createItemInstance('food', quantity, realNow())]
             : []
     }
-    if (operation === 'cut_sapling') {
+    if (['cut_sapling', 'shake_apple_tree'].includes(operation)) {
         return []
     }
     if (isIronMine(node)) {
@@ -175,9 +175,9 @@ export function gatheringTool(
     node: AdventureResourceNode,
     operation: GatherOperation
 ): WorkTool | undefined {
-    if (operation === 'pick_apples') {
+    if (operation === 'pick_apples' || operation === 'shake_apple_tree') {
         return {
-            energy: APPLE_HARVEST.energy,
+            energy: operation === 'pick_apples' ? APPLE_HARVEST.energy : 0,
             duration: APPLE_HARVEST.durationMs,
             wear: 0,
         }

@@ -4,6 +4,7 @@ import type { GameCharacter } from './character'
 import { canGatherNode, depleteHerb } from './herbHarvest'
 import { distance } from './math'
 import type { NavigationService } from './navigation'
+import { SlimeApples } from './slimeApples'
 
 type WildHerb = AdventureResourceNode & { herbKind: HerbKind }
 
@@ -66,4 +67,15 @@ export class SlimeHerbs {
 
 function isWildHerb(node: AdventureResourceNode): node is WildHerb {
     return node.herbKind !== undefined
+}
+
+export function createSlimeForage(
+    nodes: readonly AdventureResourceNode[],
+    reach: number,
+    herbRegrowMs?: number
+) {
+    return {
+        herbs: new SlimeHerbs(nodes, reach, herbRegrowMs),
+        apples: new SlimeApples(nodes),
+    }
 }

@@ -17,3 +17,22 @@ export async function clickVisibleCharacter(
     expect(point).toBeDefined()
     await page.mouse.click(point!.x, point!.y, { clickCount })
 }
+
+export async function selectWorldTarget(page: Page, key: string): Promise<void> {
+    await page.waitForFunction(
+        (key) => window.__ratataTest!.observe().targets.some((target) => target.key === key),
+        key
+    )
+    await page.locator('canvas[data-game-canvas=true]').focus()
+    const selected = selectedWorldTarget(page)
+    const limit = await page.evaluate(() => window.__ratataTest!.observe().targets.length + 1)
+    for (let attempt = 0; attempt < limit; attempt++) {
+        if (
+            (await selected.count()) &&
+            (await selected.getAttribute('data-selected-target-key')) === key
+        )
+            break
+        await page.keyboard.press('Tab')
+    }
+    await expect(selected).toHaveAttribute('data-selected-target-key', key)
+}

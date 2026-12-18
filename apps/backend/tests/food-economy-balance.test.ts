@@ -67,7 +67,7 @@ it.each([
                 actor.faction === 'peaceful' &&
                 usesSatiety(actor)
         )
-        expect(residents).toHaveLength(bell === 'active' ? 19 : 18)
+        expect(residents).toHaveLength(bell === 'active' ? 22 : 21)
         const navigationFor = (id: string) => frame.world.get(id).navigation
         const occupants = (id: string) => resourceOccupants(frame.world, id)
         const yielding = new Set<string>()

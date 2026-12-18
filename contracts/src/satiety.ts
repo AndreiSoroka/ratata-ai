@@ -1,5 +1,6 @@
 export const MAX_SATIETY = 100
 export const REVIVAL_SATIETY = 5
+export const HUNGRY_SATIETY = 25
 export const SATIETY_DURATION_MS = 20 * 60_000
 export const BAKED_SATIETY_DURATION_MS = 3 * 60_000
 export const WATER_SATIETY = 3

@@ -10,6 +10,8 @@ import {
     FARM_SOW_ENERGY,
     FARM_SOW_MS,
     FARM_SOW_SEEDS,
+    HUNGRY_SATIETY,
+    MAX_SATIETY,
     SLIME_FEEDING_RANGE,
 } from '@my-game-ratata/contracts'
 
@@ -49,7 +51,10 @@ export function resourceActions(
                       command: slimeEatHerbCommand(node.id),
                   },
               ]
-            : forestResourceActions(node, snapshot.serverTime)
+            : [
+                  ...forestResourceActions(node, snapshot.serverTime),
+                  ...appleTreeActions(node, player),
+              ]
     )
 }
 
@@ -158,6 +163,35 @@ export function forestResourceActions(
             command,
         },
     ]
+}
+function appleTreeActions(
+    node: AdventureResourceNode,
+    player: CharacterSnapshot
+): InteractionAction[] {
+    if (
+        node.treeProfile !== 'apple' ||
+        node.treeLog !== undefined ||
+        node.phase !== 'ready' ||
+        (node.appleHarvest?.quantity ?? 0) <= 0
+    )
+        return []
+    const actions: InteractionAction[] = [
+        {
+            id: `shake:${node.id}`,
+            label: tGame('game.world.shakeAppleTree'),
+            command: {
+                type: 'auto_action',
+                action: { kind: 'gather', nodeId: node.id, operation: 'shake_apple_tree' },
+            },
+        },
+    ]
+    if (player.canStartSlimeMeal && (player.resources.satiety ?? MAX_SATIETY) <= HUNGRY_SATIETY)
+        actions.push({
+            id: `slime-eat:${node.id}`,
+            label: tGame('game.world.eatTreeApple'),
+            command: { type: 'slime_eat', targetKind: 'apple', targetId: node.id },
+        })
+    return actions
 }
 export function pickupActions(
     snapshot: WorldSnapshot,
