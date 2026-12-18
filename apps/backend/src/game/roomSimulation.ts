@@ -91,7 +91,7 @@ export function advanceRoomSimulation(context: SimulationContext): void {
     const busyResident: BusyResident = (actor) =>
         reacting.has(actor.id) ||
         conversations.has(actor.id) ||
-        room.social.merchantVisits.has(actor.id) ||
+        room.social.servingPlayer(actor) ||
         room.scenarios.busy(actor.id) ||
         wellVisits.controls(actor) ||
         room.social.exchanges.isPaused(actor.id) ||

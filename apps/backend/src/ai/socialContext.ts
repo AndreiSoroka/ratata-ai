@@ -1,11 +1,7 @@
 import type { GameCharacter } from '../game/character'
 import type { CharacterEmotionSnapshot } from '../game/characterEmotions'
 import type { CharacterTraits } from '../game/characterTraits'
-import {
-    opensWithWarning,
-    speechWarningTrigger,
-    warningOpenings,
-} from '../game/npcWarningSpeech'
+import { speechWarningTrigger } from '../game/npcWarningSpeech'
 import type { GameRoom } from '../game/room'
 import { savvaHumanTrust } from '../game/savvaTerritory'
 import type {
@@ -14,6 +10,7 @@ import type {
     SocialReputation,
 } from '../game/socialHistoryTypes'
 import type { HeardSocialReaction } from '../game/societyDialogue'
+import { privatePartner } from './dialogueAudience'
 import { replySpeech } from './dialogueResult'
 import type { NpcAiActorState } from './runtimeState'
 import { npcReplyNeedsTask } from './taskConsent'
@@ -30,8 +27,9 @@ export interface NpcTemperamentContext {
     traits: CharacterTraits
     emotions: CharacterEmotionSnapshot
     reaction?: HeardSocialReaction
-    warningOpenings?: readonly string[]
     speaker?: {
+        observerId: string
+        subjectId: string
         relationship: SocialRelationship
         reputation: SocialReputation
     }
@@ -49,9 +47,17 @@ export function npcTemperamentContext(
     const dialogue = state.dialogue
     const speakerId =
         dialogue?.ambiguous === true ? undefined : dialogue?.senderId
+    const partner = privatePartner(state)
     const all = history
         .knownIncidents(actor.id, actor.locationId)
-        .filter(({ kind }) => kind !== 'introduction' && kind !== 'request')
+        .filter(
+            ({ kind, incidentId, actorId, targetId }) =>
+                kind !== 'introduction' &&
+                kind !== 'request' &&
+                (!history.privateIncident(incidentId) ||
+                    actorId === partner ||
+                    targetId === partner)
+        )
     const relevant =
         speakerId === undefined ? all : prioritizeSpeaker(all, speakerId)
     return {
@@ -60,11 +66,12 @@ export function npcTemperamentContext(
         ...(dialogue?.socialReaction === undefined
             ? {}
             : { reaction: dialogue.socialReaction }),
-        ...warningContext(room, dialogue),
         ...(speakerId === undefined
             ? {}
             : {
                   speaker: {
+                      observerId: actor.id,
+                      subjectId: speakerId,
                       relationship: speakerRelationship(
                           room,
                           actor,
@@ -111,21 +118,6 @@ export function speakerRelationship(
           }
 }
 
-function warningContext(
-    room: GameRoom,
-    dialogue: NpcAiActorState['dialogue']
-): Pick<NpcTemperamentContext, 'warningOpenings'> {
-    const trigger = speechWarningTrigger(dialogue?.socialReaction)
-    return dialogue === undefined || trigger === undefined
-        ? {}
-        : {
-              warningOpenings: warningOpenings(
-                  trigger,
-                  dialogue.language ?? room.localeFor(dialogue.senderId)
-              ),
-          }
-}
-
 function prioritizeSpeaker(
     incidents: KnownSocialIncident[],
     speakerId: string
@@ -139,7 +131,7 @@ function prioritizeSpeaker(
 }
 
 export function socialReactionProblem(
-    room: GameRoom,
+    _room: GameRoom,
     state: NpcAiActorState,
     reply: NpcAiReply
 ): NpcReplyProblem | undefined {
@@ -147,11 +139,7 @@ export function socialReactionProblem(
     const reaction = dialogue?.socialReaction
     const trigger = speechWarningTrigger(reaction)
     if (dialogue !== undefined && trigger !== undefined) {
-        return warningReplyProblem(
-            reply,
-            trigger,
-            dialogue.language ?? room.localeFor(dialogue.senderId)
-        )
+        return warningReplyProblem(reply)
     }
     if (reaction === undefined || !claimsPhysicalRequest(reply)) {
         return undefined
@@ -172,25 +160,20 @@ export function socialReactionProblem(
     }
 }
 
-function warningReplyProblem(
-    reply: NpcAiReply,
-    trigger: import('../game/npcWarningSpeech').SpeechWarningTrigger,
-    language: import('@my-game-ratata/contracts').GameLocale
-): NpcReplyProblem | undefined {
+function warningReplyProblem(reply: NpcAiReply): NpcReplyProblem | undefined {
     if (
         (reply.decision === null || reply.decision.type === 'speak') &&
         !claimsPhysicalRequest(reply) &&
         reply.offerService == null &&
-        opensWithWarning(replySpeech(reply), trigger, language)
+        Boolean(replySpeech(reply)?.trim())
     ) {
         return undefined
     }
-    const options = warningOpenings(trigger, language)
     return {
         code: 'command_unavailable',
         reason: {
             code: 'warning_required',
-            detail: `Start the spoken warning with exactly one of these sentences: ${options.join(' / ')} You may add a short natural remark. Use no action other than speech.`,
+            detail: 'Warn the speaker in your own words. Use no other action.',
         },
     }
 }

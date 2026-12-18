@@ -291,7 +291,9 @@ it('keeps a timed out correction terminal within the original deadline', async (
         await vi.advanceTimersByTimeAsync(state.config.settings.timeoutMs)
         await run
         expect(count).toBe(2)
-        expect(state.ready).toEqual({ invalidReply: 'task_consent_required' })
+        expect(state.ready).toMatchObject({
+            error: 'Model turn cancelled or timed out',
+        })
     } finally {
         vi.useRealTimers()
     }

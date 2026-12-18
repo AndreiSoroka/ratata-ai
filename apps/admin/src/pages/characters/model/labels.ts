@@ -40,6 +40,8 @@ export const callKinds = {
     initial: 'firstCallType',
     knowledge_search: 'knowledgeSearchCall',
     deep_memory: 'memoryRequestCall',
+    city_status: 'cityStatusCall',
+    personal_quests: 'personalQuestsCall',
     savva_persuasion: 'persuadeSavvaCall',
     correction: 'replyCorrectionCall',
 } as const

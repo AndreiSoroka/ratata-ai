@@ -11,16 +11,11 @@ import { isCityHerbCollector } from './cityHerbExchange'
 import { CONVERSATION_REACH } from './conversationSessions'
 import { herbalismOffer } from './herbalismDialogue'
 import type { GameRoom } from './room'
-import {
-    MerchantDialogue,
-    merchantOffersSale,
-    merchantSaleIntent,
-} from './roomMerchantDialogue'
+import { MerchantDialogue } from './roomMerchantDialogue'
+import type { NpcHeardSpeech } from './roomNpcConversations'
 import { canConverseWithNpc } from './socialSpeech'
-import type { WhisperService } from './whispers'
 
 const visitDuration = 12_000
-const offerDuration = 25_000
 const cancelCommands: ReadonlyArray<ClientMessage['type']> = [
     'interact',
     'whisper_open',
@@ -43,118 +38,36 @@ interface MerchantVisit {
 /** An addressed sale request may ask a merchant to take a short walk to the shopper. */
 export class RoomMerchantVisits {
     private readonly visits = new Map<string, MerchantVisit>()
-    private readonly offers = new Map<
-        string,
-        { merchantId: string; until: number }
-    >()
     private readonly contact: MerchantDialogue
 
     public constructor(
         private readonly room: GameRoom,
-        private readonly adventure: AdventureService,
-        whispers: WhisperService
+        private readonly adventure: AdventureService
     ) {
-        this.contact = new MerchantDialogue(room, adventure, whispers)
+        this.contact = new MerchantDialogue(room, adventure)
     }
 
-    public heardPublic(
-        shopper: GameCharacter,
-        text: string,
-        now: number,
-        targets: readonly string[] | undefined,
-        handleQuest: () => boolean
-    ): boolean {
-        const [merchantId, other] = targets ?? []
-        return merchantId !== undefined && other === undefined
-            ? this.heard(
-                  shopper,
-                  this.room.getCharacter(merchantId),
-                  text,
-                  now,
-                  handleQuest,
-                  PUBLIC_SPEECH_RADIUS
-              )
-            : handleQuest()
-    }
-
-    public heard(
-        shopper: GameCharacter,
-        merchant: GameCharacter | undefined,
-        text: string,
-        now: number,
-        handleQuest: () => boolean,
-        range = CONVERSATION_REACH
-    ): boolean {
-        if (
-            shopper.controllerKind !== 'network_player' ||
-            merchant === undefined ||
-            !isCityHerbCollector(merchant) ||
-            !canConverseWithNpc(
-                merchant,
-                shopper,
-                this.room.navigationFor(shopper),
-                now,
-                range
-            )
-        ) {
-            return handleQuest()
-        }
-        const offer = this.offers.get(shopper.id)
-        this.offers.delete(shopper.id)
-        const intent = merchantSaleIntent(
-            merchant,
-            text,
-            offer?.merchantId === merchant.id && now < offer.until
-        )
-        if (intent === 'open') {
-            this.begin(shopper, merchant, now)
-            return true
-        }
-        if (handleQuest()) {
-            return true
-        }
-        if (intent === 'offer') {
-            this.contact.reply(
-                shopper,
-                merchant,
-                {
-                    ru: 'Хочешь открыть продажу лечебных трав?',
-                    en: 'Shall I open the sale window for medicinal herbs?',
-                },
-                now
-            )
-            this.recordOffer(merchant, shopper, now)
-        }
-        return intent === 'offer'
-    }
-
-    public offered(
+    public canOffer(
         merchant: GameCharacter,
-        shopper: GameCharacter,
-        text: string,
-        now: number,
-        delivered = true
-    ): void {
-        if (delivered && merchantOffersSale(merchant, text)) {
-            this.recordOffer(merchant, shopper, now)
-        }
-    }
-
-    private recordOffer(
-        merchant: GameCharacter,
-        shopper: GameCharacter,
+        event: NpcHeardSpeech | undefined,
         now: number
-    ): void {
+    ): boolean {
         if (
-            herbalismOffer(this.adventure.walletFor(shopper.id).dialogue) !==
-            undefined
+            event?.conversationId === undefined ||
+            event.system === true ||
+            event.ambiguous === true ||
+            event.nearby === 'broadcast'
         ) {
-            return
+            return false
         }
-        this.offers.set(shopper.id, {
-            merchantId: merchant.id,
-            until: now + offerDuration,
-        })
+        const shopper = this.room.getCharacter(event.senderId)
+        return (
+            shopper?.controllerKind === 'network_player' &&
+            isCityHerbCollector(merchant) &&
+            herbalismOffer(this.adventure.walletFor(shopper.id).dialogue) ===
+                undefined &&
+            this.room.social.npcSpeech.turns.available(merchant, event, now)
+        )
     }
 
     public has(merchantId: string): boolean {
@@ -171,7 +84,6 @@ export class RoomMerchantVisits {
         if (actorId === undefined) {
             return
         }
-        this.offers.delete(actorId)
         for (const visit of this.visits.values()) {
             if (visit.shopper.id === actorId || visit.merchant.id === actorId) {
                 this.finish(visit)
@@ -180,25 +92,15 @@ export class RoomMerchantVisits {
     }
 
     public reconcile(now: number): void {
-        for (const [shopperId, { until }] of this.offers) {
-            if (now >= until) {
-                this.offers.delete(shopperId)
-            }
-        }
         for (const visit of this.visits.values()) {
             if (!this.available(visit)) {
                 this.finish(visit)
             } else if (now >= visit.deadline) {
                 this.finish(visit)
-                this.contact.reply(
-                    visit.shopper,
-                    visit.merchant,
-                    {
-                        ru: 'Не получается подойти. Подойди ко мне, и я открою продажу.',
-                        en: 'I cannot get closer. Come to me and I can open the sale window.',
-                    },
-                    now
-                )
+                this.contact.notice(visit.shopper, {
+                    ru: 'Не удалось подойти для торговли.',
+                    en: 'Could not get close enough to trade.',
+                })
             }
         }
     }
@@ -249,7 +151,6 @@ export class RoomMerchantVisits {
         for (const visit of this.visits.values()) {
             this.finish(visit)
         }
-        this.offers.clear()
     }
 
     private available(visit: MerchantVisit): boolean {
@@ -261,14 +162,36 @@ export class RoomMerchantVisits {
         )
     }
 
-    private begin(
+    public begin(
+        merchant: GameCharacter,
+        event: NpcHeardSpeech,
+        now: number
+    ): void {
+        const shopper = this.room.getCharacter(event.senderId)
+        if (
+            shopper?.controllerKind !== 'network_player' ||
+            !isCityHerbCollector(merchant) ||
+            event.ambiguous === true ||
+            event.nearby === 'broadcast' ||
+            !canConverseWithNpc(
+                merchant,
+                shopper,
+                this.room.navigationFor(shopper),
+                now,
+                event.channel === 'say' ? PUBLIC_SPEECH_RADIUS : 48
+            ) ||
+            this.contact.refuseIfClosed(shopper)
+        ) {
+            return
+        }
+        this.scheduleVisit(shopper, merchant, now)
+    }
+
+    private scheduleVisit(
         shopper: GameCharacter,
         merchant: GameCharacter,
         now: number
-    ): void {
-        if (this.contact.refuseIfClosed(shopper, merchant, now)) {
-            return
-        }
+    ) {
         const pending = this.visits.get(merchant.id)
         if (pending?.shopper === shopper) {
             return
@@ -279,15 +202,10 @@ export class RoomMerchantVisits {
             this.room.social.exchanges.isBusy(merchant.id) ||
             this.room.social.exchanges.isBusy(shopper.id)
         ) {
-            this.contact.reply(
-                shopper,
-                merchant,
-                {
-                    ru: 'Сейчас я занята. Позови меня чуть позже.',
-                    en: 'I am busy just now. Ask me again in a moment.',
-                },
-                now
-            )
+            this.contact.notice(shopper, {
+                ru: 'Торговля сейчас недоступна.',
+                en: 'Trading is currently unavailable.',
+            })
             return
         }
         const current = this.adventure.walletFor(shopper.id).dialogue
@@ -295,7 +213,6 @@ export class RoomMerchantVisits {
             return
         }
         this.cancelFor(shopper.id)
-        this.room.social.npcSpeech.turns.close(shopper.id)
         if (!this.contact.openIfClose(shopper, merchant, now)) {
             this.visits.set(merchant.id, {
                 shopper,

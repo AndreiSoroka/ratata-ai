@@ -50,6 +50,7 @@ export function finishOfferRequest(
         [
             'quest_propose',
             'worker_quest_propose',
+            'quest_board_offer',
             'quest_invitation_answer',
         ].includes(decision.type) &&
         state.task?.sourceId === event.id

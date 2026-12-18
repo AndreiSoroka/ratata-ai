@@ -15,6 +15,8 @@ export function npcDecisionAudienceError(
             'worker_quest_propose',
             'quest_invitation_answer',
             'quest_offer_revise',
+            'quest_board_offer',
+            'quest_clarify',
             'quest_turn_in_request',
         ].includes(decision.type) &&
         'targetId' in decision

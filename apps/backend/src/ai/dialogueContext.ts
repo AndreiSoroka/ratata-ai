@@ -4,9 +4,11 @@ import type { GameCharacter } from '../game/character'
 import { isConversationOnly } from '../game/npcRoster'
 import type { GameRoom } from '../game/room'
 import type { NpcConversationFeedback } from '../game/roomConversationDepartures'
+import { eatenSlimeAllies } from '../game/slimeMealMemory'
 import { npcCombatReactionContext } from './combatReactions'
 import { projectContracts } from './contractProjection'
 import type { NpcAiDialogue } from './dialogue'
+import { audienceConversation, privatePartner } from './dialogueAudience'
 import { dialogueConversationKey, taskConversationKey } from './dialogueMemory'
 import { dialogueContextInput, hasTaskContext } from './dialogueResult'
 import { nearbyReplyContext } from './memoryObservation'
@@ -36,7 +38,8 @@ export function npcDialogueContext(
         room,
         actor,
         state.config.role,
-        now
+        now,
+        privatePartner(state)
     )
     if (
         state.task?.background === 'combat_reaction' &&
@@ -106,6 +109,9 @@ function conversationalContext(
         personality: actor.soul.personality,
         temperament,
         ...savvaDialogueFacts(room, state, actor, now),
+        ...(actor.id === 'npc_magic_slime_1'
+            ? { eatenAllies: eatenSlimeAllies(actor) }
+            : {}),
         ...npcSpeechLanguageContext(room, state, observation, actor, now),
         ...feedback,
         ...(socialOpportunity === undefined ? {} : { socialOpportunity }),
@@ -118,7 +124,8 @@ function conversationalContext(
         memory: dialogueMemory(state, key),
         facts: taskContext ? state.facts : [],
         observation,
-        conversation: state.mind.context(
+        conversation: audienceConversation(
+            state,
             currentPerson(state),
             currentQuery(state)
         ),
@@ -148,9 +155,27 @@ function filterSocialContext(
     actor: GameCharacter,
     now: number
 ): void {
-    const partnerId = conversationPartner(state)
+    const partnerId = privatePartner(state)
     if (partnerId === undefined) {
-        delete observation.social
+        const event = state.dialogue
+        if (event?.nearby === 'addressed' && event.ambiguous !== true) {
+            const { availableOrders } = room.social.conversation(
+                actor.id,
+                event.senderId,
+                now
+            )
+            if (availableOrders !== undefined) {
+                observation.contracts = { availableOrders }
+            }
+            observation.social = {
+                hasQuestInvitation:
+                    room.social.quests.invitationFor(
+                        actor.id,
+                        event.senderId,
+                        now
+                    ) !== null,
+            }
+        }
         return
     }
     const exchange = observation.social?.exchange
@@ -190,14 +215,6 @@ function proactiveQuestRecipients(
                 room.social.quests.canInvite(actor.id, target.id, now)
         }
     }
-}
-function conversationPartner(state: NpcAiActorState): string | undefined {
-    if (state.dialogue !== undefined) {
-        return state.dialogue.ambiguous === true
-            ? undefined
-            : state.dialogue.senderId
-    }
-    return currentPerson(state)
 }
 function observedItemDefinitions(
     observation: NpcAiObservation

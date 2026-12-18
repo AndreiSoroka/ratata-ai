@@ -3,25 +3,18 @@ import type {
     ClientMessage,
     NpcQuestClientMessage,
     NpcQuestDecision,
-    QuestOfferReplacement,
 } from '@my-game-ratata/contracts'
 import { isQuestRewardMode } from '@my-game-ratata/contracts'
 
+import {
+    id,
+    integer,
+    parseBoardOffer,
+    parseClarification,
+    parseReplacement,
+    record,
+} from './npcQuestReferences'
 import { parseQuestDraft } from './npcQuestValidation'
-
-function record(value: unknown): value is Record<string, unknown> {
-    return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-function id(value: unknown): value is string {
-    return typeof value === 'string' && value.length > 0 && value.length <= 150
-}
-function integer(value: unknown, min: number, max: number): boolean {
-    return (
-        Number.isSafeInteger(value) &&
-        Number(value) >= min &&
-        Number(value) <= max
-    )
-}
 
 export function parseNpcQuestCommand(
     value: unknown
@@ -142,6 +135,10 @@ function parseTargetedQuestDecision(
                       show: value['show'],
                   }
                 : undefined
+        case 'quest_board_offer':
+            return parseBoardOffer(value, targetId)
+        case 'quest_clarify':
+            return parseClarification(value, targetId)
         case 'quest_turn_in_request':
             return id(value['instanceId'])
                 ? {
@@ -190,28 +187,6 @@ function parseDraftProposal(
               draft,
               ...(replaceOffer === undefined ? {} : { replaceOffer }),
           }
-}
-
-function parseReplacement(
-    value: unknown
-): QuestOfferReplacement | null | undefined {
-    if (value === undefined) {
-        return undefined
-    }
-    if (
-        !record(value) ||
-        Object.keys(value).some(
-            (key) => !['offerId', 'revision'].includes(key)
-        ) ||
-        !id(value['offerId']) ||
-        !integer(value['revision'], 1, Number.MAX_SAFE_INTEGER)
-    ) {
-        return null
-    }
-    return {
-        offerId: value['offerId'],
-        revision: Number(value['revision']),
-    }
 }
 
 function parseRevision(
@@ -284,6 +259,8 @@ export function isNpcQuestDecision(
         'quest_invitation_answer',
         'worker_quest_propose',
         'quest_offer_revise',
+        'quest_board_offer',
+        'quest_clarify',
         'quest_turn_in_request',
         'quest_inquire',
     ].includes(decision.type)

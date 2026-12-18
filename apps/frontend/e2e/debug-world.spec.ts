@@ -32,7 +32,7 @@ import {
 } from './debug-world-dungeon-fixtures'
 import { exerciseDebugGrove } from './debug-world-forest'
 import { exerciseGeneratedCave, exerciseGeneratedShortcut } from './debug-world-generated-cave'
-import { exerciseDebugBellAndMerchant } from './debug-world-merchant'
+import { exerciseDebugShops } from './debug-world-merchant'
 import { exerciseDebugPonds } from './debug-world-ponds'
 import { exerciseDebugStorage } from './debug-world-storage'
 import {
@@ -49,7 +49,7 @@ import {
 import { joinSocial, socialMenu } from './social-helpers'
 import { walkTo } from './world-navigation'
 
-test('shares the debug surface and completes the Bell using the free shop', async ({ page }) => {
+test('shares the debug surface and keeps Mira offline', async ({ page }) => {
     test.setTimeout(180_000)
     const playerId = await joinSocial(page, 'debug-shopper')
     await expectViewportFor(page, CENTER_LOCATION_ID)
@@ -73,7 +73,7 @@ test('shares the debug surface and completes the Bell using the free shop', asyn
     } finally {
         await observer.close()
     }
-    await exerciseDebugBellAndMerchant(page)
+    await exerciseDebugShops(page, 'offline')
 })
 
 test('walks to the open corner and stays on the debug map', async ({ page }) => {

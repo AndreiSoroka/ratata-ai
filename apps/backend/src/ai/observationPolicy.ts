@@ -65,6 +65,7 @@ export function npcAiCapabilities(
             ...new Set([
                 'speak',
                 'wait',
+                ...(role === 'city_coordinator' ? ['report_city_threat'] : []),
                 ...(conversationOnly ? [] : ['cancel_control']),
                 ...(actor !== undefined && hasBladeIntention(actor, role)
                     ? ['use_ability']
@@ -77,6 +78,10 @@ export function npcAiCapabilities(
                           'quest_invitation_answer',
                           'guide',
                           'quest_offer_revise',
+                          ...(role === 'city_coordinator'
+                              ? ['quest_board_offer']
+                              : []),
+                          'quest_clarify',
                           'quest_turn_in_request',
                           'quest_inquire',
                       ]),

@@ -98,29 +98,18 @@ function fixture(model = true) {
     }
 }
 
-it('rejects a weather reply and accepts a verified warning with natural words after it', async () => {
+it('accepts a warning in the model’s own words without requiring a preset phrase', async () => {
     const f = fixture()
     f.say('I will hit you.')
     await vi.advanceTimersByTimeAsync(100)
-    expect(f.provider.turns[0]?.context.temperament?.warningOpenings).toContain(
-        'Do not threaten me.'
+    expect(f.provider.turns[0]?.context.temperament?.reaction?.action).toBe(
+        'warn'
     )
-    f.provider.turns[0]?.resolve(
-        npcReply(null, {
-            speech: 'The weather is lovely.',
-            taskAcceptance: 'none',
-        })
-    )
-    await vi.advanceTimersByTimeAsync(100)
-    expect(f.speech()).toEqual([])
-    const corrected = f.provider.turns[1]
-    expect(corrected?.context.replyCorrection?.reason?.code).toBe(
-        'warning_required'
-    )
-    const speech = 'Do not threaten me. We can talk when you settle down.'
-    corrected?.resolve(npcReply(null, { speech, taskAcceptance: 'none' }))
+    const speech = 'Lower your fists and we can talk.'
+    f.provider.turns[0]?.resolve(npcReply(null, { speech }))
     await vi.advanceTimersByTimeAsync(8500)
     expect(f.speech()).toEqual([speech])
+    expect(f.provider.turns).toHaveLength(1)
 })
 
 it('settles the warning only after the model’s speech is published', async () => {
@@ -137,22 +126,22 @@ it('settles the warning only after the model’s speech is published', async () 
     expect(f.speech()).toEqual(['Не угрожай мне.'])
 })
 
-it('publishes one fallback at the real-time deadline and prevents a late model reply', async () => {
+it('waits past the former scripted deadline for the actual reply', async () => {
     const f = fixture()
     f.say()
     await vi.advanceTimersByTimeAsync(7950)
     expect(f.speech()).toEqual([])
     await vi.advanceTimersByTimeAsync(150)
-    expect(f.speech()).toEqual([warning])
-    expect(f.provider.turns[0]?.signal.aborted).toBe(true)
+    expect(f.speech()).toEqual([])
+    expect(f.provider.turns[0]?.signal.aborted).toBe(false)
     f.provider.turns[0]?.resolve(
         npcReply(null, { speech: 'Ты меня услышал.', taskAcceptance: 'none' })
     )
     await vi.advanceTimersByTimeAsync(250)
-    expect(f.speech()).toEqual([warning])
+    expect(f.speech()).toEqual(['Ты меня услышал.'])
 })
 
-it('uses the same fallback when the model returns no private speech and skips the hum', async () => {
+it('never substitutes a warning for missing private speech', async () => {
     const f = fixture()
     f.player.send({
         type: 'companion_request',
@@ -167,14 +156,14 @@ it('uses the same fallback when the model returns no private speech and skips th
     )
     await vi.advanceTimersByTimeAsync(8500)
     expect(f.speech()).not.toContain(NPC_HUM)
-    expect(f.speech().filter((line) => line === warning)).toHaveLength(1)
+    expect(f.speech().filter((line) => line === warning)).toHaveLength(0)
 })
 
 it.each([
     { model: false, condition: 'model disabled' },
     { model: true, condition: 'model budget exhausted' },
 ])(
-    'lets a nearby bystander hear a public scripted warning ($condition)',
+    'does not publish a scripted warning ($condition)',
     async ({ model }) => {
         const f = fixture(model)
         const near = joinScenarioRoom(f.room, 'Nearby bystander')
@@ -198,9 +187,9 @@ it.each([
                     (event) => event.kind === 'message' && event.text === threat
                 )
         ).toBe(false)
-        expect(f.speech()).toEqual([warning])
-        expect(npcSpeech(near)).toEqual([warning])
-        expect(npcSpeech(far)).toHaveLength(1)
+        expect(f.speech()).toEqual([])
+        expect(npcSpeech(near)).toEqual([])
+        expect(npcSpeech(far)).toHaveLength(0)
         expect(npcSpeech(far)).not.toContain(warning)
     },
     15_000
@@ -245,7 +234,7 @@ it('drops the old warning when a physical reaction takes over', async () => {
     expect(f.speech()).toEqual([])
 })
 
-it('publishes an immediate scripted warning only to the private whisper partner', async () => {
+it('has no scripted warning for a disabled private NPC', async () => {
     const f = fixture(false)
     const bystander = joinScenarioRoom(f.room, 'Warning bystander')
     bystander.actor.position = { ...f.npc.position }
@@ -258,10 +247,10 @@ it('publishes an immediate scripted warning only to the private whisper partner'
                 (message) => message.senderId === leiaId
             )
             .map((message) => message.text)
-    expect(privateLines(f.player.actor.id)).toEqual([warning])
+    expect(privateLines(f.player.actor.id)).toEqual([])
     expect(privateLines(bystander.actor.id)).toEqual([])
     await vi.advanceTimersByTimeAsync(8500)
-    expect(privateLines(f.player.actor.id)).toEqual([warning])
+    expect(privateLines(f.player.actor.id)).toEqual([])
     expect(f.speech()).toEqual([])
     expect(f.provider.turns).toEqual([])
 })

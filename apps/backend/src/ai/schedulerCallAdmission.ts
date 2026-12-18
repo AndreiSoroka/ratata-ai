@@ -166,7 +166,7 @@ export class NpcAiCallAdmission {
 
     private fail(state: NpcAiActorState, message: Message, now: number): void {
         this.minuteWaits.delete(message)
-        this.room.social.npcSpeech.fail(message, now)
+        this.room.social.npcSpeech.fail(message)
         reportNpcRequestStatus(
             this.room,
             this.diagnostics,

@@ -7,7 +7,6 @@ import {
 
 import { guildHuntArchetype } from './guildRules'
 import type { BoardQuest } from './questBoardCatalog'
-import { localizedQuestTitle, type QuestChatTitle } from './questChatWords'
 
 export function offerOverlap(
     order: BoardQuest,
@@ -53,7 +52,7 @@ interface HuntGoal {
 }
 
 export interface QuestOverlap {
-    quest: QuestChatTitle
+    quest: NpcQuestSnapshot
     kind: 'defeat' | 'trophy'
 }
 
@@ -75,22 +74,4 @@ function lootSupports(
                 goal.itemId === HOSTILE_TROPHY_ITEMS[archetype]
         )
     )
-}
-
-export function overlapHint(
-    overlap: QuestOverlap | undefined,
-    locale: 'ru' | 'en'
-): string {
-    if (overlap === undefined) {
-        return ''
-    }
-    const title = localizedQuestTitle(overlap.quest, locale)
-    if (overlap.kind === 'defeat') {
-        return locale === 'ru'
-            ? ` Можно делать вместе с «${title}»: подходящая победа засчитается в оба поручения.`
-            : ` You can do this alongside “${title}”: a qualifying victory counts toward both quests.`
-    }
-    return locale === 'ru'
-        ? ` Можно делать вместе с «${title}»: в охоте можно добыть нужные трофеи. Сдача отдельная.`
-        : ` You can do this alongside “${title}”: the hunt can provide the trophies. Turn them in separately.`
 }

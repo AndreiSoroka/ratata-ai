@@ -18,6 +18,7 @@ import type { NpcQuestDecisionContext } from './npcQuestTypes'
 import { npcDialogueMode } from './npcRoster'
 import type { PartyService } from './parties'
 import { handleExchange } from './playerExchangeFeedback'
+import { isQuestDialogueDecision } from './questDialogue'
 import type { GameRoom } from './room'
 import { RoomCitySafety } from './roomCitySafety'
 import { RoomCommunication } from './roomCommunication'
@@ -32,6 +33,7 @@ import {
 } from './roomSocialViews'
 import { RoomSociety } from './roomSociety'
 import { createWhisperObserver } from './roomWhisperObserver'
+import { RoomWorkerPayouts } from './roomWorkerPayouts'
 import { WhisperService } from './whispers'
 import { workerActivity } from './workerActivity'
 
@@ -51,6 +53,7 @@ export class RoomSocial {
     private readonly communication: RoomCommunication
     public readonly npcSpeech: RoomNpcContacts
     public readonly merchantVisits: RoomMerchantVisits
+    public readonly workerPayouts: RoomWorkerPayouts
     private readonly exchange: ReturnType<typeof createRoomExchange>
 
     public constructor(
@@ -73,19 +76,14 @@ export class RoomSocial {
             heard: createWhisperObserver(
                 (actor, event, targetId) =>
                     this.npcSpeech.receive(actor, event, targetId),
-                () => this.questDialogues.turnIns,
                 (actor, listener) =>
-                    adventure.cities.observeSpeech(actor.id, listener.id),
-                (...args) => this.merchantVisits.heard(...args)
+                    adventure.cities.observeSpeech(actor.id, listener.id)
             ),
             translate: (...args) =>
                 room.speechTranslations.privateSpeech(...args),
         })
-        this.merchantVisits = new RoomMerchantVisits(
-            room,
-            adventure,
-            this.whispers
-        )
+        this.merchantVisits = new RoomMerchantVisits(room, adventure)
+        this.workerPayouts = new RoomWorkerPayouts({ room, parties, actors })
         this.npcSpeech = new RoomNpcContacts(
             room,
             adventure,
@@ -110,7 +108,6 @@ export class RoomSocial {
             parties,
             quests: this.quests,
             exchanges: this.exchanges,
-            whispers: this.whispers,
             actors,
         })
         this.snapshot = createRoomSocialSnapshot(
@@ -153,20 +150,7 @@ export class RoomSocial {
                 actor,
                 message,
                 now,
-                (text) => this.notice(actor, text),
-                (speech, targets) =>
-                    this.merchantVisits.heardPublic(
-                        actor,
-                        speech.text,
-                        now,
-                        targets,
-                        () =>
-                            this.questDialogues.heardPublic(
-                                actor,
-                                speech,
-                                targets
-                            )
-                    )
+                (text) => this.notice(actor, text)
             )
         ) {
             return true
@@ -216,14 +200,8 @@ export class RoomSocial {
                 events: [],
             }
         }
-        if (decision.type === 'quest_turn_in_request') {
-            return this.questDialogues.turnIns.open(
-                actor,
-                decision.targetId,
-                decision.instanceId,
-                now,
-                context
-            )
+        if (isQuestDialogueDecision(decision)) {
+            return this.questDialogue.decide(actor, decision, now, context)
         }
         if (isExchange(decision)) {
             return this.exchange.decide(actor, decision, now)
@@ -263,13 +241,15 @@ export class RoomSocial {
         return this.questDialogues.turnIns.catalog.entries(actor, now)
     }
 
-    public deliveredQuestQuestion(
-        issuer: GameCharacter,
-        recipientId: string,
-        text: string,
-        now: number
-    ): void {
-        this.questDialogues.deliveredQuestion(issuer, recipientId, text, now)
+    public get questDialogue() {
+        return this.questDialogues.turnIns.dialogue
+    }
+
+    public servingPlayer(actor: GameCharacter): boolean {
+        return (
+            this.merchantVisits.has(actor.id) ||
+            this.workerPayouts.controls(actor)
+        )
     }
 
     public update(now: number, actors: Iterable<GameCharacter>): void {
@@ -301,6 +281,7 @@ export class RoomSocial {
     public stop(): void {
         this.society.stopVisit()
         this.merchantVisits.stop()
+        this.workerPayouts.stop()
         this.exchanges.stop()
         this.quests.stop()
         this.questDialogues.stop()

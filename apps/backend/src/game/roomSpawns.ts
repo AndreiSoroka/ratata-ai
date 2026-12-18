@@ -1,8 +1,6 @@
 import {
-    BAKER_NPC_ID,
     DEBUG_PROCEDURAL_CAVE_ID,
     type GraveSourceDefinition,
-    HERBALIST_MERCHANT_ID,
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
@@ -25,7 +23,7 @@ import {
     registerRoomCharacter,
 } from './roomCharacterRegistration'
 import { createFriendlyGirl } from './spawns'
-import { createSupportNpcs } from './supportNpcs'
+import { createSupportNpcs, debugSupportIds } from './supportNpcs'
 import { createTrainingTargets } from './trainingTargets'
 import { createEconomyWorkers } from './workerSpawns'
 import {
@@ -65,12 +63,7 @@ export function spawnRoomCharacters(
             ...(debug
                 ? {
                       debugMerchant: true,
-                      onlyIds: [
-                          BAKER_NPC_ID,
-                          'npc_merchant_1',
-                          'npc_cleric_1',
-                          HERBALIST_MERCHANT_ID,
-                      ],
+                      onlyIds: debugSupportIds,
                   }
                 : {}),
         }),

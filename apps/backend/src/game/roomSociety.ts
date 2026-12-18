@@ -129,7 +129,7 @@ export class RoomSociety {
             return
         }
         if (action === 'warn') {
-            this.warnings.respond(npc, event, trigger, model)
+            this.warnings.respond(npc, event, model)
             return
         }
         if (action !== 'attack' && action !== 'flee') {

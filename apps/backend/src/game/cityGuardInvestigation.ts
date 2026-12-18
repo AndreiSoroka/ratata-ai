@@ -1,19 +1,17 @@
 import type { Vector2 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
-import {
-    findAttackApproachPath,
-    findStandingApproach,
-} from './characterSpacing'
+import { findAttackApproachPath } from './characterSpacing'
 import {
     availableCityGuard,
     CityGuardSightings,
+    guardApproach,
+    guardHearingRange,
     reportedSkeleton,
 } from './cityGuardSight'
 import { buildingName } from './citySafetyReports'
 import { sayToListener } from './citySafetySpeech'
 import { isTargetInAttackRange } from './combat'
-import { canWitnessCombatant } from './combatWitnesses'
 import { available } from './crimeRules'
 import { findActorPath } from './doorNavigation'
 import type { MapBuildingDefinition } from './mapBuildings'
@@ -24,13 +22,18 @@ import { canConverseWithNpc } from './socialSpeech'
 const visitTimeoutMs = 90_000
 const reportRepeatMs = 60_000
 const searchMs = 3_000
-const hearingRange = 48
 const arrivalRange = 16
 const interiorArrivalRange = 4
+type GuardRoom = Pick<
+    GameRoom,
+    'charactersFor' | 'navigationFor' | 'publishEvents' | 'requestAttack'
+>
 
 interface Investigation {
     coordinator: GameCharacter
     guard: GameCharacter
+    guardDeath: number
+    coordinatorDeath: number
     cityId: string
     place: MapBuildingDefinition
     point: Vector2
@@ -46,25 +49,15 @@ export class CityGuardInvestigation {
     private readonly deliveredPlaces = new Map<string, number>()
     private active: Investigation | undefined
 
-    public constructor(
-        private readonly room: Pick<
-            GameRoom,
-            | 'charactersFor'
-            | 'navigationFor'
-            | 'publishEvents'
-            | 'requestAttack'
-        >
-    ) {
+    public constructor(private readonly room: GuardRoom) {
         this.sightings = new CityGuardSightings(room)
     }
 
-    public start(
+    public checkReport(
         coordinator: GameCharacter,
         place: MapBuildingDefinition,
-        point: Vector2,
-        now: number,
-        onDelivery: Investigation['onDelivery']
-    ): 'scheduled' | 'busy' | 'duplicate' | 'unavailable' {
+        now: number
+    ): GameCharacter | 'busy' | 'duplicate' | 'unavailable' {
         const cityId = coordinator.locationId
         if (this.active !== undefined) {
             return 'busy'
@@ -75,13 +68,26 @@ export class CityGuardInvestigation {
         const guard = this.room
             .charactersFor(coordinator)
             .find(availableCityGuard)
-        if (guard === undefined) {
-            return 'unavailable'
+        return guard ?? 'unavailable'
+    }
+
+    public start(
+        coordinator: GameCharacter,
+        place: MapBuildingDefinition,
+        point: Vector2,
+        now: number,
+        onDelivery: Investigation['onDelivery']
+    ): 'scheduled' | 'busy' | 'duplicate' | 'unavailable' {
+        const guard = this.checkReport(coordinator, place, now)
+        if (typeof guard === 'string') {
+            return guard
         }
         this.active = {
             coordinator,
             guard,
-            cityId,
+            guardDeath: guard.deathSequence,
+            coordinatorDeath: coordinator.deathSequence,
+            cityId: coordinator.locationId,
             place,
             point,
             phase: 'report',
@@ -104,9 +110,12 @@ export class CityGuardInvestigation {
         }
         if (
             !availableCityGuard(check.guard) ||
+            check.guard.deathSequence !== check.guardDeath ||
             check.guard.locationId !== check.cityId ||
             (check.phase === 'report' &&
                 (!available(check.coordinator) ||
+                    check.coordinator.deathSequence !==
+                        check.coordinatorDeath ||
                     check.coordinator.locationId !== check.cityId))
         ) {
             this.finish(check)
@@ -159,7 +168,7 @@ export class CityGuardInvestigation {
                 guard,
                 navigation,
                 now,
-                hearingRange
+                guardHearingRange
             )
         ) {
             sayToListener(
@@ -178,19 +187,12 @@ export class CityGuardInvestigation {
             check.deadline = now + visitTimeoutMs
             return
         }
-        const observed = canWitnessCombatant(
+        const approach = guardApproach(
+            this.room,
             coordinator,
             guard,
-            navigation,
-            160,
-            now
-        )
-        const approach = findStandingApproach(
-            coordinator,
-            observed ? guard : guard.spawnPosition,
-            this.room,
-            hearingRange - 8,
-            check.path === coordinator.path
+            now,
+            check.path
         )
         if (approach.kind === 'approaching') {
             this.setPath(check, coordinator, approach.path)

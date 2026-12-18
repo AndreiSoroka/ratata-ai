@@ -23,10 +23,34 @@ export function npcRoleProblem(
     now: number
 ): NpcReplyProblem | undefined {
     return (
+        (state.config.role === 'city_coordinator'
+            ? guardReportProblem(room, actor, reply)
+            : undefined) ??
         serviceOfferProblem(room, state, actor, reply, now) ??
         physicalRoleProblem(room, state, actor, reply, now) ??
         personalLootProblem(room, state, actor, reply)
     )
+}
+
+function guardReportProblem(
+    room: GameRoom,
+    actor: GameCharacter,
+    reply: NpcAiReply
+): NpcReplyProblem | undefined {
+    if (
+        room.social.citySafety.guard.reporting(actor) &&
+        ((reply.decision !== null && reply.decision.type !== 'speak') ||
+            reply.companionOrder != null ||
+            reply.offerService != null ||
+            reply.taskAcceptance === 'accept' ||
+            reply.taskAcceptance === 'replace')
+    ) {
+        return problem(
+            'report_in_progress',
+            'Ты уже идёшь к страже. Пока можно только ответить собеседнику без действий и новых поручений.'
+        )
+    }
+    return undefined
 }
 
 function personalLootProblem(
@@ -107,21 +131,17 @@ function serviceOfferProblem(
     reply: NpcAiReply,
     now: number
 ): NpcReplyProblem | undefined {
+    const service = reply.offerService
+    if (service == null) {
+        return undefined
+    }
     if (
-        reply.offerService != null &&
-        (state.config.role !== 'advisor' ||
-            state.dialogue === undefined ||
-            state.dialogue.system === true ||
-            !npcCanOfferService(actor.id, reply.offerService) ||
-            room.getCharacter(state.dialogue.senderId)?.controllerKind !==
-                'network_player' ||
-            (reply.offerService === 'herbalism' &&
-                !canOfferHerbalismInConversation(
-                    room,
-                    actor,
-                    state.dialogue,
-                    now
-                )))
+        !npcCanOfferService(actor.id, service) ||
+        state.dialogue === undefined ||
+        state.dialogue.system === true ||
+        room.getCharacter(state.dialogue.senderId)?.controllerKind !==
+            'network_player' ||
+        !serviceAvailable(room, state, actor, reply, now)
     ) {
         return problem(
             'service_unavailable',
@@ -129,6 +149,30 @@ function serviceOfferProblem(
         )
     }
     return undefined
+}
+
+function serviceAvailable(
+    room: GameRoom,
+    state: NpcAiActorState,
+    actor: GameCharacter,
+    reply: NpcAiReply,
+    now: number
+) {
+    if (reply.offerService === 'sell') {
+        return (
+            (state.config.role === 'advisor' ||
+                state.config.role === 'city_coordinator') &&
+            room.social.merchantVisits.canOffer(actor, state.dialogue, now) &&
+            reply.decision === null &&
+            (reply.speech?.trim().length ?? 0) > 0 &&
+            !takesWorldAction(reply)
+        )
+    }
+    return (
+        state.config.role === 'advisor' &&
+        (reply.offerService !== 'herbalism' ||
+            canOfferHerbalismInConversation(room, actor, state.dialogue, now))
+    )
 }
 
 function takesWorldAction(reply: NpcAiReply): boolean {

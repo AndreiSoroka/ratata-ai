@@ -194,8 +194,11 @@ export interface NpcAiContext extends NpcConversationFeedback {
     knowledge?: import('./characterKnowledge').KnowledgeResult & {
         query?: string
     }
+    cityStatus?: import('./cityStatus').NpcCityStatus | null
+    personalQuests?: true
     informationResults?: import('./characterMemory').DeepMemoryResult
     savvaPersuasion?: SavvaPersuasionContext
+    eatenAllies?: Array<{ victimName: string; eatenAt: number }>
     learnedPrayers?: Array<import('./savvaDialogue').LearnedPrayerFact>
     taskConsent?: NpcTaskConsent
     speechStyle?: import('./npcSpeechInstructions').NpcSpeechContext
@@ -231,6 +234,8 @@ export type NpcInformationRequest =
     | { type: 'deep_memory'; personId: string }
     | { type: 'knowledge_search'; query: string }
     | { type: 'savva_persuasion' }
+    | { type: 'city_status' }
+    | { type: 'personal_quests' }
 
 export interface SavvaPersuasionResult {
     roll: number

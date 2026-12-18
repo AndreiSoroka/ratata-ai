@@ -3,9 +3,10 @@ import type { CompanionService } from '../game/companions'
 import type { GameRoom } from '../game/room'
 import { beginNpcTrace } from './adminTurns'
 import { npcCombatReactionStillAvailable } from './combatReactions'
+import { inputSource } from './dialogueRetry'
 import { hasNpcReplyControl } from './npcTurnLease'
 import type { NpcAiActorState } from './runtimeState'
-import { inputSource, type TurnInformation } from './turnInformation'
+import type { TurnInformation } from './turnInformation'
 import type { NpcAiContext } from './types'
 
 /** Bridge one asynchronous reply into the simulation tick for validation and commit. */

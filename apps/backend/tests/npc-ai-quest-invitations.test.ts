@@ -149,6 +149,16 @@ it('delivers an autonomous question with no modal, then shows conditions once af
     ).toBeNull()
     f.talk('Да, покажи условия.')
     await f.advance()
+    const question = f.provider.turns.at(-1)
+    expect(question?.context.observation.social?.hasQuestInvitation).toBe(true)
+    expect(
+        question?.context.observation.social?.questInvitation
+    ).toBeUndefined()
+    expect(JSON.stringify(question?.context)).not.toContain(invitation.id)
+    question?.resolve(
+        npcReply(null, { informationRequest: { type: 'personal_quests' } })
+    )
+    await f.advance()
     const turn = f.provider.turns.at(-1)
     expect(turn?.context.observation.social?.questInvitation).toMatchObject({
         id: invitation.id,
@@ -174,7 +184,9 @@ it('delivers an autonomous question with no modal, then shows conditions once af
         introduction: 'Хорошо, вот условия.',
     })
     expect(
-        f.speech().filter((e) => e.text === 'Хорошо, вот условия.')
+        f.room.social.whispers
+            .heardMessages(f.alice.actor.id)
+            .filter((e) => e.text === 'Хорошо, вот условия.')
     ).toHaveLength(1)
     expect(
         f.room.social.quests.snapshot(f.alice.actor.id, Date.now()).quests
@@ -185,7 +197,7 @@ it('delivers an autonomous question with no modal, then shows conditions once af
         f.room.social.quests.snapshot(f.alice.actor.id, Date.now()).questOffer
             ?.id
     ).toBe(offer?.id)
-    expect(f.provider.turns).toHaveLength(2)
+    expect(f.provider.turns).toHaveLength(3)
 })
 
 it('answers clarification without opening the modal or consuming the invitation', async () => {
@@ -214,7 +226,8 @@ it('does not give another player the pending invitation or accept their yes for 
     bob.send({ type: 'chat', targetId: f.actor.id, text: 'Да, покажи.' })
     await f.advance()
     const turn = f.provider.turns.at(-1)
-    expect(turn?.context.observation.social?.questInvitation).toBeNull()
+    expect(turn?.context.observation.social?.hasQuestInvitation).toBe(false)
+    expect(turn?.context.observation.social?.questInvitation).toBeUndefined()
     expect(JSON.stringify(turn?.context)).not.toContain(invitation.id)
     turn?.resolve(
         npcReply(

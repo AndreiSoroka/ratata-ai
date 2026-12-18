@@ -16,6 +16,7 @@ import {
 } from '../game/savvaTerritory'
 import { canUseResurrection } from '../game/skillProgression'
 import type { NpcAiActorState } from './runtimeState'
+import { NpcReplyRejected } from './taskConsent'
 import type { TurnInformation } from './turnInformation'
 import type {
     NpcAiContext,
@@ -155,19 +156,23 @@ export async function narrateSavvaPersuasion(
     ])
     assertPersuasionCurrent(information)
     const narration = narrationContext(input, information, result)
-    const reply = await decide(narration).catch(() => undefined)
+    const reply = await decide(narration)
     assertPersuasionCurrent(information)
-    const fallback = savvaPersuasionFallback(narration, result)
     if (
-        reply === undefined ||
         reply.informationRequest != null ||
         typeof reply.speech !== 'string' ||
         reply.speech.trim() === '' ||
         !valid(narration, reply)
     ) {
-        return fallback
+        throw new NpcReplyRejected('command_unavailable')
     }
-    return { ...fallback, speech: reply.speech }
+    return {
+        decision: null,
+        memory: input.memory,
+        done: true,
+        waitMs: 0,
+        speech: reply.speech,
+    }
 }
 
 function assertPersuasionCurrent(information: TurnInformation): void {
@@ -198,30 +203,5 @@ function narrationContext(
                       lookupsRemaining: 0,
                   },
               }),
-    }
-}
-
-function savvaPersuasionFallback(
-    input: NpcAiContext,
-    result: SavvaPersuasionResult | undefined
-): NpcAiReply {
-    const speech =
-        input.speechLanguage === 'en'
-            ? result === undefined
-                ? 'I have heard you. We can speak of this another time.'
-                : result.success
-                  ? 'Very well. I will stop treating every living human as an enemy.'
-                  : 'Your words do not change my mind.'
-            : result === undefined
-              ? 'Я тебя услышал. Поговорим об этом в другой раз.'
-              : result.success
-                ? 'Хорошо. Я перестану считать каждого живого человека врагом.'
-                : 'Твои слова не изменили моего решения.'
-    return {
-        decision: null,
-        memory: input.memory,
-        done: true,
-        waitMs: 0,
-        speech,
     }
 }

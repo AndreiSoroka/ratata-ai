@@ -67,6 +67,11 @@ export type AgentDecision =
     | { type: 'move_to'; target: { x: number; y: number }; append?: boolean }
     | { type: 'guide'; targetKey: string }
     | {
+          type: 'report_city_threat'
+          buildingId: string
+          place: 'entry' | 'inside'
+      }
+    | {
           type: 'tow_cart'
           cartId: string
           mode: 'follow' | 'deliver' | 'stop'

@@ -340,7 +340,7 @@ it('uses the selected character alone and does not fall back from a named human 
     alice.send({ type: 'chat', targetId: 'missing', text: targeted })
     await vi.advanceTimersByTimeAsync(2_100)
     expect(provider.turns).toHaveLength(0)
-    expect(speech(alice.sent, guardId)).toEqual([])
+    expect(speech(alice.sent, guardId)).toEqual(['М-м-м-м-м…'])
 
     placeNear(room, merchantId, alice.actor, smith)
     alice.send({ type: 'chat', targetId: smithId, text: targeted })
@@ -354,7 +354,7 @@ it('uses the selected character alone and does not fall back from a named human 
     })
 })
 
-it('lets a scripted guard react to an addressed threat while a broadcast grants no personal grievance', () => {
+it('lets a scripted guard react to an addressed threat while a broadcast grants no personal grievance', async () => {
     const alice = joinScenarioRoom(room, 'Conversation Alice')
     const guard = character(room, guardId)
     placeNear(room, guardId, alice.actor)
@@ -371,7 +371,9 @@ it('lets a scripted guard react to an addressed threat while a broadcast grants 
 
     alice.send({ type: 'chat', targetId: guardId, text: threat })
     expect(reaction).toHaveBeenCalledTimes(1)
-    expect(speech(alice.sent, guardId)).toEqual(['Держись подальше.'])
+    expect(speech(alice.sent, guardId)).toEqual([])
+    await vi.advanceTimersByTimeAsync(2100)
+    expect(speech(alice.sent, guardId)).toEqual(['М-м-м-м-м…'])
     expect(
         room.social.society.history.knownIncidents(guard.id, guard.locationId)
     ).toMatchObject([{ actorId: alice.actor.id, kind: 'threat' }])
@@ -426,3 +428,20 @@ function character(room: GameRoom, npcId: string): GameCharacter {
     }
     return npc
 }
+
+it.each([
+    'npc_farmer_1',
+    'npc_lumberjack_1',
+    'npc_miner_1',
+    guardId,
+    'npc_wanderer_1',
+    'npc_wanderer_2',
+])('keeps %s on a hum even when asked about a quest', (id) => {
+    const alice = joinScenarioRoom(room, 'Listener')
+    placeNear(room, id, alice.actor)
+    alice.send({ type: 'chat', targetId: id, text: 'Какие есть поручения?' })
+    vi.setSystemTime(Date.now() + 2100)
+    room.social.npcSpeech.turns.advance(room.gameplayNow())
+    expect(speech(alice.sent, id)).toEqual(['М-м-м-м-м…'])
+    expect(provider.turns).toHaveLength(0)
+})

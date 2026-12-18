@@ -1,11 +1,7 @@
 import { expect, it, vi } from 'vitest'
 
+import { assertsCalmCity } from '../src/ai/citySpeechValidation'
 import { CityGuardInvestigation } from '../src/game/cityGuardInvestigation'
-import {
-    continuesThreatReport,
-    reportsSkeleton,
-} from '../src/game/citySafetyReports'
-import { currentCityStatusSpeech } from '../src/game/citySafetySpeech'
 import {
     containsBuildingPoint,
     type MapBuildingDefinition,
@@ -128,6 +124,25 @@ it('reports failed delivery if the guard becomes unavailable before hearing', ()
     expect(f.publishEvents).not.toHaveBeenCalled()
     expect(investigation.reporting(mira)).toBe(false)
     expect(mira.hasPath()).toBe(false)
+    expect(investigation.checkReport(mira, bakery, 1050)).toBe('unavailable')
+})
+
+it('rejects concurrent reports and deduplicates delivered landmarks for one minute', () => {
+    const { guard, mira, investigation, delivered } = fixture()
+    guard.position = { x: mira.position.x + 32, y: mira.position.y }
+    expect(
+        investigation.start(mira, bakery, bakery.entry, 1000, delivered)
+    ).toBe('scheduled')
+    expect(
+        investigation.start(mira, bakery, bakery.interior, 1000, delivered)
+    ).toBe('busy')
+    investigation.advance(mira, 1000)
+    expect(delivered).toHaveBeenCalledExactlyOnceWith(true)
+    guard.alive = false
+    investigation.update(1050)
+    guard.alive = true
+    expect(investigation.checkReport(mira, bakery, 60_999)).toBe('duplicate')
+    expect(investigation.checkReport(mira, bakery, 61_000)).toBe(guard)
 })
 
 it('enters the reported building if its exterior search turns up empty', () => {
@@ -179,37 +194,21 @@ it('records a skeleton from ordinary guard sight without a player report', () =>
 })
 
 it.each([
-    ['Там скелет', true],
-    ['Мира, я видел скелета у пекарни. Что делать?', true],
-    ['There is a skeleton near the bakery.', true],
-    ['I saw a skeleton near the bakery.', true],
-    ['Мира, есть ли скелет у пекарни?', false],
-    ['Где скелет у пекарни', false],
-    ['Ты видел скелета у пекарни', false],
-    ['Вы видели скелета возле кузницы', false],
-    ['Я не видел скелета в городе.', false],
-    ['Я не заметил скелета там.', false],
-    ['Скелета у пекарни нет.', false],
-    ['Mira, is there a skeleton by the bakery?', false],
-    ['Did anyone see a skeleton near the bakery', false],
-    ['I didn’t see a skeleton in town.', false],
-    ['I have never seen a skeleton there.', false],
-])('distinguishes an actual report in %s', (text, expected) => {
-    expect(reportsSkeleton(text)).toBe(expected)
+    ['В городе всё спокойно.', true],
+    ['Не волнуйся, в Новогороде пока спокойно — как идут твои дела?', true],
+    ['Not to worry, the city is quiet.', true],
+    ['Everything is fine in Novogorod.', true],
+    ['В гильдии спокойно. Давай поговорим о заказе.', false],
+    ['Я сомневаюсь, что в Новогороде пока спокойно.', false],
+    ['В городе всё спокойно?', false],
+    ['Он говорил «в городе всё спокойно».', false],
+    ['If the town is quiet, we can rest.', false],
+    ['I don’t think the city is quiet.', false],
+])('recognizes an unqualified city claim in %s', (text, expected) => {
+    expect(assertsCalmCity(text)).toBe(expected)
 })
 
-it('continues a report only with a location from the relevant speaker', () => {
-    expect(continuesThreatReport('там где печник был', false)).toBe(true)
-    expect(continuesThreatReport('У дома пекаря', true)).toBe(true)
-    expect(continuesThreatReport('у нового переулка', true)).toBe(true)
-    expect(continuesThreatReport('Мира, проверь мой обмен', false)).toBe(false)
-    expect(continuesThreatReport('в моём инвентаре есть яблоки', false)).toBe(
-        false
-    )
-    expect(continuesThreatReport('At home, can I buy food?', false)).toBe(false)
-})
-
-it('refreshes an in-flight reply about city conditions immediately before Mira speaks', async () => {
+it('rejects a stale claim before speech and lets Mira author the correction', async () => {
     vi.stubGlobal('Bun', { env: {} })
     vi.useFakeTimers()
     vi.setSystemTime(1000)
@@ -219,7 +218,7 @@ it('refreshes an in-flight reply about city conditions immediately before Mira s
         f.talk('Как дела в Новогороде?')
         await f.advance()
         const turn = required(f.provider.turns[0])
-        expect(turn.context.cityStory?.recentStarvations).toBeUndefined()
+        expect(turn.context.cityStory?.summary?.recentStarvations).toBe(0)
         const resident = actor(f, 'npc_baker_1')
         resident.applyDamage(resident.hp, Date.now())
         f.room
@@ -235,42 +234,16 @@ it('refreshes an in-flight reply about city conditions immediately before Mira s
             })
         )
         await f.advance()
-        const spoken = required(f.speech().at(-1)?.text)
-        expect(spoken).toContain('смерти от голода')
-        expect(spoken).toContain(resident.nickname)
-        expect(spoken).toMatch(/^Здравствуй снова, путник\./u)
-        expect(spoken).toContain('Не волнуйся, в городе недавно')
-        expect(spoken).toMatch(/как идут твои дела\?$/u)
-        expect(spoken).not.toContain('пока спокойно')
-        expect(
-            currentCityStatusSpeech(
-                f.room,
-                actor(f, miraId),
-                'Not to worry, the city is quiet.',
-                'en',
-                Date.now()
-            )
-        ).toContain('residents recently died of hunger')
-        const unrelated = 'В гильдии спокойно. Давай поговорим о заказе.'
-        expect(
-            currentCityStatusSpeech(
-                f.room,
-                actor(f, miraId),
-                unrelated,
-                'ru',
-                Date.now()
-            )
-        ).toBe(unrelated)
-        const doubt = 'Я сомневаюсь, что в Новогороде пока спокойно.'
-        expect(
-            currentCityStatusSpeech(
-                f.room,
-                actor(f, miraId),
-                doubt,
-                'ru',
-                Date.now()
-            )
-        ).toBe(doubt)
+        expect(f.speech()).toHaveLength(0)
+        const correction = required(f.provider.turns[1])
+        expect(correction.context.replyCorrection?.reason?.code).toBe(
+            'city_status_conflict'
+        )
+        expect(correction.context.cityStory?.summary?.recentStarvations).toBe(1)
+        const ownWords = 'Сегодня мы потеряли жителя из-за голода.'
+        correction.resolve(npcReply(null, { speech: ownWords }))
+        await f.advance()
+        expect(f.speech().map(({ text }) => text)).toEqual([ownWords])
     } finally {
         await stopCityBellAiFixtures()
         vi.useRealTimers()

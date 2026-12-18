@@ -57,6 +57,12 @@ function attemptKind(input: object): AdminTurnAttempt['kind'] {
     if ('replyCorrection' in input) {
         return 'correction'
     }
+    if ('cityStatus' in input) {
+        return 'city_status'
+    }
+    if ('personalQuests' in input) {
+        return 'personal_quests'
+    }
     if ('knowledge' in input) {
         return 'knowledge_search'
     }

@@ -1,5 +1,6 @@
 import type { GameCharacter } from '../game/character'
 import type { GameRoom } from '../game/room'
+import { beginCityReport } from './cityThreatReport'
 import { npcDecisionAudienceError } from './decisionAudience'
 import type { NpcAiDiagnostics } from './diagnostics'
 import { finishOfferRequest } from './dialogueMemory'
@@ -20,6 +21,30 @@ export function applyNpcSocialReply(
     actor: GameCharacter,
     now: number
 ): boolean {
+    if (reply.decision?.type === 'report_city_threat') {
+        const started = beginCityReport(
+            room,
+            diagnostics,
+            state,
+            event,
+            actor,
+            reply.decision,
+            now
+        )
+        if (!started) {
+            room.social.npcSpeech.fail(event)
+            reportNpcRequestStatus(
+                room,
+                diagnostics,
+                state,
+                'failed',
+                now,
+                undefined,
+                event
+            )
+        }
+        return started
+    }
     if (reply.decision !== null && room.social.isDecision(reply.decision)) {
         const error = npcDecisionAudienceError(
             room,

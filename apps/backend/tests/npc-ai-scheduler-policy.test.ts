@@ -112,3 +112,14 @@ it('keeps player replies in FIFO order ahead of accepted errands when scarce', (
         errand,
     ])
 })
+
+it('accepts a player question during a guard report but holds autonomous work', () => {
+    const { state, actor } = npcState('npc_friendly_girl_1')
+    const { actor: player } = joinScenarioRoom(room, 'Report listener')
+    player.position = { ...actor.position }
+    vi.spyOn(room.social.citySafety.guard, 'reporting').mockReturnValue(true)
+    queueTask(state, null)
+    expect(prepareNpcAiTurns(room, [state], 100)).toEqual([])
+    queueReply(state, player, 1)
+    expect(prepareNpcAiTurns(room, [state], 100)).toEqual([state])
+})

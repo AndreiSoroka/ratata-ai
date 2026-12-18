@@ -1,4 +1,4 @@
-import type { AgentDecision } from '@my-game-ratata/contracts'
+import type { AgentDecision, NpcRequestState } from '@my-game-ratata/contracts'
 
 import type { AgentDecisionResult } from '../game/agentDecisions'
 import type { GameCharacter } from '../game/character'
@@ -19,10 +19,17 @@ export function dialogueContextInput(
         return { events: state.events }
     }
     const claimedBy = service.claimedBy(event.id)
+    const message = {
+        ...event,
+        ...(claimedBy === undefined ? {} : { claimedBy }),
+    }
+    // A public turn redirected to a private answer retains its original queue
+    // slot internally. Only expose the effective audience to the model.
+    if (message.channel === 'whisper') {
+        delete message.nearby
+    }
     return {
-        events: [
-            { ...event, ...(claimedBy === undefined ? {} : { claimedBy }) },
-        ],
+        events: [message],
         ...(canClassifyRelationshipSpeech(event)
             ? { relationshipUtteranceId: event.id }
             : {}),
@@ -80,6 +87,16 @@ export function dialogueOnlyReply(reply: NpcAiReply): NpcAiReply {
 
 export function speechRadius(event: Heard): number {
     return event.legacy === true ? 64 : event.channel === 'whisper' ? 48 : 80
+}
+
+export function dialogueReplyStatus(
+    reply: NpcAiReply,
+    wantsTask: boolean
+): NpcRequestState {
+    if (wantsTask || reply.decision?.type === 'report_city_threat') {
+        return 'accepted'
+    }
+    return reply.taskAcceptance === 'decline' ? 'declined' : 'completed'
 }
 
 export function dialogueReplyConsumed(

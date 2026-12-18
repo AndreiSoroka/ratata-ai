@@ -14,13 +14,11 @@ import { configureNpcQuestDialogue } from './npcQuestDialogue'
 import type { NpcQuestService } from './npcQuests'
 import type { PartyService } from './parties'
 import { questBoardIssuerId } from './questBoardCatalog'
-import { questSpeech, refersToQuestInContext } from './questChatWords'
-import { conversationContracts } from './questConversation'
+import { conversationContracts, workerReadyAction } from './questConversation'
+import { offerOverlap } from './questOfferOverlap'
 import { QuestTurnInService } from './questTurnIn'
+import { deliveryProgress } from './questTurnInRules'
 import type { GameRoom } from './room'
-import type { NpcHeardSpeech } from './roomNpcConversations'
-import { canHearNearbySpeech } from './socialSpeech'
-import type { WhisperService } from './whispers'
 
 interface DialogueEnvironment {
     room: GameRoom
@@ -28,7 +26,6 @@ interface DialogueEnvironment {
     parties: PartyService
     quests: NpcQuestService
     exchanges: ExchangeService
-    whispers: WhisperService
     actors: () => Iterable<GameCharacter>
 }
 
@@ -87,19 +84,37 @@ export class RoomQuestDialogues {
         const activeWorkerRequests = this.environment.parties
             .boardActiveJobs(recipientId)
             .flatMap(({ workRequest }) =>
-                workRequest?.clerkId === issuerId ? [workRequest] : []
+                workRequest?.clerkId === issuerId
+                    ? [
+                          {
+                              ...workRequest,
+                              proofTraded:
+                                  this.environment.exchanges.recentlyTransferred(
+                                      recipientId,
+                                      issuerId,
+                                      workRequest.requiredTrophyItemId,
+                                      now
+                                  ),
+                          },
+                      ]
+                    : []
             )
+        const clarification = this.turnIns.dialogue.clarification(
+            issuerId,
+            recipientId,
+            now
+        )
         return {
+            ...(clarification === undefined ? {} : { clarification }),
+            isPartyLeader:
+                this.environment.parties.contractGroup(recipientId).leaderId ===
+                recipientId,
             questOffer: offer?.issuerId === issuerId ? offer : null,
             issuerQuests,
             activeWorkerRequests,
             ...(issuerId !== questBoardIssuerId || player === undefined
                 ? {}
-                : {
-                      availableOrders: this.turnIns.catalog
-                          .offerable(player, now)
-                          .map(({ entry }) => entry),
-                  }),
+                : this.boardContext(player, issuerQuests, now)),
             questHistory: this.environment.quests.journal.conversation(
                 issuerId,
                 recipientId
@@ -107,68 +122,41 @@ export class RoomQuestDialogues {
         }
     }
 
-    public heardPublic(
-        actor: GameCharacter,
-        { text, at }: NpcHeardSpeech,
-        targetIds: readonly string[] | undefined
-    ): boolean {
-        const contacts = [...this.environment.actors()].filter(
-            (candidate) =>
-                candidate.id !== actor.id &&
-                candidate.controllerKind !== 'network_player' &&
-                (targetIds === undefined || targetIds.includes(candidate.id)) &&
-                canHearNearbySpeech(
-                    candidate,
-                    actor,
-                    this.environment.room.navigationFor(actor),
-                    at,
-                    48
-                )
-        )
-        if (targetIds?.length === 1) {
-            return contacts.some((issuer) =>
-                this.turnIns.heard(actor, issuer, text, at)
-            )
-        }
-        const speech = questSpeech(text)
-        const askedBy =
-            speech === 'yes' ||
-            speech === 'report' ||
-            speech === undefined ||
-            refersToQuestInContext(text)
-                ? this.turnIns.questionIssuer(actor, at)
-                : undefined
-        if (askedBy !== undefined) {
-            return contacts.some(
-                (issuer) =>
-                    issuer.id === askedBy &&
-                    this.turnIns.heard(actor, issuer, text, at)
-            )
-        }
-        const relevant = contacts.filter(
-            (candidate) =>
-                candidate.id === questBoardIssuerId ||
-                this.contracts(candidate.id, actor.id, at).some(({ status }) =>
-                    ['active', 'ready', 'reward_missing'].includes(status)
-                )
-        )
-        return (
-            relevant.length === 1 &&
-            relevant.some((issuer) =>
-                this.turnIns.heard(actor, issuer, text, at)
-            )
-        )
-    }
-
-    public deliveredQuestion(
-        issuer: GameCharacter,
-        recipientId: string,
-        text: string,
+    private boardContext(
+        player: GameCharacter,
+        jobs: NpcQuestSnapshot[],
         now: number
-    ): void {
-        const recipient = this.environment.room.getCharacter(recipientId)
-        if (recipient !== undefined) {
-            this.turnIns.deliveredQuestion(issuer, recipient, text, now)
+    ) {
+        const { catalog } = this.turnIns
+        const orders = catalog.offerable(player, now)
+        const availableOrders = orders.map((order) => ({
+            ...order.entry,
+            objectives: order.objectives,
+            directHandIn: catalog.directPreviewable(player, order, now),
+            ...(order.guild?.workRequest === undefined
+                ? {}
+                : { workRequest: order.guild.workRequest }),
+        }))
+        return {
+            availableOrders,
+            directDeliveryProgress: availableOrders
+                .filter((order) => order.directHandIn)
+                .map((order) => ({
+                    orderId: order.id,
+                    items: deliveryProgress(player, order.objectives),
+                })),
+            orderOverlaps: orders.flatMap((order) => {
+                const overlap = offerOverlap(order, jobs)
+                return overlap === undefined
+                    ? []
+                    : [
+                          {
+                              orderId: order.entry.id,
+                              instanceId: overlap.quest.instanceId,
+                              kind: overlap.kind,
+                          },
+                      ]
+            }),
         }
     }
 
@@ -240,7 +228,7 @@ export class RoomQuestDialogues {
               : 'npc'
         const action = nextAction(job, issuer)
         const nextActionMessage =
-            job.status === 'ready'
+            job.status === 'ready' && job.workerRequestId === undefined
                 ? {
                       key: 'authored.npc.quest.returnToNamedGiver',
                       messageParams: {
@@ -304,8 +292,11 @@ function nextAction(job: NpcQuestSnapshot, issuer: GameCharacter): string {
     if (job.status === 'completed') {
         return 'Договор сдан, награда передана.'
     }
+    if (job.status === 'ready' && job.workerRequestId !== undefined) {
+        return workerReadyAction
+    }
     if (job.status === 'ready') {
-        return `Вернуться к ${issuer.nickname} и сказать «квест готов».`
+        return `Вернуться к ${issuer.nickname} и попросить принять работу.`
     }
     return job.notice ?? 'Выполнить условия договора.'
 }

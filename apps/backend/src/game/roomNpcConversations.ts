@@ -7,7 +7,9 @@ import {
     type NpcConversationSource,
     NpcReplyQueue,
     type PendingNpcReply,
+    replyDue,
 } from './npcReplyQueue'
+import { scriptedResident } from './npcRoster'
 import type { GameRoom } from './room'
 import { RoomConversationDepartures } from './roomConversationDepartures'
 import { offerHerbalismInConversation } from './roomHerbalism'
@@ -15,12 +17,11 @@ import {
     createNpcReplyPublisher,
     createNpcReplyRecipient,
     NPC_HUM,
+    redirectToWhisper,
 } from './roomNpcReplySpeech'
-import { replyToSlimeMealQuestion } from './slimeMealDialogue'
 import type { WhisperService } from './whispers'
 
 export type NpcHeardSpeech = Extract<NpcAiEvent, { kind: 'message' }>
-type PrivateConversationSource = Exclude<NpcConversationSource, 'say'>
 
 /** Private turns stay exclusive; each public speaker can have one turn per NPC. */
 export class RoomNpcConversations {
@@ -49,18 +50,20 @@ export class RoomNpcConversations {
         recipient: GameCharacter,
         npc: GameCharacter,
         event: NpcHeardSpeech,
-        source: PrivateConversationSource,
+        source: NpcConversationSource,
         useModel: boolean
     ): NpcHeardSpeech | undefined {
         if (
             this.room.social.society.warnings.isSettled(npc, event) ||
-            replyToSlimeMealQuestion(this.room, recipient, npc, event, source)
+            (!useModel && !scriptedResident(npc.id))
         ) {
             return undefined
         }
         const wallNow = this.room.realNow()
-        const performModel =
-            useModel && this.pending.allowRequest(recipient.id, wallNow)
+        if (!this.pending.allowRequest(recipient.id, wallNow)) {
+            return undefined
+        }
+        const performModel = useModel && !scriptedResident(npc.id)
         const turn = this.recordTurn(
             recipient,
             npc,
@@ -123,27 +126,20 @@ export class RoomNpcConversations {
                 this.discard(recipient.id, previous, speaker)
             }
         }
-        const awaitingWarning = this.room.social.society.warnings.isPending(
-            npc,
-            event
-        )
         const turn = this.pending.add(
             recipient,
             npc,
             source,
-            event.at,
+            event,
             wallNow,
-            performModel,
-            awaitingWarning
+            performModel
         )
         const heard = {
             ...event,
             conversationId: turn.id,
             replyDeadline: turn.deadline,
         }
-        if (awaitingWarning) {
-            this.room.social.society.warnings.bindTurn(npc, heard)
-        }
+        this.room.social.society.warnings.bindTurn(npc, heard)
         return heard
     }
 
@@ -158,7 +154,9 @@ export class RoomNpcConversations {
         for (const [recipientId, turn] of this.pending.entries()) {
             if (
                 (actorId === recipientId || actorId === turn.actorId) &&
-                (source === undefined || turn.source === source) &&
+                (source === undefined ||
+                    turn.source === source ||
+                    turn.destination === source) &&
                 turn.actorId !== keepTargetId
             ) {
                 this.discard(
@@ -180,11 +178,7 @@ export class RoomNpcConversations {
         if (event.conversationId === undefined) {
             return true
         }
-        const turn = this.pending.get(
-            event.senderId,
-            event.nearby === undefined ? 'whisper' : 'say',
-            npc.id
-        )
+        const turn = this.pending.forMessage(event, npc.id)
         return (
             turn?.id === event.conversationId &&
             turn.actorId === npc.id &&
@@ -194,18 +188,21 @@ export class RoomNpcConversations {
         )
     }
 
-    public fail(recipientId: string, id: string, now: number): void {
-        const turn = [...this.pending.forRecipient(recipientId)].find(
-            (entry) => entry.id === id
+    public privatizeReply(
+        npc: GameCharacter,
+        event: NpcHeardSpeech,
+        now: number
+    ): boolean {
+        const turn = this.pending.get(event.senderId, 'say', npc.id)
+        return (
+            turn !== undefined &&
+            this.available(npc, event, now) &&
+            redirectToWhisper(this.room, npc, event, turn, now)
         )
-        if (turn?.awaitingWarning === true) {
-            return
-        }
-        if (turn?.source === 'say') {
-            this.pending.remove(recipientId, turn)
-        } else if (turn !== undefined) {
-            turn.humAt = Math.max(turn.dueAt, now)
-        }
+    }
+
+    public fail(recipientId: string, id: string): void {
+        this.pending.cancel(recipientId, id)
     }
 
     public reply(
@@ -221,11 +218,7 @@ export class RoomNpcConversations {
         ) {
             return false
         }
-        const turn = this.pending.get(
-            event.senderId,
-            event.nearby === undefined ? 'whisper' : 'say',
-            npc.id
-        )
+        const turn = this.pending.forMessage(event, npc.id)
         const recipient = this.room.getCharacter(event.senderId)
         if (turn !== undefined && recipient !== undefined) {
             this.pending.remove(recipient.id, turn)
@@ -233,7 +226,7 @@ export class RoomNpcConversations {
                 const delivered = this.publishReply(
                     npc,
                     recipient,
-                    turn.source,
+                    turn.destination,
                     text,
                     now,
                     event.language ?? this.room.localeFor(recipient.id),
@@ -281,14 +274,22 @@ export class RoomNpcConversations {
             const recipient = this.currentRecipient(recipientId, turn, npc, now)
             if (npc === undefined || recipient === undefined) {
                 this.discard(recipientId, turn, npc)
-            } else if (
-                turn.humAt === undefined
-                    ? wallNow >= turn.deadline
-                    : now >= turn.humAt
-            ) {
+            } else if (replyDue(turn, now, wallNow)) {
                 this.pending.remove(recipientId, turn)
-                if (turn.source !== 'say' && turn.awaitingWarning !== true) {
+                if (turn.humAt !== undefined && scriptedResident(npc.id)) {
                     this.publishReply(npc, recipient, turn.source, NPC_HUM, now)
+                } else if (turn.request !== undefined) {
+                    this.room.social.reportNpcRequestStatus(recipientId, {
+                        id: turn.request.id,
+                        npcId: npc.id,
+                        request: turn.request.text,
+                        state: 'failed',
+                        at: now,
+                        reason:
+                            this.room.localeFor(recipientId) === 'ru'
+                                ? 'Истекло время ожидания ответа.'
+                                : 'Reply timed out.',
+                    })
                 }
             }
         }

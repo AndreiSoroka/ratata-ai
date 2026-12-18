@@ -8,6 +8,7 @@ import { rememberPublishedSpeech } from '../ai/memoryObservation'
 import type { AdventureService } from './adventure'
 import type { GameCharacter } from './character'
 import { garbleText } from './chat'
+import { announcementAudience } from './citySafetySpeech'
 import { type CombatObserver, observeCombatEvent } from './combatObservation'
 import { CONVERSATION_REACH } from './conversationSessions'
 import type { PartyService } from './parties'
@@ -70,7 +71,7 @@ export function publishRoomEvents(
                 : connections.keys()
         deliverObservedEvent(
             event,
-            recipients,
+            announcementAudience(event, recipients, connections),
             characters,
             connections,
             world,

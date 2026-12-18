@@ -1,5 +1,7 @@
 import type { KnowledgeResult } from './characterKnowledge'
 import type { DeepMemoryResult } from './characterMemory'
+import { audienceMemory } from './dialogueAudience'
+import { retryFinalStep } from './dialogueRetry'
 import type { NpcKnowledgeScope } from './knowledgeScope'
 import type { NpcAiActorState } from './runtimeState'
 import { narrateSavvaPersuasion } from './savvaDialogue'
@@ -21,6 +23,8 @@ export interface TurnInformation {
     current?: () => boolean
     lookup?: (personId: string) => Promise<DeepMemoryResult>
     search?: (query: string) => Promise<KnowledgeResult>
+    cityStatus?: () => NonNullable<NpcAiContext['cityStatus']> | null
+    personalQuests?: () => Partial<NpcAiContext>
     scope?: () => NpcKnowledgeScope
     attemptPersuasion?: () => Promise<SavvaPersuasionResult | undefined>
 }
@@ -35,8 +39,9 @@ function lookupOnly(reply: NpcAiReply): boolean {
         reply.speech == null &&
         reply.offerService == null &&
         reply.companionOrder == null &&
-        (reply.informationRequest?.type !== 'savva_persuasion' ||
-            reply.personMemoryUpdate == null) &&
+        reply.personMemoryUpdate == null &&
+        reply.relationshipSignal == null &&
+        reply.waitMode == null &&
         task === 'none'
     )
 }
@@ -50,8 +55,14 @@ export async function resolveTurnInformation(
     const input = { ...context }
     // A new model-selected turn never inherits retrieved articles from an earlier input.
     delete input.knowledge
+    delete input.cityStatus
+    delete input.personalQuests
     delete input.informationResults
     assertCurrent(information)
+    const retry = retryFinalStep(state)
+    if (retry !== undefined) {
+        return finishLookup(input, retry, information, decide)
+    }
     const reply = canonicalNpcReply(input, await decide(input))
     assertCurrent(information)
     const request = reply.informationRequest
@@ -88,28 +99,34 @@ export async function resolveTurnInformation(
         aborted,
     ])
     assertCurrent(information)
+    return finishLookup(input, result, information, decide)
+}
+
+async function finishLookup(
+    input: NpcAiContext,
+    result: Partial<NpcAiContext>,
+    information: TurnInformation,
+    decide: (input: NpcAiContext) => Promise<NpcAiReply>
+): Promise<NpcAiReply> {
     const scope = information.scope?.() ?? input.knowledgeScope
-    const final = canonicalNpcReply(
-        input,
-        await decide({
-            ...input,
-            ...result,
-            ...(scope === undefined
-                ? {}
-                : {
-                      knowledgeScope: {
-                          ...scope,
-                          canSearch: false,
-                          lookupsRemaining: 0,
-                      },
-                  }),
-        })
-    )
+    const finalInput: NpcAiContext = {
+        ...(information.refreshContext?.() ?? input),
+        ...result,
+        ...finalScope(scope),
+    }
+    const final = canonicalNpcReply(finalInput, await decide(finalInput))
     assertCurrent(information)
     if (final.informationRequest != null) {
         throw new Error('One information lookup is allowed per request')
     }
-    const issue = replyProblem(input, final, information)
+    if (
+        result.savvaPersuasion !== undefined &&
+        (!lookupOnly({ ...final, speech: null }) ||
+            (final.speech?.trim().length ?? 0) === 0)
+    ) {
+        throw new NpcReplyRejected('command_unavailable')
+    }
+    const issue = replyProblem(finalInput, final, information)
     if (issue !== undefined) {
         throw new NpcReplyRejected(issue.code)
     }
@@ -135,22 +152,17 @@ export async function correctReply(
     if (information.reserveCall?.() !== true) {
         throw new NpcReplyRejected(issue.code)
     }
-    let corrected: NpcAiReply
-    try {
-        corrected = canonicalNpcReply(
-            input,
-            await decide(
-                correctionInput(
-                    information.refreshContext?.() ?? input,
-                    reply,
-                    issue,
-                    information
-                )
+    const corrected = canonicalNpcReply(
+        input,
+        await decide(
+            correctionInput(
+                information.refreshContext?.() ?? input,
+                reply,
+                issue,
+                information
             )
         )
-    } catch {
-        throw new NpcReplyRejected(issue.code)
-    }
+    )
     assertCurrent(information)
     const nextIssue = refreshedReplyProblem(input, corrected, information)
     if (corrected.informationRequest != null) {
@@ -184,15 +196,7 @@ function correctionInput(
                 ? {}
                 : { informationRequest: reply.informationRequest }),
         },
-        ...(scope === undefined
-            ? {}
-            : {
-                  knowledgeScope: {
-                      ...scope,
-                      canSearch: false,
-                      lookupsRemaining: 0,
-                  },
-              }),
+        ...finalScope(scope),
     }
 }
 
@@ -259,6 +263,18 @@ async function lookupContext(
     state: NpcAiActorState,
     information: TurnInformation
 ): Promise<Partial<NpcAiContext>> {
+    if (request.type === 'city_status') {
+        if (information.cityStatus === undefined) {
+            throw new NpcReplyRejected('command_unavailable')
+        }
+        return { cityStatus: information.cityStatus() }
+    }
+    if (request.type === 'personal_quests') {
+        if (information.personalQuests === undefined) {
+            throw new NpcReplyRejected('command_unavailable')
+        }
+        return { ...information.personalQuests(), personalQuests: true }
+    }
     if (request.type === 'knowledge_search') {
         if (information.search === undefined) {
             throw new Error('Knowledge search is unavailable')
@@ -272,38 +288,25 @@ async function lookupContext(
     }
     const query = state.dialogue?.text ?? state.task?.request ?? ''
     return {
-        informationResults:
+        informationResults: audienceMemory(
+            state,
             information.lookup === undefined
                 ? state.mind.deep(request.personId, query)
-                : await information.lookup(request.personId),
+                : await information.lookup(request.personId)
+        ),
     }
 }
 
-export function reserveInputCall(
-    state: NpcAiActorState,
-    sourceId: string
-): void {
-    const calls = state.modelCallsByInput.get(sourceId) ?? 0
-    if (calls >= 2) {
-        throw new Error('Per-input model call budget exhausted')
-    }
-    state.modelCallsByInput.set(sourceId, calls + 1)
-    if (state.modelCallsByInput.size > 256) {
-        const oldest = state.modelCallsByInput.keys().next().value
-        if (oldest !== undefined) {
-            state.modelCallsByInput.delete(oldest)
-        }
-    }
-}
-
-export function inputSource(
-    state: NpcAiActorState,
-    context: NpcAiContext
-): string {
-    return (
-        state.dialogue?.id ??
-        context.events.at(-1)?.id ??
-        state.task?.id ??
-        state.mind.conversationId
-    )
+function finalScope(
+    scope: NpcKnowledgeScope | undefined
+): Pick<NpcAiContext, 'knowledgeScope'> {
+    return scope === undefined
+        ? {}
+        : {
+              knowledgeScope: {
+                  ...scope,
+                  canSearch: false,
+                  lookupsRemaining: 0,
+              },
+          }
 }

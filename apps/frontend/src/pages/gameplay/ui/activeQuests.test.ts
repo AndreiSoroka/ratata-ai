@@ -68,13 +68,33 @@ it('lists accepted unfinished quests from all sources and removes completed, can
         })
     ).toEqual([])
 })
+it('marks a verified work request as awaiting Mira without asking for another report', () => {
+    const player = characterFixture('self')
+    const world = worldFixture([player])
+    const job = guildQuestFixture({
+        status: 'ready',
+        workRequest: workRequestFixture({ stage: 'ready', proofAccepted: true }),
+    })
+    const snapshot = { ...world, party: { ...world.party!, activeJobs: [job] } }
+    const view = mount(CharacterQuests, { props: { snapshot, player, characters: [] } })
+    try {
+        expect(view.get('.quest-list').text()).toContain('Мира подойдёт в городе')
+        expect(view.get('.quest-detail').text()).toContain('Мира подойдёт в городе')
+        expect(view.text()).not.toContain('попросите принять работу')
+        expect(view.text()).not.toContain('Нужно дождаться')
+        expect(view.text()).not.toContain('Готово к сдаче')
+    } finally {
+        view.unmount()
+    }
+})
+
 it('reads details and allows abandonment without offering direct hand-in commands', async () => {
     const player = characterFixture('self')
     const snapshot = { ...worldFixture([player]), social: { quests: [npcQuest('ready')] } }
     const view = mount(CharacterQuests, { props: { snapshot, player, characters: [] } })
     try {
         expect(view.text()).toContain('Готово к сдаче')
-        expect(view.text()).toContain('скажите «квест готов»')
+        expect(view.text()).toContain('попросите принять работу')
         expect(view.findAll('button').some((button) => button.text() === 'Сдать')).toBe(false)
         await view.get('.quest-detail button').trigger('click')
         expect(view.emitted('command')).toEqual([

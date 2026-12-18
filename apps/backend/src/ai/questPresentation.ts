@@ -2,6 +2,7 @@ import type { AgentDecision, NpcQuestDecision } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from '../game/character'
 import type { NpcQuestDecisionContext } from '../game/npcQuestTypes'
+import { isQuestDialogueDecision } from '../game/questDialogue'
 import type { GameRoom } from '../game/room'
 import { canHearSpeech } from '../game/socialSpeech'
 import { createSpeechEvent } from '../game/speechReceipts'
@@ -117,7 +118,7 @@ export function npcQuestPresentationProblem(
         return questPublicationProblem(room, state, actor, reply.decision, now)
     }
     if (!isQuestPresentation(reply.decision)) {
-        return questRevisionProblem(room, actor, reply.decision, now)
+        return questDialogueProblem(room, state, actor, reply, now)
     }
     const decision = reply.decision
     const context = npcQuestExecutionContext(state, reply)
@@ -246,12 +247,36 @@ function unavailable(code: string, detail: string): NpcReplyProblem {
     return { code: 'command_unavailable', reason: { code, detail } }
 }
 
-function questRevisionProblem(
+function questDialogueProblem(
     room: GameRoom,
+    state: NpcAiActorState,
     actor: GameCharacter,
-    decision: AgentDecision | null,
+    reply: NpcAiReply,
     now: number
 ): NpcReplyProblem | undefined {
+    if (isQuestDialogueDecision(reply.decision)) {
+        if (
+            state.config.mode === 'dialogue_only' ||
+            (reply.decision.type === 'quest_board_offer' &&
+                state.config.role !== 'city_coordinator') ||
+            (reply.taskAcceptance ?? 'none') !== 'none'
+        ) {
+            return unavailable(
+                'quest_context',
+                'Сейчас недоступно это действие с поручением.'
+            )
+        }
+        const problem = room.social.questDialogue.preview(
+            actor,
+            reply.decision,
+            now,
+            npcQuestExecutionContext(state, reply)
+        )
+        return problem === undefined
+            ? undefined
+            : unavailable('quest_dialogue', problem)
+    }
+    const decision = reply.decision
     if (decision?.type !== 'quest_offer_revise') {
         return undefined
     }

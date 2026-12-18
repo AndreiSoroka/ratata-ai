@@ -2,12 +2,12 @@ import { ExchangeService } from '../src/game/exchange'
 import { configureNpcQuestDialogue } from '../src/game/npcQuestDialogue'
 import { NpcQuestService } from '../src/game/npcQuests'
 import { PartyService } from '../src/game/parties'
+import type { QuestDialogueDecision } from '../src/game/questDialogue'
 import { QuestTurnInService } from '../src/game/questTurnIn'
 import {
     canContactGuild,
     createWorkerGuildGateway,
 } from '../src/game/roomWorkerRequests'
-import { WhisperService } from '../src/game/whispers'
 import type { WorkerSimulation } from './workerRequestFixture'
 
 export function createWorkerDialogues(f: WorkerSimulation) {
@@ -48,11 +48,6 @@ export function workerConversation(
         canControlAI: () => true,
         walletFor: f.adventure.walletFor,
     })
-    const whispers = new WhisperService({
-        getCharacter,
-        navigationFor,
-        heard: () => undefined,
-    })
     const turns = new QuestTurnInService({
         adventure: f.adventure,
         parties,
@@ -62,7 +57,41 @@ export function workerConversation(
         navigationFor,
         localeFor: () => locale,
         exchanges,
-        whispers,
     })
-    return { parties, quests, turns, whispers, exchanges }
+    const decide = (
+        decision: QuestDialogueDecision,
+        issuer = f.clerk,
+        at = f.now
+    ) =>
+        turns.dialogue.decide(issuer, decision, f.now, {
+            autonomous: false,
+            freshDialogueTargetId: f.player.id,
+            freshDialogueMessageId: 'message-' + String(at),
+            freshDialogueAt: at,
+            introduction:
+                locale === 'ru'
+                    ? 'Проверим заказ.'
+                    : 'Let us check that order.',
+        })
+    const open = (instanceId: string, issuer = f.clerk, at = f.now) =>
+        decide(
+            {
+                type: 'quest_turn_in_request',
+                targetId: f.player.id,
+                instanceId,
+            },
+            issuer,
+            at
+        )
+    const offerOrder = (orderId: string, revision = 1, issuer = f.clerk) =>
+        decide(
+            {
+                type: 'quest_board_offer',
+                targetId: f.player.id,
+                orderId,
+                revision,
+            },
+            issuer
+        )
+    return { parties, quests, turns, exchanges, decide, open, offerOrder }
 }

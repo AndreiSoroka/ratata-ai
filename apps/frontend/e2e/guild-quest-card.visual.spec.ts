@@ -20,10 +20,18 @@ test('shows a ready contract with the shared progress bar and chat turn-in guida
     const progress = card.getByRole('progressbar', { name: 'Побеждено враждебных слизней' })
     await expect(progress).toHaveAttribute('aria-valuenow', '3')
     await expect(progress).toHaveAttribute('aria-valuemax', '3')
-    await expect(card.getByText(/скажите «квест готов»/)).toBeVisible()
+    await expect(card.getByText(/попросите принять работу/)).toBeVisible()
     await expect(card.getByRole('button')).toHaveCount(1)
     await expect(card.getByRole('button', { name: 'Отказаться от договора' })).toBeEnabled()
     await expect(card).toHaveScreenshot('guild-quest-ready-1280.png')
+})
+
+test('shows automatic settlement after the worker verifies the site', async ({ page }) => {
+    const card = await openCard(page, 'verified')
+    await expect(card.getByText('Участок проверен. Мира подойдёт в городе')).toBeVisible()
+    await expect(card).not.toContainText('попросите принять работу')
+    await expect(card).not.toContainText('Нужно дождаться')
+    await expect(card).toHaveScreenshot('guild-quest-verified-320.png')
 })
 
 test('explains a blocked verification trip after the trophy is accepted', async ({ page }) => {

@@ -424,7 +424,6 @@ describe('Vera’s first conversation and current city facts', () => {
             navigationFor: () => f.navigation,
             heard: createWhisperObserver(
                 () => undefined,
-                () => ({ heard: () => undefined }) as never,
                 (speaker, target) =>
                     f.service.cities.observeSpeech(speaker.id, target.id)
             ),

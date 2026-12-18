@@ -102,6 +102,13 @@ export function prepareNpcAiTurns(
             npcAiMessageAvailable(room, actor, event, now)
         )
         if (
+            state.inbox.length === 0 &&
+            (room.social.citySafety.guard.reporting(actor) ||
+                room.social.workerPayouts.controls(actor))
+        ) {
+            continue
+        }
+        if (
             room.social.society.conflicts?.hasPhysicalReaction(actor, now) ===
                 true &&
             !prioritizePersuasion(room, state, actor, now)

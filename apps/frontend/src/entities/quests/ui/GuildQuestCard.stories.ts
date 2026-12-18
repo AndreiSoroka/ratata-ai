@@ -89,6 +89,18 @@ export const Default: Story = {}
 
 export const AwaitingProof: Story = { args: { job: workerContract } }
 
+export const Verified: Story = {
+    args: {
+        job: {
+            ...workerContract,
+            status: 'ready',
+            progress: 1,
+            description: 'Агафья вернулась с поля и доложила о проверке.',
+            workRequest: { ...workRequest, stage: 'ready', proofAccepted: true },
+        },
+    },
+}
+
 const blockedOreRoute: WorkRequestSnapshot = {
     ...workRequest,
     workerId: 'npc_miner_1',

@@ -43,7 +43,7 @@ export function recordNpcQuest(
     const issuer = environment.getCharacter(job.view.issuerId)
     const nextAction =
         job.view.status === 'ready'
-            ? 'Вернуться к заказчику и сказать «квест готов»'
+            ? 'Вернуться к заказчику и попросить принять работу'
             : (job.view.notice ?? 'Выполнить условия поручения')
     const nextActionMessage = npcQuestMessage(nextAction)
     const recipients = new Set([job.acceptedBy, ...job.baseline.keys()])

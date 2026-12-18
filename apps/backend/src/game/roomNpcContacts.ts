@@ -8,7 +8,6 @@ import type { NpcAiCoordinator } from '../ai/coordinator'
 import type { AdventureService } from './adventure'
 import { conversationalNpcService, resolveAdventureNpc } from './adventureNpc'
 import type { GameCharacter } from './character'
-import { replyToCitySafety } from './citySafetySpeech'
 import { type NpcServiceOffer, recruitableNpc } from './npcRoster'
 import type { GameRoom } from './room'
 import {
@@ -88,9 +87,6 @@ export class RoomNpcContacts {
             return
         }
         const ai = this.ai()
-        if (replyToCitySafety(this.room, ai, actor, npc, event, source)) {
-            return
-        }
         const model = ai?.configured(npc.id) === true
         const heard = this.observeAddressedSpeech(
             actor,
@@ -120,9 +116,9 @@ export class RoomNpcContacts {
         )
     }
 
-    public fail(event: NpcHeardSpeech, now: number): void {
+    public fail(event: NpcHeardSpeech): void {
         if (event.conversationId !== undefined) {
-            this.turns.fail(event.senderId, event.conversationId, now)
+            this.turns.fail(event.senderId, event.conversationId)
         }
     }
 
@@ -150,7 +146,7 @@ export class RoomNpcContacts {
     public offerService(
         npc: GameCharacter,
         requesterId: string,
-        service: Exclude<NpcServiceOffer, 'herbalism'>,
+        service: Exclude<NpcServiceOffer, 'herbalism' | 'sell'>,
         now: number
     ): void {
         const actor = this.room.getCharacter(requesterId)

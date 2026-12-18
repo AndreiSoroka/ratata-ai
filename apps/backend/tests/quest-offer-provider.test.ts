@@ -41,14 +41,25 @@ it.each([true, false])(
     }
 )
 
-it.each(['quest_propose', 'worker_quest_propose'] as const)(
+it.each([
+    'quest_propose',
+    'worker_quest_propose',
+    'quest_board_offer',
+] as const)(
     'normalizes a strict-provider nullable replacement for %s without relaxing network parsing',
     (type) => {
         const f = npcQuestFixture()
         const proposal =
             type === 'quest_propose'
                 ? { type, targetId: f.player.id, draft: f.draft() }
-                : { type, targetId: f.player.id, requestId: 'request-1' }
+                : type === 'worker_quest_propose'
+                  ? { type, targetId: f.player.id, requestId: 'request-1' }
+                  : {
+                        type,
+                        targetId: f.player.id,
+                        orderId: 'order-1',
+                        revision: 1,
+                    }
         const decision = { ...proposal, replaceOffer: null }
         expect(
             parseNpcAiReply({ decision, memory: '', done: true, waitMs: 0 })

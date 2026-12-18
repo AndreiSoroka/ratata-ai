@@ -17,8 +17,8 @@ export const questsMessages = {
     allToSubmitter: ['Вся награда сдающему', 'Entire reward to the quest submitter'],
     backConversation: ['Вернуться к разговору', 'Back to conversation'],
     bellHeartDeliveryHelp: [
-        'Подойдут сердца, найденные заранее или полученные через обмен. Чтобы сдать их, скажите Мире в чате «Хочу сдать Сердца для колокола памяти».',
-        'Hearts collected beforehand or received in trade count. To hand them in, tell Mira in chat, “I want to turn in Hearts for the Bell of Memory.”',
+        'Подойдут сердца, найденные заранее или полученные через обмен. Попросите Миру принять сердца для колокола памяти.',
+        'Hearts collected beforehand or received in trade count. Ask Mira to accept the hearts for the Bell of Memory.',
     ],
     bellIsReadyEnterChapel: [
         'Колокол подготовлен. Последний шаг — подойти к нему внутри часовни и пробудить.',
@@ -160,8 +160,8 @@ export const questsMessages = {
     ],
     unpaidRequest: ['Просьба без награды.', 'An unpaid request.'],
     verificationSucceeded: [
-        'Проверка пройдена — получите награду',
-        'Verification succeeded · Collect your reward',
+        'Участок проверен. Мира подойдёт в городе',
+        'Site verified. Mira will approach you in town.',
     ],
     visitedLandsCount: [
         'Засчитываются посещённые земли за пределами города.',

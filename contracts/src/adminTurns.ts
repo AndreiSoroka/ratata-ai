@@ -66,6 +66,8 @@ export interface AdminTurnAttempt {
         | 'initial'
         | 'knowledge_search'
         | 'deep_memory'
+        | 'city_status'
+        | 'personal_quests'
         | 'savva_persuasion'
         | 'correction'
     settings: AdminModelSettings

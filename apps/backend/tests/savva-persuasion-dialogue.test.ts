@@ -17,7 +17,7 @@ afterEach(() => {
     vi.useRealTimers()
 })
 
-function dialogueFixture() {
+function dialogueFixture(retryDelayMs = 5000) {
     vi.useFakeTimers()
     vi.setSystemTime(10_000)
     const provider = controlledNpcProvider()
@@ -27,6 +27,7 @@ function dialogueFixture() {
             config: parseNpcAiConfig(
                 {
                     proactive: false,
+                    limits: { retryDelayMs },
                     npcs: [
                         { actorId: territory.SAVVA_ID, role: 'necromancer' },
                     ],
@@ -157,7 +158,7 @@ it('drops a departed speaker’s classification before it can request a roll', a
     expect(f.provider.turns).toHaveLength(1)
 })
 
-it('uses an in-world fallback if the narrator attempts another roll', async () => {
+it('rejects another roll without substituting a scripted answer', async () => {
     vi.spyOn(territory, 'savvaPersuasionContext').mockReturnValue({
         episode: 7,
     })
@@ -181,10 +182,42 @@ it('uses an in-world fallback if the narrator attempts another roll', async () =
     await vi.advanceTimersByTimeAsync(150)
     expect(roll).toHaveBeenCalledTimes(1)
     expect(f.provider.turns).toHaveLength(2)
-    expect(savvaSpeech(f.player.sent)).toContainEqual(
+    expect(savvaSpeech(f.player.sent)).not.toContainEqual(
         expect.objectContaining({
             text: 'Хорошо. Я перестану считать каждого живого человека врагом.',
         })
+    )
+})
+
+it('retries narration once with the same roll even if the second call failed', async () => {
+    vi.spyOn(territory, 'savvaPersuasionContext').mockReturnValue({
+        episode: 7,
+    })
+    const roll = vi
+        .spyOn(territory, 'attemptSavvaPersuasion')
+        .mockReturnValue({ roll: 19, success: true })
+    const f = dialogueFixture(100)
+    f.say('Пожалей людей и сложи оружие.')
+    await vi.advanceTimersByTimeAsync(150)
+    f.provider.turns[0]?.resolve(
+        npcReply(null, { informationRequest: attempt })
+    )
+    await vi.advanceTimersByTimeAsync(150)
+    f.provider.turns[1]?.reject(new Error('CLI offline'))
+    await vi.advanceTimersByTimeAsync(240)
+    expect(f.provider.turns[2]?.context.savvaPersuasion).toEqual({
+        stage: 'resolved',
+        roll: 19,
+        success: true,
+    })
+    f.provider.turns[2]?.resolve(
+        npcReply(null, { speech: 'С меня хватит этой вражды.' })
+    )
+    await vi.advanceTimersByTimeAsync(250)
+    expect(roll).toHaveBeenCalledTimes(1)
+    expect(f.provider.turns).toHaveLength(3)
+    expect(savvaSpeech(f.player.sent)).toContainEqual(
+        expect.objectContaining({ text: 'С меня хватит этой вражды.' })
     )
 })
 

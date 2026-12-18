@@ -1,5 +1,6 @@
 import {
     BAKER_NPC_ID,
+    CITY_HERB_COLLECTOR_IDS,
     HERBALIST_MERCHANT_ID,
     workshopFor,
 } from '@my-game-ratata/contracts'
@@ -93,6 +94,7 @@ export const npcServiceOffers = [
     'study',
     'prayer',
     'herbalism',
+    'sell',
 ] as const
 export type NpcServiceOffer = (typeof npcServiceOffers)[number]
 
@@ -100,6 +102,9 @@ export function npcCanOfferService(
     actorId: string,
     service: NpcServiceOffer
 ): boolean {
+    if (service === 'sell') {
+        return CITY_HERB_COLLECTOR_IDS.includes(actorId)
+    }
     if (npcDialogueMode(actorId) !== 'passive') {
         return false
     }

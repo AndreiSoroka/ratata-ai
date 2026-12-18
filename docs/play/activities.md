@@ -74,6 +74,17 @@ before the baker’s reservation runs out. After that, anyone nearby can take th
 
 ## Trade and complete quests
 
+Ask Mira in your own words about available orders, delivery or progress. Stay
+within whisper range for a private answer about your own contracts. Your
+question in **Nearby** can still be heard by others. If you have medicinal
+herbs to sell, ask Mira or Zlata to open the sale window. You decide which
+items to sell. If the dialogue service fails, the game retries once while
+the conversation is still valid. No special retry button is needed.
+
+Mira warns you when the warehouse has three or fewer available portions and
+again when it runs out. She can tell you about recent deaths or send a report
+to the guard if you describe where you saw a skeleton.
+
 - To pass the crown, choose **Transfer leadership** beside a party member and confirm their name.
   The new leader can immediately accept and turn in party quests. Both players must be alive and
   online, even if they are in different locations. Only the current leader needs to confirm.
@@ -84,11 +95,13 @@ before the baker’s reservation runs out. After that, anyone nearby can take th
   bell. Go into the chapel and use **Awaken** on the bell to open city trade, repairs and artisan
   orders. [Bell of Memory](../../knowledge/quests/bell.md)
 - For an ordinary contract, choose the reward split before accepting. Follow it in **P → Quests**.
-  When ready, return to the quest giver, say “quest complete” and confirm **Turn in**. If you have
+  When ready, return to the quest giver, ask to hand in the contract and confirm **Turn in**. If you have
   several accepted contracts with the same giver, name the one you want to submit. Name a board
   delivery to submit it alongside an active contract. A worker reports a skeleton after it attacks
   them. A hit, a targeted miss, a dodge or a parry all count. Choose **Hand in a trophy and report**,
-  then return for the reward once the worker has checked the original worksite and come back.
+  then wait for the worker to check the original worksite and come back. Mira walks to you
+  in town and pays automatically. If you are in a party, she approaches the current leader
+  and uses the agreed reward split. Return to town if you left during the check.
   [Rewards](../../knowledge/quests/rewards.md) · [Worker requests](../../knowledge/work/requests.md)
 - At a merchant, choose **Show me your wares**. Artisans take orders with a deposit and the balance
   due on pickup. Ignat also repairs equipment. [Trade](../../knowledge/economy/trade.md) · [Artisan orders](../../knowledge/crafting/orders.md)

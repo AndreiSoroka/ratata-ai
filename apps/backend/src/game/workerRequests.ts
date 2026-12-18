@@ -51,6 +51,15 @@ export class WorkerRequestService {
         return publishedWorkerViews(this.incidents.requests.values(), cityId)
     }
 
+    public hasReadyPayout(clerkId: string): boolean {
+        for (const request of this.incidents.byWorker.values()) {
+            if (request.clerkId === clerkId && request.view.stage === 'ready') {
+                return true
+            }
+        }
+        return false
+    }
+
     public snapshot(requestId: string): WorkRequestSnapshot | null {
         return viewWorkerIncident(this.incidents.requests.get(requestId))
     }

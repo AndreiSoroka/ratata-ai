@@ -18,6 +18,7 @@ const props = defineProps<{
 const emit = defineEmits<{ abandon: [instanceId: string] }>()
 const theme = useDarkPanelTheme()
 const request = computed(() => props.job.workRequest)
+const verified = computed(() => request.value?.stage === 'ready')
 const rewardItems = computed(
     () =>
         props.job.rewardItems?.map(({ itemId, quantity }) => ({
@@ -130,10 +131,10 @@ const progressLabel = computed(() =>
                     <dd>{{ request.enemyName }}</dd>
                 </div>
             </dl>
-            <p v-if="request.proofAccepted" class="quest-card-hint">
+            <p v-if="request.proofAccepted && !verified" class="quest-card-hint">
                 {{ tGame('game.quests.trophyAcceptedAnotherVerificationTrip') }}
             </p>
-            <template v-else>
+            <template v-else-if="!request.proofAccepted && !verified">
                 <p>{{ tGame('game.quests.forReport') }}</p>
                 <QuestItemList
                     class="quest-card-items"
@@ -141,7 +142,7 @@ const progressLabel = computed(() =>
                     :show-heading="false"
                 />
             </template>
-            <p class="quest-card-hint">
+            <p v-if="!verified" class="quest-card-hint">
                 {{ tGame('game.quests.waitForWorkerCompleteOne') }}
             </p>
             <p v-if="request.reason" class="quest-card-reason" role="status">
@@ -203,7 +204,7 @@ const progressLabel = computed(() =>
                 job.status === 'active' || job.status === 'ready' || job.status === 'reward_missing'
             "
         >
-            <p class="quest-card-hint">
+            <p v-if="!request || request.stage === 'waiting'" class="quest-card-hint">
                 {{ tGame('game.character.askQuestGiverAboutNext') }}
             </p>
             <footer class="quest-card-actions">

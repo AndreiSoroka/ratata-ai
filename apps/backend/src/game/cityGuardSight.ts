@@ -1,6 +1,7 @@
 import { THEFT_RULES, type Vector2 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
+import { findStandingApproach } from './characterSpacing'
 import { canWitnessCombatant } from './combatWitnesses'
 import { STATIONARY_COMPANION_SIGHT_RADIUS } from './companionAbilities'
 import { available, cityGuard } from './crimeRules'
@@ -15,6 +16,31 @@ import { speechAvailable } from './socialSpeech'
 
 type GuardWorld = Pick<GameRoom, 'charactersFor' | 'navigationFor'>
 const sightRadius: number = THEFT_RULES.guardSightRadius
+const sightingLifetimeMs = 120_000
+export const guardHearingRange = 48
+
+export function guardApproach(
+    room: GuardWorld,
+    coordinator: GameCharacter,
+    guard: GameCharacter,
+    now: number,
+    path: Vector2[] | undefined
+): ReturnType<typeof findStandingApproach> {
+    const observed = canWitnessCombatant(
+        coordinator,
+        guard,
+        room.navigationFor(coordinator),
+        160,
+        now
+    )
+    return findStandingApproach(
+        coordinator,
+        observed ? guard : guard.spawnPosition,
+        room,
+        guardHearingRange - 8,
+        path === coordinator.path
+    )
+}
 
 interface CityThreat {
     id: string
@@ -30,6 +56,15 @@ export class CityGuardSightings {
 
     public get(cityId: string): CityThreat | undefined {
         return this.byCity.get(cityId)
+    }
+
+    public recent(cityId: string, now: number): CityThreat | undefined {
+        const threat = this.byCity.get(cityId)
+        return threat !== undefined &&
+            threat.observedAt <= now &&
+            now - threat.observedAt < sightingLifetimeMs
+            ? threat
+            : undefined
     }
 
     public record(

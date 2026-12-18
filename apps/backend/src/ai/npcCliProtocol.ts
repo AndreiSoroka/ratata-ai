@@ -61,6 +61,8 @@ function parseRelationshipSignal(
 function parseNpcDecision(input: unknown): NpcAiReply['decision'] | undefined {
     if (isObject(input)) {
         switch (input['type']) {
+            case 'report_city_threat':
+                return parseCityReport(input)
             case 'configure_scenario': {
                 const parameters = input['parameters']
                 return parseConfigureScenario({
@@ -77,14 +79,7 @@ function parseNpcDecision(input: unknown): NpcAiReply['decision'] | undefined {
             case 'tow_cart':
                 return parseCartDecision(input)
             case 'travel_to':
-                return validDecisionId(input['targetKey']) &&
-                    typeof input['inviteEscort'] === 'boolean'
-                    ? {
-                          type: 'travel_to',
-                          targetKey: input['targetKey'],
-                          inviteEscort: input['inviteEscort'],
-                      }
-                    : undefined
+                return parseTravelDecision(input)
             case 'leave_companion':
                 return { type: 'leave_companion' }
             case 'propose_follow':
@@ -95,6 +90,26 @@ function parseNpcDecision(input: unknown): NpcAiReply['decision'] | undefined {
         }
     }
     return parseAgentDecision(input)
+}
+
+function parseCityReport(
+    input: Record<string, unknown>
+): NpcAiReply['decision'] | undefined {
+    const { buildingId, place } = input
+    return Object.keys(input).length === 3 &&
+        validDecisionId(buildingId) &&
+        (place === 'entry' || place === 'inside')
+        ? { type: 'report_city_threat', buildingId, place }
+        : undefined
+}
+
+function parseTravelDecision(
+    input: Record<string, unknown>
+): NpcAiReply['decision'] | undefined {
+    const { targetKey, inviteEscort } = input
+    return validDecisionId(targetKey) && typeof inviteEscort === 'boolean'
+        ? { type: 'travel_to', targetKey, inviteEscort }
+        : undefined
 }
 
 function parseCartDecision(
@@ -136,9 +151,11 @@ function parseServiceOffer(input: unknown): NpcServiceOffer | null | undefined {
 function normalizeProviderDecision(input: unknown): unknown {
     if (
         !isObject(input) ||
-        !['quest_propose', 'worker_quest_propose'].includes(
-            String(input['type'])
-        ) ||
+        ![
+            'quest_propose',
+            'worker_quest_propose',
+            'quest_board_offer',
+        ].includes(String(input['type'])) ||
         input['replaceOffer'] !== null
     ) {
         return input
@@ -224,6 +241,7 @@ const replyFields = new Set([
 ])
 
 const allowedDecisionTypes = new Set([
+    'report_city_threat',
     'move_to',
     'use_ability',
     'guide',
@@ -254,6 +272,8 @@ const allowedDecisionTypes = new Set([
     'worker_quest_propose',
     'quest_invitation_answer',
     'quest_offer_revise',
+    'quest_board_offer',
+    'quest_clarify',
     'quest_turn_in_request',
     'quest_inquire',
 ])

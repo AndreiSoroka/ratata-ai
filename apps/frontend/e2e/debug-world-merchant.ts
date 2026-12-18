@@ -15,7 +15,10 @@ const normalMerchantId = 'npc_merchant_1'
 const bellId = 'novogorod:memory-bell'
 const bakerId = 'npc_baker_1'
 
-export async function exerciseDebugBellAndMerchant(page: Page): Promise<void> {
+export async function exerciseDebugShops(
+    page: Page,
+    provider: 'offline' | 'fixture'
+): Promise<void> {
     const shop = page.getByRole('dialog', { name: /^Товары · /u })
     const marketRow = (name: string) =>
         shop.locator('.market-row').filter({ has: page.getByText(name, { exact: true }) })
@@ -71,19 +74,12 @@ export async function exerciseDebugBellAndMerchant(page: Page): Promise<void> {
 
     await walkTo(page, { x: 120, y: 120 }, 12)
     const questTitle = 'Сердца для колокола памяти'
-    await whisperQuestRequest(page, miraId, `Хочу взять «${questTitle}»`)
-    const offer = page.getByRole('dialog', { name: 'Предложение поручения', exact: true })
-    await expect(offer.getByRole('heading', { name: questTitle })).toBeVisible()
-    await offer.getByRole('button', { name: 'Взять', exact: true }).click()
-    await expect(offer).toBeHidden()
-    await whisperQuestRequest(page, miraId, 'Хочу сдать этот квест')
-    const turnIn = page.getByRole('dialog', { name: 'Сдать поручение', exact: true })
-    await turnIn.getByRole('button', { name: 'Сдать', exact: true }).click()
-    await expect(turnIn).toBeHidden()
+    if (provider === 'offline') {
+        return checkOfflineMira(page, questTitle)
+    }
+    await completeBellOrder(page, questTitle)
     await expect.poll(() => owned('slime_heart')).toBe(0)
     await expect.poll(bellState).toBe('prepared')
-    await page.keyboard.press('Escape')
-
     await walkTo(page, { x: 264, y: 120 }, 8)
     await page.evaluate(
         (objectId) => window.__ratataTest!.send({ type: 'world_interact', objectId }),
@@ -144,4 +140,39 @@ async function exerciseBakeryPurchase(
     await sellBread.click()
     await expect.poll(() => owned('bread')).toBe(beforeBread)
     await expect.poll(gold).toBe(beforePurchaseGold - buyPrice + sellPrice)
+}
+
+async function checkOfflineMira(page: Page, questTitle: string) {
+    const interaction = await page.evaluate(
+        (id) =>
+            window.__ratataTest!.getState().snapshot?.characters.find((actor) => actor.id === id)
+                ?.interactions,
+        miraId
+    )
+    expect(interaction?.aiDialogue).toBe(false)
+    expect(interaction?.whisper).toBe(false)
+    await page.evaluate(
+        ({ targetId, title }) => {
+            window.__ratataTest!.send({ type: 'chat', targetId, text: `Хочу взять «${title}»` })
+        },
+        { targetId: miraId, title: questTitle }
+    )
+    await expect(page.locator('.speech-bubble').filter({ hasText: questTitle })).toBeVisible()
+    expect(
+        await page.evaluate(() => window.__ratataTest!.getState().snapshot?.social?.questOffer)
+    ).toBeNull()
+    await expect(page.getByRole('button', { name: 'Взять', exact: true })).toHaveCount(0)
+}
+
+async function completeBellOrder(page: Page, questTitle: string) {
+    await whisperQuestRequest(page, miraId, `Хочу взять «${questTitle}»`)
+    const offer = page.getByRole('dialog', { name: 'Предложение поручения', exact: true })
+    await expect(offer.getByRole('heading', { name: questTitle })).toBeVisible()
+    await offer.getByRole('button', { name: 'Взять', exact: true }).click()
+    await expect(offer).toBeHidden()
+    await whisperQuestRequest(page, miraId, 'Хочу сдать этот квест')
+    const turnIn = page.getByRole('dialog', { name: 'Сдать поручение', exact: true })
+    await turnIn.getByRole('button', { name: 'Сдать', exact: true }).click()
+    await expect(turnIn).toBeHidden()
+    await page.keyboard.press('Escape')
 }

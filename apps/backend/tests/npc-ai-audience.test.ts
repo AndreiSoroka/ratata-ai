@@ -294,7 +294,10 @@ it('ends an offer request even with done:false and projects live terms for the c
     f.alice.send({ type: 'chat', text: 'Привет всем!' })
     await f.advance()
     const publicConversation = required(f.provider.turns[3])
-    expect(publicConversation.context.observation.social?.questOffer?.id).toBe(
+    expect(
+        publicConversation.context.observation.social?.questOffer
+    ).toBeUndefined()
+    expect(JSON.stringify(publicConversation.context)).not.toContain(
         published.id
     )
     expect(

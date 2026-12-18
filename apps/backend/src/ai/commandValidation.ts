@@ -5,6 +5,8 @@ import type { CompanionService } from '../game/companions'
 import type { GameRoom } from '../game/room'
 import { isNpcFreeTimeDecision, npcAiDecisionError } from './actions'
 import { npcCartDecisionProblem } from './cartTaskConsent'
+import { citySpeechProblem } from './citySpeechValidation'
+import { cityReportProblem } from './cityThreatReport'
 import { npcCombatReactionProblem } from './combatReactions'
 import { npcDecisionAudienceError } from './decisionAudience'
 import { npcDecisionExchangeError } from './decisionExchange'
@@ -44,6 +46,7 @@ export function npcCommandProblem(
     const language = replySpeechLanguage(room, state, reply, now)
     const speechProblem =
         npcSpeechLanguageProblem(reply, language) ??
+        citySpeechProblem(room, actor, reply, now) ??
         (language === 'ru'
             ? npcSelfReferenceProblem(actor, reply, speechAudience(room, state))
             : undefined)
@@ -222,6 +225,9 @@ function decisionProblem(
     const exchangeError = npcDecisionExchangeError(room, actor, decision)
     if (exchangeError !== undefined) {
         return problem('exchange', exchangeError)
+    }
+    if (decision.type === 'report_city_threat') {
+        return cityReportProblem(room, state, actor, reply, decision, now)
     }
     if (decision.type === 'tow_cart') {
         const error = npcCartDecisionProblem(

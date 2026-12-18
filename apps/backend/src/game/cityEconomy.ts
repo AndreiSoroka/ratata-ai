@@ -21,6 +21,7 @@ import {
 
 import type { PlayerAdventure } from './adventureState'
 import type { GameCharacter } from './character'
+import { residentFoodPortions } from './cityFoodStock'
 import { marketTradeRefusal, rejected, tradeCityStock } from './cityMarketRules'
 import {
     cityMarketSnapshot,
@@ -33,7 +34,6 @@ import {
     rescueCityResident,
 } from './cityResidentMeals'
 import { cityWarehouseAccess } from './cityWarehouse'
-import { firstFreshFood } from './foodRecovery'
 import { spoilInventoryInPlace } from './foodSpoilage'
 import {
     addInventoryItems,
@@ -190,11 +190,14 @@ export class CityEconomyService {
     }
 
     public hasResidentFood(cityId: string): boolean {
+        return this.residentFoodPortions(cityId) > 0
+    }
+
+    public residentFoodPortions(cityId: string): number {
         const city = this.cities.get(cityId)
-        return (
-            city !== undefined &&
-            firstFreshFood(city.inventory, this.realNow()) !== undefined
-        )
+        return city === undefined
+            ? 0
+            : residentFoodPortions(city.inventory, this.realNow())
     }
 
     public feedResidentBeforeStarvation(

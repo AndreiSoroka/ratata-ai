@@ -42,36 +42,18 @@ it('tells Mira about a recorded city starvation without treating it as a new cri
     f.talk('Что случилось в городе?')
     await f.advance()
     const city = required(f.provider.turns[0]?.context.cityStory)
-    expect(city.recentStarvations).toEqual([
+    expect(city.summary?.recentStarvations).toBe(1)
+    expect(city).not.toHaveProperty('recentStarvations')
+    required(f.provider.turns[0]).resolve(
+        npcReply(null, { informationRequest: { type: 'city_status' } })
+    )
+    await f.advance()
+    const detail = required(f.provider.turns[1]?.context.cityStatus)
+    expect(detail.recentStarvations).toEqual([
         { name: resident.nickname, at: 1000 },
     ])
     expect(city.current.bellState).toBe('silent')
     expect(resident.tags.has('city.blacklisted')).toBe(false)
-})
-
-it('asks for a safe landmark in an addressed skeleton report rather than starting a model errand', async () => {
-    const f = setup(miraId, 'city_coordinator')
-    const mira = actor(f, miraId)
-    placeForConversation(f, mira)
-    f.talk('Я видел скелета рядом.')
-    await f.advance()
-    expect(f.speech().at(-1)?.text).toContain('Где именно')
-    f.talk('там где печник был')
-    await f.advance()
-    expect(f.speech().at(-1)?.text).toContain('Назови здание')
-    expect(f.provider.turns).toHaveLength(0)
-    expect(f.room.social.citySafety.guard.reporting(mira)).toBe(false)
-
-    f.talk('У дома пекаря')
-    await f.advance()
-    expect(
-        f
-            .speech()
-            .some(
-                ({ text }) => text?.includes('передам предупреждение') === true
-            )
-    ).toBe(true)
-    expect(f.provider.turns).toHaveLength(0)
 })
 
 it('offers a verified shortage to an already known nearby player once per episode', () => {
@@ -104,7 +86,7 @@ it('offers a verified shortage to an already known nearby player once per episod
     expect(invitations()).toHaveLength(1)
     step(Date.now() + 15_000)
     expect(invitations()).toHaveLength(1)
-    stock.push(createItemInstance('food'))
+    stock.push(createItemInstance('food', 4))
     step(Date.now() + 16_000)
     expect(safety.issue(mira, Date.now() + 16_000)).toBeUndefined()
     stock.pop()

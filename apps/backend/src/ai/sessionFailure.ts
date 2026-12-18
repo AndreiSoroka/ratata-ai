@@ -1,5 +1,6 @@
 import type { GameRoom } from '../game/room'
 import type { NpcAiDiagnostics } from './diagnostics'
+import { queueFailedStep } from './dialogueRetry'
 import { reportNpcRequestStatus } from './requestStatus'
 import type { NpcAiActorState } from './runtimeState'
 import type { NpcAiSessionActions } from './session'
@@ -17,12 +18,6 @@ export function failNpcTurn(
     events: NpcAiEvent[],
     now: number
 ): void {
-    if (state.retry >= 1) {
-        if (state.dialogue !== undefined) {
-            room.social.npcSpeech.fail(state.dialogue, now)
-        }
-        reportNpcRequestStatus(room, diagnostics, state, 'failed', now, error)
-    }
     if (state.dialogue !== undefined) {
         const event = state.dialogue
         diagnostics.record({
@@ -33,15 +28,25 @@ export function failNpcTurn(
             reason: error,
             at: now,
         })
-        state.inbox.unshift(state.dialogue)
-        state.dialogue = undefined
-        state.retry += 1
-        if (state.retry > 1) {
-            state.inbox.shift()
-            state.retry = 0
+        if (canRetry(event, room.realNow() + config.limits.retryDelayMs)) {
+            state.inbox.unshift(event)
+            state.nextAt = now + config.limits.retryDelayMs
+        } else {
+            room.social.npcSpeech.fail(event)
+            reportNpcRequestStatus(
+                room,
+                diagnostics,
+                state,
+                'failed',
+                now,
+                room.localeFor(event.senderId) === 'ru'
+                    ? 'Не удалось получить ответ.'
+                    : 'Could not get a reply.',
+                event
+            )
             session.dialogue.abortTrade(state, now)
         }
-        state.nextAt = now + config.limits.retryDelayMs
+        state.dialogue = undefined
         if (state.task === null) {
             session.release(state, now)
         }
@@ -55,6 +60,9 @@ export function failNpcTurn(
         reason: error,
         at: now,
     })
+    if (state.retry >= 1) {
+        reportNpcRequestStatus(room, diagnostics, state, 'failed', now, error)
+    }
     state.retry += 1
     session.release(state, now)
     if (state.retry <= 1) {
@@ -97,10 +105,17 @@ export function rejectNpcReply(
         session.finish(state, now, config.limits.reviewIntervalMs, false)
         return
     }
-    room.social.npcSpeech.fail(event, now)
+    room.social.npcSpeech.fail(event)
     state.dialogue = undefined
     state.retry = 0
     if (state.task === null) {
         session.release(state, now)
     }
+}
+
+function canRetry(
+    event: NonNullable<NpcAiActorState['dialogue']>,
+    retryAt: number
+) {
+    return retryAt < (event.replyDeadline ?? Infinity) && queueFailedStep(event)
 }

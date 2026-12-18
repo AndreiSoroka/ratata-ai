@@ -11,7 +11,7 @@ import type { ExchangeService } from './exchange'
 import { knowsHerbalism } from './herbalism'
 import { observeHerbItem } from './herbObservation'
 import type { NpcQuestService } from './npcQuests'
-import { npcDialogueMode } from './npcRoster'
+import { npcDialogueMode, scriptedResident } from './npcRoster'
 import type { QuestTurnInService } from './questTurnIn'
 import type { RoomCommunication } from './roomCommunication'
 import type { RoomNpcConversations } from './roomNpcConversations'
@@ -29,7 +29,9 @@ export function projectCharacterInteractions(
             : { dialogueMode: mode }),
         whisper:
             actor.soul.canSpeak &&
-            (actor.controllerKind === 'network_player' || model),
+            (actor.controllerKind === 'network_player' ||
+                model ||
+                scriptedResident(actor.id)),
         exchange:
             actor.soul.canSpeak &&
             (actor.controllerKind === 'network_player'

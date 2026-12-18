@@ -1,7 +1,7 @@
 import { HERBALIST_MERCHANT_ID } from '@my-game-ratata/contracts'
 
 import { loadNpcAiConfig } from '../src/ai/config'
-import type { NpcAiProvider } from '../src/ai/types'
+import type { NpcAiContext, NpcAiProvider, NpcAiReply } from '../src/ai/types'
 import { startBackend } from '../src/startBackend'
 
 const publishBoardDelivery = Bun.env['E2E_BOARD_DELIVERY'] === '1'
@@ -50,6 +50,10 @@ const browserFixture: NpcAiProvider = {
                 speech: null,
             })
         }
+        const mira = miraFixture(context)
+        if (mira !== undefined) {
+            return Promise.resolve(mira)
+        }
         const follows =
             context.commandCapabilities?.orders.follow?.allowed === true &&
             context.events.some(
@@ -90,6 +94,94 @@ const browserFixture: NpcAiProvider = {
     },
 }
 
+/** Only this test provider knows the browser scenarios' exact player lines. */
+function miraFixture(context: NpcAiContext): NpcAiReply | undefined {
+    const event = context.events.find((entry) => entry.kind === 'message')
+    if (context.actorId !== 'npc_friendly_girl_1' || event === undefined) {
+        return undefined
+    }
+    const { text, senderId: targetId } = event
+    const reply: NpcAiReply = {
+        decision: null,
+        speech: null,
+        taskAcceptance: 'none',
+        memory: '',
+        done: true,
+        waitMs: 0,
+    }
+    if (text === 'Хочу продать лечебные травы') {
+        return {
+            ...reply,
+            offerService: 'sell',
+            speech: 'Покажи, что хочешь продать.',
+        }
+    }
+    const progress = text === 'Какие у меня активные квесты?'
+    if (
+        event.channel === 'say' &&
+        (progress || text.startsWith('Хочу сдать «'))
+    ) {
+        return { ...reply, informationRequest: { type: 'personal_quests' } }
+    }
+    return miraQuestReply(context, targetId, text, reply)
+}
+
+function miraQuestReply(
+    context: NpcAiContext,
+    targetId: string,
+    text: string,
+    reply: NpcAiReply
+): NpcAiReply | undefined {
+    const contracts = context.observation.contracts
+    const orders = contracts?.availableOrders ?? []
+    const active = contracts?.issuerQuests?.filter((quest) =>
+        ['active', 'ready'].includes(quest.status)
+    )
+    if (text === 'Какие у меня активные квесты?') {
+        if (active !== undefined) {
+            return {
+                ...reply,
+                speech:
+                    active[0]?.title ??
+                    'Я проверила журнал. У тебя пока нет поручений.',
+            }
+        }
+    }
+    const order = orders.find((entry) =>
+        text === 'Дай что-нибудь простое'
+            ? entry.id === 'slime_hunt'
+            : text === `Хочу взять «${entry.title}»`
+    )
+    if (order !== undefined) {
+        return {
+            ...reply,
+            decision: {
+                type: 'quest_board_offer',
+                targetId,
+                orderId: order.id,
+                revision: order.revision,
+            },
+            speech: 'Посмотри условия поручения.',
+        }
+    }
+    const direct = orders.find(
+        (entry) => text === `Хочу сдать «${entry.title}»`
+    )
+    const instanceId =
+        direct?.id ??
+        (['Хочу сдать этот квест', 'сделал квест, готов сдать'].includes(text)
+            ? active?.[0]?.instanceId
+            : undefined)
+    if (instanceId !== undefined) {
+        return {
+            ...reply,
+            decision: { type: 'quest_turn_in_request', targetId, instanceId },
+            speech: 'Давай сверим, всё ли готово.',
+        }
+    }
+    return undefined
+}
+
 function isHerbalismQuestion(
     context: Parameters<NpcAiProvider['decide']>[0]
 ): boolean {
@@ -105,17 +197,21 @@ function isHerbalismQuestion(
     )
 }
 
-await startBackend(async () => {
-    const config = await loadNpcAiConfig({})
-    return {
-        config: {
-            ...config,
-            proactive: publishBoardDelivery,
-            ...(publishBoardDelivery
-                ? { limits: { ...config.limits, reviewIntervalMs: 2_000 } }
-                : {}),
-        },
-        name: 'browser fixture',
-        provider: browserFixture,
-    }
-})
+await startBackend(
+    async () => {
+        const config = await loadNpcAiConfig({})
+        return {
+            config: {
+                ...config,
+                proactive: publishBoardDelivery,
+                ...(publishBoardDelivery
+                    ? { limits: { ...config.limits, reviewIntervalMs: 2_000 } }
+                    : {}),
+            },
+            name: 'browser fixture',
+            provider: browserFixture,
+        }
+    },
+    Bun.env,
+    Bun.env['E2E_BELL_DELIVERY'] === '1' ? 'debug' : 'standard'
+)

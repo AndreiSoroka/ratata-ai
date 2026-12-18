@@ -121,6 +121,18 @@ export type NpcQuestDecision =
           requestId: string
           replaceOffer?: QuestOfferReplacement
       }
+    | {
+          type: 'quest_board_offer'
+          targetId: string
+          orderId: string
+          revision: number
+          replaceOffer?: QuestOfferReplacement
+      }
+    | {
+          type: 'quest_clarify'
+          targetId: string
+          choices: Array<{ id: string; revision: number }>
+      }
     | { type: 'quest_turn_in_request'; targetId: string; instanceId: string }
     | {
           type: 'quest_offer_revise'

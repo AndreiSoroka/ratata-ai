@@ -146,6 +146,10 @@ export class SocialHistory {
         )
     }
 
+    public privateIncident(incidentId: string): boolean {
+        return this.incidents.get(incidentId)?.visibility === 'participants'
+    }
+
     public knownIncidents(
         observerId: string,
         locationId?: string,

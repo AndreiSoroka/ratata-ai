@@ -36,6 +36,21 @@ export class NpcQuestBoardOffers {
         private readonly record: (job: NpcQuestRecord, now: number) => void
     ) {}
 
+    public matches(
+        targetId: string,
+        issuerId: string,
+        orderId: string
+    ): boolean {
+        const current = this.context.offers.get(targetId)
+        return (
+            current?.boardOffer === true &&
+            current.view.issuerId === issuerId &&
+            (current.boardGuildId ??
+                current.publication?.id ??
+                current.view.authoredQuestId) === orderId
+        )
+    }
+
     public offerGuild(
         issuer: GameCharacter,
         targetId: string,

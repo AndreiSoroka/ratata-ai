@@ -139,7 +139,7 @@ it('queues another listener without exposing the private answer or conversation 
     ).toBe(false)
 }, 15_000)
 
-it('retries provider failure once, releases control and reports provider failure and sends one private hum', async () => {
+it('retries provider failure once, releases control and reports provider failure without a scripted hum', async () => {
     const recorded = recordedNpcAiProvider(() => {
         throw new Error('Unavailable test provider')
     })
@@ -187,7 +187,7 @@ it('retries provider failure once, releases control and reports provider failure
                 message.event.kind === 'chat' &&
                 message.event.text === 'М-м-м-м-м…'
         )
-    ).toHaveLength(1)
+    ).toHaveLength(0)
 }, 15_000)
 
 it('stops pending model work with the room and ignores its later output', async () => {

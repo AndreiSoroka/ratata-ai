@@ -9,6 +9,7 @@ import {
     abortDialogueTrade,
     beginAcceptedNpcTask,
     dialogueReplyConsumed,
+    dialogueReplyStatus,
 } from './dialogueResult'
 import { applyNpcSocialReply } from './dialogueSocialReply'
 import { publishNpcReplySpeech, speakNpcDialogue } from './dialogueSpeech'
@@ -161,11 +162,7 @@ export class NpcAiDialogue {
             return true
         }
         if (!isNpcSelfDecision(reply.decision)) {
-            const status = wantsTask
-                ? 'accepted'
-                : reply.taskAcceptance === 'decline'
-                  ? 'declined'
-                  : 'completed'
+            const status = dialogueReplyStatus(reply, wantsTask)
             reportNpcRequestStatus(
                 this.room,
                 this.diagnostics,

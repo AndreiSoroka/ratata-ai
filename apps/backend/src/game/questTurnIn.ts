@@ -6,14 +6,12 @@ import {
 
 import type { GameCharacter } from './character'
 import type { NpcQuestResult } from './npcQuests'
-import type { NpcQuestDecisionContext } from './npcQuestTypes'
 import { QuestBoardCatalog } from './questBoardCatalog'
-import { QuestChat } from './questChat'
 import { questConversationJobs } from './questConversation'
+import { QuestDialogue } from './questDialogue'
 import { executeQuestTurnIn } from './questTurnInExecution'
 import {
     currentQuestContact,
-    freshTurnInDialogue,
     type QuestContact,
     questContactAt,
     type QuestTurnInEnvironment,
@@ -23,6 +21,7 @@ import {
 import { parkCart } from './worldCart'
 
 interface Pending extends QuestContact {
+    requestedAt: number
     view: QuestTurnInPromptSnapshot
 }
 
@@ -35,63 +34,15 @@ export class QuestTurnInService {
     private readonly pending = new Map<string, Pending>()
     private readonly completed = new Map<string, string>()
     public readonly catalog: QuestBoardCatalog
-    private readonly chat: QuestChat
+    public readonly dialogue: QuestDialogue
 
     public constructor(private readonly environment: QuestTurnInEnvironment) {
         this.catalog = new QuestBoardCatalog(environment)
-        this.chat = new QuestChat(
+        this.dialogue = new QuestDialogue(
             environment,
             this.catalog,
-            (player, issuer, view, now) => this.store(player, issuer, view, now)
+            (...args) => this.store(...args)
         )
-    }
-
-    public heard(
-        player: GameCharacter,
-        issuer: GameCharacter,
-        text: string,
-        now: number
-    ): boolean {
-        return this.chat.heard(player, issuer, text, now)
-    }
-
-    public deliveredQuestion(
-        issuer: GameCharacter,
-        player: GameCharacter,
-        text: string,
-        now: number
-    ): void {
-        this.chat.replies.deliveredQuestion(issuer, player, text, now)
-    }
-
-    public questionIssuer(
-        player: GameCharacter,
-        now: number
-    ): string | undefined {
-        return this.chat.replies.questionIssuer(player, now)
-    }
-
-    public open(
-        issuer: GameCharacter,
-        playerId: string,
-        instanceId: string,
-        now: number,
-        context?: NpcQuestDecisionContext
-    ): NpcQuestResult {
-        const player = this.environment.getCharacter(playerId)
-        if (player !== undefined) {
-            const view = this.snapshot(player, now)
-            if (
-                (view?.issuerId === issuer.id &&
-                    view.instanceId === instanceId) ||
-                (view === null &&
-                    freshTurnInDialogue(context, playerId, now) &&
-                    this.chat.openFromDialogue(player, issuer, instanceId, now))
-            ) {
-                return result(true)
-            }
-        }
-        return result(false, 'Попросите сдачу в разговоре с заказчиком рядом.')
     }
 
     public snapshot(
@@ -180,34 +131,19 @@ export class QuestTurnInService {
         if (issuer === undefined) {
             return result(false, 'Заказчик недоступен.')
         }
-        const outcome =
-            view.preAcceptance === true
-                ? this.submitBoardOrder(
-                      player,
-                      issuer,
-                      view,
-                      rewardMode ?? DEFAULT_QUEST_REWARD_MODE,
-                      now
-                  )
-                : executeQuestTurnIn(
-                      this.environment,
-                      player,
-                      issuer,
-                      view,
-                      now
-                  )
-        if (outcome.accepted && view.action === 'report') {
-            this.chat.replies.say(
-                { issuer, player, now },
-                'Спасибо за доклад! Теперь дождёмся проверки рабочего места и возвращения работника.',
-                'Thanks for the report. Now we wait for the worker to check the site and return.'
-            )
-        }
-        return outcome
+        return view.preAcceptance === true
+            ? this.submitBoardOrder(
+                  player,
+                  issuer,
+                  view,
+                  rewardMode ?? DEFAULT_QUEST_REWARD_MODE,
+                  now
+              )
+            : executeQuestTurnIn(this.environment, player, issuer, view, now)
     }
 
     public update(now: number): void {
-        this.chat.update(now)
+        this.dialogue.update(now)
         for (const [playerId, pending] of this.pending) {
             const player = this.environment.getCharacter(playerId)
             if (
@@ -222,7 +158,7 @@ export class QuestTurnInService {
 
     public stop(): void {
         this.pending.clear()
-        this.chat.stop()
+        this.dialogue.stop()
         this.completed.clear()
     }
 
@@ -279,9 +215,19 @@ export class QuestTurnInService {
         player: GameCharacter,
         issuer: GameCharacter,
         view: QuestTurnInPromptSnapshot,
-        now: number
+        now: number,
+        requestedAt: number
     ): boolean {
         const current = this.snapshot(player, now)
+        const pending = this.pending.get(player.id)
+        if (
+            pending !== undefined &&
+            (pending.requestedAt > requestedAt ||
+                (pending.requestedAt === requestedAt &&
+                    pending.view.instanceId !== view.instanceId))
+        ) {
+            return false
+        }
         if (
             current?.instanceId === view.instanceId &&
             current.issuerId === view.issuerId &&
@@ -289,6 +235,7 @@ export class QuestTurnInService {
         ) {
             this.pending.set(player.id, {
                 ...questContactAt(issuer, player, view.expiresAt),
+                requestedAt,
                 view: { ...view, id: current.id },
             })
             return true
@@ -309,6 +256,7 @@ export class QuestTurnInService {
         }
         this.pending.set(player.id, {
             ...questContactAt(issuer, player, view.expiresAt),
+            requestedAt,
             view,
         })
         return true

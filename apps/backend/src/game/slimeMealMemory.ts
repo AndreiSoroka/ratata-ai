@@ -26,6 +26,13 @@ export function rememberSlimeAllyMeal(
     }
 }
 
+export function eatenSlimeAllies(actor: GameCharacter) {
+    return (allyMeals.get(actor) ?? []).map(({ victimName, eatenAt }) => ({
+        victimName,
+        eatenAt,
+    }))
+}
+
 export function lastEatenSlimeAlly(
     actor: GameCharacter,
     matches?: (name: string) => boolean

@@ -302,7 +302,7 @@ it('spawns the training dummy and test NPCs without free-roaming hostiles', () =
         expect(
             characters.find(({ id }) => id === 'npc_friendly_girl_1')
         ).toMatchObject({
-            interactions: { aiDialogue: false, whisper: true },
+            interactions: { aiDialogue: false, whisper: false },
         })
         const savva = room.getCharacter(SAVVA_ID)
         assert(savva !== undefined)

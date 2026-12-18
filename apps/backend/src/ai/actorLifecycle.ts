@@ -93,7 +93,7 @@ export function cancelNpcActorSession(
 ): void {
     for (const event of [state.dialogue, ...state.inbox]) {
         if (event !== undefined) {
-            room.social.npcSpeech.fail(event, now)
+            room.social.npcSpeech.fail(event)
         }
     }
     sessions.cancel(state, now)

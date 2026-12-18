@@ -10,6 +10,7 @@ import type { SimulationContext } from './roomSimulation'
 import { slimeFeedingFor } from './roomSlimeFeeding'
 import { wellVisitsFor } from './roomWellVisits'
 import { pauseWorkerActivity } from './workerActivityState'
+import { WORKER_SETTLEMENT_PROFILES } from './workerRequestData'
 import { economyWorkerController } from './workerRequestIncidents'
 
 export function advanceControllers(
@@ -44,6 +45,7 @@ export function advanceControllers(
         room.scenarios.advancePolicy(character, controller, room, now)
         recordIdleYield(character, room, now, yielding)
     }
+    room.social.workerPayouts.reconcile(now)
     const visitor = wellVisitsFor(room).finishTick(now)
     if (visitor !== undefined) {
         yielding.delete(visitor.id)
@@ -127,7 +129,10 @@ function advanceCivilianController(
     room: GameRoom,
     now: number
 ): boolean {
-    if (room.social.citySafety.guard.advance(actor, now)) {
+    if (
+        room.social.citySafety.guard.advance(actor, now) ||
+        room.social.merchantVisits.advance(actor, now)
+    ) {
         return true
     }
     return advanceIdleController(actor, room, now)
@@ -138,11 +143,11 @@ function advanceIdleController(
     room: GameRoom,
     now: number
 ): boolean {
-    if (room.social.merchantVisits.advance(actor, now)) {
-        return true
-    }
     if (room.social.society.controlsVisit(actor)) {
         pauseWorkerActivity(actor, 'conversation', now)
+        return true
+    }
+    if (advancePayoutVisit(actor, room, now)) {
         return true
     }
     if (
@@ -158,6 +163,23 @@ function advanceIdleController(
                 (actor.soul.companion?.order === undefined ||
                     actor.soul.companion.order === 'idle') &&
                 tryUseNpcLoot(actor, room, now)))
+    )
+}
+
+function advancePayoutVisit(
+    actor: GameCharacter,
+    room: GameRoom,
+    now: number
+): boolean {
+    return (
+        WORKER_SETTLEMENT_PROFILES.some(
+            ({ clerkId, cityId }) =>
+                clerkId === actor.id && cityId === actor.locationId
+        ) &&
+        !wellVisitsFor(room).controls(actor) &&
+        !room.social.npcSpeech.turns.hasPendingFor(actor) &&
+        !room.social.exchanges.isBusy(actor.id) &&
+        room.social.workerPayouts.advance(actor, now)
     )
 }
 

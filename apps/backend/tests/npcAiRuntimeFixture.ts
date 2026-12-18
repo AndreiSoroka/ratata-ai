@@ -17,10 +17,11 @@ export function controlledNpcProvider() {
         context: NpcAiContext
         signal: AbortSignal
         resolve: (reply: NpcAiReply) => void
+        reject: (error: Error) => void
     }> = []
     const decide: NpcAiProvider['decide'] = (context, _settings, signal) => {
-        const { promise, resolve } = Promise.withResolvers<NpcAiReply>()
-        turns.push({ context, signal, resolve })
+        const { promise, resolve, reject } = Promise.withResolvers<NpcAiReply>()
+        turns.push({ context, signal, resolve, reject })
         return promise
     }
     return { decide, turns }

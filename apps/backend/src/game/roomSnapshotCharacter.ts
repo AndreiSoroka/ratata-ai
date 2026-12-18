@@ -109,7 +109,6 @@ function interactionsFor(
     }
     const interactions: CharacterInteractions =
         context.social.interactions(actor)
-    exposeScriptedStoryWhisper(context, actor, interactions)
     const viewerId = view.observer?.id
     if (speakingThroughFurniture(actor, view)) {
         interactions.speechReachable = true
@@ -133,21 +132,6 @@ function interactionsFor(
                   : 'occupied'
     }
     return interactions
-}
-
-function exposeScriptedStoryWhisper(
-    context: SnapshotContext,
-    actor: GameCharacter,
-    interactions: CharacterInteractions
-): void {
-    if (
-        context.debugWorld === true &&
-        actor.soul.canSpeak &&
-        context.adventure.cities.definition(actor.locationId)?.issuerId ===
-            actor.id
-    ) {
-        interactions.whisper = true
-    }
 }
 
 function canOfferHerbalismLesson(

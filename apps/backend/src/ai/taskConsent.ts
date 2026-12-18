@@ -35,6 +35,7 @@ export function npcReplyNeedsTask(reply: NpcAiReply): boolean {
         (decision !== null &&
             !isNpcSelfDecision(decision) &&
             decision.type !== 'speak' &&
+            decision.type !== 'report_city_threat' &&
             !decision.type.startsWith('exchange_') &&
             !isNpcQuestDecision(decision))
     )

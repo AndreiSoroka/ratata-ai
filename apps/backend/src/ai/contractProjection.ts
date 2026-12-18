@@ -2,7 +2,9 @@ import type {
     NpcQuestSnapshot,
     QuestBoardEntry,
     QuestHistoryEntry,
+    QuestObjective,
     QuestOfferSnapshot,
+    QuestTurnInPromptSnapshot,
     WorkRequestSnapshot,
 } from '@my-game-ratata/contracts'
 
@@ -10,8 +12,30 @@ export interface KnownContracts {
     questOffer: QuestOfferSnapshot | null
     issuerQuests: NpcQuestSnapshot[]
     questHistory: QuestHistoryEntry[]
-    availableOrders?: QuestBoardEntry[]
-    activeWorkerRequests?: WorkRequestSnapshot[]
+    availableOrders?: Array<
+        QuestBoardEntry & {
+            directHandIn?: boolean
+            objectives?: QuestObjective[]
+            workRequest?: WorkRequestSnapshot
+        }
+    >
+    activeWorkerRequests?: Array<
+        WorkRequestSnapshot & { proofTraded?: boolean }
+    >
+    directDeliveryProgress?: Array<{
+        orderId: string
+        items: NonNullable<QuestTurnInPromptSnapshot['missingItems']>
+    }>
+    isPartyLeader?: boolean
+    orderOverlaps?: Array<{
+        orderId: string
+        instanceId: string
+        kind: 'trophy' | 'defeat'
+    }>
+    clarification?: {
+        choices: Array<{ id: string; revision: number }>
+        expiresAt: number
+    }
 }
 /** The journal stays complete on the server; a model receives current contracts and relevant history. */
 export function projectContracts(
@@ -25,6 +49,18 @@ export function projectContracts(
     )
     return {
         questOffer: value.questOffer,
+        ...(value.directDeliveryProgress === undefined
+            ? {}
+            : { directDeliveryProgress: value.directDeliveryProgress }),
+        ...(value.isPartyLeader === undefined
+            ? {}
+            : { isPartyLeader: value.isPartyLeader }),
+        ...(value.orderOverlaps === undefined
+            ? {}
+            : { orderOverlaps: value.orderOverlaps }),
+        ...(value.clarification === undefined
+            ? {}
+            : { clarification: value.clarification }),
         issuerQuests: [...active, ...historical],
         questHistory: relevant(value.questHistory, query),
         ...(value.availableOrders === undefined

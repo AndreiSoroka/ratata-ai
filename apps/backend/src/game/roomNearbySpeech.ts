@@ -6,29 +6,22 @@ import {
 
 import type { NpcAiCoordinator } from '../ai/coordinator'
 import type { GameCharacter } from './character'
-import { replyToCitySafety } from './citySafetySpeech'
 import type { NavigationService } from './navigation'
+import { scriptedResident } from './npcRoster'
 import { afterNpcSpokenName, afterPlayerSpokenName } from './npcSpeechNames'
 import type { GameRoom } from './room'
 import type { NpcHeardSpeech } from './roomNpcConversations'
-import { replyToSlimeMealQuestion } from './slimeMealDialogue'
 import { canConverseWithNpc, speechAvailable } from './socialSpeech'
 import { projectSpeechFocus } from './speechFocus'
 import { createSpeechEvent } from './speechReceipts'
 import { parkCart } from './worldCart'
-
-export type NearbySpeechObserver = (
-    speech: NpcHeardSpeech,
-    targetIds: readonly string[] | undefined
-) => boolean
 
 export function sayNearby(
     room: GameRoom,
     ai: NpcAiCoordinator | undefined,
     actor: GameCharacter,
     message: Extract<ClientMessage, { type: 'chat' }>,
-    now: number,
-    onSpeech?: NearbySpeechObserver
+    now: number
 ): void {
     if (!speechAvailable(actor) || !actor.soul.canSpeak) {
         return
@@ -55,9 +48,7 @@ export function sayNearby(
         position: { ...actor.position },
         at: now,
     }
-    if (onSpeech?.(speech, targets) !== true) {
-        receiveNearby(room, ai, actor, speech, targets)
-    }
+    receiveNearby(room, ai, actor, speech, targets)
 }
 
 function characterFocusId(key: string | undefined): string | undefined {
@@ -169,12 +160,6 @@ function deliverNearby(
     listeners: GameCharacter[]
 ): void {
     const contacts = room.social.npcSpeech
-    if (
-        recipient !== undefined &&
-        replyToCitySafety(room, ai, actor, recipient, speech, 'say')
-    ) {
-        return
-    }
     const heard =
         recipient === undefined
             ? speech
@@ -184,10 +169,8 @@ function deliverNearby(
                   speech,
                   listeners.includes(recipient)
               )
-    if (
-        recipient !== undefined &&
-        replyToSlimeMealQuestion(room, actor, recipient, heard, 'say')
-    ) {
+    if (recipient !== undefined && scriptedResident(recipient.id)) {
+        contacts.turns.enqueue(actor, recipient, heard, 'say', false)
         return
     }
     for (const turn of contacts.turns.enqueueNearby(actor, listeners, heard)) {

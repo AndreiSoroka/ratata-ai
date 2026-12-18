@@ -20,14 +20,12 @@ import {
 import type { PartyService } from './parties'
 import { availableQuestDeliveryQuantity } from './questDelivery'
 import { canHearSpeech } from './socialSpeech'
-import type { WhisperService } from './whispers'
 
 export interface QuestTurnInEnvironment {
     adventure: AdventureService
     parties: PartyService
     quests: NpcQuestService
     exchanges: ExchangeService
-    whispers: WhisperService
     getCharacter: (id: string) => GameCharacter | undefined
     characters: () => Iterable<GameCharacter>
     navigationFor: (
@@ -119,7 +117,7 @@ export function freshTurnInDialogue(
     )
 }
 
-function missingDeliveries(
+export function deliveryProgress(
     player: GameCharacter,
     objectives: readonly QuestObjective[]
 ): NonNullable<QuestTurnInPromptSnapshot['missingItems']> {
@@ -132,12 +130,14 @@ function missingDeliveries(
             )
         }
     }
-    return [...required].flatMap(([itemId, quantity]) => {
-        const available = availableQuestDeliveryQuantity(player, itemId)
-        return available < quantity
-            ? [{ itemId, required: quantity, available }]
-            : []
-    })
+    return [...required].map(([itemId, quantity]) => ({
+        itemId,
+        required: quantity,
+        available: Math.min(
+            quantity,
+            availableQuestDeliveryQuantity(player, itemId)
+        ),
+    }))
 }
 
 export function activeWorkerRequest(
@@ -152,18 +152,6 @@ export function activeWorkerRequest(
                 active.instanceId === job.instanceId &&
                 active.workRequest?.id === job.workerRequestId
         )?.workRequest
-}
-
-export function canReachWorkerClerk(
-    environment: QuestTurnInEnvironment,
-    player: GameCharacter,
-    request: WorkRequestSnapshot
-): boolean {
-    return questTransferReachable(
-        player,
-        environment.getCharacter(request.clerkId),
-        environment
-    )
 }
 
 export function turnInPreviewAction(
@@ -211,7 +199,9 @@ export function turnInReadiness(
     QuestTurnInPromptSnapshot,
     'canConfirm' | 'missingItems' | 'blockedReason'
 > {
-    const missingItems = missingDeliveries(player, view.objectives)
+    const missingItems = deliveryProgress(player, view.objectives).filter(
+        (entry) => entry.available < entry.required
+    )
     let blockedReason: QuestTurnInPromptSnapshot['blockedReason']
     if (
         !questTransferReachable(

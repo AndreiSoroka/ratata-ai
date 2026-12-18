@@ -380,6 +380,8 @@ export const tCharacters = createAdminTranslator('characters', {
     firstCallType: ['First call', 'Первый вызов'],
     knowledgeSearchCall: ['Knowledge search', 'Поиск знаний'],
     memoryRequestCall: ['Memory request', 'Запрос памяти'],
+    cityStatusCall: ['City status', 'Состояние города'],
+    personalQuestsCall: ['Personal quests', 'Личные поручения'],
     persuadeSavvaCall: ['Persuading Savva', 'Убеждение Саввы'],
     replyCorrectionCall: ['Reply correction', 'Исправление ответа'],
 })

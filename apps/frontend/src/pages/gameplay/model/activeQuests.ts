@@ -45,7 +45,8 @@ function isActive(status: string): boolean {
     return ['active', 'ready', 'reward_missing'].includes(status)
 }
 
-export function questStatusLabel(status: string): string {
+export function questStatusLabel(status: string, verifiedWorker = false): string {
+    if (verifiedWorker && status === 'ready') return tGame('game.quests.verificationSucceeded')
     return status === 'ready'
         ? tGame('game.quests.readyToTurnIn')
         : status === 'reward_missing'

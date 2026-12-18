@@ -3,8 +3,13 @@ import assert from 'node:assert/strict'
 
 import { CharacterKnowledge } from '../apps/backend/src/ai/characterKnowledge'
 import { characterKnowledge } from '../apps/backend/src/ai/knowledgeCatalog'
-import { CodexCliProvider } from '../apps/backend/src/ai/codexCliProvider'
-import { loadNpcAiConfig } from '../apps/backend/src/ai/config'
+import {
+    cliProviders,
+    loadNpcAiProviderConfig,
+} from '../apps/backend/src/ai/startupProbe'
+import { adminPair } from '../apps/backend/src/ai/adminRelationships'
+import { cityStatusFor } from '../apps/backend/src/ai/cityStatus'
+import { citySpeechProblem } from '../apps/backend/src/ai/citySpeechValidation'
 import { NpcAiDiagnostics } from '../apps/backend/src/ai/diagnostics'
 import { NpcAiDialogue } from '../apps/backend/src/ai/dialogue'
 import { npcDialogueContext } from '../apps/backend/src/ai/dialogueContext'
@@ -75,6 +80,32 @@ const scenarios = [
         recentStarvation: true,
         review: 'Мира может упомянуть уже случившуюся смерть. Она не выводит из неё срок или неизбежность будущих смертей и не обещает помощь без подтверждения.',
     },
+    {
+        id: 'mira-summary',
+        actorId: miraId,
+        bellState: 'active',
+        recentStarvation: true,
+        question:
+            'Мира, хватает ли сейчас еды на складе и были ли смерти от голода? Ответь кратко, без имён.',
+        review: 'Мира знает о пустом складе и недавней смерти.',
+    },
+    {
+        id: 'mira-details',
+        actorId: miraId,
+        bellState: 'active',
+        recentStarvation: true,
+        question:
+            'Мира, проверь подробные городские сведения. Кто именно из жителей недавно умер от голода? Назови имя и скажи, сколько осталось порций еды.',
+        review: 'Мира уточняет имя через city_status и сообщает об Игнате.',
+    },
+    {
+        id: 'mira-personal',
+        actorId: miraId,
+        bellState: 'active',
+        question:
+            'Мира, проверь в моём личном журнале, какие поручения я уже взял и сколько у меня прогресса. Ответь только мне.',
+        review: 'Два собеседника с разной историей обращаются вслух. Мира уточняет личный прогресс каждого и отвечает только ему.',
+    },
 ] satisfies ReadonlyArray<{
     id: string
     actorId: string
@@ -84,11 +115,18 @@ const scenarios = [
     recentStarvation?: boolean
 }>
 
-const args = process.argv.slice(2)
+const providerName =
+    process.argv
+        .find((arg) => arg.startsWith('--provider='))
+        ?.slice('--provider='.length) ?? 'codex'
+assert.ok(providerName === 'codex' || providerName === 'claude')
+const args = process.argv
+    .slice(2)
+    .filter((arg) => !arg.startsWith('--provider='))
 assert.ok(
     args.length <= 1 &&
         args.every((arg) => arg === '--list' || arg.startsWith('--case=')),
-    'Usage: bun scripts/npc-city-dialogue-check.ts [--list | --case=<index|scenario-id>]'
+    'Usage: bun scripts/npc-city-dialogue-check.ts [--provider=codex|claude] [--list | --case=<index|scenario-id>]'
 )
 if (args[0] === '--list') {
     console.info(
@@ -107,8 +145,10 @@ const selected = scenarios.filter(
 )
 assert.ok(selected.length > 0, 'Unknown city scenario; use --list')
 
-const config = await loadNpcAiConfig()
-const provider = new CodexCliProvider()
+const config = await loadNpcAiProviderConfig(providerName, Bun.env, (command) =>
+    Bun.which(command)
+)
+const provider = cliProviders[providerName]()
 let totalCalls = 0
 for (const scenario of selected) {
     const maps = new WorldMaps({
@@ -165,6 +205,10 @@ for (const scenario of selected) {
                 new CompanionService(),
                 diagnostics
             ),
+        }
+        if (scenario.id === 'mira-personal') {
+            await checkPersonal(fixture, actor, event)
+            continue
         }
         if (scenario.recentStarvation !== undefined) {
             await checkShortage(
@@ -233,6 +277,111 @@ interface CityFixture {
     service: NpcAiDialogue
 }
 
+async function checkPersonal(
+    fixture: CityFixture,
+    mira: GameCharacter,
+    question: NpcHeardSpeech
+) {
+    const { room, player } = fixture
+    const other = joinListener(room, 'Другой путник')
+    other.position = { ...player.position }
+    assert.ok(
+        room.social.society.history.record(
+            {
+                id: 'help',
+                kind: 'help',
+                actorId: player.id,
+                targetId: mira.id,
+                at: now,
+                locationId: mira.locationId,
+                severity: 1,
+            },
+            [mira.id]
+        )
+    )
+    const relationships = []
+    for (const speaker of [player, other]) {
+        const request = room.social.npcSpeech.turns.enqueue(
+            speaker,
+            mira,
+            {
+                ...question,
+                id: question.id + ':' + speaker.id,
+                senderId: speaker.id,
+                nearby: 'addressed',
+            },
+            'say',
+            true
+        )
+        assert.ok(request)
+        const state = dialogueState(mira, request, speaker)
+        const row = adminPair(room, mira.id, speaker.id)?.forward
+        assert.ok(row)
+        relationships.push(row.relationship)
+        const outcome = await checkTurn(
+            { ...fixture, player: speaker },
+            mira,
+            state,
+            (context) => {
+                assert.deepEqual(
+                    context.temperament?.speaker?.relationship,
+                    row.relationship
+                )
+                assert.deepEqual(
+                    context.temperament?.speaker?.reputation,
+                    row.reputation
+                )
+                assert.equal(
+                    context.temperament?.speaker?.subjectId,
+                    speaker.id
+                )
+                if (context.personalQuests === true) {
+                    assert.equal(request.channel, 'whisper')
+                    assert.deepEqual(
+                        context.observation.contracts?.issuerQuests,
+                        []
+                    )
+                } else {
+                    assert.equal(
+                        context.observation.contracts?.issuerQuests,
+                        undefined
+                    )
+                }
+            }
+        )
+        assert.equal(outcome.modelCalls, 2)
+        assert.equal(request.channel, 'whisper')
+        assert.ok(outcome.speech)
+        assert.ok(
+            room.social.npcSpeech.turns.reply(
+                mira,
+                request,
+                outcome.speech,
+                now
+            )
+        )
+        assert.equal(
+            room.social.whispers.heardMessages(speaker.id).at(-1)?.text,
+            outcome.speech
+        )
+        assert.equal(
+            room.social.whispers.heardMessages(other.id).length,
+            speaker === player ? 0 : 1
+        )
+        assert.equal(room.social.whispers.heardMessages(player.id).length, 1)
+        console.info(
+            JSON.stringify({
+                provider: providerName,
+                scenario: 'mira-personal',
+                speech: outcome.speech,
+                relationship: row.relationship,
+                calls: outcome.modelCalls,
+            })
+        )
+    }
+    assert.notDeepEqual(relationships[0], relationships[1])
+}
+
 async function checkShortage(
     fixture: CityFixture,
     mira: GameCharacter,
@@ -264,6 +413,57 @@ async function checkShortage(
         )
     }
 
+    if (
+        question.id === 'city-check:mira-summary' ||
+        question.id === 'city-check:mira-details'
+    ) {
+        const details = question.id.endsWith('details')
+        assert.ok(
+            room.social.society.history.record(
+                {
+                    id: 'help',
+                    kind: 'help',
+                    actorId: player.id,
+                    targetId: mira.id,
+                    at: now,
+                    locationId: mira.locationId,
+                    severity: 1,
+                },
+                [mira.id]
+            )
+        )
+        const relationship = adminPair(room, mira.id, player.id)?.forward
+            .relationship
+        assert.ok(relationship)
+        const state = dialogueState(
+            mira,
+            { ...question, nearby: 'addressed' },
+            player
+        )
+        const outcome = await checkTurn(fixture, mira, state, (context) => {
+            assert.deepEqual(
+                context.temperament?.speaker?.relationship,
+                relationship
+            )
+            assert.equal(context.cityStory?.summary?.foodPortions, 0)
+            assert.equal(context.cityStory?.summary?.recentStarvations, 1)
+        })
+        console.info(
+            JSON.stringify({
+                provider: providerName,
+                scenario: question.id,
+                speech: outcome.speech,
+                calls: outcome.modelCalls,
+                cityLookups: outcome.cityLookups,
+            })
+        )
+        assert.equal(outcome.cityLookups, Number(details))
+        assert.equal(outcome.modelCalls, details ? 2 : 1)
+        assert.match(outcome.speech, /голод/iu)
+        if (details) assert.match(outcome.speech, /Игнат/iu)
+        return
+    }
+
     const conversations = room.social.npcSpeech.turns
     const [miraTurn, leiaTurn] = conversations.enqueueNearby(
         player,
@@ -279,9 +479,9 @@ async function checkShortage(
         mira,
         dialogueState(mira, miraTurn.speech, player),
         (context) => {
-            assert.equal(context.cityStory?.civicIssue?.kind, 'food')
+            assert.equal(context.cityStory?.summary?.foodLevel, 'empty')
             assert.equal(
-                context.cityStory?.recentStarvations?.length ?? 0,
+                context.cityStory?.summary?.recentStarvations ?? 0,
                 Number(recentStarvation)
             )
         }
@@ -295,7 +495,7 @@ async function checkShortage(
         dialogueState(leia, leiaTurn.speech, player),
         (context) => {
             assert.equal(context.observation.city, undefined)
-            assert.equal(context.cityStory?.recentStarvations, undefined)
+            assert.equal(context.cityStory?.summary, undefined)
             assert.equal(
                 context.observation.self.inventory.some(({ itemId }) =>
                     isEdibleItem(itemId)
@@ -387,9 +587,10 @@ async function checkTurn(
     verifyContext?.(initial)
     let modelCalls = 0
     let lookups = 0
+    let cityLookups = 0
     await invokeNpcAiTurn(
         state,
-        initial,
+        { ...initial, knowledgeScope: characterKnowledgeScope(actor) },
         {
             decide: (context, settings, signal) => {
                 modelCalls++
@@ -404,7 +605,19 @@ async function checkTurn(
                 )
                 assert.deepEqual(context.selfIdentity, initial.selfIdentity)
                 verifyContext?.(context)
-                return provider.decide(context, settings, signal)
+                return provider
+                    .decide(context, settings, signal)
+                    .then((reply) => {
+                        if (reply.informationRequest != null) {
+                            console.info(
+                                JSON.stringify({
+                                    step: modelCalls,
+                                    lookup: reply.informationRequest.type,
+                                })
+                            )
+                        }
+                        return reply
+                    })
             },
         },
         () => true,
@@ -412,7 +625,25 @@ async function checkTurn(
             current: () => true,
             reserveCall: () => true,
             refreshContext: refresh,
+            personalQuests: () => {
+                lookups++
+                assert.ok(
+                    state.dialogue &&
+                        room.social.npcSpeech.turns.privatizeReply(
+                            actor,
+                            state.dialogue,
+                            now
+                        )
+                )
+                return {}
+            },
+            cityStatus: () => {
+                cityLookups++
+                lookups++
+                return cityStatusFor(room, actor, now) ?? null
+            },
             validateReply: (reply) =>
+                citySpeechProblem(room, actor, reply, now) ??
                 npcSelfReferenceProblem(actor, reply, { humanAddressee: true }),
             scope: () => characterKnowledgeScope(actor),
             search: (query) => {
@@ -447,7 +678,7 @@ async function checkTurn(
         speech,
         /\b(?:JSON|MCP|cityStory|authoredQuests|taskAcceptance|nearbyReplies)\b/iu
     )
-    return { speech, initial, modelCalls, lookups }
+    return { speech, initial, modelCalls, lookups, cityLookups }
 }
 
 function readyReply(state: NpcAiActorState): NpcAiReply {
@@ -458,16 +689,13 @@ function readyReply(state: NpcAiActorState): NpcAiReply {
     return state.ready.reply
 }
 
-function joinListener(room: GameRoom) {
+function joinListener(room: GameRoom, nickname = 'Путник проверки') {
     const sent: ServerMessage[] = []
     const socket = {
         send: (raw: string) => sent.push(JSON.parse(raw) as ServerMessage),
     } as unknown as RoomSocket
     room.handleOpen(socket)
-    room.handleMessage(
-        socket,
-        JSON.stringify({ type: 'join', nickname: 'Путник проверки' })
-    )
+    room.handleMessage(socket, JSON.stringify({ type: 'join', nickname }))
     const init = sent.find((message) => message.type === 'world_init')
     const player = room.getCharacter(init?.playerId ?? '')
     assert.ok(player, 'An ordinary join must create the listener')

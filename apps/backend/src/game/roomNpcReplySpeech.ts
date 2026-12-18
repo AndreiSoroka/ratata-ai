@@ -5,10 +5,10 @@ import {
 
 import type { AdventureService } from './adventure'
 import type { GameCharacter } from './character'
-import { currentCityStatusSpeech } from './citySafetySpeech'
 import { herbalismOffer } from './herbalismDialogue'
 import type { NpcConversationSource, PendingNpcReply } from './npcReplyQueue'
 import type { GameRoom } from './room'
+import type { NpcHeardSpeech } from './roomNpcConversations'
 import { canConverseWithNpc } from './socialSpeech'
 import {
     attributeNpcSpeech,
@@ -41,7 +41,7 @@ export function createNpcReplyRecipient(
                 npc,
                 room.navigationFor(npc),
                 now,
-                turn.source === 'say' ? PUBLIC_SPEECH_RADIUS : 48
+                turn.destination === 'say' ? PUBLIC_SPEECH_RADIUS : 48
             )
         ) {
             return undefined
@@ -80,9 +80,7 @@ export function createNpcReplyPublisher({
         replyToMessageId?: string
     ): boolean => {
         const locale = language ?? room.localeFor(recipient.id)
-        const line = currentCityStatusSpeech(room, npc, text, locale, now)
-            .trim()
-            .slice(0, 400)
+        const line = text.trim().slice(0, 400)
         if (line === '') {
             return false
         }
@@ -91,7 +89,6 @@ export function createNpcReplyPublisher({
                 language: locale,
                 keepOriginalForRecipient: true,
             })
-            room.social.merchantVisits.offered(npc, recipient, line, now, sent)
             return sent
         }
         const event =
@@ -119,7 +116,31 @@ export function createNpcReplyPublisher({
             dialogue.speechId = event.speechId
         }
         room.publishEvents([event])
-        room.social.merchantVisits.offered(npc, recipient, line, now)
         return true
     }
+}
+
+export function redirectToWhisper(
+    room: GameRoom,
+    npc: GameCharacter,
+    event: NpcHeardSpeech,
+    turn: PendingNpcReply,
+    now: number
+): boolean {
+    const recipient = room.getCharacter(event.senderId)
+    if (
+        turn.id !== event.conversationId ||
+        event.nearby !== 'addressed' ||
+        event.channel !== 'say' ||
+        event.system === true ||
+        event.ambiguous === true ||
+        recipient?.controllerKind !== 'network_player' ||
+        !room.social.whispers.available(npc, recipient, now)
+    ) {
+        return false
+    }
+    // This is the NPC's queued copy. The already heard question stays public.
+    turn.destination = 'whisper'
+    event.channel = 'whisper'
+    return true
 }

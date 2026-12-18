@@ -75,6 +75,33 @@ it('adds a conditional resident to the current directory only after shared activ
     }
 })
 
+it('lists only the service homes present on the compact shop map', () => {
+    const maps = new WorldMaps({ profile: 'debug', epoch: 'directory' })
+    const room = new GameRoom(maps.navigation(CENTER_LOCATION_ID), {
+        worldMaps: maps,
+    })
+    try {
+        const mira = room.getCharacter('npc_friendly_girl_1')
+        assert(mira !== undefined)
+        const entries = characterKnowledge(
+            mira,
+            room.navigation,
+            roomKnowledgeContext(room)
+        )
+        const homes = entries.filter(({ id }) => id.startsWith('service-home:'))
+        expect(
+            homes.some(({ id }) => id === 'service-home:npc_merchant_1')
+        ).toBe(true)
+        for (const { id } of homes) {
+            expect(
+                room.getCharacter(id.slice('service-home:'.length))
+            ).toBeDefined()
+        }
+    } finally {
+        room.stop()
+    }
+})
+
 it('resolves city service homes from the generated anchors rather than fixed map coordinates', () => {
     const f = setup()
     try {

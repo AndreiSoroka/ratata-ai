@@ -88,15 +88,9 @@ it('requires both personal collection and carried samples at acceptance', () => 
     )
 })
 
-it('revokes the sale offer and uses one-shot choices through the lesson dialogue', () => {
+it('ignores casual agreement and uses one-shot choices through the lesson dialogue', () => {
     const f = setup()
     collectSamples(f.player.actor)
-    f.room.social.merchantVisits.offered(
-        f.teacher,
-        f.player.actor,
-        'Хотите открыть продажу?',
-        f.room.gameplayNow()
-    )
     f.open()
     const declined = f.acceptId()
     f.player.send({ type: 'whisper', targetId: f.teacher.id, text: 'да' })

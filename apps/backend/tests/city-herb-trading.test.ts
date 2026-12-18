@@ -10,6 +10,7 @@ import {
 } from '@my-game-ratata/contracts'
 import { afterEach, expect, it, vi } from 'vitest'
 
+import { parseNpcAiConfig } from '../src/ai/config'
 import type { GameCharacter } from '../src/game/character'
 import { CONVERSATION_REACH } from '../src/game/conversationSessions'
 import {
@@ -23,6 +24,7 @@ import { canConverseWithNpc } from '../src/game/socialSpeech'
 import { WorldMaps } from '../src/game/worldMaps'
 import { required } from './cityBellAiFixture'
 import { enableHerbalism } from './herbalismTestFixture'
+import { controlledNpcProvider, npcReply } from './npcAiRuntimeFixture'
 import { joinScenarioRoom, waitForScenario } from './scenarioRoomHelpers'
 
 let room: GameRoom | undefined
@@ -33,7 +35,11 @@ afterEach(() => {
     vi.unstubAllGlobals()
 })
 
-function setup(initialBellState: CityBellState, merchantId: string) {
+function setup(
+    initialBellState: CityBellState,
+    merchantId: string,
+    model = false
+) {
     vi.stubGlobal('Bun', { env: {} })
     vi.useFakeTimers()
     vi.setSystemTime(1_000)
@@ -42,8 +48,31 @@ function setup(initialBellState: CityBellState, merchantId: string) {
         epoch: 'market-test',
         cityStyle: 'grid',
     })
+    const provider = controlledNpcProvider()
     const game = new GameRoom(maps.navigation(CENTER_LOCATION_ID), {
         initialBellState,
+        ...(model
+            ? {
+                  ai: {
+                      provider,
+                      config: parseNpcAiConfig(
+                          {
+                              proactive: false,
+                              npcs: [
+                                  {
+                                      actorId: merchantId,
+                                      role:
+                                          merchantId === HERBALIST_MERCHANT_ID
+                                              ? 'advisor'
+                                              : 'city_coordinator',
+                                  },
+                              ],
+                          },
+                          true
+                      ),
+                  },
+              }
+            : {}),
         worldMaps: maps,
     })
     room = game
@@ -55,6 +84,7 @@ function setup(initialBellState: CityBellState, merchantId: string) {
     game.start()
     return {
         game,
+        provider,
         player,
         merchant,
         adventure,
@@ -193,8 +223,8 @@ it.each(CITY_HERB_COLLECTOR_IDS)(
 
 it.each(CITY_HERB_COLLECTOR_IDS)(
     'approaches the addressed shopper and opens Sell only on arrival through %s',
-    (id) => {
-        const f = setup('active', id)
+    async (id) => {
+        const f = setup('active', id, true)
         placeShopper(f, CONVERSATION_REACH, PUBLIC_SPEECH_RADIUS)
         const position = { ...f.merchant.position }
         f.player.send({ type: 'chat', text: 'Хочу продать лечебные травы' })
@@ -204,7 +234,23 @@ it.each(CITY_HERB_COLLECTOR_IDS)(
             targetId: id,
             text: 'Хочу продать лечебные травы',
         })
-        expect(f.game.social.merchantVisits.has(id)).toBe(true)
+        expect(f.game.social.merchantVisits.has(id)).toBe(false)
+        await vi.advanceTimersByTimeAsync(150)
+        const turn = required(f.provider.turns.at(-1))
+        expect(turn.context.commandCapabilities?.serviceOffers).toContain(
+            'sell'
+        )
+        turn.resolve(
+            npcReply(null, {
+                speech: 'Сейчас подойду, посмотрю твои травы.',
+                offerService: 'sell',
+            })
+        )
+        await vi.advanceTimersByTimeAsync(100)
+        expect(
+            f.game.social.merchantVisits.has(id) ||
+                f.view()?.dialogue?.initialMarketSide === 'sell'
+        ).toBe(true)
         expect(f.view()?.dialogue).toBeNull()
         waitForScenario(
             () => f.view()?.dialogue?.initialMarketSide === 'sell',
@@ -219,20 +265,28 @@ it.each(CITY_HERB_COLLECTOR_IDS)(
     }
 )
 
-it('only uses an affirmative reply in the current merchant conversation', () => {
-    const f = setup('active', HERBALIST_MERCHANT_ID)
+it('opens sell only after a model service offer, never on a keyword or an affirmative alone', async () => {
+    const f = setup('active', HERBALIST_MERCHANT_ID, true)
     placeShopper(f, 16, CONVERSATION_REACH)
     const whisper = (text: string) =>
         f.player.send({ type: 'whisper', targetId: f.merchant.id, text })
-    whisper('давай')
-    expect(f.view()?.dialogue).toBeNull()
     whisper('я принёс травы')
+    await vi.advanceTimersByTimeAsync(150)
+    const speech = 'Ты хочешь их продать?'
+    required(f.provider.turns[0]).resolve(npcReply(null, { speech }))
+    await vi.advanceTimersByTimeAsync(150)
     expect(
         f.game.social.whispers
             .snapshot(f.player.actor, f.game.gameplayNow())
             ?.messages.at(-1)?.text
-    ).toContain('Хочешь открыть продажу')
+    ).toBe(speech)
     whisper('давай')
+    await vi.advanceTimersByTimeAsync(150)
+    expect(f.view()?.dialogue).toBeNull()
+    required(f.provider.turns[1]).resolve(
+        npcReply(null, { speech: 'Давай посмотрим.', offerService: 'sell' })
+    )
+    await vi.advanceTimersByTimeAsync(150)
     expect(f.view()?.dialogue?.initialMarketSide).toBe('sell')
 })
 
@@ -264,7 +318,7 @@ it.each(CITY_HERB_COLLECTOR_IDS)(
             f.game.social.whispers
                 .snapshot(f.player.actor, f.game.gameplayNow())
                 ?.messages.at(-1)?.text
-        ).toContain('Колокол')
+        ).toBe('хочу продать травы')
         f.player.send({ type: 'exchange_invite', targetId: id })
         const exchange = () =>
             required(f.game.social.exchanges.snapshot(f.player.actor.id))

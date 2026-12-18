@@ -45,7 +45,12 @@ const leader = computed(
                     @click="selectedKey = entry.key"
                 >
                     <strong>{{ tLocalized(entry.quest.titleMessage, entry.quest.title) }}</strong>
-                    <small>{{ questStatusLabel(entry.quest.status) }}</small>
+                    <small>{{
+                        questStatusLabel(
+                            entry.quest.status,
+                            entry.source === 'guild' && entry.quest.workRequest?.stage === 'ready'
+                        )
+                    }}</small>
                 </UiButton>
             </nav>
             <article

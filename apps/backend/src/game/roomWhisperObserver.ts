@@ -2,7 +2,6 @@ import type { PrivateSpeechSnapshot } from '@my-game-ratata/contracts'
 
 import { memoryForCharacter } from '../ai/characterMinds'
 import type { GameCharacter } from './character'
-import type { QuestTurnInService } from './questTurnIn'
 import type { NpcHeardSpeech } from './roomNpcConversations'
 
 /** WhisperService invokes this only after validating the ordinary speaking pair. */
@@ -12,15 +11,7 @@ export function createWhisperObserver(
         event: NpcHeardSpeech,
         targetId: string
     ) => void,
-    turnIns: () => QuestTurnInService,
-    onDelivered?: (actor: GameCharacter, listener: GameCharacter) => void,
-    onAddressed?: (
-        actor: GameCharacter,
-        listener: GameCharacter,
-        text: string,
-        now: number,
-        handleQuest: () => boolean
-    ) => boolean
+    onDelivered?: (actor: GameCharacter, listener: GameCharacter) => void
 ) {
     return (
         actor: GameCharacter,
@@ -42,20 +33,6 @@ export function createWhisperObserver(
                     locationId: actor.locationId,
                 })
             }
-        }
-        const handleQuest = () =>
-            turnIns().heard(actor, listener, message.text, message.at)
-        if (
-            onAddressed?.(
-                actor,
-                listener,
-                message.text,
-                message.at,
-                handleQuest
-            ) ??
-            handleQuest()
-        ) {
-            return
         }
         hear(
             actor,

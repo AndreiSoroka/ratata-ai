@@ -12,20 +12,13 @@ import { WorkerSimulation } from './workerRequestFixture'
 it('reports an unclaimed incident and starts a repeat trip through chat using only one trophy', () => {
     const f = new WorkerSimulation('miner')
     f.publish()
-    const { parties, turns } = workerConversation(f)
+    const { parties, turns, open } = workerConversation(f)
     const definition = parties
         .boardDefinitions(f.player.id)
         .find((job) => job.id === f.current().id)
     expect(definition).toBeDefined()
     f.player.inventory.push(createItemInstance('bone'))
-    expect(
-        turns.heard(
-            f.player,
-            f.clerk,
-            `Хочу сдать «${definition?.title ?? ''}»`,
-            f.now
-        )
-    ).toBe(true)
+    expect(open(f.current().id).accepted).toBe(true)
     const first = turns.snapshot(f.player, f.now)
     expect(first).toMatchObject({ preAcceptance: true, action: 'report' })
     expect(f.requests.active('solo:hero', 'worker-request-1')).toBeNull()
@@ -42,7 +35,8 @@ it('reports an unclaimed incident and starts a repeat trip through chat using on
     f.until(() => f.current().stage === 'ready')
     f.enemy.alive = true
     parties.update(f.characters.values(), f.now)
-    turns.heard(f.player, f.clerk, 'Квест готов.', f.now)
+    const instanceId = parties.boardActiveJobs(f.player.id)[0]?.instanceId ?? ''
+    expect(open(instanceId).accepted).toBe(true)
     const payout = turns.snapshot(f.player, f.now)
     expect(payout?.action).toBe('turn_in')
     expect(
@@ -50,7 +44,7 @@ it('reports an unclaimed incident and starts a repeat trip through chat using on
     ).toBe(false)
     expect(f.current().stage).toBe('waiting')
     f.enemy.alive = false
-    turns.heard(f.player, f.clerk, 'Хочу сдать квест.', f.now)
+    expect(open(instanceId).accepted).toBe(true)
     const retry = turns.snapshot(f.player, f.now)
     expect(retry).toMatchObject({ action: 'report', objectives: [] })
     expect(turns.confirm(f.player, retry?.id ?? '', true, f.now).accepted).toBe(

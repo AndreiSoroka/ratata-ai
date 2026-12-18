@@ -5,7 +5,7 @@ import type { GameCharacter } from './character'
 import { closeHerbalismLesson } from './herbalismDialogue'
 import { interactionRangeText } from './interactionRangeText'
 import type { GameRoom } from './room'
-import { type NearbySpeechObserver, sayNearby } from './roomNearbySpeech'
+import { sayNearby } from './roomNearbySpeech'
 import { createSpeechEvent } from './speechReceipts'
 import { WHISPER_RANGE, type WhisperService } from './whispers'
 
@@ -16,11 +16,10 @@ export function handleSocialSpeech(
     actor: GameCharacter,
     message: ClientMessage,
     now: number,
-    notice: (text: string) => void,
-    onSpeech?: NearbySpeechObserver
+    notice: (text: string) => void
 ): boolean {
     if (message.type === 'chat') {
-        sayNearby(room, ai, actor, message, now, onSpeech)
+        sayNearby(room, ai, actor, message, now)
         return true
     }
     if (

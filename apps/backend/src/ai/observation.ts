@@ -45,7 +45,8 @@ export function buildNpcAiObservation(
     world: NpcAiWorld,
     actor: GameCharacter,
     role: NpcAiRole,
-    now: number
+    now: number,
+    privatePartnerId?: string
 ): NpcAiObservation {
     const snapshot = world.snapshot(now, actor.locationId, actor.id)
     const navigation = world.navigationFor(actor)
@@ -99,7 +100,7 @@ export function buildNpcAiObservation(
         ...observeCity(world, actor, role, now, targets),
         capabilities: npcAiCapabilities(role, targets, dialogue, actor),
     }
-    Object.assign(observation, { social: snapshot.social })
+    projectExchange(observation, snapshot, privatePartnerId)
     addNpcScenarioObservation(observation, actor, role, snapshot.automation)
     updateNpcAiSocialCapabilities(observation)
     return structuredClone(observation)
@@ -284,5 +285,16 @@ function observeSelf(
             ? {}
             : { resourceChecks: own.resourceChecks }),
         gold: snapshot.adventure?.gold ?? 0,
+    }
+}
+
+function projectExchange(
+    observation: NpcAiObservation,
+    snapshot: WorldSnapshot,
+    privatePartnerId?: string
+) {
+    const exchange = snapshot.social?.exchange
+    if (exchange != null && exchange.partnerId === privatePartnerId) {
+        observation.social = { exchange }
     }
 }

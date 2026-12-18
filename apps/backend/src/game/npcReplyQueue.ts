@@ -1,4 +1,5 @@
 import type { GameCharacter } from './character'
+import type { NpcHeardSpeech } from './roomNpcConversations'
 
 export type NpcConversationSource = 'panel' | 'say' | 'whisper'
 
@@ -15,9 +16,10 @@ export interface PendingNpcReply {
     recipientName: string
     id: string
     source: NpcConversationSource
-    dueAt: number
+    /** A public question may require a private answer without changing its queue slot. */
+    destination: NpcConversationSource
+    request?: Pick<NpcHeardSpeech, 'id' | 'text'>
     humAt?: number
-    awaitingWarning?: true
     deadline: number
 }
 
@@ -34,10 +36,9 @@ export class NpcReplyQueue {
         recipient: GameCharacter,
         npc: GameCharacter,
         source: NpcConversationSource,
-        at: number,
+        event: NpcHeardSpeech,
         wallNow: number,
-        performModel: boolean,
-        awaitingWarning = false
+        performModel: boolean
     ): PendingNpcReply {
         const turn: PendingNpcReply = {
             id: `npc-dialogue:${String(++this.sequence)}`,
@@ -47,12 +48,12 @@ export class NpcReplyQueue {
             recipientDeathSequence: recipient.deathSequence,
             recipientName: recipient.nickname,
             source,
-            dueAt: at + humDelayMs,
+            destination: source,
             deadline: wallNow + replyLimitMs,
-            ...(performModel || awaitingWarning
-                ? {}
-                : { humAt: at + humDelayMs }),
-            ...(awaitingWarning ? { awaitingWarning: true } : {}),
+            ...(performModel ? {} : { humAt: event.at + humDelayMs }),
+            ...(performModel && event.system !== true
+                ? { request: { id: event.id, text: event.text.slice(0, 400) } }
+                : {}),
         }
         const turns =
             this.pending.get(recipient.id) ??
@@ -68,6 +69,23 @@ export class NpcReplyQueue {
         actorId: string
     ) {
         return this.pending.get(recipientId)?.get(slot(source, actorId))
+    }
+
+    public forMessage(event: NpcHeardSpeech, actorId: string) {
+        return this.get(
+            event.senderId,
+            event.nearby === undefined ? 'whisper' : 'say',
+            actorId
+        )
+    }
+
+    public cancel(recipientId: string, id: string) {
+        const turn = [...this.forRecipient(recipientId)].find(
+            (entry) => entry.id === id
+        )
+        if (turn !== undefined) {
+            this.remove(recipientId, turn)
+        }
     }
 
     public forRecipient(recipientId: string) {
@@ -122,4 +140,14 @@ export class NpcReplyQueue {
 
 function slot(source: NpcConversationSource, actorId: string): string | null {
     return source === 'say' ? actorId : null
+}
+
+export function replyDue(
+    turn: PendingNpcReply,
+    now: number,
+    wallNow: number
+): boolean {
+    return turn.humAt === undefined
+        ? wallNow >= turn.deadline
+        : now >= turn.humAt
 }

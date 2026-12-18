@@ -68,11 +68,12 @@ export interface NpcAiObservation {
     scenarios?: NonNullable<
         ReturnType<typeof import('./npcScenarios').observeNpcScenarios>
     >
-    contracts?: import('./contractProjection').KnownContracts
+    contracts?: Partial<import('./contractProjection').KnownContracts>
     itemDefinitions?: Partial<
         Record<import('@my-game-ratata/contracts').ItemId, { name: string }>
     >
     social?: import('@my-game-ratata/contracts').SocialSnapshot & {
+        hasQuestInvitation?: boolean
         questInvitation?:
             import('@my-game-ratata/contracts').QuestInvitationSnapshot | null
     }

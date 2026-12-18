@@ -2,6 +2,7 @@ import { CITY_HERB_COLLECTOR_IDS, HERBALIST_MERCHANT_ID } from '@my-game-ratata/
 import { expect, type Page, test } from '@playwright/test'
 
 import { joinSocial, selectSocialTarget, socialMenu } from './social-helpers'
+import { approachMira } from './worker-contract-helpers'
 import { enterBuilding, walkTo } from './world-navigation'
 import { selectedWorldTarget } from './world-target-ui'
 
@@ -55,17 +56,22 @@ test('shows Mira’s whispered quest reply above her only for its recipient', as
     const neighbor = await context.newPage()
     try {
         await joinSocial(neighbor, 'quest-whisper-neighbor')
-        await approachMerchant(neighbor, miraId, 'Гильдия искателей')
+        await approachMira(neighbor)
+        await page.bringToFront()
         await joinSocial(page, 'quest-whisper-recipient')
-        await approachMerchant(page, miraId, 'Гильдия искателей')
+        await approachMira(page)
         await page.evaluate(
             ({ targetId, text }) => window.__ratataTest!.send({ type: 'chat', targetId, text }),
             { targetId: miraId, text: 'Какие у меня активные квесты?' }
         )
-        const reply = 'У тебя нет активных поручений от меня.'
+        const reply = 'Я проверила журнал. У тебя пока нет поручений.'
         const bubble = (client: Page) => client.locator('.speech-bubble').filter({ hasText: reply })
         await expect(bubble(page)).toBeVisible()
         await expect(bubble(neighbor)).toHaveCount(0)
+        const messages = await page.evaluate(
+            () => window.__ratataTest!.getState().snapshot?.social?.privateMessages
+        )
+        expect(messages?.filter((message) => message.text === reply)).toHaveLength(1)
         const heardByNeighbor = await neighbor.evaluate(
             (text) =>
                 window
@@ -221,10 +227,7 @@ test('uses F to talk across a low guild table', async ({ page, browser }) => {
         await page.locator('canvas[data-game-canvas=true]').focus()
         await selectSocialTarget(page, listener)
         await page.keyboard.press('KeyF')
-        const talk = page.getByRole('menu', { name: 'table-listener', exact: true })
-        await expect(talk.getByRole('menuitem')).toHaveText('Шёпот: table-listener')
-        await page.keyboard.press('Enter')
-        const whisper = page.getByRole('dialog', { name: 'Шёпот: table-listener' })
+        const whisper = await tableWhisper(page)
         const text = 'Слышно через стол?'
         await whisper.getByPlaceholder('Сообщение собеседнику').fill(text)
         await whisper.getByPlaceholder('Сообщение собеседнику').press('Enter')
@@ -241,6 +244,19 @@ test('uses F to talk across a low guild table', async ({ page, browser }) => {
         await peer.close()
     }
 })
+
+async function tableWhisper(page: Page) {
+    // A nearby second character keeps the target switcher visible even for one action.
+    const name = 'Шёпот: table-listener'
+    const whisper = page.getByRole('dialog', { name })
+    const talk = page
+        .getByRole('menu', { name: 'table-listener', exact: true })
+        .getByRole('menuitem', { name, exact: true })
+    await expect(talk.or(whisper)).toBeVisible()
+    if (await talk.isVisible()) await talk.press('Enter')
+    await expect(whisper).toBeVisible()
+    return whisper
+}
 
 async function approachMerchant(page: Page, npcId = merchantId, building = 'Лавка'): Promise<void> {
     await enterBuilding(page, building)

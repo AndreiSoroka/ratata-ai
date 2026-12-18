@@ -136,7 +136,7 @@ export function reportDialogueSelfDecision(
     now: number
 ): void {
     if (!result.accepted) {
-        room.social.npcSpeech.fail(event, now)
+        room.social.npcSpeech.fail(event)
         reportNpcRequestStatus(
             room,
             diagnostics,

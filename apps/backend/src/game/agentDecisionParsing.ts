@@ -185,6 +185,8 @@ function parseSocialAgentDecision(
         record['type'] === 'worker_quest_propose' ||
         record['type'] === 'quest_invitation_answer' ||
         record['type'] === 'quest_offer_revise' ||
+        record['type'] === 'quest_board_offer' ||
+        record['type'] === 'quest_clarify' ||
         record['type'] === 'quest_turn_in_request' ||
         record['type'] === 'quest_inquire'
     ) {

@@ -245,7 +245,7 @@ function dropOldest(
 ): void {
     const dropped = state.inbox.shift()
     if (dropped !== undefined && status !== undefined) {
-        status.room.social.npcSpeech.fail(dropped, now)
+        status.room.social.npcSpeech.fail(dropped)
         reportNpcRequestStatus(
             status.room,
             status.diagnostics,

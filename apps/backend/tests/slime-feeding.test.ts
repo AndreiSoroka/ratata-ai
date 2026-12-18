@@ -23,8 +23,10 @@ import { GameRoom } from '../src/game/room'
 import type { RoomSocket } from '../src/game/roomMessaging'
 import { slimeFeedingFor } from '../src/game/roomSlimeFeeding'
 import { SlimeFeeding, snapshotSlimeFeeding } from '../src/game/slimeFeeding'
-import { kaplyaMealReply } from '../src/game/slimeMealDialogue'
-import { rememberSlimeAllyMeal } from '../src/game/slimeMealMemory'
+import {
+    eatenSlimeAllies,
+    rememberSlimeAllyMeal,
+} from '../src/game/slimeMealMemory'
 import { WorldMaps } from '../src/game/worldMaps'
 
 const origin = { x: 40, y: 40 }
@@ -206,25 +208,15 @@ describe('shared slime feeding', () => {
     )
 })
 
-it('answers an addressed question about a recorded ally meal in either locale', () => {
+it('supplies Kaplya with actual allied meals, without feeding her dialogue text or hidden IDs', () => {
     const kaplya = actor('npc_magic_slime_1')
     const ally = actor('Друг', 'human')
-    const question = 'Капля, почему ты съело друга?'
-    expect(kaplyaMealReply(kaplya, question, 'ru')).toBeUndefined()
+    expect(eatenSlimeAllies(kaplya)).toEqual([])
     rememberSlimeAllyMeal(kaplya, ally, 6_000)
-    expect(kaplyaMealReply(kaplya, question, 'ru')).toContain('инстинкты')
-    expect(
-        kaplyaMealReply(kaplya, 'Why did you eat our ally?', 'en')
-    ).toContain('Instincts')
-    expect(
-        kaplyaMealReply(kaplya, 'Что ты думаешь о травах?', 'ru')
-    ).toBeUndefined()
-    expect(
-        kaplyaMealReply(kaplya, 'Капля, ты съело Брана?', 'ru')
-    ).toBeUndefined()
-    expect(
-        kaplyaMealReply(kaplya, 'Капля, ты съело союзника Боба?', 'ru')
-    ).toBeUndefined()
+    expect(eatenSlimeAllies(kaplya)).toEqual([
+        { victimName: ally.nickname, eatenAt: 6_000 },
+    ])
+    expect(eatenSlimeAllies(ally)).toEqual([])
 })
 
 it('parses only an explicit herb or corpse ID as a slime meal', () => {

@@ -8,7 +8,6 @@ import {
 } from '../src/game/inventory'
 import { conversationContracts } from '../src/game/questConversation'
 import { QuestTurnInService } from '../src/game/questTurnIn'
-import { WhisperService } from '../src/game/whispers'
 import { enableHerbalism } from './herbalismTestFixture'
 import { npcQuestFixture } from './npcQuestFixture'
 
@@ -44,11 +43,6 @@ function fixture(quantities = [3], trained = true) {
             canControlAI: () => true,
             walletFor: f.adventure.walletFor,
         }),
-        whispers: new WhisperService({
-            getCharacter: (id) => f.characters.get(id),
-            navigationFor: () => f.navigation,
-            heard: () => undefined,
-        }),
     }
     const turnIn = new QuestTurnInService(environment)
     const prompt = (now = 30) => {
@@ -58,7 +52,31 @@ function fixture(quantities = [3], trained = true) {
         }
         return view
     }
-    return { ...f, environment, herbs, instanceId, turnIn, prompt }
+    const decision = {
+        type: 'quest_turn_in_request',
+        targetId: f.player.id,
+        instanceId,
+    } as const
+    const context = (now: number) => ({
+        autonomous: false,
+        freshDialogueTargetId: f.player.id,
+        freshDialogueMessageId: 'message-' + String(now),
+        freshDialogueAt: now,
+        introduction: 'Посмотрим, что осталось передать.',
+    })
+    const open = (now: number) =>
+        turnIn.dialogue.decide(f.issuer, decision, now, context(now)).accepted
+    return {
+        ...f,
+        environment,
+        herbs,
+        instanceId,
+        turnIn,
+        prompt,
+        decision,
+        context,
+        open,
+    }
 }
 
 it('keeps a typed herb delivery at zero until the player learns to identify the samples', () => {
@@ -68,9 +86,7 @@ it('keeps a typed herb delivery at zero until the player learns to identify the 
         status: 'active',
         progress: [0],
     })
-    expect(f.turnIn.heard(f.player, f.issuer, 'Хочу сдать квест', 30)).toBe(
-        true
-    )
+    expect(f.open(30)).toBe(true)
     const view = f.prompt()
     expect(view).toMatchObject({
         canConfirm: false,
@@ -102,7 +118,7 @@ it('keeps a typed herb delivery at zero until the player learns to identify the 
 
 it('opens ready terms, pays only on the owning player click and replays without a second transfer', () => {
     const f = fixture()
-    expect(f.turnIn.heard(f.player, f.issuer, 'квест готов', 30)).toBe(true)
+    expect(f.open(30)).toBe(true)
     const view = f.prompt()
     expect(view).toMatchObject({
         instanceId: f.instanceId,
@@ -129,9 +145,7 @@ it('opens ready terms, pays only on the owning player click and replays without 
 it('keeps delivery requirements visible at zero, counts only free items and aggregates duplicate requirements', () => {
     const f = fixture([2, 1])
     f.player.inventory.splice(0)
-    expect(f.turnIn.heard(f.player, f.issuer, 'Хочу сдать квест', 30)).toBe(
-        true
-    )
+    expect(f.open(30)).toBe(true)
     const view = f.prompt()
     expect(view).toMatchObject({
         canConfirm: false,
@@ -167,9 +181,7 @@ it('keeps delivery requirements visible at zero, counts only free items and aggr
 it('shows a transfer blocker while the quest giver and player can talk across a table', () => {
     const f = fixture()
     f.putTableBetweenPlayerAndIssuer()
-    expect(f.turnIn.heard(f.player, f.issuer, 'Хочу сдать квест', 30)).toBe(
-        true
-    )
+    expect(f.open(30)).toBe(true)
     const view = f.prompt()
     expect(view).toMatchObject({
         canConfirm: false,
@@ -182,40 +194,53 @@ it('shows a transfer blocker while the quest giver and player can talk across a 
     expect(ready.blockedReason).toBeUndefined()
 })
 
-it('does not treat yes, an unrelated conversation or a negative statement as surrender', () => {
+it('rejects a silent, expired, autonomous or misaddressed hand-in request', () => {
     const f = fixture()
-    expect(
-        f.turnIn.open(f.issuer, f.player.id, f.instanceId, 30).accepted
-    ).toBe(false)
-    expect(f.turnIn.heard(f.player, f.issuer, 'да', 30)).toBe(false)
-    expect(f.turnIn.heard(f.player, f.issuer, 'квест не готов', 31)).toBe(false)
-    expect(f.turnIn.heard(f.player, f.issuer, 'привет', 32)).toBe(false)
-    expect(
-        f.turnIn.open(f.issuer, f.player.id, f.instanceId, 32).accepted
-    ).toBe(false)
-    expect(f.turnIn.snapshot(f.player, 32)).toBeNull()
+    for (const context of [
+        {},
+        { ...f.context(30), autonomous: true },
+        { ...f.context(30), introduction: ' ' },
+        { ...f.context(30), freshDialogueTargetId: f.friend.id },
+        { ...f.context(30), freshDialogueMessageId: '' },
+        { ...f.context(30), freshDialogueAt: 31 },
+        { ...f.context(30), freshDialogueAt: -29970 },
+    ]) {
+        expect(
+            f.turnIn.dialogue.decide(f.issuer, f.decision, 30, context).accepted
+        ).toBe(false)
+    }
+    expect(f.turnIn.snapshot(f.player, 30)).toBeNull()
     expect(f.adventure.snapshot(f.player.id).gold).toBe(0)
 })
 
-it('recognizes the English completion phrase without opening on questions or denials', () => {
+it('rejects an invented instance or another player’s instance before any transfer', () => {
     const f = fixture()
-    for (const text of ['not quest complete', 'quest complete?']) {
-        expect(f.turnIn.heard(f.player, f.issuer, text, 30)).toBe(false)
+    for (const decision of [
+        { ...f.decision, instanceId: 'invented' },
+        { ...f.decision, targetId: f.friend.id },
+    ]) {
+        const context = {
+            ...f.context(30),
+            freshDialogueTargetId: decision.targetId,
+        }
+        expect(
+            f.turnIn.dialogue.decide(f.issuer, decision, 30, context).accepted
+        ).toBe(false)
     }
-    expect(f.turnIn.heard(f.player, f.issuer, 'Quest complete!', 30)).toBe(true)
-    expect(f.prompt().instanceId).toBe(f.instanceId)
+    expect(f.turnIn.snapshot(f.friend, 30)).toBeNull()
+    expect(f.turnIn.snapshot(f.player, 30)).toBeNull()
     expect(f.adventure.snapshot(f.player.id).gold).toBe(0)
 })
 
 it('expires at exactly thirty seconds and an old click cannot discard a fresh prompt', () => {
     const f = fixture()
-    f.turnIn.heard(f.player, f.issuer, 'готово', 30)
+    f.open(30)
     const first = f.prompt()
     expect(f.turnIn.snapshot(f.player, 30_029)).not.toBeNull()
     expect(f.turnIn.confirm(f.player, first.id, true, 30_030).accepted).toBe(
         false
     )
-    f.turnIn.heard(f.player, f.issuer, 'готово', 30_031)
+    f.open(30_031)
     const second = f.prompt(30_031)
     expect(second.id).not.toBe(first.id)
     expect(f.turnIn.confirm(f.player, first.id, true, 30_032).accepted).toBe(
@@ -227,9 +252,9 @@ it('expires at exactly thirty seconds and an old click cannot discard a fresh pr
 
 it('renews the same confirmation when the player repeats the hand-in request', () => {
     const f = fixture()
-    f.turnIn.heard(f.player, f.issuer, 'Квест готов.', 30)
+    f.open(30)
     const original = f.prompt()
-    f.turnIn.heard(f.player, f.issuer, 'Хочу сдать квест.', 25_000)
+    f.open(25_000)
     expect(f.prompt(30_030)).toMatchObject({
         id: original.id,
         expiresAt: 55_000,
@@ -239,7 +264,7 @@ it('renews the same confirmation when the player repeats the hand-in request', (
 
 it('rechecks actual deliveries, location, life and reach before any asset mutation', () => {
     const f = fixture()
-    f.turnIn.heard(f.player, f.issuer, 'готово', 30)
+    f.open(30)
     const view = f.prompt()
     const herbs = f.player.inventory.splice(0)
     expect(f.turnIn.confirm(f.player, view.id, true, 31).accepted).toBe(false)
@@ -256,14 +281,14 @@ it('rechecks actual deliveries, location, life and reach before any asset mutati
     )
     expect(f.turnIn.snapshot(f.player, 32)).toBeNull()
     f.player.locationId = f.issuer.locationId
-    f.turnIn.heard(f.player, f.issuer, 'готово', 32)
+    f.open(32)
     const afterTravel = f.prompt(32)
     f.player.position.x += 100
     expect(f.turnIn.confirm(f.player, afterTravel.id, true, 33).accepted).toBe(
         false
     )
     f.player.position.x -= 100
-    f.turnIn.heard(f.player, f.issuer, 'готово', 33)
+    f.open(33)
     const beforeDeath = f.prompt(33)
     f.issuer.applyDamage(f.issuer.hp, 34)
     expect(f.turnIn.confirm(f.player, beforeDeath.id, true, 34).accepted).toBe(
@@ -289,7 +314,7 @@ it('cancels the real exchange without transferring its draft when switching to s
         { type: 'exchange_answer', exchangeId: exchange.id, accept: true },
         26
     )
-    expect(f.turnIn.heard(f.player, f.issuer, 'квест готов', 30)).toBe(true)
+    expect(f.open(30)).toBe(true)
     expect(f.environment.exchanges.snapshot(f.player.id)?.status).toBe(
         'cancelled'
     )

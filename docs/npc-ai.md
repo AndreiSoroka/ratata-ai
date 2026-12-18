@@ -98,6 +98,28 @@ private in-game conversations. Keep copied JSON private.
 
 ### Talking to NPCs
 
+The model writes substantive answers in Nearby, Whisper and the conversation
+panel. Selecting quests, reporting a skeleton or selling herbs requires a
+validated model decision. A matching phrase alone cannot start any of these
+actions. An NPC may independently call for help, warn listeners or report a
+world event. Danila, Gordey, Agafya, Rada, Prokhor and Darya only hum when
+addressed directly. They make no dialogue calls. The offline proving ground
+has no model-driven quest conversations.
+
+Mira sees a short city summary with the food available to residents, hunger,
+starvation deaths within 20 game minutes, recent guard sightings, worker
+requests and the current Bell state. Her low-stock call covers one to three
+fresh, unreserved portions. Empty stock has a separate call. Each listener
+can hear each level once until stock rises above three. Personal impressions
+come from the relationship matrix in the NPC-to-speaker direction.
+
+Run `bun run npc:city:dialogue --provider=claude --case=mira-summary` for a
+single turn with a hungry resident and a recent death. Use `--case=mira-details`
+for a `city_status` lookup or `--case=mira-personal` for two listeners with
+different histories, each receiving a private answer via `personal_quests`.
+Use `--provider=codex` to repeat each check with OpenAI. These checks use the
+real provider in an isolated generated world and consume model quota.
+
 Speak within 80 world units and line of sight. Selection addresses one character, and
 a name without selection addresses everyone nearby with that name. Use the fuller
 names **Merchant Savva** and **Necromancer Savva** to distinguish them. Unaddressed
@@ -230,8 +252,10 @@ and gives Kaplya a shorter one.
 ```
 
 The CLI account needs access to the configured model. Interactive turns have a
-60-second total budget, including queue time and any retry. A failed or expired
-turn in **Nearby** ends quietly. A room stop aborts pending CLI processes. Death,
+60-second total budget, including queue time and any retry. A technical
+failure allows a single retry of the failed step after the configured delay
+(default five seconds), subject to the original deadline, contact and quota.
+A terminal failure has a system status. Deliberate silence ends the turn quietly. A room stop aborts pending CLI processes. Death,
 identity replacement and cancellation invalidate late replies.
 
 ## Current character behavior
@@ -283,8 +307,9 @@ different active contracts.
 For a manual check, ask for work, negotiate the terms in **Whisper**, then choose
 **Accept**. Find the accepted contract in **Quests**. Approach its issuer, say
 **“Quest complete”** and review the confirmation before pressing **Turn in**. For a
-worker request, report the trophy first and check the worker's return before
-claiming the reward. See [testing quest actions](agent-playtesting.md#quest-reward-choices-and-worker-requests).
+worker request, report the trophy first. After the worker verifies safety and
+returns, Mira approaches the eligible leader or solo player in town and settles
+the contract automatically. Only a successful payment triggers her announcement. See [testing quest actions](agent-playtesting.md#quest-reward-choices-and-worker-requests).
 
 ## Observations and action results
 
@@ -434,10 +459,18 @@ JSON rather than a CLI tool:
 }
 ```
 
-There is one shared information lookup (`deep_memory` or `knowledge_search`) and
-at most two model invocations per input. Both invocations consume the shared rolling
-call budget and share the original timeout and cancellation generation. Neither
-lookup can accompany speech, task acceptance or a game action. A second lookup is
+Claude and Codex use the same structured `informationRequest`. Choose one
+of `deep_memory`, `knowledge_search`, `savva_persuasion`, `{"type":"city_status"}`
+or `{"type":"personal_quests"}`. The latter two take no arguments. The server
+determines the location, role, living speaker and permitted data. A city lookup
+returns `cityStatus` with authorized details. A personal lookup on an addressed
+public question requires whisper range. It makes the whole reply private, even
+for an empty contract list. Losing access cancels delivery.
+
+There are at most two model decisions per input. A technical failure can add
+one physical attempt, for a maximum of three calls charged to the rolling
+budget. A retry of the final step reuses its lookup or persuasion result.
+A lookup cannot accompany speech, memory changes, task acceptance or a game action. A second lookup is
 rejected. `informationResults` supplies the summary and relevant
 chronological excerpts with source IDs. An unknown identity returns `not_known`
 without checking whether some hidden live character exists. Model tools, files,
@@ -448,7 +481,7 @@ reply, such as movement without explicit task acceptance or a lookup mixed with
 speech. `replyCorrection` carries
 only an internal reason and the attempted command; the model may willingly accept,
 replace, decline or remove the action. It cannot search again during correction.
-Lookup and correction never add a third invocation. Invalid drafts are neither
+A lookup and a correction cannot both consume a second decision. Invalid drafts are neither
 spoken nor remembered, and exhausted correction is terminal rather than queued as
 a provider retry. `taskConsent` communicates allowed acceptance values across public
 and private channels without revealing another speaker or task.
@@ -500,8 +533,8 @@ watermarks must move forward. Such summaries are fallible recollections of speec
 never proof of quest acceptance, movement, property transfer or payout. The server
 contract ledger always takes precedence. Raw archives cap at 64 MiB per NPC;
 compacted dialogue is labelled as such and retains a per-person source summary.
-Raw foreign whisper transcripts are not added to another client's snapshot. An
-NPC may nevertheless choose to recount something it heard according to personality.
+Whisper transcripts and personal contract details stay within their original
+pair. Public dialogue excludes private summaries, including during retrieval.
 
 The canonical [world knowledge corpus](../knowledge/README.md) contains short Russian
 Markdown articles, grouped by subject. `knowledge/catalog.json` is the single authoring

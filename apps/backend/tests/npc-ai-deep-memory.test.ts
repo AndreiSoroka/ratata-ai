@@ -26,7 +26,7 @@ function fixture() {
         senderName: 'Первый',
         recipientId: 'npc',
         text: 'Спрашивал о северной заставе',
-        channel: 'whisper',
+        channel: 'say',
         source: 'heard',
         at: 1,
         locationId: 'map-2-2',

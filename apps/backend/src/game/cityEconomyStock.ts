@@ -26,6 +26,7 @@ import {
 } from './rewardReservations'
 import { type FieldSupplierJob, fieldSupplyItems } from './workerSupplies'
 export const periodMs = 600_000
+export const LOW_RESIDENT_FOOD_PORTIONS = 3
 export interface CityCommodityDefinition {
     itemId: MarketItemId
     basePrice: number

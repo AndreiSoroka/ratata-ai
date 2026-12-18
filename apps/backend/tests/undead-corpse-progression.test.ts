@@ -7,11 +7,13 @@ import {
 } from '@my-game-ratata/contracts'
 import { expect, it, vi } from 'vitest'
 
+import { parseNpcAiConfig } from '../src/ai/config'
 import { resolveCharacterDamage } from '../src/game/abilityDamage'
 import type { GameCharacter } from '../src/game/character'
 import { GameRoom } from '../src/game/room'
 import { createSkeleton } from '../src/game/spawns'
 import { graveNavigation, roomLifeFixture } from './graveTestHelpers'
+import { controlledNpcProvider, miraId, npcReply } from './npcAiRuntimeFixture'
 import { joinScenarioRoom } from './scenarioRoomHelpers'
 
 const startsAt = 10_000
@@ -110,7 +112,21 @@ it('credits the skeleton guild hunt once, after its second fall is made permanen
     vi.stubGlobal('Bun', { env: {} })
     vi.useFakeTimers()
     let now = startsAt
-    const room = new GameRoom(graveNavigation(), { worldClock: () => now })
+    const provider = controlledNpcProvider()
+    const room = new GameRoom(graveNavigation(), {
+        worldClock: () => now,
+        ai: {
+            provider,
+            config: parseNpcAiConfig(
+                {
+                    proactive: false,
+                    npcs: [{ actorId: miraId, role: 'city_coordinator' }],
+                },
+                true
+            ),
+            clock: () => now,
+        },
+    })
     try {
         const { actor: hero, send } = joinScenarioRoom(
             room,
@@ -135,6 +151,8 @@ it('credits the skeleton guild hunt once, after its second fall is made permanen
             text: 'Хочу взять «Кости старого тракта»',
         })
         await tickAt(startsAt + 50)
+        offerHunt(provider, hero)
+        await tickAt(startsAt + 100)
         const view = () => room.snapshot(now, hero.locationId, hero.id)
         const offer = view().social?.questOffer ?? undefined
         assert(offer !== undefined, 'Mira offers the skeleton hunt')
@@ -145,7 +163,7 @@ it('credits the skeleton guild hunt once, after its second fall is made permanen
             revision: offer.revision,
             accept: true,
         })
-        await tickAt(startsAt + 100)
+        await tickAt(startsAt + 150)
         const progress = () =>
             view().party?.activeJobs.find(({ id }) => id === 'skeleton_hunt')
                 ?.progress
@@ -196,3 +214,28 @@ it('credits the skeleton guild hunt once, after its second fall is made permanen
         vi.unstubAllGlobals()
     }
 })
+
+function offerHunt(
+    provider: ReturnType<typeof controlledNpcProvider>,
+    hero: GameCharacter
+) {
+    const turn = provider.turns[0]
+    const hunt = turn?.context.observation.contracts?.availableOrders?.find(
+        (order) => order.id === 'skeleton_hunt'
+    )
+    assert(
+        turn !== undefined && hunt !== undefined,
+        'The hunt appears on the public board'
+    )
+    turn.resolve(
+        npcReply(
+            {
+                type: 'quest_board_offer',
+                targetId: hero.id,
+                orderId: hunt.id,
+                revision: hunt.revision,
+            },
+            { speech: 'Вот условия охоты.', taskAcceptance: 'none' }
+        )
+    )
+}

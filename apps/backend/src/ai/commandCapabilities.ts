@@ -61,6 +61,12 @@ export function npcCommandCapabilities(
     const serviceOffers = npcServiceOffers.filter(
         (service) =>
             npcCanOfferService(actor.id, service) &&
+            (service !== 'sell' ||
+                room.social.merchantVisits.canOffer(
+                    actor,
+                    state.dialogue,
+                    now
+                )) &&
             (service !== 'herbalism' ||
                 canOfferHerbalismInConversation(
                     room,

@@ -1,10 +1,12 @@
 import {
+    BAKER_NPC_ID,
     CENTER_LOCATION_ID,
     type CharacterArchetype,
     type CharacterVisualId,
     type CityBellState,
     type CreatureType,
     DEBUG_MERCHANT_ID,
+    HERBALIST_MERCHANT_ID,
     type HeroClass,
     NPC_NAMES,
     type PrayerAbilityId,
@@ -114,10 +116,18 @@ const definitions: SupportDefinition[] = [
     },
 ]
 
+export const debugSupportIds = [
+    BAKER_NPC_ID,
+    'npc_merchant_1',
+    'npc_cleric_1',
+    HERBALIST_MERCHANT_ID,
+]
+
+const debugMerchantAnchor = 'service.debug-merchant'
 const debugMerchant: SupportDefinition = {
     creatureType: 'humanoid',
     id: DEBUG_MERCHANT_ID,
-    anchorId: 'service.debug-merchant',
+    anchorId: debugMerchantAnchor,
     nickname: NPC_NAMES[DEBUG_MERCHANT_ID][0],
     visualId: 'male_player_2',
     tile: { x: 11, y: 6 },
@@ -231,7 +241,18 @@ function eligibleDefinitions(
 
 /** Authored public service homes, not live actor positions. */
 export function supportNpcHomeDefinitions(navigation?: NavigationService) {
-    return definitions.map((definition) => {
+    const homes =
+        navigation?.grid.cityAnchors?.[debugMerchantAnchor] === undefined
+            ? definitions
+            : [
+                  ...definitions.filter(
+                      ({ id, requiresCityState }) =>
+                          debugSupportIds.includes(id) ||
+                          requiresCityState !== undefined
+                  ),
+                  debugMerchant,
+              ]
+    return homes.map((definition) => {
         const { id, nickname, tile, requiresCityState } = definition
         return {
             id,
@@ -242,7 +263,9 @@ export function supportNpcHomeDefinitions(navigation?: NavigationService) {
                 : { requiresCityState: { ...requiresCityState } }),
             ...(navigation === undefined
                 ? {}
-                : { position: supportSpawnPosition(navigation, definition) }),
+                : {
+                      position: supportSpawnPosition(navigation, definition),
+                  }),
         }
     })
 }

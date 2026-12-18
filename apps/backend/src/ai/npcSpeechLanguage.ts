@@ -141,6 +141,9 @@ function directSpeechTarget(
         case 'speak':
         case 'quest_propose':
         case 'worker_quest_propose':
+        case 'quest_board_offer':
+        case 'quest_clarify':
+        case 'quest_turn_in_request':
         case 'quest_invitation_answer':
         case 'propose_follow':
         case 'start_following':

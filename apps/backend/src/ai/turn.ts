@@ -1,10 +1,13 @@
 import { traceNpcCall } from './adminTurnTrace'
+import {
+    inputSource,
+    rememberFailedStep,
+    reserveInputCall,
+} from './dialogueRetry'
 import type { NpcAiActorState } from './runtimeState'
 import { NpcReplyRejected } from './taskConsent'
 import {
     correctReply,
-    inputSource,
-    reserveInputCall,
     resolveTurnInformation,
     type TurnInformation,
 } from './turnInformation'
@@ -191,18 +194,25 @@ function turnDecider(
     aborted: Promise<never>,
     trace: TurnInformation['trace']
 ) {
-    return (input: NpcAiContext) =>
-        Promise.race([
-            Promise.resolve().then(() => {
-                signal.throwIfAborted()
-                reserveInputCall(state, sourceId)
-                const bounded = boundedNpcContext(input)
-                return traceNpcCall(trace, bounded, state.config.settings, () =>
+    return async (input: NpcAiContext) => {
+        signal.throwIfAborted()
+        reserveInputCall(state, sourceId)
+        const bounded = boundedNpcContext(input)
+        const event = state.dialogue
+        try {
+            return await Promise.race([
+                traceNpcCall(trace, bounded, state.config.settings, () =>
                     provider.decide(bounded, state.config.settings, signal)
-                )
-            }),
-            aborted,
-        ])
+                ),
+                aborted,
+            ])
+        } catch (error) {
+            if (event !== undefined && !(error instanceof NpcReplyRejected)) {
+                rememberFailedStep(state, event, sourceId, input)
+            }
+            throw error
+        }
+    }
 }
 
 async function commitTurnReply(

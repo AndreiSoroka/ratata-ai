@@ -11,6 +11,14 @@ import {
     stopCityBellAiFixtures,
 } from './cityBellAiFixture'
 import { giveHearts } from './cityBellFixture'
+import {
+    answerBell,
+    bellHandIn,
+    boardOffer,
+    clarifyBell,
+    discussOrders,
+    questTurn,
+} from './cityBellQuestFixture'
 import { miraId, npcReply } from './npcAiRuntimeFixture'
 import { joinScenarioRoom } from './scenarioRoomHelpers'
 import { receivedSnapshot } from './snapshotTestHelpers'
@@ -72,8 +80,7 @@ it('accepts exchanged hearts without a separate Bell contract while the hunt sta
     f.player.send({ type: 'guild_accept', questId: 'slime_hunt' })
     await f.advance()
     expect(clientView(f).party?.activeJobs).toEqual([])
-    f.talk('Хочу взять «Зачистку троп».')
-    await f.advance()
+    await boardOffer(f, 'Хочу взять «Зачистку троп».', 'slime_hunt')
     const hunt = required(clientView(f).social?.questOffer)
     f.player.send({
         type: 'quest_offer_answer',
@@ -86,8 +93,7 @@ it('accepts exchanged hearts without a separate Bell contract while the hunt sta
         id: 'slime_hunt',
         progress: 0,
     })
-    f.talk('Я готова взять «Сердца для колокола памяти».')
-    await f.advance()
+    await boardOffer(f, 'Я готова взять «Сердца для колокола памяти».')
     const storyOffer = required(clientView(f).social?.questOffer)
     expect(storyOffer.authoredQuestId).toBe(questId)
     f.player.send({
@@ -98,25 +104,35 @@ it('accepts exchanged hearts without a separate Bell contract while the hunt sta
     })
     giftHearts(f)
 
-    f.talk('Как там заказ «Сердца для колокола памяти»?')
-    await f.advance()
-    expect(clientView(f).social?.whisper?.messages.at(-1)?.text).toContain(
-        '«Сердца для колокола памяти» (3/3)'
+    const progress = await questTurn(
+        f,
+        'Как там заказ «Сердца для колокола памяти»?',
+        { personal: true }
+    )
+    expect(progress.contracts.directDeliveryProgress).toContainEqual({
+        orderId: questId,
+        items: [{ itemId: 'slime_heart', required: 3, available: 3 }],
+    })
+    await progress.respond('Все три сердца собраны.')
+    expect(clientView(f).social?.whisper?.messages.at(-1)?.text).toBe(
+        'Все три сердца собраны.'
     )
 
     const rival = joinScenarioRoom(f.room, 'Другой доставщик')
     placeForConversation(f, actor(f, miraId), rival)
     giveHearts(rival.actor)
-    f.talk('Я готова сдать квест')
-    await f.advance()
+    const ambiguous = await questTurn(f, 'Я готова сдать квест', {
+        personal: true,
+    })
+    expect(ambiguous.contracts.issuerQuests).toMatchObject([
+        { id: 'slime_hunt', progress: [0] },
+    ])
+    await ambiguous.respond('Охота ещё не закончена. Ты о сердцах?')
     expect(clientView(f).social?.questTurnIn).toBeNull()
-    expect(clientView(f).social?.whisper?.messages.at(-1)?.text).toMatch(
-        /^«Зачистка троп» пока не готово к сдаче/u
-    )
-
-    f.talk('Хочу сдать «Сердца для колокола памяти».')
-    f.talk('Хочу сдать три сердца.', rival)
-    await f.advance()
+    // The next two players use the next ordinary four-request speech window.
+    vi.setSystemTime(Date.now() + 30_001)
+    await bellHandIn(f, 'Хочу сдать «Сердца для колокола памяти».')
+    await bellHandIn(f, 'Хочу сдать три сердца.', 'chat', rival)
     const first = required(clientView(f).social?.questTurnIn)
     const second = required(receivedSnapshot(rival.sent).social?.questTurnIn)
     expect(first).toMatchObject({
@@ -156,8 +172,7 @@ it.each([false, true])(
         const f = setup(miraId, 'city_coordinator')
         placeForConversation(f, actor(f, miraId))
         if (accepted) {
-            f.talk('Хочу взять «Сердца для колокола памяти».')
-            await f.advance()
+            await boardOffer(f, 'Хочу взять «Сердца для колокола памяти».')
             const offer = required(clientView(f).social?.questOffer)
             f.player.send({
                 type: 'quest_offer_answer',
@@ -168,8 +183,7 @@ it.each([false, true])(
             await f.advance()
         }
 
-        f.talk('Хочу сдать «Сердца для колокола памяти».')
-        await f.advance()
+        await bellHandIn(f, 'Хочу сдать «Сердца для колокола памяти».')
         const view = required(clientView(f).social?.questTurnIn)
         expect(view).toMatchObject({
             source: 'story',
@@ -230,8 +244,7 @@ it.each([false, true])(
 it('binds yes to a delivered question about one contract and expires it', async () => {
     const f = setup(miraId, 'city_coordinator')
     placeForConversation(f, actor(f, miraId))
-    f.talk('Хочу взять «Сердца для колокола памяти».')
-    await f.advance()
+    await boardOffer(f, 'Хочу взять «Сердца для колокола памяти».')
     const offer = required(clientView(f).social?.questOffer)
     f.player.send({
         type: 'quest_offer_answer',
@@ -240,21 +253,20 @@ it('binds yes to a delivered question about one contract and expires it', async 
         accept: true,
     })
     giveHearts(f.player.actor)
-    f.talk('Да')
-    await f.advance()
+    const first = await questTurn(f, 'Да', { personal: true })
+    expect(first.contracts.clarification).toBeUndefined()
+    await first.respond('Ты о чём?')
     expect(clientView(f).social?.questTurnIn).toBeNull()
-    f.talk('Как там мой заказ?')
-    await f.advance()
-    expect(clientView(f).social?.whisper?.messages.at(-1)?.text).toContain(
-        'Ты закончил'
-    )
+    await clarifyBell(f)
+    const question = clientView(f).social?.whisper?.messages.at(-1)
+    expect(question?.text).toBe('Разберёмся с сердцами?')
     vi.setSystemTime(Date.now() + 30_000)
-    f.talk('Да')
-    await f.advance()
+    const late = await questTurn(f, 'Да', { personal: true })
+    expect(late.contracts.clarification).toBeUndefined()
+    await late.respond('Уточни, какой заказ.')
     expect(clientView(f).social?.questTurnIn).toBeNull()
-    f.talk('Как там мой заказ?')
-    f.talk('Да')
-    await f.advance()
+    await clarifyBell(f)
+    await answerBell(f, 'Да')
     expect(clientView(f).social?.questTurnIn).toMatchObject({
         source: 'story',
         instanceId: `story:${f.player.actor.id}:${questId}`,
@@ -276,7 +288,6 @@ it.each([
         frontier: 'Разведчики Пограничья',
         description: 'Победите трёх враждебных слизней',
         huntReward: '30 золота',
-        bellReward: '40 золота',
         progress: 'Прогресс: 0 / 3',
     },
     {
@@ -292,7 +303,6 @@ it.each([
         frontier: 'Scouts of the Borderlands',
         description: 'Defeat three hostile slimes',
         huntReward: '30 gold',
-        bellReward: '40 gold',
         progress: 'Progress: 0 / 3',
     },
 ] as const)(
@@ -300,28 +310,15 @@ it.each([
     async (example) => {
         const f = setup(miraId, 'city_coordinator')
         placeForConversation(f, actor(f, miraId))
-        const whisper = () => required(clientView(f).social?.whisper)
-        const lastReply = () => required(whisper().messages.at(-1)).text
+        const lastReply = () =>
+            clientView(f).social?.whisper?.messages.at(-1)?.text
         f.player.send({ type: 'set_locale', locale: example.locale })
-        for (const prompt of example.details) {
-            f.talk(prompt)
-            await f.advance()
-            const replies = whisper()
-                .messages.filter(({ senderId }) => senderId === miraId)
-                .slice(-4)
-            const hunt = required(
-                replies.find(({ text }) => text.startsWith(example.hunt))
-            )
-            expect(hunt.text).toContain(example.description)
-            expect(hunt.text.split('\n').at(-1)).toContain(example.huntReward)
-        }
-        f.talk(example.text)
-        await f.advance()
+        await discussOrders(f, example)
+        await boardOffer(f, example.text, 'slime_hunt')
         const first = required(clientView(f).social?.questOffer)
         expect(first.guildQuestId).toBe('slime_hunt')
         expect(clientView(f).party?.activeJobs).toEqual([])
-        f.talk(example.text)
-        await f.advance()
+        await boardOffer(f, example.text, 'slime_hunt')
         expect(clientView(f).social?.questOffer?.id).toBe(first.id)
 
         f.player.send({
@@ -331,8 +328,12 @@ it.each([
             accept: true,
         })
         await f.advance()
-        f.talk(example.finished)
-        await f.advance()
+        vi.setSystemTime(Date.now() + 30_001)
+        const status = await questTurn(f, example.finished, { personal: true })
+        expect(status.contracts.issuerQuests).toMatchObject([
+            { id: 'slime_hunt', progress: [0] },
+        ])
+        await status.respond(example.hunt + '. ' + example.progress)
         const progress = lastReply()
         expect(progress).toContain(example.hunt)
         expect(progress).toContain(example.progress)
@@ -344,8 +345,23 @@ it.each([
                 .conversation(miraId, f.player.actor.id, Date.now())
                 .availableOrders?.map(({ id }) => id)
         ).toEqual(['skeleton_hunt', 'survey_frontier', questId])
-        f.talk(`Хочу взять «${example.bell}».`)
-        await f.advance()
+        const request =
+            example.locale === 'ru'
+                ? `Хочу взять «${example.bell}».`
+                : `I want to take ${example.bell}.`
+        const shared = await questTurn(f, request, { personal: true })
+        expect(shared.contracts.orderOverlaps).toContainEqual({
+            orderId: questId,
+            instanceId: clientView(f).party?.activeJobs[0]?.instanceId,
+            kind: 'trophy',
+        })
+        await shared.select(
+            questId,
+            example.hunt +
+                (example.locale === 'ru'
+                    ? ' даёт трофеи.'
+                    : ' can yield trophies.')
+        )
         const bell = required(clientView(f).social?.questOffer)
         expect(bell.authoredQuestId).toBe(questId)
         expect(lastReply()).toContain(example.hunt)
@@ -360,14 +376,23 @@ it.each([
         })
         await f.advance()
 
-        f.talk('Какие у меня активные квесты?')
-        await f.advance()
+        const current = await questTurn(
+            f,
+            example.locale === 'ru'
+                ? 'Какие у меня активные квесты?'
+                : 'Which quests are active?',
+            { personal: true }
+        )
+        expect(current.contracts.issuerQuests?.map(({ id }) => id)).toEqual([
+            'slime_hunt',
+            questId,
+        ])
+        await current.respond(example.hunt + '. ' + example.bell)
         const active = lastReply()
         expect(active).toContain(example.hunt)
         expect(active).toContain(example.bell)
         expect(active).not.toContain(example.frontier)
-        f.talk(example.text)
-        await f.advance()
+        await boardOffer(f, example.text, 'skeleton_hunt')
         expect(clientView(f).social?.questOffer?.guildQuestId).toBe(
             'skeleton_hunt'
         )
@@ -378,9 +403,11 @@ it.each([
 it('opens the right hand-in when the player answers a delivered model question', async () => {
     const f = setup(miraId, 'city_coordinator')
     placeForConversation(f, actor(f, miraId))
-    for (const title of ['Зачистка троп', 'Сердца для колокола памяти']) {
-        f.talk(`Хочу взять «${title}».`)
-        await f.advance()
+    for (const [title, id] of [
+        ['Зачистка троп', 'slime_hunt'],
+        ['Сердца для колокола памяти', questId],
+    ] as const) {
+        await boardOffer(f, `Хочу взять «${title}».`, id)
         const offer = required(clientView(f).social?.questOffer)
         f.player.send({
             type: 'quest_offer_answer',
@@ -393,14 +420,8 @@ it('opens the right hand-in when the player answers a delivered model question',
     expect(clientView(f).party?.activeJobs[0]?.id).toBe('slime_hunt')
     expect(clientView(f).adventure?.quest.status).toBe('active')
     giveHearts(f.player.actor)
-    const question = 'Ты закончил «Сердца для колокола памяти»?'
-    f.talk('Я вернулась к гильдии.')
-    await f.advance()
-    required(f.provider.turns[0]).resolve(npcReply(null, { speech: question }))
-    await f.advance()
-    expect(f.speech().at(-1)?.text).toBe(question)
-    f.player.send({ type: 'chat', text: 'Да, закончила.' })
-    await f.advance()
+    await clarifyBell(f)
+    await answerBell(f, 'Да, закончила.')
     expect(clientView(f).social?.questTurnIn).toMatchObject({ source: 'story' })
     expect(f.player.actor.inventory).toHaveLength(3)
 })
@@ -430,12 +451,7 @@ it.each(['chat', 'whisper'] as const)(
         expect(clientView(f).adventure?.quest.status).toBe('active')
         // Inventory is test setup; acceptance, speech and confirmation use the real socket.
         giveHearts(f.player.actor)
-        f.player.send({
-            type: channel,
-            targetId: miraId,
-            text: 'Квест готов, хочу сдать три сердца.',
-        })
-        await f.advance()
+        await bellHandIn(f, 'Квест готов, хочу сдать три сердца.', channel)
         const ready = clientView(f)
         const prompt = required(ready.social?.questTurnIn)
         expect(prompt).toMatchObject({

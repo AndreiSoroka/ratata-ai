@@ -120,32 +120,24 @@ export const npcQuestText: Readonly<Record<string, Pair>> = {
         'The trophy has been accepted. No additional trophy is needed.',
     ],
     'authored.npc.quest.workerReady': [
-        'Работник проверил безопасность и вернулся. Можно получить награду у распорядителя.',
-        'The worker checked the site and returned. Collect your reward from the clerk.',
+        'Работник проверил участок и вернулся. Мира подойдёт к исполнителю в городе и выдаст награду.',
+        'The worker checked the site and returned. Mira will approach the quest holder in town and pay the reward.',
     ],
     'authored.npc.quest.workerAwaitReturn': [
         'Дождаться реальной проверки работы и возвращения работника',
         'Wait for the worker to check the site and return.',
-    ],
-    'authored.npc.quest.settlementThanks': [
-        'Спасибо за помощь! Поручение выполнено, награда передана. Хочешь ещё поручение?',
-        'Thanks for your help! The job is done and the reward has been paid. Would you like another job?',
-    ],
-    'authored.npc.quest.reportThanks': [
-        'Спасибо за доклад! Теперь дождёмся проверки рабочего места и возвращения работника.',
-        'Thanks for the report! Now we will wait for the worker to check the site and return.',
     ],
     'authored.npc.quest.reported': [
         'Договор сдан, награда передана.',
         'The quest has been turned in and its reward paid.',
     ],
     'authored.npc.quest.returnToGiver': [
-        'Вернуться к заказчику и сказать «квест готов»',
-        'Return to the quest giver and say “quest complete”.',
+        'Вернуться к заказчику и попросить принять работу',
+        'Return to the quest giver and ask to turn in the quest.',
     ],
     'authored.npc.quest.returnToNamedGiver': [
-        'Вернуться к {issuer} и сказать «квест готов».',
-        'Return to {issuer} and say “quest complete”.',
+        'Вернуться к {issuer} и попросить принять работу.',
+        'Return to {issuer} and ask to turn in the quest.',
     ],
     'authored.npc.quest.conditions': [
         'Выполнить условия поручения',

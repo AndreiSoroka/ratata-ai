@@ -51,15 +51,22 @@ export function parseInformation(
     return result
 }
 
+function isSimpleLookup(
+    value: unknown
+): value is 'savva_persuasion' | 'city_status' | 'personal_quests' {
+    return (
+        value === 'savva_persuasion' ||
+        value === 'city_status' ||
+        value === 'personal_quests'
+    )
+}
+
 function informationRequest(value: unknown): NpcInformationRequest {
     if (!record(value)) {
         throw new Error('Invalid information request')
     }
-    if (
-        value['type'] === 'savva_persuasion' &&
-        Object.keys(value).length === 1
-    ) {
-        return { type: 'savva_persuasion' }
+    if (isSimpleLookup(value['type']) && Object.keys(value).length === 1) {
+        return { type: value['type'] }
     }
     if (Object.keys(value).length !== 2) {
         throw new Error('Invalid information request')

@@ -90,7 +90,10 @@ export function firstFreshFood(
     return first
 }
 
-function isFreshFood(item: InventoryItemInstance, realNow: number): boolean {
+export function isFreshFood(
+    item: InventoryItemInstance,
+    realNow: number
+): boolean {
     return (
         isEdibleItem(item.itemId) &&
         (item.expiresAt === undefined || item.expiresAt > realNow)

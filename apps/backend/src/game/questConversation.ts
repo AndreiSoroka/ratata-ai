@@ -24,13 +24,19 @@ export interface QuestConversationEnvironment {
     getCharacter: (id: string) => GameCharacter | undefined
 }
 
+export const workerReadyAction =
+    'Работник проверил участок и вернулся. Мира подойдёт к исполнителю в городе и выдаст награду.'
+
 function workerLabels(request: WorkRequestSnapshot): string[] {
+    if (request.stage === 'completed') {
+        return ['Договор сдан, награда передана.']
+    }
     return [
         request.proofAccepted
             ? 'Трофей принят; повторно приносить его не нужно.'
             : `Передать один трофей: ${ITEM_DEFINITIONS[request.requiredTrophyItemId].name}, распорядителю обращения.`,
         request.stage === 'ready'
-            ? 'Работник проверил безопасность и вернулся. Можно получить награду у распорядителя.'
+            ? workerReadyAction
             : (request.reason ??
               `Дождаться проверки работы и возвращения ${request.workerName}.`),
     ]

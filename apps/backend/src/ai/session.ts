@@ -269,7 +269,7 @@ export class NpcAiSessionActions {
 
     public cancel(state: NpcAiActorState, now: number): void {
         if (state.dialogue?.nearby !== undefined) {
-            this.room.social.npcSpeech.fail(state.dialogue, now)
+            this.room.social.npcSpeech.fail(state.dialogue)
         }
         reportNpcRequestStatus(
             this.room,

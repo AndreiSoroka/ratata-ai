@@ -1,7 +1,7 @@
 import type { GameCharacter } from '../game/character'
-import { currentCityStatusSpeech } from '../game/citySafetySpeech'
 import type { CompanionService } from '../game/companions'
 import { recordContextualRelationship } from '../game/contextualNpcRelationships'
+import type { QuestClarify } from '../game/questDialogue'
 import type { GameRoom } from '../game/room'
 import type { NpcRelationshipSignal } from '../game/socialHistoryTypes'
 import { canHearSpeech } from '../game/socialSpeech'
@@ -16,7 +16,9 @@ import type { NpcAiEvent, NpcAiReply } from './types'
 
 type Heard = Extract<NpcAiEvent, { kind: 'message' }>
 interface DialogueDeliveryOptions {
+    questClarification?: QuestClarify
     offerHerbalism: boolean
+    sell: boolean
     relationshipSignal: NpcRelationshipSignal | null | undefined
 }
 
@@ -49,10 +51,7 @@ export function publishNpcReplySpeech(
             event,
             text,
             now,
-            {
-                offerHerbalism: service === 'herbalism',
-                relationshipSignal: signal,
-            }
+            deliveryOptions(reply)
         )
     } else if (
         reply.decision !== null ||
@@ -61,10 +60,21 @@ export function publishNpcReplySpeech(
     ) {
         room.social.npcSpeech.turns.reply(actor, event, '', now)
     } else {
-        room.social.npcSpeech.fail(event, now)
+        room.social.npcSpeech.fail(event)
     }
-    if (service != null && service !== 'herbalism') {
+    if (service != null && service !== 'herbalism' && service !== 'sell') {
         room.social.npcSpeech.offerService(actor, event.senderId, service, now)
+    }
+}
+
+function deliveryOptions(reply: NpcAiReply): DialogueDeliveryOptions {
+    return {
+        ...(reply.decision?.type === 'quest_clarify'
+            ? { questClarification: reply.decision }
+            : {}),
+        offerHerbalism: reply.offerService === 'herbalism',
+        sell: reply.offerService === 'sell',
+        relationshipSignal: reply.relationshipSignal,
     }
 }
 
@@ -74,14 +84,14 @@ export function speakNpcDialogue(
     diagnostics: NpcAiDiagnostics,
     state: NpcAiActorState,
     event: Heard,
-    draft: string,
+    text: string,
     now: number,
     options?: DialogueDeliveryOptions
 ): void {
     const actor = state.actor
     if (
         actor !== undefined &&
-        handledByDialogueTurn(room, actor, event, draft, now, options)
+        handledByDialogueTurn(room, actor, event, text, now, options)
     ) {
         return
     }
@@ -109,7 +119,7 @@ export function speakNpcDialogue(
         return
     }
     const language = event.language ?? room.localeFor(target.id)
-    const text = currentCityStatusSpeech(room, actor, draft, language, now)
+    let delivered = true
     if (event.legacy === true && state.config.mode !== 'dialogue_only') {
         const result = companions.decide(
             actor,
@@ -125,13 +135,12 @@ export function speakNpcDialogue(
                     : speech
             )
         )
-        recordDeliveredDialogue(room, actor, event, text, result.accepted, now)
+        delivered = result.accepted
     } else if (event.channel === 'whisper' || event.legacy === true) {
-        const heard = room.social.whispers.send(actor, target, text, now, {
+        delivered = room.social.whispers.send(actor, target, text, now, {
             language,
             keepOriginalForRecipient: true,
         })
-        recordDeliveredDialogue(room, actor, event, text, heard, now)
     } else {
         room.publishEvents([
             attributeNpcSpeech(
@@ -139,8 +148,8 @@ export function speakNpcDialogue(
                 target.id
             ),
         ])
-        recordDeliveredDialogue(room, actor, event, text, true, now)
     }
+    recordDeliveredDialogue(room, actor, event, text, delivered, now, options)
 }
 
 function handledByDialogueTurn(
@@ -151,9 +160,7 @@ function handledByDialogueTurn(
     now: number,
     options?: DialogueDeliveryOptions
 ): boolean {
-    if (
-        room.social.society.warnings.suppressModelReply(actor, event, text, now)
-    ) {
+    if (room.social.society.warnings.suppressModelReply(actor, event, now)) {
         return true
     }
     if (event.conversationId === undefined) {
@@ -166,7 +173,10 @@ function handledByDialogueTurn(
         now,
         options?.offerHerbalism
     )
-    recordDeliveredDialogue(room, actor, event, text, delivered, now)
+    recordDeliveredDialogue(room, actor, event, text, delivered, now, options)
+    if (delivered && options?.sell === true) {
+        room.social.merchantVisits.begin(actor, event, now)
+    }
     if (delivered && options?.relationshipSignal != null) {
         recordContextualRelationship(
             room,
@@ -184,17 +194,18 @@ function recordDeliveredDialogue(
     event: Heard,
     text: string,
     delivered: boolean,
-    now: number
+    now: number,
+    options?: DialogueDeliveryOptions
 ): void {
     recordAdminSpeech(actor, delivered)
     if (delivered) {
-        room.social.society.warnings.settle(actor, event, text)
+        room.social.society.warnings.settle(actor, event)
         room.social.recordExchangeInquiry(actor, event, text)
         if (event.ambiguous !== true && event.system !== true) {
-            room.social.deliveredQuestQuestion(
+            room.social.questDialogue.delivered(
                 actor,
                 event.senderId,
-                text.slice(0, 400),
+                options?.questClarification,
                 now
             )
         }

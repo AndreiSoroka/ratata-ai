@@ -39,7 +39,13 @@ onUnmounted(() => {
                         <strong>{{
                             tGame('game.quests.boardReward', { gold: entry.rewardGold })
                         }}</strong>
-                        <span>{{ tGame(statusKeys[entry.status]) }}</span>
+                        <span>{{
+                            tGame(
+                                entry.source === 'worker' && entry.status === 'ready'
+                                    ? 'game.quests.verificationSucceeded'
+                                    : statusKeys[entry.status]
+                            )
+                        }}</span>
                     </p>
                 </li>
             </ul>

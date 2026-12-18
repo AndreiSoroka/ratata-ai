@@ -2,25 +2,31 @@ import type { GameLocale } from '@my-game-ratata/contracts'
 
 import type { AdventureService } from './adventure'
 import type { GameCharacter } from './character'
-import { satietyNeedsFood } from './characterHunger'
+import { residentFoodLevel } from './cityFoodStock'
 import type { CityGuardInvestigation } from './cityGuardInvestigation'
 import { buildingName } from './citySafetyReports'
 import { sayToListener, threatSightingSpeech } from './citySafetySpeech'
-import { isCityResident } from './deathCause'
+import { cityStoryDefinitions } from './cityStoryDefinitions'
 import { distance } from './math'
 import type { GameRoom } from './room'
 import { canHearNearbySpeech, speechAvailable } from './socialSpeech'
 
-const sightingLifetimeMs = 120_000
 const invitationDelayMs = 12_000
 
 export type CivicIssue =
     | { id: string; kind: 'threat'; place?: string; observedAt: number }
-    | { id: string; kind: 'food' }
+    | { id: string; kind: 'food'; level: 'low' | 'empty' }
     | { id: string; kind: 'worker'; workerName: string; locationName: string }
 
+interface FoodShortage {
+    id: string
+    reachedEmpty: boolean
+    level: 'low' | 'empty'
+    heard: WeakSet<GameCharacter>
+}
+
 export class CityCivicOffers {
-    private readonly shortages = new Map<string, string>()
+    private readonly shortages = new Map<string, FoodShortage>()
     private readonly offers = new WeakMap<GameCharacter, Set<string>>()
     private readonly nextInvitations = new WeakMap<GameCharacter, number>()
     private nextShortage = 0
@@ -32,7 +38,7 @@ export class CityCivicOffers {
     ) {}
 
     public update(now: number, actors: readonly GameCharacter[]): void {
-        this.updateShortages(actors)
+        this.updateShortages()
         if (!this.room.allowsAutonomousNpcAi()) {
             return
         }
@@ -52,6 +58,7 @@ export class CityCivicOffers {
             (this.nextInvitations.get(coordinator) ?? 0) <= now &&
             !coordinator.isActionLocked(now) &&
             !this.guard.handles(coordinator) &&
+            !this.room.social.workerPayouts.controls(coordinator) &&
             !this.room.scenarios.busy(coordinator.id) &&
             !this.room.social.exchanges.isBusy(coordinator.id) &&
             !this.room.social.npcSpeech.turns.hasPendingFor(coordinator)
@@ -62,11 +69,14 @@ export class CityCivicOffers {
         if (this.issue(coordinator, now) === undefined) {
             return
         }
+        const navigation = this.room.navigationFor(coordinator)
         const listeners = this.room
             .charactersFor(coordinator)
             .filter(
                 (actor) =>
-                    actor.controllerKind === 'network_player' && actor.connected
+                    actor.controllerKind === 'network_player' &&
+                    actor.connected &&
+                    canHearNearbySpeech(actor, coordinator, navigation, now)
             )
             .sort(
                 (a, b) =>
@@ -74,42 +84,36 @@ export class CityCivicOffers {
                     distance(b.position, coordinator.position)
             )
         for (const listener of listeners) {
-            if (this.inviteHelp(coordinator, listener, now)) {
+            if (this.inviteHelp(coordinator, listener, listeners, now)) {
                 this.nextInvitations.set(coordinator, now + invitationDelayMs)
                 return
             }
         }
     }
 
-    private updateShortages(actors: Iterable<GameCharacter>): void {
-        const hungryCities = new Set<string>()
-        for (const actor of actors) {
-            if (
-                this.adventure.cities.definition(actor.locationId) !==
-                    undefined &&
-                isCityResident(actor) &&
-                satietyNeedsFood(actor)
-            ) {
-                hungryCities.add(actor.locationId)
-            }
-        }
-        for (const cityId of this.shortages.keys()) {
-            if (
-                !hungryCities.has(cityId) ||
-                this.adventure.economy.hasResidentFood(cityId)
-            ) {
+    private updateShortages(): void {
+        for (const { cityId } of cityStoryDefinitions) {
+            const level = residentFoodLevel(
+                this.adventure.economy.residentFoodPortions(cityId)
+            )
+            if (level === 'sufficient') {
                 this.shortages.delete(cityId)
+                continue
             }
-        }
-        for (const cityId of hungryCities) {
-            if (
-                !this.shortages.has(cityId) &&
-                !this.adventure.economy.hasResidentFood(cityId)
-            ) {
-                this.shortages.set(
-                    cityId,
-                    `food:${cityId}:${String(++this.nextShortage)}`
-                )
+            const shortage = this.shortages.get(cityId)
+            if (shortage === undefined) {
+                this.shortages.set(cityId, {
+                    id: `food:${cityId}:${String(++this.nextShortage)}`,
+                    reachedEmpty: level === 'empty',
+                    level,
+                    heard: new WeakSet(),
+                })
+            } else {
+                shortage.level = level
+                if (!shortage.reachedEmpty && level === 'empty') {
+                    shortage.heard = new WeakSet()
+                    shortage.reachedEmpty = true
+                }
             }
         }
     }
@@ -118,7 +122,7 @@ export class CityCivicOffers {
         coordinator: GameCharacter,
         now: number,
         locale: GameLocale = 'ru',
-        offered?: ReadonlySet<string>
+        listener?: GameCharacter
     ): CivicIssue | undefined {
         const cityId = coordinator.locationId
         if (
@@ -127,13 +131,11 @@ export class CityCivicOffers {
         ) {
             return undefined
         }
+        const offered =
+            listener === undefined ? undefined : this.offers.get(listener)
         const unoffered = (id: string) => offered?.has(id) !== true
-        const threat = this.guard.sightings.get(cityId)
-        if (
-            threat !== undefined &&
-            unoffered(threat.id) &&
-            now - threat.observedAt < sightingLifetimeMs
-        ) {
+        const threat = this.guard.sightings.recent(cityId, now)
+        if (threat !== undefined && unoffered(threat.id)) {
             const { id, place, observedAt } = threat
             return {
                 kind: 'threat',
@@ -144,13 +146,9 @@ export class CityCivicOffers {
                 observedAt,
             }
         }
-        const shortage = this.shortages.get(cityId)
-        if (
-            shortage !== undefined &&
-            unoffered(shortage) &&
-            !this.adventure.economy.hasResidentFood(cityId)
-        ) {
-            return { kind: 'food', id: shortage }
+        const food = this.foodIssue(cityId, listener)
+        if (food !== undefined) {
+            return food
         }
         const worker = this.room.workerRequests
             .list(cityId)
@@ -167,27 +165,63 @@ export class CityCivicOffers {
         return undefined
     }
 
+    private foodIssue(
+        cityId: string,
+        listener?: GameCharacter
+    ): CivicIssue | undefined {
+        const shortage = this.shortages.get(cityId)
+        if (
+            shortage === undefined ||
+            (listener !== undefined && shortage.heard.has(listener)) ||
+            (shortage.level !== 'empty' && shortage.reachedEmpty)
+        ) {
+            return undefined
+        }
+        const id = `${shortage.id}:${shortage.level}`
+        return { kind: 'food', id, level: shortage.level }
+    }
+
     private inviteHelp(
         coordinator: GameCharacter,
         listener: GameCharacter,
+        listeners: readonly GameCharacter[],
         now: number
     ): boolean {
         const locale = this.room.localeFor(listener.id)
-        const offered = this.offers.get(listener) ?? new Set<string>()
-        const issue = this.issue(coordinator, now, locale, offered)
-        if (
-            issue === undefined ||
-            this.guard.handles(coordinator) ||
-            !canHearNearbySpeech(
-                listener,
-                coordinator,
-                this.room.navigationFor(coordinator),
-                now
-            )
-        ) {
+        const issue = this.issue(coordinator, now, locale, listener)
+        if (issue === undefined) {
             return false
         }
-        offered.add(issue.id)
+        let audience: Set<string> | undefined
+        if (issue.kind === 'food') {
+            const shortage = this.shortages.get(coordinator.locationId)
+            if (shortage === undefined) {
+                return false
+            }
+            audience = new Set()
+            for (const actor of listeners) {
+                if (!shortage.heard.has(actor)) {
+                    shortage.heard.add(actor)
+                    audience.add(actor.id)
+                }
+            }
+        } else {
+            this.rememberOffer(listener, issue.id)
+        }
+        sayToListener(
+            this.room,
+            coordinator,
+            listener,
+            helpInvitation(issue, locale),
+            locale,
+            audience
+        )
+        return true
+    }
+
+    private rememberOffer(listener: GameCharacter, issueId: string): void {
+        const offered = this.offers.get(listener) ?? new Set<string>()
+        offered.add(issueId)
         if (offered.size > 64) {
             const oldest = offered.values().next()
             if (oldest.done === false) {
@@ -195,23 +229,20 @@ export class CityCivicOffers {
             }
         }
         this.offers.set(listener, offered)
-        sayToListener(
-            this.room,
-            coordinator,
-            listener,
-            helpInvitation(issue, locale),
-            locale
-        )
-        return true
     }
 }
 
 function helpInvitation(issue: CivicIssue, locale: GameLocale): string {
     switch (issue.kind) {
         case 'food':
+            if (issue.level === 'low') {
+                return locale === 'ru'
+                    ? 'Еда заканчивается. На складе осталось мало припасов для жителей. Можешь помочь?'
+                    : 'Food in the warehouse is running low. Can you help with supplies for the residents?'
+            }
             return locale === 'ru'
-                ? 'На складе нет еды для голодных жителей. Хочешь помочь с припасами? Если у тебя есть лишняя еда, поделись ею с голодными.'
-                : 'The warehouse has no food for hungry residents. Would you like to help? If you have any food to spare, share it with someone who is hungry.'
+                ? 'Еда закончилась. Хочешь помочь с припасами? Если у тебя есть лишняя еда, поделись ею с голодными.'
+                : 'The warehouse has run out of food. Would you like to help? If you have any food to spare, share it with someone who is hungry.'
         case 'threat':
             return locale === 'ru'
                 ? `${threatSightingSpeech(issue.place, locale)}. Хочешь помочь? Предупреди путников и держись от скелета подальше.`

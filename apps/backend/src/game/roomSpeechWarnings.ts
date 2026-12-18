@@ -1,34 +1,16 @@
-import {
-    detectSpeechLanguage,
-    PUBLIC_SPEECH_RADIUS,
-} from '@my-game-ratata/contracts'
-
 import type { GameCharacter } from './character'
-import { canReact } from './npcConflictObservation'
-import {
-    opensWithWarning,
-    type SpeechWarningTrigger,
-    warningOpenings,
-} from './npcWarningSpeech'
 import type { GameRoom } from './room'
 import type { NpcHeardSpeech } from './roomNpcConversations'
-import { canConverseWithNpc } from './socialSpeech'
-import { attributeNpcSpeech, createSpeechEvent } from './speechReceipts'
 
-const fallbackDelayMs = 8_000
 const receiptLifetimeMs = 60_000
 
 interface PendingWarning {
     actor: GameCharacter
-    recipient: GameCharacter
-    actorDeathSequence: number
-    recipientDeathSequence: number
     event: NpcHeardSpeech
-    trigger: SpeechWarningTrigger
-    fallbackAt: number
+    expiresAt: number
 }
 
-/** A received prompt permits a fallback; only published speech settles the warning. */
+/** A superseding physical reaction cancels a pending verbal warning. */
 export class RoomSpeechWarnings {
     private readonly pending = new Map<string, PendingWarning>()
     private readonly settled = new Map<
@@ -47,35 +29,19 @@ export class RoomSpeechWarnings {
     public respond(
         actor: GameCharacter,
         event: NpcHeardSpeech,
-        trigger: SpeechWarningTrigger,
         model: boolean
     ): void {
-        const recipient = this.room.getCharacter(event.senderId)
-        if (recipient === undefined) {
+        if (!model) {
             return
         }
         const realNow = this.room.realNow()
-        const pending: PendingWarning = {
-            actor,
-            recipient,
-            actorDeathSequence: actor.deathSequence,
-            recipientDeathSequence: recipient.deathSequence,
-            event,
-            trigger,
-            fallbackAt: realNow + fallbackDelayMs,
-        }
+        const pending = { actor, event, expiresAt: realNow + receiptLifetimeMs }
         const id = key(actor, event)
         if (this.hasPhysicalReaction(actor, event.at)) {
-            this.finish(id, pending, realNow, event.at, false)
-        } else if (model) {
-            this.pending.set(id, pending)
+            this.finish(id, pending, realNow, event.at)
         } else {
-            this.finish(id, pending, realNow, event.at, true)
+            this.pending.set(id, pending)
         }
-    }
-
-    public isPending(actor: GameCharacter, event: NpcHeardSpeech): boolean {
-        return this.pending.get(key(actor, event))?.actor === actor
     }
 
     public bindTurn(actor: GameCharacter, event: NpcHeardSpeech): void {
@@ -85,17 +51,10 @@ export class RoomSpeechWarnings {
         }
     }
 
-    public settle(
-        actor: GameCharacter,
-        event: NpcHeardSpeech,
-        text: string
-    ): void {
+    public settle(actor: GameCharacter, event: NpcHeardSpeech): void {
         const id = key(actor, event)
         const pending = this.pending.get(id)
-        if (
-            pending?.actor === actor &&
-            this.matchesWarning(pending, event, text)
-        ) {
+        if (pending?.actor === actor) {
             this.pending.delete(id)
             this.settled.set(id, {
                 actor,
@@ -111,7 +70,6 @@ export class RoomSpeechWarnings {
     public suppressModelReply(
         actor: GameCharacter,
         event: NpcHeardSpeech,
-        text: string,
         now: number
     ): boolean {
         if (this.isSettled(actor, event)) {
@@ -123,16 +81,16 @@ export class RoomSpeechWarnings {
             return false
         }
         if (this.hasPhysicalReaction(actor, now)) {
-            this.finish(id, pending, this.room.realNow(), now, false)
+            this.finish(id, pending, this.room.realNow(), now)
             return true
         }
-        return !this.matchesWarning(pending, event, text)
+        return false
     }
 
     public cancelFor(actor: GameCharacter, now: number): void {
         for (const [id, pending] of this.pending) {
             if (pending.actor === actor) {
-                this.finish(id, pending, this.room.realNow(), now, false)
+                this.finish(id, pending, this.room.realNow(), now)
             }
         }
     }
@@ -145,9 +103,9 @@ export class RoomSpeechWarnings {
         }
         for (const [id, pending] of this.pending) {
             if (this.hasPhysicalReaction(pending.actor, gameNow)) {
-                this.finish(id, pending, realNow, gameNow, false)
-            } else if (realNow >= pending.fallbackAt) {
-                this.finish(id, pending, realNow, gameNow, true)
+                this.finish(id, pending, realNow, gameNow)
+            } else if (realNow >= pending.expiresAt) {
+                this.finish(id, pending, realNow, gameNow)
             }
         }
     }
@@ -156,18 +114,14 @@ export class RoomSpeechWarnings {
         id: string,
         pending: PendingWarning,
         realNow: number,
-        gameNow: number,
-        deliver: boolean
+        gameNow: number
     ): void {
         this.pending.delete(id)
         this.settled.set(id, {
             actor: pending.actor,
             until: realNow + receiptLifetimeMs,
         })
-        if (
-            (!deliver || !this.deliver(pending, gameNow)) &&
-            pending.event.conversationId !== undefined
-        ) {
+        if (pending.event.conversationId !== undefined) {
             this.room.social.npcSpeech.turns.reply(
                 pending.actor,
                 pending.event,
@@ -175,74 +129,6 @@ export class RoomSpeechWarnings {
                 gameNow
             )
         }
-    }
-
-    private matchesWarning(
-        pending: PendingWarning,
-        event: NpcHeardSpeech,
-        text: string
-    ): boolean {
-        const language = event.language ?? this.room.localeFor(event.senderId)
-        return opensWithWarning(text, pending.trigger, language)
-    }
-
-    private deliver(pending: PendingWarning, now: number): boolean {
-        if (!this.canDeliver(pending, now)) {
-            return false
-        }
-        const { actor, recipient, event } = pending
-        const language =
-            event.language ??
-            detectSpeechLanguage(event.text) ??
-            this.room.localeFor(recipient.id)
-        const [text] = warningOpenings(pending.trigger, language)
-        if (event.conversationId !== undefined) {
-            return this.room.social.npcSpeech.turns.reply(
-                actor,
-                { ...event, language },
-                text,
-                now
-            )
-        }
-        if (event.channel === 'whisper') {
-            return this.room.social.whispers.send(actor, recipient, text, now, {
-                language,
-                keepOriginalForRecipient: true,
-            })
-        }
-        const speech = createSpeechEvent(actor, text)
-        this.room.publishEvents([
-            attributeNpcSpeech(
-                { ...speech, channel: 'say', language },
-                recipient.id
-            ),
-        ])
-        return true
-    }
-
-    private canDeliver(pending: PendingWarning, now: number): boolean {
-        const {
-            actor,
-            recipient,
-            event,
-            actorDeathSequence,
-            recipientDeathSequence,
-        } = pending
-        const radius = event.channel === 'whisper' ? 48 : PUBLIC_SPEECH_RADIUS
-        return (
-            this.room.getCharacter(actor.id) === actor &&
-            this.room.getCharacter(recipient.id) === recipient &&
-            actor.deathSequence === actorDeathSequence &&
-            recipient.deathSequence === recipientDeathSequence &&
-            canReact(actor, recipient, event.locationId) &&
-            canConverseWithNpc(
-                actor,
-                recipient,
-                this.room.navigationFor(actor),
-                now,
-                radius
-            )
-        )
     }
 }
 
