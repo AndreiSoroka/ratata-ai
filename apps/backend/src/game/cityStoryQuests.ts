@@ -87,11 +87,11 @@ export class CityStoryQuests {
         }
     }
 
-    public available(
+    public readonly available = (
         issuer: GameCharacter,
         recipientId: string,
         questId: string
-    ): string | undefined {
+    ): string | undefined => {
         const definition = this.cities.byQuest(questId)
         const state = this.walletFor(recipientId)
         this.synchronize(state)
@@ -155,11 +155,11 @@ export class CityStoryQuests {
         return true
     }
 
-    public acceptById(
+    public readonly acceptById = (
         actor: GameCharacter,
         questId: string,
         rewardMode: QuestRewardMode
-    ): boolean {
+    ): boolean => {
         const definition = this.cities.byQuest(questId)
         return (
             definition !== undefined &&

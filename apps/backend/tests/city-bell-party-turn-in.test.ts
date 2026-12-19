@@ -25,15 +25,15 @@ afterEach(async () => {
     vi.unstubAllGlobals()
 })
 
-async function partyAtMira() {
+async function partyAtMira(friendHearts = 3) {
     const f = setup(miraId, 'city_coordinator')
     const mira = actor(f, miraId)
     const friend = joinScenarioRoom(f.room, 'Друг')
     const view = (speaker = f.player) => receivedSnapshot(speaker.sent)
-    for (const speaker of [f.player, friend]) {
-        placeForConversation(f, mira, speaker)
-        giveHearts(speaker.actor)
-    }
+    placeForConversation(f, mira)
+    placeForConversation(f, mira, friend)
+    giveHearts(f.player.actor)
+    giveHearts(friend.actor, friendHearts)
     f.player.send({ type: 'party_invite', targetId: friend.actor.id })
     await f.advance()
     friend.send({
@@ -52,20 +52,63 @@ async function partyAtMira() {
     return { f, mira, friend, view, transfer }
 }
 
+async function acceptBell(f: ReturnType<typeof setup>) {
+    await boardOffer(f, 'Беру заказ для Колокола.')
+    const offer = required(receivedSnapshot(f.player.sent).social?.questOffer)
+    f.player.send({
+        type: 'quest_offer_answer',
+        offerId: offer.id,
+        revision: offer.revision,
+        accept: true,
+        rewardMode: 'submitter',
+    })
+}
+
+it('keeps the personal Bell count but only shows the owner as ready while leading', async () => {
+    const { f, friend, view, transfer } = await partyAtMira(1)
+    await acceptBell(f)
+    const playerId = f.player.actor.id
+    const check = async (status: 'active' | 'ready') => {
+        await f.advance()
+        expect(view().adventure).toMatchObject({
+            trophies: 3,
+            quest: { id: questId, status, rewardMode: 'submitter' },
+        })
+        expect(view(friend).adventure).toMatchObject({
+            trophies: 1,
+            quest: { status: 'available' },
+        })
+        const conversation = f.room.social.conversation(
+            miraId,
+            playerId,
+            Date.now()
+        )
+        expect(conversation.issuerQuests).toMatchObject([
+            {
+                instanceId: `story:${playerId}:${questId}`,
+                progress: [3],
+                status,
+            },
+        ])
+        expect(conversation.questHistory.at(-1)).toMatchObject({
+            source: 'story',
+            recipientId: playerId,
+            status,
+        })
+    }
+    await check('ready')
+    transfer(f.player, friend)
+    await check('active')
+    transfer(friend, f.player)
+    await check('ready')
+})
+
 it.each([false, true])(
     'requires the current party leader to deliver city Bell hearts (already accepted: %s)',
     async (accepted) => {
         const { f, mira, friend, view, transfer } = await partyAtMira()
         if (accepted) {
-            await boardOffer(f, 'Беру заказ для Колокола.')
-            const offer = required(view().social?.questOffer)
-            f.player.send({
-                type: 'quest_offer_answer',
-                offerId: offer.id,
-                revision: offer.revision,
-                accept: true,
-                rewardMode: 'submitter',
-            })
+            await acceptBell(f)
             await f.advance()
         }
         await bellHandIn(f, 'Сдаю сердца для Колокола.', 'whisper')

@@ -91,6 +91,9 @@ export function configureRoomQuests(
         parties.update(characters.values(), room.gameplayNow())
         return parties.rewardMembers(actorId)
     })
+    adventure.setStorySubmissionPermission(
+        (actorId) => parties.contractGroup(actorId).leaderId === actorId
+    )
 }
 
 export function createRoomParties(

@@ -28,6 +28,7 @@ import type { WorldObjects } from './worldObjects'
 
 interface AdventureSnapshotContext {
     playerId: string
+    canSubmitStory: boolean
     state: PlayerAdventure
     locationId: string
     actor: GameCharacter | undefined
@@ -57,7 +58,7 @@ export function adventureSnapshot(
     } = context
     const player = actor?.id === playerId ? actor : undefined
     const identified = player !== undefined && knowsHerbalism(player)
-    const progress = trophyProgress(state, player)
+    const progress = trophyProgress(state, player, context.canSubmitStory)
 
     const workshop =
         state.dialogue === null

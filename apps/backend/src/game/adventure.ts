@@ -62,6 +62,7 @@ export class AdventureService {
     public readonly workIsAllowed: WorkerProductionCheck = (...args) =>
         this.workPermission(...args)
     private questRewardMembers = (id: string): readonly string[] => [id]
+    private canSubmitStory: (id: string) => boolean = () => true
 
     public setWorkPermission(check: WorkerProductionCheck): void {
         this.workPermission = check
@@ -69,6 +70,10 @@ export class AdventureService {
 
     public setQuestRewardMembers(resolve: typeof this.questRewardMembers) {
         this.questRewardMembers = resolve
+    }
+
+    public setStorySubmissionPermission(check: typeof this.canSubmitStory) {
+        this.canSubmitStory = check
     }
 
     public constructor(private readonly options: AdventureServiceOptions = {}) {
@@ -180,6 +185,7 @@ export class AdventureService {
     ): AdventureSnapshot {
         return adventureSnapshot({
             playerId,
+            canSubmitStory: this.canSubmitStory(playerId),
             state: this.stateFor(playerId),
             locationId,
             actor,
@@ -297,11 +303,7 @@ export class AdventureService {
 
     public readonly authoredStoryDraft = (questId: string) =>
         this.cityStories.draft(questId)
-    public readonly storyOfferError = (
-        issuer: GameCharacter,
-        targetId: string,
-        questId: string
-    ) => this.cityStories.available(issuer, targetId, questId)
+    public readonly storyOfferError = this.cityStories.available
     public readonly redeemStoryOffer = (
         issuer: GameCharacter,
         actor: GameCharacter,
@@ -315,9 +317,5 @@ export class AdventureService {
             rewardMode,
             this.questRewardMembers(actor.id)
         )
-    public readonly acceptStoryOffer = (
-        actor: GameCharacter,
-        questId: string,
-        rewardMode: import('@my-game-ratata/contracts').QuestRewardMode
-    ) => this.cityStories.acceptById(actor, questId, rewardMode)
+    public readonly acceptStoryOffer = this.cityStories.acceptById
 }

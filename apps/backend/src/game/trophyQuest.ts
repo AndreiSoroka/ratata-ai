@@ -17,7 +17,8 @@ import { parkCart } from './worldCart'
 
 export function trophyProgress(
     state: PlayerAdventure,
-    actor?: GameCharacter
+    actor?: GameCharacter,
+    canSubmit = true
 ): AdventureProgress {
     const trophies = availableQuestDeliveryQuantity(
         actor,
@@ -27,7 +28,9 @@ export function trophyProgress(
         kills: state.kills,
         trophies,
         questStatus:
-            state.questStatus === 'active' && trophies >= adventureQuest.goal
+            state.questStatus === 'active' &&
+            canSubmit &&
+            trophies >= adventureQuest.goal
                 ? 'ready'
                 : state.questStatus,
         wardRestored: state.wardRestored,
