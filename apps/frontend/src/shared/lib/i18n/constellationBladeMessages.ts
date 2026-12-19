@@ -33,8 +33,8 @@ export const constellationBladeMessages = {
     ],
     attackExample: ['Без уклонения и парирования', 'Without dodge or parry'],
     attackExampleValue: [
-        '100% допустимых контактов; крит проверяется отдельно для каждой цели.',
-        '100% of eligible contacts hit. Critical hits roll separately for each target.',
+        '100% допустимых контактов. Крит определяется отдельно для каждой цели.',
+        '100% of eligible contacts hit. Critical hits are resolved separately for each target.',
     ],
     attackNote: [
         'Сначала проверяются жизнь, локация, исправный клинок, полная оплата, занятость, собственный откат, точная область и препятствия.',
@@ -46,8 +46,8 @@ export const constellationBladeMessages = {
         'Critical hit chance before absorption, %',
     ],
     criticalSummary: [
-        'Прибавка критического шанса действует всегда для подходящего клинка; сам крит остаётся случайным.',
-        'The critical chance bonus always applies with an eligible blade. Critical hits still roll.',
+        'Звёзды точности повышают обычный шанс крита при ударе подходящим клинком.',
+        'Precision stars increase the normal chance of a critical hit with an eligible blade.',
     ],
     criticalExample: [
         'Обычная человеческая основа с выбранными звёздами',

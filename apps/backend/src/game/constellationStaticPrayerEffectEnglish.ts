@@ -51,7 +51,7 @@ export const constellationStaticPrayerEffectEnglish: Readonly<
         'The number of primary targets depends on your rank.',
     ],
     'prayer.ward1': [
-        'While you pray, undead within range deal minimum damage.',
+        'While you pray, undead within range deal minimum damage unless the target is bound by Chains.',
     ],
     'prayer.ward2': [
         'While you pray, undead within range move at 10% of normal speed.',

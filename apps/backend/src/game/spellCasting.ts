@@ -6,14 +6,15 @@ import {
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
-import { canObserveRoomCharacter } from './characterSight'
 import { availableToStartAttack } from './combat'
 import { startCombatAction } from './combatActions'
 import { effectiveAbility } from './effectiveParameters'
 import { legalGraveTarget } from './graveCombat'
 import { ensureMagicCombat } from './magicCombat'
-import { distance, facingDirection, normalize } from './math'
+import { fireAimAtCharacter } from './magicProjectileGeometry'
+import { distance, facingDirection, moveToward, normalize } from './math'
 import type { ProgressionContext } from './progressionCommands'
+import { NPC_OBSERVATION_RADIUS } from './queries'
 import { recordResourceSpend } from './resourcePractice'
 import { captureMasteryFactors } from './skillProgression'
 
@@ -81,6 +82,9 @@ export function castSpell(
         locationId: actor.locationId,
         position,
         direction,
+        ...(message.targetId === undefined
+            ? {}
+            : { focus: { targetId: message.targetId, range } }),
         range: distance(position, aim),
         traveled: 0,
         radius,
@@ -104,8 +108,8 @@ function aimSpell(
         const grave = context.graves?.get(message.target.id)
         return message.targetId === undefined &&
             legalGraveTarget(actor, grave, context.navigation) &&
-            distance(actor.position, grave.position) <= range
-            ? { ...grave.position }
+            distance(actor.position, grave.position) <= NPC_OBSERVATION_RADIUS
+            ? moveToward(actor.position, grave.position, range)
             : undefined
     }
     if (message.targetId === undefined) {
@@ -115,35 +119,5 @@ function aimSpell(
             y: actor.position.y + direction.y * range,
         }
     }
-    return aimAtCharacter(actor, message.targetId, context, range)
-}
-
-function aimAtCharacter(
-    actor: GameCharacter,
-    id: string,
-    context: ProgressionContext,
-    range: number
-): Vector2 | undefined {
-    const target =
-        id === actor.id
-            ? actor
-            : context.characters.find((candidate) => candidate.id === id)
-    if (
-        target === undefined ||
-        !target.alive ||
-        target.locationId !== actor.locationId ||
-        target.tags.has('offline') ||
-        target.tags.has('state.retired') ||
-        !canObserveRoomCharacter(
-            actor,
-            target,
-            context.navigation,
-            context.now
-        ) ||
-        !context.navigation.hasLineOfSight(actor.position, target.position) ||
-        distance(actor.position, target.position) > range
-    ) {
-        return undefined
-    }
-    return { ...target.position }
+    return fireAimAtCharacter(actor, message.targetId, range, context)
 }

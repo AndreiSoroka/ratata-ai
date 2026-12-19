@@ -50,16 +50,26 @@ for (const [heroClass, abilityId] of [
             heroClass
         )
         const canvas = page.locator('canvas[data-game-canvas=true]')
-        const start = { x: yard.inside.x, y: yard.inside.y + yard.lateralOffset }
-        await navigate(page, { x: start.x + yard.lateralOffset, y: start.y })
-        await navigate(page, start)
-        await waitForTrainingFrame(page, start)
+        const entry = { x: yard.inside.x, y: yard.inside.y + yard.lateralOffset }
+        await navigate(page, entry)
+        // End with a key release. A click to stop at the last snapshot position
+        // can turn the character back toward the dummy.
+        await canvas.focus()
+        await page.keyboard.down('KeyA')
+        try {
+            await page.waitForFunction(() => window.__ratataTest!.getState().player!.velocity.x < 0)
+        } finally {
+            await page.keyboard.up('KeyA')
+        }
+        await page.waitForFunction(() => window.__ratataTest!.getState().player!.velocity.x === 0)
         const { player, localPlayerId } = await page.evaluate(() => window.__ratataTest!.getState())
         expect(player?.facing).toBe('left')
+        const start = player!.position
+        await waitForTrainingFrame(page, start)
         const dummy = await dummyState(page)
-        const across = Math.abs(dummy.position.y - player!.position.y)
+        const across = Math.abs(dummy.position.y - start.y)
         expect(across).toBeGreaterThan(Math.max(SHOT_HALF_WIDTH, SPARK_HALF_WIDTH))
-        expect(dummy.position.x - player!.position.x).toBeGreaterThan(across)
+        expect(dummy.position.x - start.x).toBeGreaterThan(across)
         await canvas.focus()
         await selectTrainingTarget(page)
         await expect(selectedWorldTarget(page)).toHaveAttribute(
@@ -84,6 +94,12 @@ for (const [heroClass, abilityId] of [
         expect(local().find(({ phase }) => phase === 'started')).toMatchObject({
             targetId: dummyId,
         })
+        for (const hit of hits()) {
+            const release = local().find(
+                (event) => event.phase === 'completed' && event.actionId === hit.actionId
+            )
+            expect(release?.projectile?.endpoint).toEqual(dummy.position)
+        }
         const position = await page.evaluate(() => window.__ratataTest!.getState().player!.position)
         expect(Math.hypot(position.x - start.x, position.y - start.y)).toBeGreaterThan(8)
         await expect(selectedWorldTarget(page)).toHaveAttribute(

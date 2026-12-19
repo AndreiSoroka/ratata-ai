@@ -282,17 +282,26 @@
                 "магия",
                 "искра",
                 "барьер",
+                "оковы",
+                "критический удар",
+                "огненная стрела",
                 "огненный шар",
                 "заклинание"
             ],
             "sources": [
                 "contracts/src/abilities.ts",
                 "apps/backend/src/game/abilityDamage.ts",
+                "apps/backend/src/game/combatDamage.ts",
+                "apps/backend/src/game/magicState.ts",
+                "apps/backend/src/game/magicProjectiles.ts",
                 "apps/backend/src/game/spellCasting.ts",
                 "apps/backend/src/game/magicLearning.ts"
             ],
             "checks": [
                 "apps/backend/tests/arcanist-attacks.test.ts",
+                "apps/backend/tests/active-magic.test.ts",
+                "apps/backend/tests/chains-critical.test.ts",
+                "apps/backend/tests/projectile-aim.test.ts",
                 "apps/backend/tests/ability-usage.test.ts",
                 "apps/backend/tests/ability-rules.test.ts"
             ],
@@ -315,12 +324,14 @@
                 "apps/backend/src/game/abilityCommands.ts",
                 "apps/backend/src/game/abilityDamage.ts",
                 "apps/backend/src/game/combatArchery.ts",
+                "apps/backend/src/game/combatProjectileRelease.ts",
                 "apps/backend/src/game/constellationArrowStars.ts",
                 "contracts/src/arrowAbilities.ts"
             ],
             "checks": [
                 "apps/backend/tests/ranger-attacks.test.ts",
                 "apps/backend/tests/archery-combat.test.ts",
+                "apps/backend/tests/projectile-aim.test.ts",
                 "apps/backend/tests/ability-usage.test.ts"
             ],
             "facts": {}

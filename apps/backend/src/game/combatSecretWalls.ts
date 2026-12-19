@@ -1,6 +1,7 @@
 import type {
     AttackGeometry,
     GameEventPayload,
+    ProjectilePath,
     Vector2,
 } from '@my-game-ratata/contracts'
 
@@ -10,7 +11,6 @@ import type { PendingAttackHit } from './characterState'
 import type { AttackContext } from './combat'
 import { resolveRawAttackDamage } from './combatDamage'
 import { isInAttackGeometry } from './combatGeometry'
-import { arrowReleasePath } from './combatProjectileRelease'
 import { clamp } from './math'
 import type { NavigationService } from './navigation'
 import { firstSolidImpact } from './tileRay'
@@ -18,7 +18,7 @@ import { withWorldSound } from './worldSound'
 
 export function pendingWallContact(
     { actor, navigation, secrets }: AttackContext,
-    attack: PendingAttackHit,
+    path: ProjectilePath | undefined,
     geometry: AttackGeometry,
     contact: { position: Vector2 } | undefined,
     area: boolean
@@ -27,16 +27,16 @@ export function pendingWallContact(
     if (wall === undefined || navigation === undefined) {
         return undefined
     }
-    const spark = attack.sparkPath
-    const path =
-        spark === undefined
-            ? arrowReleasePath(actor, attack, contact)
-            : { origin: spark.origin, aim: contact?.position ?? spark.endpoint }
     const hit =
         path === undefined
             ? (contact === undefined || area) &&
               touchesWall(navigation, actor.position, wall.position, geometry)
-            : firstWallHit(navigation, path.origin, path.aim, wall.position)
+            : firstWallHit(
+                  navigation,
+                  path.origin,
+                  path.endpoint,
+                  wall.position
+              )
     return hit ? wall.id : undefined
 }
 

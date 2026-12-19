@@ -18,10 +18,10 @@ import { isInZones } from './combatGeometry'
 import {
     attackContactOrigin,
     compareAttackContacts,
-    directionalSniperReaches,
+    directionalProjectileReaches,
+    selectedProjectileReaches,
 } from './combatProjectileRelease'
 import type { GraveCombatContext, GraveCombatTarget } from './graveRules'
-import { distance } from './math'
 import type { NavigationService } from './navigation'
 import { withWorldSound } from './worldSound'
 
@@ -61,10 +61,10 @@ export function findGraveHit(
                     context.navigation,
                     origin
                 ) &&
-                isInZones(grave, context.actor.attackZones) &&
-                (attack.maxRange === undefined ||
-                    distance(origin, grave.position) <= attack.maxRange) &&
-                directionalSniperReaches(context, attack, grave.position)
+                (attack.maxRange !== undefined && attack.target !== undefined
+                    ? selectedProjectileReaches(attack, origin, grave.position)
+                    : isInZones(grave, context.actor.attackZones)) &&
+                directionalProjectileReaches(context, attack, grave)
         )
         .sort((a, b) => compareAttackContacts(attack, origin, a, b))[0]
 }

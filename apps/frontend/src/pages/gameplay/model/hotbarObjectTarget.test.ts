@@ -1,4 +1,9 @@
-import { abilityIds, forwardShot, isAttackAbility } from '@my-game-ratata/contracts'
+import {
+    ABILITY_DEFINITIONS,
+    abilityIds,
+    forwardShot,
+    isAttackAbility,
+} from '@my-game-ratata/contracts'
 import { mount } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
 
@@ -279,3 +284,88 @@ it('casts fire at a friendly selection or forward and never turns two casts into
         wrapper.unmount()
     }
 })
+
+it.each(['fireball', 'greater_fireball'] as const)(
+    'keeps a distant %s aim in the command and tooltip until the target is hidden',
+    async (abilityId) => {
+        const player = characterFixture('caster', {
+            abilities: { known: [abilityId], cooldowns: {}, casting: null, barrier: null },
+        })
+        const position = { x: 160, y: 120 }
+        const target = characterFixture('enemy', { faction: 'monsters', position })
+        const grave = graveFixture({ position })
+        const wrapper = mount(ActionHotbar, {
+            props: { player, target, characters: [player, target], blocked: false },
+        })
+        try {
+            const tooltip = () => wrapper.findAll('.hotbar-slot')[1]!.attributes('aria-description')
+            expect(tooltip()).toContain(target.nickname)
+            expect(tooltip()).toContain('Снаряд не долетит до цели')
+            wrapper.vm.activate(1)
+            await wrapper.setProps({ canReach: () => false })
+            expect(tooltip()).toContain('Вперёд')
+            wrapper.vm.activate(1)
+            await wrapper.setProps({ target: undefined, grave })
+            expect(tooltip()).toContain('В выбранную могилу')
+            expect(tooltip()).toContain('Снаряд не долетит до цели')
+            wrapper.vm.activate(1)
+            const cast = { type: 'use_ability', abilityId }
+            expect(wrapper.emitted('command')).toEqual([
+                [{ ...cast, targetId: target.id }],
+                [cast],
+                [{ ...cast, target: { kind: 'grave', id: grave.id } }],
+            ])
+        } finally {
+            wrapper.unmount()
+        }
+    }
+)
+
+it.each(['arrow', 'spark'] as const)(
+    'directs a ranged basic %s at a distant dummy or active grave',
+    async (basicAttackKind) => {
+        const player = characterFixture('self', { basicAttackKind })
+        const position = { x: 80, y: 60 }
+        const target = characterFixture('dummy', { trainingTarget: { areaId: 'yard' }, position })
+        const grave = graveFixture({ position })
+        const wrapper = mount(ActionHotbar, {
+            props: { player, target, characters: [player, target], blocked: false },
+        })
+        try {
+            wrapper.vm.activate(0)
+            await wrapper.setProps({ target: undefined, grave })
+            wrapper.vm.activate(0)
+            expect(wrapper.emitted('command')).toEqual([
+                [{ type: 'attack', targetId: target.id }],
+                [{ type: 'attack', target: { kind: 'grave', id: grave.id } }],
+            ])
+        } finally {
+            wrapper.unmount()
+        }
+    }
+)
+
+it.each(['shot', 'spark'] as const)(
+    'shows the approach hint for %s just beyond the diagonal flight limit',
+    async (abilityId) => {
+        const player = characterFixture('hero', {
+            abilities: { known: [abilityId], cooldowns: {}, casting: null, barrier: null },
+        })
+        const range = ABILITY_DEFINITIONS[abilityId].range
+        const target = characterFixture('enemy', {
+            faction: 'monsters',
+            position: { x: range, y: 10 },
+        })
+        const wrapper = mount(ActionHotbar, {
+            props: { player, target, characters: [player, target], blocked: false },
+        })
+        try {
+            const tooltip = () => wrapper.findAll('.hotbar-slot')[1]!.attributes('aria-description')
+            expect(tooltip()).toContain('Подойдёт к выбранной цели')
+            await wrapper.setProps({ target: { ...target, position: { x: range - 1, y: 10 } } })
+            expect(tooltip()).not.toContain('Подойдёт к выбранной цели')
+        } finally {
+            wrapper.unmount()
+        }
+    }
+)

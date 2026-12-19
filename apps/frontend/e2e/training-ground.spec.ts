@@ -161,7 +161,7 @@ for (const mobile of [false, true]) {
         await page.setViewportSize(
             mobile ? { width: 390, height: 844 } : { width: 1280, height: 800 }
         )
-        const name = `yard-${info.project.name}-${mobile}`
+        const name = `yard-${info.project.name}-${Number(mobile)}-${info.repeatEachIndex}`
         const yard = await joinTrainingGround(page, name)
         const playerId = await page.evaluate(() => window.__ratataTest!.getState().localPlayerId)
         const canvas = page.locator('canvas[data-game-canvas=true]')
@@ -204,6 +204,12 @@ for (const mobile of [false, true]) {
                 )
             )
             .toBe(true)
+        // Navigation accepts a one-pixel tolerance. Check that the observer
+        // stays at the actual arrival point while the guest shoots.
+        const arrived = await playerPosition(page)
+        expect(
+            Math.hypot(arrived.x - yard.outside.x, arrived.y - yard.outside.y)
+        ).toBeLessThanOrEqual(1)
         const outsideHit = hits.length
         // A second ranger connects and walks through the same validated socket
         // commands. Its shot is observed from outside without opening another
@@ -216,9 +222,7 @@ for (const mobile of [false, true]) {
         const observedGuest = hits.slice(outsideHit).find((hit) => hit.actorId === guest.actorId)
         expect(observedGuest).not.toHaveProperty('amount')
         expect(await dummyState(page)).toEqual(before)
-        expect(await page.evaluate(() => window.__ratataTest!.getState().player!.position)).toEqual(
-            yard.outside
-        )
+        expect(await playerPosition(page)).toEqual(arrived)
         await expect(canvas).not.toHaveAttribute('data-training-guides')
         await page.screenshot({ path: info.outputPath('training-outside.png') })
 
@@ -267,6 +271,7 @@ async function expectForwardSniperHit(
     await page.keyboard.press('Escape')
     await navigate(page, yard.outside)
     await navigate(page, yard.inside)
+    await waitForTrainingFrame(page, yard.inside)
     await expect(selectedWorldTarget(page)).toHaveCount(0)
     await expect
         .poll(() => page.evaluate(() => window.__ratataTest!.getState().player!.facing))
@@ -278,6 +283,10 @@ async function expectForwardSniperHit(
     await waitForAttackIdle(page)
 }
 
+async function playerPosition(page: Page) {
+    return page.evaluate(() => window.__ratataTest!.getState().player!.position)
+}
+
 async function expectCloseQuickShot(
     page: Page,
     playerId: string | undefined,
@@ -285,9 +294,7 @@ async function expectCloseQuickShot(
     hits: GameEventPayload[],
     targetPosition: Vector2
 ): Promise<void> {
-    const playerPosition = () =>
-        page.evaluate(() => window.__ratataTest!.getState().player!.position)
-    const origin = await playerPosition()
+    const origin = await playerPosition(page)
     expect(Math.abs(targetPosition.x - origin.x)).toBeGreaterThan(SHOT_HALF_WIDTH)
     expect(Math.abs(targetPosition.y - origin.y)).toBeGreaterThan(SHOT_HALF_WIDTH)
     await page.keyboard.press('Digit2')
@@ -297,7 +304,7 @@ async function expectCloseQuickShot(
         phases.find((event) => event.actionId === quickHit?.actionId && event.phase === 'completed')
     ).toMatchObject({ projectile: { origin, endpoint: targetPosition } })
     await waitForAttackIdle(page)
-    expect(await playerPosition()).toEqual(origin)
+    expect(await playerPosition(page)).toEqual(origin)
 }
 
 async function expectArrowHit(

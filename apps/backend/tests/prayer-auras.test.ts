@@ -5,10 +5,12 @@ import { AdventureService } from '../src/game/adventure'
 import type { GameCharacter } from '../src/game/character'
 import type { PendingAttackHit } from '../src/game/characterState'
 import { attemptAbilityAttack, attemptAttack } from '../src/game/combat'
+import { resolveContactBatch } from '../src/game/combatContacts'
 import { applyAttackStun, resolveAttackDamage } from '../src/game/combatDamage'
 import { defendContact } from '../src/game/combatDefense'
 import { takeProjectileInterruptions } from '../src/game/combatInterruption'
 import { observeCombatEvent } from '../src/game/combatObservation'
+import { castUtilitySpell } from '../src/game/magicAbilities'
 import { advanceCharacter } from '../src/game/movement'
 import { NavigationService } from '../src/game/navigation'
 import { PartyService } from '../src/game/parties'
@@ -256,6 +258,30 @@ describe('shared continuous prayer effects', () => {
             })
         ).toMatchObject({ absorbed: 5, hpDamage: 1 })
         expect(undead.hp).toBe(hp - 1)
+    })
+})
+
+it('gives Chains priority over the ward minimum on a successful hit', () => {
+    const { source, living, undead, context } = fixture()
+    channel(source, { wardRank: 1, wardTargetIds: [undead.id] })
+    expect(prayerAuraEffects(undead, 1000).minimumDamage).toBe(true)
+    const mage = abilityHero('arcanist')
+    castUtilitySpell(mage, 'chains', context)
+    const events = resolveContactBatch(
+        {
+            actor: undead,
+            targets: [living],
+            now: 1000,
+            tileSize: 16,
+            random: () => 0.5,
+            respawnDelayMsFor: () => 15000,
+        },
+        attack,
+        [living]
+    )
+    expect(events.find((event) => event.kind === 'damage')).toMatchObject({
+        amount: 5,
+        critical: true,
     })
 })
 

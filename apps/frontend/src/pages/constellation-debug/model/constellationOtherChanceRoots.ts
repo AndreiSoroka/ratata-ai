@@ -1,3 +1,5 @@
+import { tGame } from '@/shared/lib/i18n'
+
 import { chanceFormula, withChanceFormulas } from './constellationChanceFormula'
 import type { ConstellationEffectChance } from './constellationChanceTypes'
 
@@ -21,6 +23,7 @@ export function describeOtherRootChance(id: string): ConstellationEffectChance {
                 ],
                 notes: [
                     'Нельзя вывести единую вероятность из одного факта открытия корня. Цена, видимость, дистанция, направление, жизнь цели и состояние атакующего проверяются до эффекта.',
+                    tGame('game.constellationFormula.chainsCritical'),
                 ],
             },
             [
@@ -68,6 +71,7 @@ function describeMagicRoot(): ConstellationEffectChance {
             ],
             notes: [
                 'Бонус крита меча к Искре не добавляется. Полностью поглощённое попадание не уменьшает HP. Для команды по-прежнему нужны изученная способность, ресурсы и готовность действовать.',
+                tGame('game.constellationFormula.chainsCritical'),
             ],
         },
         [

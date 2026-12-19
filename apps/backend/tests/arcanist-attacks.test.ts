@@ -148,7 +148,7 @@ it('casts forward Spark into empty space with its own costs and a server-pinned 
 })
 
 it.each(['character', 'grave'] as const)(
-    'releases a missed Spark along its original %s aim, capped at range',
+    'caps a missed Spark using the last visible %s position at release',
     (kind) => {
         const f = setup()
         const aim = { x: 180, y: 116 }
@@ -180,7 +180,7 @@ it.each(['character', 'grave'] as const)(
             Math.hypot(endpoint.x - origin.x, endpoint.y - origin.y)
         ).toBeCloseTo(ABILITY_DEFINITIONS.spark.range)
         expect((endpoint.y - origin.y) / (endpoint.x - origin.x)).toBeCloseTo(
-            0.2
+            kind === 'character' ? 16 / 125 : 16 / 80
         )
         expect(events).toContainEqual(expect.objectContaining({ kind: 'miss' }))
     }
@@ -221,6 +221,7 @@ it.each([
     f.spark()
     const events = resolvePendingAttackHit(f.attack(sparkHitAt))
     expect(events.some((event) => event.kind === 'damage')).toBe(hit)
+    expect(events[0]?.projectile?.endpoint).toEqual({ x: 180, y: 100 })
 })
 
 it('stops Spark at walls and rejects missing resources before costs', () => {

@@ -224,15 +224,17 @@ it('keeps a manually selected target when firing an explicitly targeted ability'
     }
 })
 
-it('keeps an out-of-range hostile in focus while firing a ranged basic attack forward', async () => {
-    const player = characterFixture('self', { basicAttackKind: 'arrow' })
-    const enemy = hostileAt('enemy', 80)
+it.each(['arrow', 'spark'] as const)('aims %s at a manual distant target', async (kind) => {
+    const player = characterFixture('self', { basicAttackKind: kind })
+    const enemy = hostileAt('enemy', 80, { position: { x: 80, y: 60 } })
     const { attacks, wrapper } = mountCombatOverlay(player, [enemy])
     try {
+        pressCombatKey('Digit1')
+        expect(wrapper.vm.selectedId).toBeUndefined()
         expect(wrapper.vm.select(enemy.id)).toBe(true)
         await wrapper.vm.$nextTick()
         pressCombatKey('Digit1')
-        expect(attacks()).toEqual([{ type: 'attack' }])
+        expect(attacks()).toEqual([{ type: 'attack' }, { type: 'attack', targetId: enemy.id }])
         expect(wrapper.vm.selectedId).toBe(enemy.id)
     } finally {
         wrapper.unmount()

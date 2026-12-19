@@ -25,11 +25,7 @@ import type { GameCharacter } from './character'
 import { canObserveRoomCharacter } from './characterSight'
 import { availableToAttack, isTargetInAttackRange } from './combat'
 import { sniperAttackGeometry } from './combatArchery'
-import {
-    buildAbilityAttackZones,
-    isInAttackGeometry,
-    isInZones,
-} from './combatGeometry'
+import { isInAttackGeometry, reachedAbilityLane } from './combatGeometry'
 import {
     attackAbilityMovementBlocked,
     manualMovementPreemptsAttack,
@@ -236,7 +232,7 @@ export function reachedAutoActionTarget(
         )
     }
     return id === 'shot' || id === 'spark' || id === 'skeleton_strike'
-        ? isInZones(target, buildAbilityAttackZones(actor, id, tileSize, true))
+        ? reachedAbilityLane(actor, target, id, tileSize, true)
         : distance(actor.position, target.position) <=
               effectiveAbility(actor, id, tileSize).range
 }

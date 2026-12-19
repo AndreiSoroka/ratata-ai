@@ -42,7 +42,7 @@ export const constellationEnglishArcana: Readonly<Record<string, StarText>> = {
     ],
     'magic.chains': [
         'Chains',
-        'Holds everyone nearby in place while the caster channels the spell.',
+        'Binds nearby characters. You must stand still to channel the spell. Your own Chains never bind you.',
     ],
     'magic.blink': [
         'Blink',
@@ -62,7 +62,7 @@ export const constellationEnglishArcana: Readonly<Record<string, StarText>> = {
     ],
     'magic.chains_party': [
         'Freedom for the party',
-        'Living members of your party can move within your Chains.',
+        'Your Chains leave living members of your party unbound.',
     ],
     'magic.spell_economy1': ['Mana control I', 'Spells cost 20% less mana.'],
     'magic.spell_economy2': ['Mana control II', 'Spells cost 40% less mana.'],
@@ -111,7 +111,7 @@ export const constellationEnglishArcana: Readonly<Record<string, StarText>> = {
     'life.dash': ['Second wind', 'Dashing costs 10% less energy.'],
     'magic.fireball': [
         'Firebolt',
-        'Firebolt explodes at the selected point and burns everyone in the area.',
+        'Firebolt flies toward the selected target and burns everyone caught in the blast.',
     ],
     'magic.greater_fireball': [
         'Greater fireball',

@@ -29,7 +29,7 @@ import {
     guardBlocksBinding,
 } from './bladeHotbar'
 import type { HotbarBinding } from './hotbarBindings'
-import { combatAddress, focusedCombatAddress } from './hotbarCombatTarget'
+import { focusedCombatAddress } from './hotbarCombatTarget'
 import type { createGestures } from './hotbarGestures'
 import {
     canRequestHotbarPrayer,
@@ -173,7 +173,7 @@ export function createActivator(
                 emit('command', { type: 'weak_auto_attack' })
                 return
             }
-            activateBasicAttack(props, emit, gestures, index, combatAddress(props))
+            activateBasicAttack(props, emit, gestures, index, focusedCombatAddress(props))
             return
         }
         if (gestures.repeat(index, binding)) return

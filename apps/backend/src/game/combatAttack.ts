@@ -17,11 +17,7 @@ import type { GameCharacter } from './character'
 import type { ArrowAttack } from './characterState'
 import { type AttackContext, availableToStartAttack } from './combat'
 import { startCombatAction } from './combatActions'
-import {
-    canAimSniperAt,
-    sniperAttackGeometry,
-    startArrowAttack,
-} from './combatArchery'
+import { sniperAttackGeometry, startArrowAttack } from './combatArchery'
 import { prepareTarget, targetWithinZones } from './combatAttackTarget'
 import {
     buildAbilityAttackZones,
@@ -44,7 +40,8 @@ export function attemptAttack(context: AttackContext): GameEventPayload[] {
     if (kind === 'arrow' || kind === 'spark') {
         return attemptAbilityAttack(
             context,
-            kind === 'arrow' ? 'shot' : 'spark'
+            kind === 'arrow' ? 'shot' : 'spark',
+            'basic'
         )
     }
     const { actor, now } = context
@@ -88,7 +85,8 @@ export function attemptAttack(context: AttackContext): GameEventPayload[] {
 }
 export function attemptAbilityAttack(
     context: AttackContext,
-    id: AttackAbilityId
+    id: AttackAbilityId,
+    source: 'basic' | 'ability' = 'ability'
 ): GameEventPayload[] {
     if (isBladeAttackAbility(id)) {
         return attemptBladeTechnique(context, id)
@@ -98,17 +96,15 @@ export function attemptAbilityAttack(
     const selected = context.targets.find(
         (target) => target.id === context.targetId
     )
-    if (
-        !canStartArrow(context, id, selected) ||
-        !abilityStartReady(context, id)
-    ) {
+    if (!abilityStartReady(context, id)) {
         return []
     }
     const geometry = prepareAbilityGeometry(
         context,
         id,
         definition.range,
-        selected
+        selected,
+        source
     )
     if (geometry === undefined) {
         return []
@@ -131,7 +127,8 @@ function prepareAbilityGeometry(
     context: AttackContext,
     id: AttackAbilityId,
     range: number,
-    selected: GameCharacter | undefined
+    selected: GameCharacter | undefined,
+    source: 'basic' | 'ability'
 ): AttackGeometry | undefined {
     const { actor, tileSize } = context
     if (id === 'sniper_shot' && selected !== undefined) {
@@ -145,10 +142,13 @@ function prepareAbilityGeometry(
         actor,
         id,
         tileSize,
-        selected !== undefined
+        selected !== undefined,
+        range
     )
     actor.attackZones = zones
-    return targetWithinZones(context)
+    // A ranged basic attack fires immediately. A queued ability still approaches first.
+    const immediate = source === 'basic' && (id === 'shot' || id === 'spark')
+    return immediate || targetWithinZones(context)
         ? { kind: 'rectangles', zones }
         : undefined
 }
@@ -181,8 +181,10 @@ function payAbilityAttack(
                 id === 'skeleton_strike' || id === 'shot'
                     ? closeContactRadius(context, selected)
                     : undefined,
-            ...(arrow === undefined ? {} : { arrow }),
-            ...(sparkPath === undefined ? {} : { sparkPath }),
+            ...(arrow === undefined ? {} : { arrow, maxRange: arrow.range }),
+            ...(sparkPath === undefined
+                ? {}
+                : { sparkPath, maxRange: definition.range }),
             abilityId: id,
             weaponAttack: id === 'skeleton_strike',
             canStun: id === 'skeleton_strike',
@@ -240,21 +242,6 @@ function startSparkPath(
     return path
 }
 
-function canStartArrow(
-    context: AttackContext,
-    id: AttackAbilityId,
-    selected: GameCharacter | undefined
-): boolean {
-    if (id !== 'sniper_shot') {
-        return true
-    }
-    return (
-        context.target === undefined &&
-        (context.targetId === undefined ||
-            (selected !== undefined && canAimSniperAt(context, selected)))
-    )
-}
-
 function abilityStartReady(
     context: AttackContext,
     id: AttackAbilityId
@@ -264,7 +251,7 @@ function abilityStartReady(
         !attackAbilityMovementBlocked(context.actor, id, context.now) &&
         ready(context) &&
         abilityReady(context.actor, id, context.now) &&
-        prepareTarget(context)
+        prepareTarget(context, id)
     )
 }
 function brokenWeapon(actor: GameCharacter): boolean {

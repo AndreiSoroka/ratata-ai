@@ -13,6 +13,7 @@ import { combatHitQuality } from './combatHitQuality'
 import { clearCombatTransient } from './combatState'
 import { constellationModifiers } from './constellationModifiers'
 import { fatZombieBonuses } from './fatZombieModifiers'
+import { magicRootedUntil } from './magicState'
 import {
     type PrayerAuraEffects,
     prayerAuraEffects,
@@ -22,36 +23,62 @@ import {
 import { hasEquippedSword } from './skillProgression'
 import { slimeBonuses } from './slimeProgression'
 import { boneStrikeStunBonus } from './undeadCombat'
+
+export interface ImpactTarget {
+    target: GameCharacter
+    chained: boolean
+}
+
+/** Damage to a channeling mage can end Chains midway through the same hit. */
+export function captureImpactTargets(
+    targets: readonly GameCharacter[],
+    now: number
+): ImpactTarget[] {
+    return targets.map((target) => ({
+        target,
+        chained: magicRootedUntil(target, now) > now,
+    }))
+}
+
+export function criticalDamage(actor: GameCharacter, roll: number): number {
+    return roll * actor.config.combat.critMultiplier
+}
+
+interface AttackDamageOptions {
+    effects?: PrayerAuraEffects
+    critBonus?: number
+    chained?: boolean
+}
+
 export function resolveRawAttackDamage(
     actor: GameCharacter,
     attack: PendingAttackHit,
     random: () => number,
     now = Date.now(),
-    effects: PrayerAuraEffects = prayerAuraEffects(actor, now),
-    contactCritBonus = 0
+    {
+        effects = prayerAuraEffects(actor, now),
+        critBonus = 0,
+        chained = false,
+    }: AttackDamageOptions = {}
 ): { amount: number; critical: boolean; hitQuality: CombatHitQuality } {
     const stats = resolveCharacterStats(actor.config, actor.equipment)
-    const definition =
-        attack.abilityId === undefined
-            ? undefined
-            : ABILITY_DEFINITIONS[attack.abilityId]
-    const low = definition?.damage ?? stats.minDamage
-    const high = definition?.maxDamage ?? stats.maxDamage
-    const roll = effects.minimumDamage
-        ? low
-        : Math.floor(low + random() * (high - low + 1))
-    let amount = roll
-    const critical = attackCritical(
-        actor,
-        attack,
-        stats.critChance + contactCritBonus,
-        random,
-        now,
-        effects
-    )
-    if (critical) {
-        amount *= actor.config.combat.critMultiplier
-    }
+    const { low, high } = attackDamageRange(attack, stats)
+    const roll = chained
+        ? high
+        : effects.minimumDamage
+          ? low
+          : Math.floor(low + random() * (high - low + 1))
+    const critical =
+        chained ||
+        attackCritical(
+            actor,
+            attack,
+            stats.critChance + critBonus,
+            random,
+            now,
+            effects
+        )
+    const amount = critical ? criticalDamage(actor, roll) : roll
     return {
         amount: Math.max(0, applyAttackBonuses(actor, attack, amount)),
         critical,
@@ -62,6 +89,19 @@ export function resolveRawAttackDamage(
             critical,
             attack.underpowered === true
         ),
+    }
+}
+function attackDamageRange(
+    attack: PendingAttackHit,
+    stats: ReturnType<typeof resolveCharacterStats>
+) {
+    const definition =
+        attack.abilityId === undefined
+            ? undefined
+            : ABILITY_DEFINITIONS[attack.abilityId]
+    return {
+        low: definition?.damage ?? stats.minDamage,
+        high: definition?.maxDamage ?? stats.maxDamage,
     }
 }
 function applyAttackBonuses(
@@ -88,7 +128,9 @@ export function resolveAttackDamage(
     now = Date.now(),
     effects: PrayerAuraEffects = prayerAuraEffects(actor, now)
 ) {
-    const result = resolveRawAttackDamage(actor, attack, random, now, effects)
+    const result = resolveRawAttackDamage(actor, attack, random, now, {
+        effects,
+    })
     return { ...result, amount: Math.max(1, Math.round(result.amount)) }
 }
 function attackCritical(

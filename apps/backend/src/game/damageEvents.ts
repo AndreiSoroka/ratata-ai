@@ -97,6 +97,9 @@ export function damageEvent(
         amount,
         damageKind: input.damageKind,
         hitQuality: input.hitQuality ?? 'normal',
+        ...(input.hitQuality === undefined
+            ? {}
+            : { critical: input.hitQuality === 'critical' }),
     }
     return withWorldSound(
         authorizedRetaliation === undefined

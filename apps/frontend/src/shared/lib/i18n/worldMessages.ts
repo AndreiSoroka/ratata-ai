@@ -50,7 +50,11 @@ export const worldMessages = {
     backpack: ['Рюкзак:', 'Backpack:'],
     backpackAndContainer: ['Рюкзак и {container}', 'Backpack and {container}'],
     betweenLifeAndDeath: ['МЕЖДУ ЖИЗНЬЮ И СМЕРТЬЮ', 'BETWEEN LIFE AND DEATH'],
-    bindsMovement: ['Сковывает движение в круге', 'Binds movement within the circle'],
+    beyondFlightRange: ['Снаряд не долетит до цели', 'Target beyond projectile range'],
+    bindsMovement: [
+        'Сковывает цели в круге. При попадании по ним гарантирован крит с максимальным уроном',
+        'Binds targets in the circle. Hits on bound targets always deal maximum critical damage',
+    ],
     blacklisted: ['В чёрном списке Новогорода', 'Blacklisted in Novogorod'],
     body: ['Тело', 'Body'],
     bodyLower: ['тело', 'body'],

@@ -1,5 +1,7 @@
 import { ABILITY_DEFINITIONS } from '@my-game-ratata/contracts'
 
+import { tGame } from '@/shared/lib/i18n'
+
 import { type ConstellationStar, UNDEAD_ARROW_CATCH_CHANCE } from '../api/constellationRules'
 import { describeBladeEffectChance } from './constellationBladeChance'
 import { chanceFormula, withChanceFormulas } from './constellationChanceFormula'
@@ -82,10 +84,11 @@ export function describeOtherEffectChance(
 function describeSniperChance(): ConstellationEffectChance {
     return withChanceFormulas(
         {
-            summary: 'Снайперский выстрел использует обычную защиту от стрел и бросок крита.',
+            summary: 'Снайперский выстрел учитывает обычную защиту от стрел.',
             examples: [],
             notes: [
                 'Прицеливание требует видимой цели. Препятствия и дальность проверяются при выпуске.',
+                tGame('game.constellationFormula.chainsCritical'),
             ],
         },
         [
@@ -101,8 +104,7 @@ function describeArrowCritical(): ConstellationEffectChance {
     return withChanceFormulas(
         {
             deterministic: true,
-            summary:
-                'Бонус +3 п.п. применяется всегда при подходящей атаке; критический удар остаётся случайным.',
+            summary: 'Бонус повышает обычный шанс крита Быстрого выстрела на 3 п.п.',
             examples: [
                 {
                     label: 'При исходном критическом шансе 5%',
@@ -120,6 +122,7 @@ function describeArrowCritical(): ConstellationEffectChance {
             notes: [
                 'Этот бонус действует только на Выстрел и не получает дополнительно бонус крита клинка.',
                 'Геометрия и доступность цели проверяются заранее. Барьер может поглотить даже критическое попадание целиком.',
+                tGame('game.constellationFormula.chainsCritical'),
             ],
         },
         [
@@ -142,16 +145,21 @@ function describeFireball(id: string): ConstellationEffectChance {
                 '100% попадания по тем, кого накрыл взрыв без преграды. Отдельных бросков на уклонение и крит нет.',
             examples: [],
             notes: [
-                'Сервер проверяет изучение заклинания, дальность и видимость точки, ману и возможность действовать. Стена между взрывом и целью защищает от урона.',
+                'За пределами дальности видимая цель задаёт направление полёта. Стена между взрывом и целью защищает от урона.',
+                tGame('game.constellationFormula.chainsCritical'),
             ],
         },
         [
-            chanceFormula('Границы урона взрыва', '[round(L × K); round(H × K)]', {
-                L: `Нижняя базовая граница урона: ${definition.damage ?? 0}.`,
-                H: `Верхняя базовая граница урона: ${definition.maxDamage ?? 0}.`,
-                K: 'Множитель «Жара»: 1.10 при изученной звезде, иначе 1.',
-                round: 'Округление до ближайшего целого.',
-            }),
+            chanceFormula(
+                'Границы урона взрыва до крита и защиты',
+                '[round(L × K); round(H × K)]',
+                {
+                    L: `Нижняя базовая граница урона: ${definition.damage ?? 0}.`,
+                    H: `Верхняя базовая граница урона: ${definition.maxDamage ?? 0}.`,
+                    K: 'Множитель «Жара»: 1.10 при изученной звезде, иначе 1.',
+                    round: 'Округление до ближайшего целого.',
+                }
+            ),
             chanceFormula('Потеря здоровья цели', 'min(H, max(0, D − B))', {
                 H: 'Текущее здоровье цели до попадания.',
                 D: 'Рассчитанный урон.',
@@ -179,7 +187,7 @@ function describeRunicEcho(): ConstellationEffectChance {
             ],
             notes: [
                 'Заряд расходуется при запуске оплаченного Быстрого выстрела, даже если затем случится промах или уклонение. Новое полезное заклинание обновляет время, но не складывает заряды.',
-                'Множитель активного заряда применяется перед итоговым округлением урона. Усиленный выстрел может быть направлен в другую допустимую цель. Уклонение, крит и поглощение Барьером остаются отдельными проверками.',
+                'Множитель активного заряда применяется перед итоговым округлением урона. Усиленный выстрел может быть направлен в другую допустимую цель. Заряд сохраняет обычные правила уклонения, крита и поглощения Барьером.',
                 'Не путайте с открытием звезды: там нужны два полезных попадания по одной цели за ≤5000 мс включительно; здесь конец действия заряда строгий.',
             ],
         },

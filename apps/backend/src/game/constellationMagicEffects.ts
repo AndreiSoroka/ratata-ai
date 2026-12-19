@@ -66,10 +66,14 @@ function magicEffect(
                     `Расходует ${format.format(drainManaPerSecond * spellManaMultiplier)} MP/с во время удержания.`,
                     `Costs ${englishFormat.format(drainManaPerSecond * spellManaMultiplier)} MP/s while held.`
                 ),
+                effectRow(
+                    'По скованной цели удары в ближнем бою, стрелы, Искра и огненные взрывы всегда критические. Множитель крита применяется к максимальному базовому урону. Защита действует.',
+                    'Melee attacks, arrows, Spark and fire blasts always score critical hits against bound targets. The critical multiplier applies to maximum base damage. Defenses still work.'
+                ),
                 chainsPartyImmune
                     ? effectRow(
-                          'Живые участники вашего отряда могут перемещаться внутри Оков.',
-                          'Living party members can move within Chains.'
+                          'Ваши Оковы не сковывают живых участников отряда.',
+                          'Your Chains leave living party members unbound.'
                       )
                     : effectRow(
                           'Оковы удерживают также союзников.',
@@ -105,6 +109,10 @@ function fireSpellEffects(
     learned: ReadonlySet<string>
 ): EffectRow[] {
     const effects = [
+        effectRow(
+            'Если цель слишком далеко, снаряд летит в её сторону и взрывается при первом столкновении или на пределе дальности.',
+            'If the target is out of range, the projectile still flies toward it and explodes on first impact or at maximum range.'
+        ),
         effectRow(
             `Радиус взрыва — ${format.format(MAGIC_ABILITY_RULES[ability].radiusTiles)} кл. Взрыв поражает союзников и самого мага. Стены защищают.`,
             `Blast radius: ${englishFormat.format(MAGIC_ABILITY_RULES[ability].radiusTiles)} tiles. The blast hits allies and the caster. Walls provide cover.`

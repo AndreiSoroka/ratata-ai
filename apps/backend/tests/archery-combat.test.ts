@@ -330,7 +330,7 @@ describe('quick shot movement and learned effects', () => {
         expect(actor.abilities.availableAt.shot).toBe(1550)
     })
 
-    it('keeps the paid attack cycle and shoots from the moved position along the original facing', () => {
+    it('keeps the paid attack cycle and aims at the selected target from the moved position', () => {
         const { actor, target, at, stars, walk } = archerDuel()
         target.position = { x: 100, y: 145 }
         stars('moving_shot')
@@ -353,7 +353,7 @@ describe('quick shot movement and learned effects', () => {
             phase: 'completed',
             projectile: {
                 origin: actor.position,
-                endpoint: { x: actor.position.x, y: target.position.y },
+                endpoint: target.position,
             },
         })
         expect(damage(events)).toBeGreaterThan(0)

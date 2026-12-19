@@ -9,6 +9,7 @@ import {
 import type { GameCharacter } from './character'
 import { effectiveAbility } from './effectiveParameters'
 import { effectiveOrdinaryAttackZones } from './fatZombieModifiers'
+import { distance } from './math'
 
 export function buildAttackZones(
     actor: Pick<
@@ -89,9 +90,9 @@ export function buildAbilityAttackZones(
     actor: GameCharacter,
     id: AttackAbilityId,
     tileWidth = 0,
-    hasCharacterTarget = false
+    hasCharacterTarget = false,
+    range = effectiveAbility(actor, id, tileWidth).range
 ): AttackZone[] {
-    const range = effectiveAbility(actor, id, tileWidth).range
     return id === 'shot'
         ? quickShotZones(actor, range, hasCharacterTarget ? tileWidth : 0)
         : forwardAttackZones(
@@ -99,6 +100,31 @@ export function buildAbilityAttackZones(
               range,
               id === 'sniper_shot' ? SHOT_HALF_WIDTH : SPARK_HALF_WIDTH
           )
+}
+
+/** Approaching must clear both the existing facing corridor and the flight limit. */
+export function reachedAbilityLane(
+    actor: GameCharacter,
+    target: { position: Vector2 },
+    id: 'shot' | 'spark' | 'skeleton_strike',
+    tileWidth: number,
+    characterTarget: boolean
+): boolean {
+    const range = effectiveAbility(actor, id, tileWidth).range
+    return (
+        (id === 'skeleton_strike' ||
+            distance(actor.position, target.position) <= range + 1e-8) &&
+        isInZones(
+            target,
+            buildAbilityAttackZones(
+                actor,
+                id,
+                tileWidth,
+                characterTarget,
+                range
+            )
+        )
+    )
 }
 
 export function quickShotZones(

@@ -131,7 +131,19 @@ describe('chance formula boundaries and examples', () => {
         expect(chancePercent(0.0475)).toBe('4,75%')
     })
 
-    it('describes direct fireballs without critical or dodge rolls', () => {
+    it.each([
+        'blade.critical',
+        'arrow.critical',
+        'arrow.sniper_shot',
+        'magic.root',
+        'magic.chains',
+        'magic.fireball',
+        'magic.greater_fireball',
+    ])('explains the guaranteed maximum roll on bound targets for %s', (id) => {
+        expect(description(id).notes.join(' ')).toContain('максимальному базовому урону')
+    })
+
+    it('describes fireballs without random critical or dodge rolls', () => {
         for (const id of ['magic.fireball', 'magic.greater_fireball']) {
             const effect = description(id)
             expect(effect.summary).toContain('100%')

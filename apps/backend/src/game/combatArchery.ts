@@ -13,9 +13,9 @@ import { type AttackContext, isLegalAttackTarget } from './combat'
 import { quickShotZones } from './combatGeometry'
 import { constellationModifiers } from './constellationModifiers'
 import { distance, zeroVector } from './math'
-import { visibilityRadius } from './queries'
+import { NPC_OBSERVATION_RADIUS, visibilityRadius } from './queries'
 
-export function canAimSniperAt(
+export function canAimProjectileAt(
     context: AttackContext,
     target: GameCharacter,
     origin = context.actor.position
@@ -24,7 +24,7 @@ export function canAimSniperAt(
     return (
         isLegalAttackTarget(actor, target, context, origin) &&
         distance(origin, target.position) <=
-            visibilityRadius(actor, target, 240, now, origin)
+            visibilityRadius(actor, target, NPC_OBSERVATION_RADIUS, now, origin)
     )
 }
 
@@ -37,10 +37,14 @@ export function startArrowAttack(
 ): ArrowAttack {
     const { actor, now } = context
     const origin = { ...actor.position }
+    const point =
+        context.target === undefined
+            ? selected?.position
+            : context.graves?.get(context.target.id)?.position
     const aim =
-        selected === undefined
+        point === undefined
             ? forwardShot(origin, actor.facing, range).endpoint
-            : { ...selected.position }
+            : { ...point }
     const modifiers = constellationModifiers(actor)
     const lastPaidAttackAt = Math.max(
         actor.lastAttackAt,

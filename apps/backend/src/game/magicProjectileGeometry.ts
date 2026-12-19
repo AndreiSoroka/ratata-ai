@@ -1,9 +1,60 @@
 import type { Vector2 } from '@my-game-ratata/contracts'
 
 import type { AbilityContext } from './abilityContext'
+import { visibleTarget } from './autoActionTargets'
 import type { GameCharacter } from './character'
-import type { ProjectileFlight } from './magicProjectiles'
+import type { MagicProjectile, ProjectileFlight } from './magicProjectiles'
+import { distance, moveToward, normalize } from './math'
 import { firstSolidImpact } from './tileRay'
+
+export function fireAimAtCharacter(
+    actor: GameCharacter,
+    id: string,
+    range: number,
+    context: AbilityContext,
+    origin = actor.position
+): Vector2 | undefined {
+    const target =
+        id === actor.id
+            ? actor
+            : context.characters.find((candidate) => candidate.id === id)
+    return visibleTarget(actor, target, context) && target.alive
+        ? moveToward(origin, target.position, range)
+        : undefined
+}
+
+/** Recheck a moving focus once, keeping the original aim if sight was lost. */
+export function refreshFireAim(
+    projectile: MagicProjectile,
+    context: AbilityContext
+): void {
+    if (
+        projectile.abilityId === 'ash_exhaustion' ||
+        projectile.focus === undefined
+    ) {
+        return
+    }
+    const { actor, focus, position } = projectile
+    const aim = fireAimAtCharacter(
+        actor,
+        focus.targetId,
+        focus.range,
+        context,
+        position
+    )
+    if (aim === undefined) {
+        return
+    }
+    projectile.direction = normalize({
+        x: aim.x - position.x,
+        y: aim.y - position.y,
+    })
+    projectile.range = distance(position, aim)
+    const action = actor.combat.action
+    if (action?.id === projectile.id && action.geometry.kind === 'circle') {
+        action.geometry.center = aim
+    }
+}
 
 export function clearFlightDistance(
     projectile: ProjectileFlight,

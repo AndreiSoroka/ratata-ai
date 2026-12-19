@@ -78,7 +78,11 @@ function attackChance(node: ConstellationStar): ConstellationEffectChance {
                     value: tGame('game.constellationBlade.attackExampleValue'),
                 },
             ],
-            notes: [...resultNotes(node), tGame('game.constellationBlade.attackNote')],
+            notes: [
+                ...resultNotes(node),
+                tGame('game.constellationBlade.attackNote'),
+                tGame('game.constellationFormula.chainsCritical'),
+            ],
         },
         [
             chanceFormula(
@@ -110,7 +114,10 @@ function critical(b: Bonuses): ConstellationEffectChance {
                     ),
                 },
             ],
-            notes: [tGame('game.constellationBlade.criticalNote')],
+            notes: [
+                tGame('game.constellationBlade.criticalNote'),
+                tGame('game.constellationFormula.chainsCritical'),
+            ],
         },
         [
             chanceFormula(tGame('game.constellationBlade.criticalFormula'), 'min(95, C + B)', {

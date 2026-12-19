@@ -170,7 +170,7 @@ it.each([
         f.actor.progression.spellAvailableAt = 1001
     }
     if (reason === 'range') {
-        f.actor.position.x = 300
+        f.actor.position.x = 400
     }
     if (reason === 'wall') {
         vi.spyOn(f.context.navigation, 'hasLineOfSight').mockReturnValue(false)

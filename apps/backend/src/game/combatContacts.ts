@@ -14,6 +14,8 @@ import { arrowContactDamage } from './combatArchery'
 import { resolveCounterAttack } from './combatCounter'
 import {
     applyAttackStun,
+    captureImpactTargets,
+    type ImpactTarget,
     resolveAttackDamage,
     resolveRawAttackDamage,
 } from './combatDamage'
@@ -61,9 +63,9 @@ export function resolveContactBatch(
 ): GameEventPayload[] {
     const { actor, now } = context
     const factors = captureMasteryFactors(actor)
-    const contacts = targets.map((target) => ({
-        target,
-        contact: resolveCharacterContact(context, attack, target),
+    const contacts = captureImpactTargets(targets, now).map((impact) => ({
+        target: impact.target,
+        contact: resolveCharacterContact(context, attack, impact),
     }))
     const events = contacts.flatMap(({ contact }) => contact.events)
     let impact = contacts.reduce((sum, { contact }) => sum + contact.impact, 0)
@@ -110,9 +112,10 @@ export function resolveContactBatch(
 function resolveCharacterContact(
     context: AttackContext,
     attack: PendingAttackHit,
-    target: GameCharacter
+    impact: ImpactTarget
 ): ContactResult {
     const { actor, now } = context
+    const { target } = impact
     const random = context.random ?? Math.random
     if (
         attack.abilityId !== 'wide_swing' &&
@@ -130,13 +133,13 @@ function resolveCharacterContact(
                 : {}),
         }
     }
-    return resolveLandedContact(context, attack, target, defense, random)
+    return resolveLandedContact(context, attack, impact, defense, random)
 }
 
 function resolveLandedContact(
     context: AttackContext,
     attack: PendingAttackHit,
-    target: GameCharacter,
+    { target, chained }: ImpactTarget,
     defense: ContactDefense,
     random: () => number
 ): ContactResult {
@@ -157,14 +160,10 @@ function resolveLandedContact(
         delivery,
         now
     )
-    const roll = resolveRawAttackDamage(
-        actor,
-        withCombo,
-        random,
-        now,
-        undefined,
-        undead?.critBonus
-    )
+    const roll = resolveRawAttackDamage(actor, withCombo, random, now, {
+        chained,
+        critBonus: undead?.critBonus ?? 0,
+    })
     const result = resolveCharacterDamage({
         actor,
         target,
@@ -183,7 +182,7 @@ function resolveLandedContact(
     })
     const spends = attack.resourceSpends ?? []
     confirmCombatResourceSpend(actor, target, result, spends, now)
-    const events = contactEvents(result.events, attack, roll.critical)
+    const events = contactEvents(result.events, attack)
     if (result.hpDamage > 0) {
         drainHitEnergy(target, attack, result, defense.paidGuard)
         events.push(
@@ -271,8 +270,7 @@ function resolveGraveContacts(
 
 function contactEvents(
     source: GameEventPayload[],
-    attack: PendingAttackHit,
-    critical: boolean
+    attack: PendingAttackHit
 ): GameEventPayload[] {
     const { actionId, origin, abilityId } = attack
     return source.map((event) =>
@@ -282,7 +280,6 @@ function contactEvents(
                 origin ?? (abilityId === undefined ? 'basic' : 'ability'),
             delivery: attackDelivery(attack),
             ...(abilityId === undefined ? {} : { abilityId }),
-            ...(event.kind === 'damage' ? { critical } : {}),
         })
     )
 }

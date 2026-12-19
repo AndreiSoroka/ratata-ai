@@ -15,7 +15,7 @@ import type { AbilityContext } from './abilityContext'
 import { bladeTargetInReach } from './bladeTechniques'
 import type { GameCharacter } from './character'
 import { isTargetInAttackRange } from './combat'
-import { buildAbilityAttackZones, isInZones } from './combatGeometry'
+import { reachedAbilityLane } from './combatGeometry'
 import { effectiveAbility } from './effectiveParameters'
 import { legalGraveTarget } from './graveCombat'
 import { canApproachGravePurification } from './gravePrayer'
@@ -124,13 +124,12 @@ export function reachedAutoWorldTarget(
         )
     }
     return id === 'shot' || id === 'spark' || id === 'skeleton_strike'
-        ? isInZones(
+        ? reachedAbilityLane(
+              actor,
               grave,
-              buildAbilityAttackZones(
-                  actor,
-                  id,
-                  context.navigation.grid.tileWidth
-              )
+              id,
+              context.navigation.grid.tileWidth,
+              false
           )
         : distance(actor.position, grave.position) <=
               effectiveAbility(actor, id, context.navigation.grid.tileWidth)

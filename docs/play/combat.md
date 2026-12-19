@@ -21,12 +21,19 @@ A skeleton normally sees seven tiles. On open ground it hears casting and prayer
 ## Aim and repeat
 
 - Click a visible target or press **E** to cycle through nearby hostiles. Use **Tab** for non-hostiles and objects. Basic attack can pick the nearest visible enemy when you have no target.
-- An attack can move you into range of a compatible target. With an incompatible selection, directional attacks use your facing and keep your selection.
+- Quick Shot, Sniper Shot and Spark can move you into range before a single attack or a repeat. The projectile flies straight toward your selected visible target, even diagonally. If the target moves out of range while you aim, the shot falls short. With an incompatible selection, directional attacks use your facing and keep your selection.
+- Firebolt and Greater Fireball can aim at a target beyond their reach. The projectile flies toward it and explodes on first impact or at maximum range. The blast can still reach the target. Walls block the blast.
 - Activate a repeatable attack or prayer slot twice quickly to start **Auto-repeat**. The **↻** icon shows which slot is repeating. Press **Esc**, move manually or use a different action to end the repeat.
 - If a repeating melee attack is waiting for energy, activate its slot once for a weak hit. The repeat then waits for enough energy for a full strike.
 - If your equipped weapon is broken, remove or repair it before using it again. A human with an empty weapon slot uses a backup knife.
 
 See the [keyboard and mouse guide](keyboard-and-mouse.md), [ranged attacks](../../knowledge/combat/ranged.md) and [magic](../../knowledge/combat/magic.md).
+
+## Fighting around Chains
+
+When Chains bind a target at the moment of impact, melee hits (including counters), arrows, Spark and fire blasts **always score a critical hit**. The attacker’s critical multiplier applies to the highest base damage roll, even under Calming Light. Overlapping fields grant this benefit only once. Dodging, parrying, armor, resistances and Barrier still work. Chains leave poison, prayer and trap damage unchanged.
+
+Both sides are vulnerable. If a warrior and a skeleton are bound together, either can land a critical hit on the other. You stand still to channel your own Chains, but only another caster’s Chains can bind you. **Freedom for the party** makes living party members immune to your Chains.
 
 ## Prayer target priorities
 

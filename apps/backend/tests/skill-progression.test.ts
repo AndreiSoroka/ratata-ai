@@ -10,6 +10,7 @@ import { advanceRevive } from '../src/game/characterLife'
 import { syncAbilityConstellations } from '../src/game/constellations'
 import { NavigationService } from '../src/game/navigation'
 import { handleProgressionCommand } from '../src/game/progressionCommands'
+import { NPC_OBSERVATION_RADIUS } from '../src/game/queries'
 import { castSpell } from '../src/game/spellCasting'
 import { resolveTestSpells } from './abilityTestHelpers'
 
@@ -186,7 +187,7 @@ describe('authoritative ranged spells', () => {
 })
 
 describe('spell validation', () => {
-    it('rejects locked knowledge, offline or remote targets, walls, range, stun and insufficient mana without practice', () => {
+    it('rejects locked knowledge, offline or remote targets, walls, lost visibility, stun and insufficient mana without practice', () => {
         const actor = hero()
         const target = enemy()
         const message: ProgressionClientMessage = {
@@ -205,9 +206,9 @@ describe('spell validation', () => {
         target.locationId = 'map-0-0'
         check()
         target.locationId = actor.locationId
-        target.position.x += 161
+        target.position.x += NPC_OBSERVATION_RADIUS + 1
         check()
-        target.position.x -= 161
+        target.position.x -= NPC_OBSERVATION_RADIUS + 1
         actor.stunUntil = 2_000
         check()
         actor.stunUntil = 0

@@ -232,10 +232,10 @@ function chainsReach(
     position: Vector2
 ): boolean {
     return (
+        caster !== actor &&
         distance(channel.center, position) <= channel.radius + 1e-8 &&
         channel.navigation.hasLineOfSight(channel.center, position) &&
-        (caster === actor ||
-            !channel.partyImmune ||
+        (!channel.partyImmune ||
             channel.sameParty?.(caster.id, actor.id) !== true)
     )
 }

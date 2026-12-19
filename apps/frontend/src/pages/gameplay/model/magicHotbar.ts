@@ -1,11 +1,11 @@
 import { type AbilityId, isFireSpell } from '@my-game-ratata/contracts'
 
 import { abilityUsage } from '@/entities/progression'
-import { abilityName, tGame } from '@/shared/lib/i18n'
+import { abilityName, characterName, tGame } from '@/shared/lib/i18n'
 
 import type { HotbarEmit, HotbarProps } from './hotbarActions'
 import type { HotbarBinding } from './hotbarBindings'
-import { combatAddress } from './hotbarCombatTarget'
+import { focusedCombatAddress, focusedTargetBeyondReach } from './hotbarCombatTarget'
 import type { createGestures } from './hotbarGestures'
 
 type ManualMagicId = Extract<
@@ -53,7 +53,7 @@ export function activateMagic(
     emit('command', {
         type: 'use_ability',
         abilityId: binding.id,
-        ...(isFireSpell(binding.id) ? combatAddress(props, binding.id) : undefined),
+        ...(isFireSpell(binding.id) ? focusedCombatAddress(props, binding.id) : undefined),
     })
     return true
 }
@@ -99,8 +99,12 @@ function magicNotes(id: ManualMagicId, props: HotbarProps): string[] {
 }
 
 function fireSpellAimLabel(id: 'fireball' | 'greater_fireball', props: HotbarProps): string {
-    const address = combatAddress(props, id)
-    if (address?.target) return tGame('game.world.selectedGrave')
-    if (address?.targetId && props.target) return props.target.nickname
-    return tGame('game.world.forward')
+    const address = focusedCombatAddress(props, id)
+    if (!address) return tGame('game.world.forward')
+    const label = address.target
+        ? tGame('game.world.selectedGrave')
+        : characterName(address.targetId, props.target?.nickname)
+    return focusedTargetBeyondReach(props, id, address)
+        ? `${label} · ${tGame('game.world.beyondFlightRange')}`
+        : label
 }

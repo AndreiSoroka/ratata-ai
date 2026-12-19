@@ -12,6 +12,7 @@ import { resolveCharacterDamage } from './abilityDamage'
 import { resolveAshExhaustionImpact } from './ashExhaustionImpact'
 import type { GameCharacter } from './character'
 import { availableToAttack } from './combat'
+import { captureImpactTargets, criticalDamage } from './combatDamage'
 import { damageWallInArea } from './combatSecretWalls'
 import { recordRunicContact } from './constellations'
 import { damageGrave } from './graveCombat'
@@ -20,6 +21,7 @@ import {
     clearFlightDistance,
     firstContactDistance,
     positionAlong,
+    refreshFireAim,
 } from './magicProjectileGeometry'
 import { distance } from './math'
 import {
@@ -49,6 +51,7 @@ export interface ProjectileFlight {
 
 interface FireProjectile extends ProjectileFlight {
     abilityId: SpellSkillId
+    focus?: { targetId: string; range: number }
     minDamage: number
     maxDamage: number
 }
@@ -77,6 +80,7 @@ export function advanceMagicProjectile(
         if (!canLaunch(projectile, now)) {
             return { events: [] }
         }
+        refreshFireAim(projectile, context)
         projectile.launched = true
         context.onProjectileRelease?.(projectile.actor, projectile.position)
     }
@@ -189,14 +193,18 @@ function explodeCharacters(
     const { now } = context
     const events: GameEventPayload[] = []
     let firstHostile: GameCharacter | undefined
-    for (const target of new Set([actor, ...context.characters])) {
-        if (!availableTarget(target, locationId) || !inBlast(target.position)) {
-            continue
-        }
+    const targets = [...new Set([actor, ...context.characters])].filter(
+        (target) =>
+            availableTarget(target, locationId) && inBlast(target.position)
+    )
+    for (const { target, chained } of captureImpactTargets(targets, now)) {
         const result = resolveCharacterDamage({
             actor,
             target,
-            amount,
+            amount: chained
+                ? criticalDamage(actor, projectile.maxDamage)
+                : amount,
+            ...(chained ? { hitQuality: 'critical', roundFinal: true } : {}),
             now,
             damageKind: 'arcane',
             respawnDelayMs: context.respawnDelayMsFor?.(target) ?? 15_000,

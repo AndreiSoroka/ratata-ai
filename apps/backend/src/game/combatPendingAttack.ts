@@ -16,7 +16,7 @@ import {
 import {
     arrowAttackGeometry,
     arrowPhaseEvent,
-    canAimSniperAt,
+    canAimProjectileAt,
 } from './combatArchery'
 import { resolveContactBatch } from './combatContacts'
 import { buildAttackZones, isInAttackGeometry } from './combatGeometry'
@@ -24,8 +24,10 @@ import { sparkPhaseEvent } from './combatInterruption'
 import {
     attackContactOrigin,
     compareAttackContacts,
-    directionalSniperReaches,
+    directionalProjectileReaches,
+    projectileReleasePath,
     releaseAttackProjectiles,
+    selectedProjectileReaches,
 } from './combatProjectileRelease'
 import { pendingWallContact } from './combatSecretWalls'
 import { tryFragileFloorHit } from './dungeonCollapse'
@@ -68,8 +70,9 @@ function resolveAttackContacts(
             return collapse
         }
     }
-    const wallId = pendingWallContact(context, attack, geometry, contact, area)
-    const release = releaseAttackProjectiles(context, attack, contact)
+    const path = projectileReleasePath(context, attack, contact)
+    const wallId = pendingWallContact(context, path, geometry, contact, area)
+    const release = releaseAttackProjectiles(context, attack, path)
     const contacts =
         contact === undefined && wallId === undefined
             ? []
@@ -140,16 +143,28 @@ function characterContacts(
             (area ||
                 attack.targetId === undefined ||
                 target.id === attack.targetId) &&
-            (isInAttackGeometry(target.position, geometry) ||
-                (attack.closeContactRadius !== undefined &&
-                    target.id === attack.targetId &&
-                    distance(origin, target.position) <=
-                        attack.closeContactRadius)) &&
+            inContactGeometry(attack, geometry, origin, target) &&
             legalContactTarget(context, attack, target, area, origin) &&
-            directionalSniperReaches(context, attack, target.position)
+            directionalProjectileReaches(context, attack, target)
     )
     candidates.sort((a, b) => compareAttackContacts(attack, origin, a, b))
     return area ? candidates : candidates.slice(0, 1)
+}
+function inContactGeometry(
+    attack: PendingAttackHit,
+    geometry: AttackGeometry,
+    origin: Vector2,
+    target: GameCharacter
+): boolean {
+    if (attack.maxRange !== undefined && attack.targetId !== undefined) {
+        return selectedProjectileReaches(attack, origin, target.position)
+    }
+    return (
+        isInAttackGeometry(target.position, geometry) ||
+        (attack.closeContactRadius !== undefined &&
+            target.id === attack.targetId &&
+            distance(origin, target.position) <= attack.closeContactRadius)
+    )
 }
 function legalContactTarget(
     context: AttackContext,
@@ -165,9 +180,8 @@ function legalContactTarget(
     if (area) {
         return isAttackContactAvailable(context.actor, target, targetedContext)
     }
-    return attack.arrow?.abilityId === 'sniper_shot' &&
-        attack.targetId !== undefined
-        ? canAimSniperAt(targetedContext, target, origin)
+    return attack.maxRange !== undefined && attack.targetId !== undefined
+        ? canAimProjectileAt(targetedContext, target, origin)
         : isLegalAttackTarget(context.actor, target, targetedContext, origin)
 }
 function graveContacts(context: AttackContext, geometry: AttackGeometry) {

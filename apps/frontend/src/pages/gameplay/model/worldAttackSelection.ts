@@ -39,7 +39,9 @@ export function createWorldAttackSelection(
         if (!focused)
             return acquireNearestTarget((props.player.basicAttackKind ?? 'melee') === 'melee')
         const attackable = visibleHostile(focused) ? focused : focusedTrainingTarget(props, state)
-        if (!attackable || !basicAttackInReach(props, state, attackable)) return undefined
+        if (!attackable) return undefined
+        if (state.selectionSource.value === 'manual') return attackable.id
+        if (!basicAttackInReach(props, state, attackable)) return undefined
         return state.selectionSource.value === 'attack'
             ? (acquireNearestTarget(false) ?? attackable.id)
             : attackable.id

@@ -30,8 +30,12 @@ export const constellationFormulaMessages = {
     manaFractionCost: ['Цена, % максимальной маны', 'Cost, % of maximum mana'],
     castCost: ['Цена применения, MP', 'Cast cost, MP'],
     magicAttackDefense: [
-        'Попадание по допустимой цели отдельно проверяет уклонение и крит; барьер может поглотить весь рассчитанный урон.',
-        'An eligible hit checks dodges and critical hits separately. Barrier can absorb all calculated damage.',
+        'Уклонение проверяется до крита. Барьер может поглотить весь рассчитанный урон.',
+        'Dodge is checked before a critical hit. Barrier can absorb all the damage.',
+    ],
+    chainsCritical: [
+        'Если в момент попадания цель скована Оковами, удар, стрела, Искра или огненный взрыв гарантированно наносит критический урон. Множитель крита применяется к максимальному базовому урону.',
+        'If Chains bind the target at impact, melee attacks, arrows, Spark and fire blasts always score a critical hit. The critical multiplier applies to maximum base damage.',
     ],
     roundNearestInteger: ['Округление до ближайшего целого.', 'Round to the nearest integer.'],
     sparkDamage: ['Рассчитанный урон Искры', 'Calculated Spark damage'],
@@ -74,10 +78,13 @@ export const constellationFormulaMessages = {
         'Барьер заканчивается раньше, если мана исчерпана.',
         'Barrier ends early if the caster runs out of mana.',
     ],
-    calculatedBlastDamage: ['Рассчитанный урон взрыва', 'Calculated blast damage'],
+    calculatedBlastDamage: [
+        'Урон взрыва до крита и защиты',
+        'Blast damage before critical hits and defenses',
+    ],
     fireBaseRoll: [
-        'Случайный базовый урон Огненной стрелы или Большого огненного шара.',
-        'Random base damage of Firebolt or Greater Fireball.',
+        'Базовый урон Огненной стрелы или Большого огненного шара.',
+        'Base damage of Firebolt or Greater Fireball.',
     ],
     blastBonus: [
         'Бонус применяется к урону взрыва. Отдельного броска на крит и уклонение нет.',
@@ -99,8 +106,8 @@ export const constellationFormulaMessages = {
         'Chance a living party member can move freely',
     ],
     chainsPartyNote: [
-        'Исключение касается ваших Оков. Маг стоит на месте, пока их поддерживает.',
-        'The exception applies to your Chains. The caster stands still for the duration.',
+        'Ваши Оковы не сковывают вас и живых участников отряда. Чужие Оковы по-прежнему опасны.',
+        'Your Chains leave you and living party members unbound. Another caster’s Chains can still bind you.',
     ],
     blinkMaxRange: ['Максимальная длина скачка', 'Maximum Blink distance'],
     tileWidth: ['Ширина клетки в мировых пикселях.', 'Tile width in world pixels.'],

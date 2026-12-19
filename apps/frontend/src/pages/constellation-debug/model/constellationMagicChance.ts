@@ -31,7 +31,7 @@ function damageAndBarrierEffects(): Record<string, DeterministicEffect> {
                     }
                 ),
             ],
-            notes: [ordinaryAttack],
+            notes: [ordinaryAttack, tGame('game.constellationFormula.chainsCritical')],
         },
         'magic.spark_range': {
             formulas: [
@@ -79,7 +79,10 @@ function damageAndBarrierEffects(): Record<string, DeterministicEffect> {
                     }
                 ),
             ],
-            notes: [tGame('game.constellationFormula.blastBonus')],
+            notes: [
+                tGame('game.constellationFormula.blastBonus'),
+                tGame('game.constellationFormula.chainsCritical'),
+            ],
         },
     }
 }
@@ -97,7 +100,10 @@ function utilitySpellEffects(): Record<string, DeterministicEffect> {
                     }
                 ),
             ],
-            notes: [tGame('game.constellationFormula.chainsCostNote')],
+            notes: [
+                tGame('game.constellationFormula.chainsCostNote'),
+                tGame('game.constellationFormula.chainsCritical'),
+            ],
         },
         'magic.chains_duration': {
             formulas: [chanceFormula(tGame('game.constellationFormula.maxDuration'), '10000')],

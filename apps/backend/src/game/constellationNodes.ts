@@ -130,7 +130,7 @@ const explicitAbilities = [
         'magic',
         'ability',
         ABILITY_DEFINITIONS.fireball.name,
-        'Огненная стрела взрывается в выбранной точке и обжигает всех в области.',
+        'Огненная стрела летит к выбранной цели и обжигает всех, кого заденет взрыв.',
         ['magic.root'],
         'fireball'
     ),

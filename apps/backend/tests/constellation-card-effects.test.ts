@@ -127,6 +127,33 @@ describe('earned effects of active constellation cards', () => {
     })
 })
 
+it('explains who can be bound and when Chains force critical damage in both locales', () => {
+    const basic = resolveConstellationCardEffectRows(
+        'magic.chains',
+        new Set(['magic.chains'])
+    )
+    expect(basic).toContainEqual([
+        expect.stringContaining('максимальному базовому урону'),
+        expect.stringContaining('maximum base damage'),
+    ])
+    expect(basic).toContainEqual([
+        expect.stringContaining('союзников'),
+        expect.stringContaining('allies'),
+    ])
+    expect(
+        resolveConstellationCardEffectRows('magic.chains', all)
+    ).toContainEqual([
+        expect.stringContaining('не сковывают живых участников отряда'),
+        expect.stringContaining('living party members unbound'),
+    ])
+    expect(
+        resolveConstellationCardEffectRows('prayer.ward1', all)
+    ).toContainEqual([
+        expect.stringContaining('не скована Оковами'),
+        expect.stringContaining('unless the target is bound by Chains'),
+    ])
+})
+
 it('includes only the applicable learned modifiers of both shots and both fireballs', () => {
     const shot = requiredEffects('arrow.root')
     expect(shot).toContain('Урон Быстрого выстрела увеличен на 25%.')
@@ -161,6 +188,10 @@ it('includes only the applicable learned modifiers of both shots and both fireba
     ])
     for (const id of ['magic.fireball', 'magic.greater_fireball']) {
         const effects = requiredEffects(id)
+        expect(resolveConstellationCardEffectRows(id, all)).toContainEqual([
+            expect.stringContaining('на пределе дальности'),
+            expect.stringContaining('at maximum range'),
+        ])
         expect(effects).toContain(
             'Урон Огненной стрелы и Большого огненного шара увеличен на 10%.'
         )

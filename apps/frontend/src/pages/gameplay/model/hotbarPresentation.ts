@@ -7,7 +7,7 @@ import { abilityName, itemName, tGame } from '@/shared/lib/i18n'
 import { basicAttackLabel, bladeActionTooltip } from './bladeHotbar'
 import type { HotbarProps } from './hotbarActions'
 import type { HotbarBinding } from './hotbarBindings'
-import { combatAddress, focusedCombatAddress } from './hotbarCombatTarget'
+import { focusedCombatAddress, focusedTargetBeyondReach } from './hotbarCombatTarget'
 import { magicActionTooltip } from './magicHotbar'
 
 export function abilityCostLabel(player: HotbarProps['player'], id: AbilityId): string {
@@ -35,8 +35,7 @@ export function actionTooltip(binding: HotbarBinding | null, props: HotbarProps)
     if (
         binding?.kind === 'ability' &&
         isAttackAbility(binding.id) &&
-        focusedCombatAddress(props, binding.id) &&
-        !combatAddress(props, binding.id)
+        focusedTargetBeyondReach(props, binding.id)
     )
         return tGame('game.world.attackApproachesTarget')
     return (

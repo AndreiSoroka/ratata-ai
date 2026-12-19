@@ -54,7 +54,7 @@ export function attackAbilityRange(
         : range
 }
 
-/** Estimate whether the current focus can be aimed at before sending a directional action. */
+/** Estimate whether a compatible focus is already within attack reach. */
 export function aimedAttackInReach(
     player: CharacterSnapshot,
     position: Vector2,
@@ -65,10 +65,8 @@ export function aimedAttackInReach(
     const range = attackAbilityRange(player, id, tileSize)
     const dx = position.x - player.position.x
     const dy = position.y - player.position.y
-    if (id === 'shot')
-        return isInAimedCorridor(dx, dy, range, SHOT_HALF_WIDTH, characterTarget ? tileSize : 0)
-    if (id === 'spark' || id === 'skeleton_strike')
-        return isInAimedCorridor(dx, dy, range, SPARK_HALF_WIDTH)
+    if (id === 'shot' || id === 'spark' || id === 'skeleton_strike')
+        return isInAimedCorridor(dx, dy, range, id, characterTarget ? tileSize : 0)
     const zones = characterTarget && id === 'pommel_strike' ? pommelStrikeZones(player) : undefined
     if (zones) return isInAimedMeleeZones(dx, dy, zones)
     // Older snapshots can lack a derived blade range, which is not in the base definitions.
@@ -79,13 +77,15 @@ function isInAimedCorridor(
     dx: number,
     dy: number,
     range: number,
-    halfWidth: number,
-    closeRange = 0
+    id: 'shot' | 'spark' | 'skeleton_strike',
+    closeRange: number
 ) {
-    // Aiming turns to the dominant axis, so distance along aim is the larger delta.
+    // The approach uses the facing corridor. A projectile also has a radial flight limit.
     const ahead = Math.max(Math.abs(dx), Math.abs(dy))
     const across = Math.min(Math.abs(dx), Math.abs(dy))
-    return ahead <= range && (across <= halfWidth || ahead <= closeRange)
+    const halfWidth = id === 'shot' ? SHOT_HALF_WIDTH : SPARK_HALF_WIDTH
+    const inRange = id === 'skeleton_strike' ? ahead <= range : Math.hypot(dx, dy) <= range + 1e-8
+    return inRange && (across <= halfWidth || (id === 'shot' && ahead <= closeRange))
 }
 
 function pommelStrikeZones(player: CharacterSnapshot) {
