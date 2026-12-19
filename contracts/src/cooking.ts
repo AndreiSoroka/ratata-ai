@@ -9,6 +9,15 @@ export const COOKING_PRACTICED_CHANCE = 0.75
 export const COOKING_STEADY_CHANCE = 0.9
 export const COOKING_DRY_STORE_MULTIPLIER = 2
 
+export const APPLE_ITEM = {
+    id: 'food',
+    name: 'Apple',
+    maxStack: 5,
+    healHp: 10,
+    restoreSatiety: 15,
+    shelfLifeMs: 2 * 60 * minute,
+} as const satisfies ItemDefinition
+
 export const BAKED_ITEM_IDS = [
     'bread',
     'rusks',
@@ -89,7 +98,8 @@ export const BAKED_ITEM_DEFINITIONS = {
         id: 'spoiled_food',
         name: 'Испорченная еда',
         description: 'Эту еду уже нельзя съесть.',
-        maxStack: 1,
+        // A whole stack can spoil even when no other slot is free.
+        maxStack: APPLE_ITEM.maxStack,
     },
 } as const satisfies Record<BakedItemId | 'spoiled_food', ItemDefinition>
 

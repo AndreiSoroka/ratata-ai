@@ -14,7 +14,14 @@ import {
     effectiveMaxMana,
 } from '../src/game/effectiveResources'
 import { spoilExpiredItem, spoilExpiredItems } from '../src/game/foodSpoilage'
-import { createItemInstance, snapshotItem } from '../src/game/inventory'
+import {
+    addInventoryItem,
+    addInventoryItems,
+    consumeInventoryPortion,
+    createItemInstance,
+    snapshotItem,
+    transferInventoryQuantity,
+} from '../src/game/inventory'
 import { NavigationService } from '../src/game/navigation'
 import { npcLootIntention } from '../src/game/npcLootPolicy'
 import { GameRoom } from '../src/game/room'
@@ -50,6 +57,92 @@ function character(archetype: 'human' | 'skeleton' = 'human'): GameCharacter {
 function baked(itemId: ItemId, expiresAt = 100) {
     return { ...createItemInstance(itemId), expiresAt }
 }
+
+describe('apple stack freshness', () => {
+    it('keeps the earlier deadline when a second batch refills the first batch’s remainder', () => {
+        const partial = { ...baked('food', 90), quantity: 4 }
+        const batch = { ...baked('food', 100), quantity: 3 }
+        const bag = [partial]
+        expect(addInventoryItems(bag, [batch, baked('food', 50)])).toBe(true)
+        expect(bag).toEqual([
+            { ...partial, quantity: 5 },
+            { ...batch, expiresAt: 50 },
+        ])
+    })
+
+    it('fills the closest expiry first and sends the remainder to the next closest slot', () => {
+        const oldest = { ...baked('food', 10), quantity: 2 }
+        const closest = { ...baked('food', 55), quantity: 4 }
+        const next = { ...baked('food', 40), quantity: 3 }
+        const bag = [oldest, closest, next]
+        expect(
+            addInventoryItem(bag, { ...baked('food', 50), quantity: 2 })
+        ).toBe(true)
+        expect(bag).toEqual([
+            oldest,
+            { ...closest, quantity: 5, expiresAt: 50 },
+            { ...next, quantity: 4 },
+        ])
+    })
+
+    it.each([
+        [51, 49],
+        [49, 51],
+        [50, 50],
+    ] as const)(
+        'breaks equal expiry differences by slot order (%s, %s)',
+        (a, b) => {
+            const first = baked('food', a)
+            const second = baked('food', b)
+            const bag = [first, second]
+            expect(addInventoryItem(bag, baked('food', 50))).toBe(true)
+            expect(bag).toEqual([
+                { ...first, quantity: 2, expiresAt: Math.min(a, 50) },
+                second,
+            ])
+        }
+    )
+
+    it('keeps the earliest deadline through a partial transfer, a meal and spoilage', () => {
+        const older = createItemInstance('food', 4, 1000)
+        const newer = createItemInstance('food', 2, 2000)
+        const source = [older]
+        const bag = [newer]
+        expect(
+            transferInventoryQuantity(source, bag, older.instanceId, 3)
+        ).toBeDefined()
+        expect(source).toEqual([
+            {
+                instanceId: older.instanceId,
+                itemId: 'food',
+                expiresAt: older.expiresAt,
+            },
+        ])
+        expect(bag).toEqual([
+            { ...newer, quantity: 5, expiresAt: older.expiresAt },
+        ])
+        expect(consumeInventoryPortion(bag, newer.instanceId)).toBe(true)
+        const deadline = 1000 + 2 * 60 * 60_000
+        expect(spoilExpiredItems(bag, deadline - 1)).toBe(bag)
+        const spoiled = spoilExpiredItems(bag, deadline)
+        expect(spoiled).toEqual([
+            {
+                instanceId: newer.instanceId,
+                itemId: 'spoiled_food',
+                quantity: 4,
+            },
+        ])
+        expect(addInventoryItem(spoiled, createItemInstance('wood'))).toBe(true)
+    })
+
+    it('leaves full apple stacks and their expiry untouched when adding older fruit', () => {
+        const full = createItemInstance('food', 5, 2000)
+        const older = createItemInstance('food', 1, 1000)
+        const bag = [full]
+        expect(addInventoryItem(bag, older)).toBe(true)
+        expect(bag).toEqual([full, older])
+    })
+})
 
 describe('food shelf life', () => {
     it('sets shelf life on every edible item at creation and extends only baked goods', () => {

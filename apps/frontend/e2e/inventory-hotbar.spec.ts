@@ -136,6 +136,7 @@ async function checkAssignment(page: Page) {
     expect(await inventoryAndPosition(page)).toEqual(before)
     await page.keyboard.press('Enter')
     await expect(inventory.getByText('+15 к сытости')).toBeVisible()
+    await expect(inventory.getByText('До 5 в одном слоте')).toBeVisible()
     const eat = inventory.getByRole('button', { name: 'Съесть', exact: true })
     await expect(eat).toBeFocused()
 

@@ -1,7 +1,7 @@
 import { CARTOGRAPHY_SUPPLY_IDS } from './cartography'
 import { CARTOGRAPHY_ITEMS } from './cartographyItems'
 import { CLOTHING_ITEMS, clothingItemIds } from './clothing'
-import { BAKED_ITEM_DEFINITIONS, BAKED_ITEM_IDS } from './cooking'
+import { APPLE_ITEM, BAKED_ITEM_DEFINITIONS, BAKED_ITEM_IDS } from './cooking'
 import type { CharacterArchetype } from './creatures'
 import { HERB_ITEM_DEFINITIONS } from './herbs'
 import type { ItemInstanceSnapshot } from './index'
@@ -237,13 +237,7 @@ export const ITEM_DEFINITIONS: Record<ItemId, ItemDefinition> = {
         maxStack: 1,
         description: 'Заготовка для ремесла. Занимает отдельную ячейку.',
     },
-    food: {
-        healHp: 10,
-        id: 'food',
-        name: 'Apple',
-        restoreSatiety: 15,
-        shelfLifeMs: 2 * 60 * 60_000,
-    },
+    food: APPLE_ITEM,
     old_sword: {
         gathering: {
             tree: { energy: 20, removalEnergy: 10, durationMs: 4000, wear: 20 },

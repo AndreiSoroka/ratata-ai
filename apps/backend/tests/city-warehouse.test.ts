@@ -143,7 +143,7 @@ it('uses a single FEFO food queue and tracks warehouse spoilage separately from 
     )
     const warehouse = required(economy.questInventory(CENTER_LOCATION_ID))
     const apples = warehouse.filter(({ itemId }) => itemId === 'food')
-    expect(apples).toHaveLength(12)
+    expect(apples.map((item) => item.quantity)).toEqual([5, 5, 2])
     for (const apple of apples) {
         expect(apple.expiresAt).toBe(wallNow + 2 * 60 * 60_000)
     }

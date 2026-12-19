@@ -88,7 +88,7 @@ describe('targeted shared chest deposits', () => {
         const other = chestHero('other')
         inventory.openChestById(actor, chestId, now)
         inventory.openChestById(other, chestId, now)
-        const food = createItemInstance('food')
+        const food = createItemInstance('bread')
         actor.inventory.push(food)
         const message = {
             type: 'put_chest_item',
@@ -328,7 +328,7 @@ describe('put command boundaries and shared agent controller', () => {
             throw new Error('Expected veteran')
         }
         npc.position = { x: 88, y: 72 }
-        const food = createItemInstance('food')
+        const food = createItemInstance('bread')
         npc.inventory.push(food)
         const message = {
             type: 'put_chest_item',

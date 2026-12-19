@@ -93,7 +93,7 @@ describe('barrel capacity', () => {
         const capacity = storageCapacities.barrel
         expect(f.command().chest?.capacity).toBe(capacity)
         const items = Array.from({ length: capacity - 1 }, () =>
-            createItemInstance('food')
+            createItemInstance('food', 5)
         )
         f.actor.inventory = items.slice()
         const put = (item: (typeof items)[number]) =>

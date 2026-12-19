@@ -130,7 +130,7 @@ describe('attempt cost and cooldowns', () => {
         attempt([0.99, 0], 7000)
         expect(actor.inventory).toHaveLength(1)
         attemptSecond(7000)
-        expect(actor.inventory).toHaveLength(2)
+        expect(actor.inventory).toMatchObject([{ itemId: 'food', quantity: 2 }])
         expect(actor.energy).toBe(8)
         attempt([0.99, 0], 60_999)
         expect(victim.inventory).toHaveLength(1)
@@ -333,7 +333,7 @@ describe('theft authority and invalid attempts', () => {
             if (reason === 'full') {
                 actor.inventory = Array.from(
                     { length: inventoryCapacity },
-                    () => createItemInstance('food')
+                    () => createItemInstance('stone')
                 )
             }
             if (reason === 'energy') {

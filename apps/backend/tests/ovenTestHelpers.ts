@@ -115,7 +115,7 @@ export function fillBag(actor: GameCharacter) {
             actor.inventory,
             Array.from(
                 { length: INVENTORY_CAPACITY - actor.inventory.length },
-                () => createItemInstance('food')
+                () => createItemInstance('stone')
             )
         )
     ).toBe(true)

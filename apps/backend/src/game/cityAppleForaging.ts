@@ -1,7 +1,7 @@
 import {
     type AdventureResourceNode,
+    canAcceptInventoryItem,
     CENTER_LOCATION_ID,
-    INVENTORY_CAPACITY,
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
@@ -16,7 +16,6 @@ import {
     residentForager,
 } from './cityFoodShortage'
 import {
-    type AppleDrop,
     type AppleTree,
     keepWalking,
     pickForagedApple,
@@ -30,9 +29,11 @@ import { standingAppleTree } from './harvestLifecycle'
 import { distance } from './math'
 import { resourceReachable } from './resourcePlacement'
 import type { GameRoom } from './room'
+import { ScenarioLedger } from './scenarioLedger'
 
 const retryMs = 1000
 const applesPerTrip = 2
+const apple = { itemId: 'food', instanceId: '' } as const
 const working = new WeakSet<GameCharacter>()
 const foragingByRoom = new WeakMap<GameRoom, CityAppleForaging>()
 
@@ -50,9 +51,10 @@ export function cityForagingFor(room: GameRoom): CityAppleForaging {
 }
 
 interface Trip {
-    apples: string[]
+    ledger: ScenarioLedger
+    picked: number
     treeId?: string
-    drop?: AppleDrop
+    drop?: string
     walk?: Walk
     returning?: true
 }
@@ -83,9 +85,11 @@ class CityAppleForaging {
         this.releaseTree(trip)
         if (
             !residentForager(actor) ||
-            (trip.drop === undefined && trip.apples.length === 0)
+            (trip.drop === undefined && trip.picked === 0)
         ) {
             this.trips.delete(actor)
+        } else {
+            trip.ledger.reconcile(actor.inventory)
         }
     }
 
@@ -128,7 +132,10 @@ class CityAppleForaging {
         if (trip !== undefined) {
             return trip
         }
-        const started = { apples: [] }
+        const started = {
+            ledger: new ScenarioLedger(actor.inventory),
+            picked: 0,
+        }
         this.trips.set(actor, started)
         return started
     }
@@ -136,7 +143,7 @@ class CityAppleForaging {
     private canStart(actor: GameCharacter, now: number): boolean {
         return (
             this.shortage.active &&
-            actor.inventory.length < INVENTORY_CAPACITY &&
+            canAcceptInventoryItem(actor.inventory, apple) &&
             !actor.isActionLocked(now)
         )
     }
@@ -146,6 +153,7 @@ class CityAppleForaging {
         trip: Trip,
         now: number
     ): boolean {
+        trip.ledger.reconcile(actor.inventory)
         if (actor.isActionLocked(now)) {
             return true
         }
@@ -155,8 +163,8 @@ class CityAppleForaging {
         if (
             trip.returning ||
             !this.shortage.active ||
-            trip.apples.length >= applesPerTrip ||
-            actor.inventory.length >= INVENTORY_CAPACITY
+            trip.picked >= applesPerTrip ||
+            !canAcceptInventoryItem(actor.inventory, apple)
         ) {
             return this.deliver(actor, trip, now)
         }
@@ -220,18 +228,12 @@ class CityAppleForaging {
         if (drop === undefined) {
             return false
         }
-        const result = pickForagedApple(
-            actor,
-            this.room,
-            drop.worldItemId,
-            trip,
-            now
-        )
+        const result = pickForagedApple(actor, this.room, drop, trip, now)
         if (result === 'walking') {
             return true
         }
         if (result === 'picked') {
-            trip.apples.push(drop.itemInstanceId)
+            trip.picked += 1
         }
         delete trip.drop
         stopWalk(actor, trip)
@@ -245,11 +247,9 @@ class CityAppleForaging {
             trip.returning = true
         }
         if (
-            trip.apples.some((id) =>
-                actor.inventory.some(
-                    ({ itemId, instanceId }) =>
-                        itemId === 'food' && instanceId === id
-                )
+            actor.inventory.some(
+                (item) =>
+                    item.itemId === 'food' && trip.ledger.quantity(item) > 0
             )
         ) {
             const navigation = this.room.navigationFor(actor)
@@ -257,7 +257,7 @@ class CityAppleForaging {
             if (canDeliverCityApples(actor, navigation)) {
                 deliverCityApples(
                     actor,
-                    trip.apples,
+                    trip.ledger,
                     navigation,
                     this.room.adventureForWorkers().economy,
                     now,

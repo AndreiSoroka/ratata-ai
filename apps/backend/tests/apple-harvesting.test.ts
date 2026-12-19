@@ -6,7 +6,7 @@ import { createAdventureState } from '../src/game/adventureState'
 import { parseAgentDecision } from '../src/game/agentDecisionParsing'
 import { snapshotControl } from '../src/game/characterControl'
 import { TREE_GROW_MS } from '../src/game/harvestWork'
-import { createItemInstance } from '../src/game/inventory'
+import { createItemInstance, itemQuantity } from '../src/game/inventory'
 import { parseClientMessage } from '../src/game/messages'
 import { projectWorldSound } from '../src/game/worldSound'
 import { appleHarvestFixture as fixture } from './appleHarvestFixture'
@@ -28,10 +28,8 @@ describe('apple commands', () => {
         expect(snapshotControl(f.actor).mode).toBe('none')
         expect(f.start(action, 1_000)).toBe(false)
         f.tick(APPLE_HARVEST.regrowMs)
-        expect(f.actor.inventory).toHaveLength(expected)
-        expect(f.actor.inventory.every((item) => item.itemId === 'food')).toBe(
-            true
-        )
+        expect(f.actor.inventory).toMatchObject([{ itemId: 'food' }])
+        expect(f.actor.inventory.map(itemQuantity)).toEqual([expected])
         expect(f.read()?.remaining).toBe(8)
     })
 
@@ -81,16 +79,13 @@ describe('shared standing apple harvest', () => {
                 })
             ).toBeUndefined()
             expect(f.actor.energy).toBe(energy - 1)
-            expect(f.actor.inventory).toHaveLength(quantity)
-            expect(
-                new Set(f.actor.inventory.map((item) => item.instanceId)).size
-            ).toBe(quantity)
-            for (const item of f.actor.inventory) {
-                expect(item).toMatchObject({
+            expect(f.actor.inventory.map(itemQuantity)).toEqual([quantity])
+            expect(f.actor.inventory).toMatchObject([
+                {
                     itemId: 'food',
                     expiresAt: f.realNow() + 2 * 60 * 60_000,
-                })
-            }
+                },
+            ])
             expect(f.resources.snapshot()[0]).toEqual({
                 ...before,
                 appleHarvest: { quantity: 0, readyAt: f.clock.now + 600_000 },
@@ -125,7 +120,7 @@ describe('shared standing apple harvest', () => {
         expect(harvest()[0]).toMatchObject({ amount: 3 })
         expect(f.pick()).toEqual([])
         expect(f.random).toHaveBeenCalledTimes(1)
-        expect(other.inventory).toHaveLength(3)
+        expect(other.inventory.map(itemQuantity)).toEqual([3])
         expect(f.actor.inventory).toHaveLength(1)
     })
 })
@@ -152,25 +147,58 @@ describe('apple harvesting limitations', () => {
         }
     })
 
-    it('preserves all ripe fruit, tool and energy if only two of three fit', () => {
-        const f = fixture('apple', 8, 0.98)
+    it('rejects a partial harvest, then fills the fifth spot and puts the sixth apple in a new slot', () => {
+        const f = fixture('apple', 8, 0.9)
         const before = f.resources.snapshot()[0]
         const energy = f.actor.energy
         const durability = f.actor.equipment.weapon?.durability
-        f.actor.inventory = Array.from({ length: INVENTORY_CAPACITY - 2 }, () =>
-            createItemInstance('wood')
-        )
+        const apples = createItemInstance('food', 4, f.realNow() - 1000)
+        f.actor.inventory = [
+            apples,
+            ...Array.from({ length: INVENTORY_CAPACITY - 1 }, () =>
+                createItemInstance('wood')
+            ),
+        ]
+        const bag = structuredClone(f.actor.inventory)
         f.random.mockReturnValue(0)
         expect(f.pick()).toEqual([])
         expect(f.pick()).toEqual([])
         expect(f.resources.snapshot()[0]).toEqual(before)
-        expect(f.actor.inventory).toHaveLength(INVENTORY_CAPACITY - 2)
+        expect(f.actor.inventory).toEqual(bag)
         expect(f.actor.energy).toBe(energy)
         f.actor.inventory.pop()
-        expect(f.pick()[0]).toMatchObject({ amount: 3 })
+        expect(f.pick()[0]).toMatchObject({ amount: 2 })
+        expect(f.pick()).toEqual([])
         expect(f.actor.inventory).toHaveLength(INVENTORY_CAPACITY)
+        expect(f.actor.inventory[0]).toEqual({ ...apples, quantity: 5 })
+        const sixth = required(f.actor.inventory.at(-1))
+        expect(sixth.itemId).toBe('food')
+        expect(itemQuantity(sixth)).toBe(1)
+        expect(sixth.instanceId).not.toBe(apples.instanceId)
+        expect(sixth.expiresAt).toBe(f.realNow() + 2 * 60 * 60_000)
         expect(f.actor.equipment.weapon?.durability).toBe(durability)
         expect(f.random).not.toHaveBeenCalled()
+    })
+
+    it('picks up a fifth apple in a full bag only once', () => {
+        const f = fixture()
+        f.actor.inventory = [
+            createItemInstance('food', 4, f.realNow()),
+            ...Array.from({ length: INVENTORY_CAPACITY - 1 }, () =>
+                createItemInstance('wood')
+            ),
+        ]
+        const fruit = createItemInstance('food', 1, f.realNow() - 1000)
+        const drop = f.inventory.dropNear(fruit, f.actor.position)
+        const pickUp = () =>
+            f.inventory.pickupItem(f.actor, drop.id, f.clock.now)
+        expect(pickUp()[0]?.kind).toBe('item_pickup')
+        expect(pickUp()).toEqual([])
+        expect(f.actor.inventory).toHaveLength(INVENTORY_CAPACITY)
+        expect(f.actor.inventory[0]).toMatchObject({
+            quantity: 5,
+            expiresAt: fruit.expiresAt,
+        })
     })
 
     it('preserves prior chopping progress and logging drops, then rejects the fallen tree', () => {
@@ -368,7 +396,7 @@ describe('rejected logging never rolls or creates food', () => {
         }
         if (reason === 'full') {
             f.actor.inventory = Array.from({ length: INVENTORY_CAPACITY }, () =>
-                createItemInstance('food')
+                createItemInstance('stone')
             )
         }
         if (reason === 'remote') {

@@ -10,7 +10,11 @@ import {
     type InventoryItemInstance,
     itemQuantity,
 } from './inventoryItems'
-import { allowHerbStacks, inventoryStackSize } from './inventoryStackPolicy'
+import {
+    allowHerbStacks,
+    inventoryStackSize,
+    stackCandidates,
+} from './inventoryStackPolicy'
 import {
     validCondition,
     validInventory,
@@ -158,26 +162,26 @@ function appendStack(
     capacity: number,
     destination: readonly InventoryItemInstance[]
 ): boolean {
-    const herb = isHerbItemId(item.itemId)
     const maxStack = inventoryStackSize(item.itemId, destination)
     let remaining = itemQuantity(item)
     if (maxStack > 1) {
-        for (const existing of plan) {
-            if (
-                existing.itemId !== item.itemId ||
-                (herb &&
-                    reservedInventoryQuantity(
-                        destination,
-                        existing.instanceId
-                    ) > 0)
-            ) {
-                continue
-            }
+        for (const existing of stackCandidates(
+            plan,
+            item,
+            maxStack,
+            destination
+        )) {
             const amount = Math.min(
                 remaining,
                 maxStack - itemQuantity(existing)
             )
             setQuantity(existing, itemQuantity(existing) + amount)
+            if (item.expiresAt !== undefined) {
+                existing.expiresAt = Math.min(
+                    existing.expiresAt ?? Infinity,
+                    item.expiresAt
+                )
+            }
             remaining -= amount
             if (remaining === 0) {
                 return true
@@ -301,6 +305,7 @@ function commit(
     const resolved = plan.map((item) => {
         const original = originals.get(item.instanceId)
         return original?.itemId === item.itemId &&
+            original.expiresAt === item.expiresAt &&
             itemQuantity(original) === itemQuantity(item)
             ? original
             : item

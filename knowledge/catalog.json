@@ -990,7 +990,11 @@
             "audiences": ["common"],
             "aliases": ["куст", "ветки", "хворост", "яблоня", "яблоки"],
             "sources": [
+                "contracts/src/cooking.ts",
+                "contracts/src/inventory.ts",
                 "contracts/src/trees.ts",
+                "apps/backend/src/game/inventoryStackPolicy.ts",
+                "apps/backend/src/game/inventoryStacks.ts",
                 "apps/backend/src/game/harvestLifecycle.ts",
                 "apps/backend/src/game/harvestRules.ts",
                 "apps/backend/src/game/harvestWork.ts",
@@ -999,6 +1003,7 @@
             "checks": [
                 "apps/backend/tests/forest-resources.test.ts",
                 "apps/backend/tests/apple-harvesting.test.ts",
+                "apps/backend/tests/food-spoilage.test.ts",
                 "apps/backend/tests/brushwood-economy.test.ts"
             ],
             "facts": {
@@ -1006,6 +1011,7 @@
                 "forestry.apples.onePercent": 85,
                 "forestry.apples.twoPercent": 12,
                 "forestry.apples.max": 3,
+                "forestry.apples.stackLimit": 5,
                 "forestry.apples.energy": 1,
                 "forestry.apples.regrowMs": 600000
             }

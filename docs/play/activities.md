@@ -19,7 +19,9 @@ Use **Search body** or **Search [name]** on a corpse. You can take remaining ite
 - A ripe adult apple tree carries one apple (85%), two (12%) or three (3%).
   Click or tap the tree, or select it and press **F**.
   Choose **Pick apples** to take all remaining fruit for 1 energy. Leave room in your bag for the
-  whole harvest. Choose **Shake apple tree** to drop one apple without spending energy, then
+  whole harvest. Apples stack up to **5 per slot**. New apples join the partial stack closest
+  to their expiry date first. You eat one at a time. The whole stack spoils with its oldest apple.
+  Choose **Shake apple tree** to drop one apple without spending energy, then
   pick it up from the ground. Hungry slimes can eat fruit straight from the branches. Once the
   last apple is gone, the next crop ripens in 10 minutes. The tree menu shows the time remaining.
   Choose **Chop apple tree** to cut wood. Logging can still drop an extra apple on the ground.

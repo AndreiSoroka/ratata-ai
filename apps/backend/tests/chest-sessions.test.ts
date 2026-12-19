@@ -220,7 +220,9 @@ describe('NPC chest controller privacy', () => {
             type: 'open_chest',
             chestId,
         })
-        const item = opened.chest?.items[1]
+        const item = opened.chest?.items.find(
+            ({ itemId }) => itemId === 'simple_sword'
+        )
         if (item === undefined) {
             throw new Error('Expected private NPC item view')
         }

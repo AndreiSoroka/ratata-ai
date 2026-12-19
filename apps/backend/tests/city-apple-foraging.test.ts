@@ -1,6 +1,7 @@
 import {
     BAKER_NPC_ID,
     CENTER_LOCATION_ID,
+    INVENTORY_CAPACITY,
     isEdibleItem,
     MAX_SATIETY,
     SATIETY_DURATION_MS,
@@ -8,7 +9,7 @@ import {
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { isForagingForCity } from '../src/game/cityAppleForaging'
-import { createItemInstance } from '../src/game/inventory'
+import { countInventoryItem, createItemInstance } from '../src/game/inventory'
 import { advanceRoomSimulation } from '../src/game/roomSimulation'
 import { WorldMaps } from '../src/game/worldMaps'
 import { createCityTestRoom } from './cityRoomFixture'
@@ -97,21 +98,18 @@ it(
             expect(
                 new Set(shakes.map(({ nodeId }) => nodeId)).size
             ).toBeGreaterThan(1)
-            const shakenIds = new Set(
-                shakes.map(({ itemInstanceId }) => itemInstanceId)
-            )
-            expect(
-                stock.some(
-                    (item) =>
-                        item.itemId === 'food' && shakenIds.has(item.instanceId)
-                )
-            ).toBe(true)
-            expect(
+            const apples = required(
                 economy
                     .snapshot(CENTER_LOCATION_ID, room.gameplayNow())
                     ?.rows.find(({ itemId }) => itemId === 'food')
-                    ?.deliveredLast10Minutes
-            ).toBeGreaterThan(0)
+            )
+            expect(apples.deliveredLast10Minutes).toBeGreaterThan(0)
+            expect(apples.deliveredLast10Minutes).toBeLessThanOrEqual(
+                shakes.length
+            )
+            expect(countInventoryItem(stock, 'food')).toBe(
+                apples.deliveredLast10Minutes - apples.consumedLast10Minutes
+            )
             expect(hungry.every(({ alive }) => alive)).toBe(true)
 
             // A recovered food supply lets anyone already on a delivery finish, then leave the orchards.
@@ -128,6 +126,39 @@ it(
         }
     }
 )
+
+it('delivers both picked apples from a full bag and leaves the resident’s own apple in its slot', () => {
+    const { room, economy, mira, advance } = hungryCity(15)
+    try {
+        vi.spyOn(room.social.npcSpeech, 'hasRequest').mockImplementation(
+            (id) => id !== mira.id
+        )
+        const apple = required(
+            mira.inventory.find((item) => item.itemId === 'food')
+        )
+        while (mira.inventory.length < INVENTORY_CAPACITY) {
+            mira.inventory.push(createItemInstance('wood'))
+        }
+        const delivery = vi.spyOn(economy, 'recordQuestDelivery')
+        for (
+            let ms = 0;
+            ms < 60_000 && delivery.mock.calls.length === 0;
+            ms += 250
+        ) {
+            advance(250)
+        }
+        expect(delivery).toHaveBeenCalledWith(
+            CENTER_LOCATION_ID,
+            'food',
+            2,
+            expect.any(Number)
+        )
+        expect(mira.inventory).toContainEqual(apple)
+        expect(countInventoryItem(mira.inventory, 'food')).toBe(1)
+    } finally {
+        room.stop()
+    }
+})
 
 it('responds immediately to critical hunger and abandons its own walk when danger appears', () => {
     const { room, mira, hungry, advance } = hungryCity(15)

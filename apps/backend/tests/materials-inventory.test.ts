@@ -33,7 +33,7 @@ describe('gathered materials are ordinary bag items', () => {
             addInventoryItems(setup.actor.inventory, [
                 createItemInstance('herbs', 8),
             ])
-            fillFood(setup.actor, INVENTORY_CAPACITY - 1)
+            fillSlots(setup.actor, INVENTORY_CAPACITY - 1)
             const energy = setup.actor.energy
             setup.gather()
             expect(setup.snapshot().materials.herbs).toBe(9)
@@ -60,7 +60,7 @@ describe('gathered materials are ordinary bag items', () => {
     it('keeps wood in separate slots and does not deplete a node on a full-bag refusal', () => {
         const setup = fixture('wood')
         addInventoryItems(setup.actor.inventory, [createItemInstance('wood')])
-        fillFood(setup.actor, INVENTORY_CAPACITY - 1)
+        fillSlots(setup.actor, INVENTORY_CAPACITY - 1)
         setup.gather()
         expect(setup.snapshot().materials.wood).toBe(1)
         expect(setup.snapshot().resourceNodes[0]?.remaining).toBe(2)
@@ -92,7 +92,7 @@ describe('whole harvests and barrel rewards', () => {
             createItemInstance('grain', 6),
             createItemInstance('wheat_seed', 14),
         ])
-        fillFood(setup.actor, INVENTORY_CAPACITY - 2)
+        fillSlots(setup.actor, INVENTORY_CAPACITY - 2)
         const command = {
             type: 'farm_action',
             plotId: setup.plot.id,
@@ -119,7 +119,7 @@ describe('whole harvests and barrel rewards', () => {
         addInventoryItems(setup.actor.inventory, [
             createItemInstance('grain', 8),
         ])
-        fillFood(setup.actor, INVENTORY_CAPACITY - 1)
+        fillSlots(setup.actor, INVENTORY_CAPACITY - 1)
         const energy = setup.actor.energy
         const command = {
             type: 'farm_action',
@@ -146,7 +146,7 @@ describe('whole harvests and barrel rewards', () => {
 
     it('opens a full shared barrel without granting anything and takes only what fits', () => {
         const setup = fixture()
-        fillFood(setup.actor, INVENTORY_CAPACITY - 1)
+        fillSlots(setup.actor, INVENTORY_CAPACITY - 1)
         const command = {
             type: 'world_interact',
             objectId: 'supplies',
@@ -185,7 +185,7 @@ describe('crafting capacity after consuming bag materials', () => {
         addInventoryItems(setup.actor.inventory, [
             createItemInstance('herbs', 3),
         ])
-        fillFood(setup.actor, INVENTORY_CAPACITY - 1)
+        fillSlots(setup.actor, INVENTORY_CAPACITY - 1)
         expect(setup.actor.inventory).toHaveLength(INVENTORY_CAPACITY)
         setup.service.handle(
             setup.actor,
@@ -194,17 +194,13 @@ describe('crafting capacity after consuming bag materials', () => {
         )
         expect(setup.snapshot().materials.herbs).toBe(0)
         expect(setup.actor.inventory).toHaveLength(INVENTORY_CAPACITY)
-        expect(countInventoryItem(setup.actor.inventory, 'food')).toBe(
-            INVENTORY_CAPACITY
-        )
+        expect(countInventoryItem(setup.actor.inventory, 'food')).toBe(1)
         setup.service.handle(
             setup.actor,
             { type: 'craft', recipeId: 'food' },
             []
         )
-        expect(countInventoryItem(setup.actor.inventory, 'food')).toBe(
-            INVENTORY_CAPACITY
-        )
+        expect(countInventoryItem(setup.actor.inventory, 'food')).toBe(1)
     })
 
     it('preserves a partial ingredient stack when the output still cannot fit', () => {
@@ -212,7 +208,7 @@ describe('crafting capacity after consuming bag materials', () => {
         addInventoryItems(setup.actor.inventory, [
             createItemInstance('herbs', 6),
         ])
-        fillFood(setup.actor, INVENTORY_CAPACITY - 1)
+        fillSlots(setup.actor, INVENTORY_CAPACITY - 1)
         const before = structuredClone(setup.actor.inventory)
         setup.service.handle(
             setup.actor,
@@ -229,9 +225,7 @@ describe('crafting capacity after consuming bag materials', () => {
         )
         expect(setup.snapshot().materials.herbs).toBe(3)
         expect(setup.actor.inventory).toHaveLength(INVENTORY_CAPACITY)
-        expect(countInventoryItem(setup.actor.inventory, 'food')).toBe(
-            INVENTORY_CAPACITY - 1
-        )
+        expect(countInventoryItem(setup.actor.inventory, 'food')).toBe(1)
     })
 })
 
@@ -263,7 +257,7 @@ describe('material source of truth and capacity hints', () => {
     it('predicts whole-stack fits with legacy quantity defaults and no partial transfer', () => {
         const bag: ItemInstanceSnapshot[] = [
             createItemInstance('herbs', 8),
-            ...Array.from({ length: 49 }, () => createItemInstance('food')),
+            ...Array.from({ length: 49 }, () => createItemInstance('stone')),
         ]
         expect(canAcceptInventoryItem(bag, createItemInstance('herbs'))).toBe(
             true
@@ -381,8 +375,8 @@ function fixture(
     }
 }
 
-function fillFood(actor: GameCharacter, count: number) {
+function fillSlots(actor: GameCharacter, count: number) {
     actor.inventory.push(
-        ...Array.from({ length: count }, () => createItemInstance('food'))
+        ...Array.from({ length: count }, () => createItemInstance('stone'))
     )
 }

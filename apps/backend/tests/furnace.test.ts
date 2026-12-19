@@ -215,7 +215,7 @@ describe('furnace attendance and public iron', () => {
                     cancelCharacterControl(f.player)
                     break
                 case 'full bag':
-                    add(f.player.inventory, { food: INVENTORY_CAPACITY })
+                    add(f.player.inventory, { stone: INVENTORY_CAPACITY })
                     break
             }
             f.advance(FURNACE_DURATION_MS)

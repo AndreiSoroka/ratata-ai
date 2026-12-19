@@ -237,6 +237,7 @@ describe('theft agent control boundary', () => {
         }
         npc.position = { ...target.position }
         const item = target.inventory[0]
+        expect(item?.itemId).toBe('food')
         const before = npc.inventory.length
         expect(
             room.decideForAgent(npc.id, {
@@ -251,8 +252,10 @@ describe('theft agent control boundary', () => {
             room.decideForAgent(npc.id, { type: 'steal', targetId: target.id })
                 .accepted
         ).toBe(true)
-        expect(npc.inventory).toHaveLength(before + 1)
-        expect(npc.inventory).toContain(item)
+        expect(npc.inventory).toHaveLength(before)
+        expect(
+            npc.inventory.find(({ itemId }) => itemId === 'food')?.quantity
+        ).toBe(2)
         expect(target.inventory).not.toContain(item)
         expect(
             room.decideForAgent(thief.character.id, {

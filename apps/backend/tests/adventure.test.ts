@@ -145,7 +145,7 @@ describe('adventure trade and identity', () => {
             service.snapshot(player.id, player.locationId, player).gold
         ).toBe(15)
         player.inventory = Array.from({ length: inventoryCapacity }, () =>
-            createItemInstance('food')
+            createItemInstance('stone')
         )
         service.trade(player, 'food', [mira])
         expect(
@@ -310,7 +310,7 @@ describe('adventure gathering and crafting', () => {
         }
         player.inventory.push(
             ...Array.from({ length: inventoryCapacity - 1 }, () =>
-                createItemInstance('food')
+                createItemInstance('stone')
             )
         )
         service.handle(player, { recipeId: 'food', type: 'craft' }, [])

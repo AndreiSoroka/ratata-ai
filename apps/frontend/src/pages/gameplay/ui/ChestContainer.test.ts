@@ -160,6 +160,7 @@ describe('chest stack capacity', () => {
         const inventory: ItemInstanceSnapshot[] = Array.from({ length: 49 }, (_, index) => ({
             instanceId: `food-${String(index)}`,
             itemId: 'food',
+            quantity: 5,
         }))
         inventory.push({ instanceId: 'herb-bag', itemId: 'herbs', quantity: 8 })
         const contents: ItemInstanceSnapshot[] = [
@@ -393,7 +394,7 @@ describe('chest interaction with a full bag', () => {
         window.addEventListener('keydown', worldKey)
         const inventory: ItemInstanceSnapshot[] = Array.from(
             { length: INVENTORY_CAPACITY },
-            (_, index) => ({ instanceId: `bag-${String(index)}`, itemId: 'food' })
+            (_, index) => ({ instanceId: `bag-${String(index)}`, itemId: 'food', quantity: 5 })
         )
         const player = characterFixture('self', {
             inventory,
@@ -418,6 +419,20 @@ describe('chest interaction with a full bag', () => {
             await own.trigger('keydown', { code: 'KeyF' })
             expect(wrapper.emitted('command')?.at(-1)).toEqual([
                 { type: 'put_chest_item', chestId: 'chest', itemInstanceId: 'bag-0' },
+            ])
+
+            await wrapper.setProps({
+                player: {
+                    ...player,
+                    inventory: [{ ...inventory[0]!, quantity: 4 }, ...inventory.slice(1)],
+                },
+            })
+            const apple = wrapper.get<HTMLButtonElement>('[data-dialog-action="chest:food-1"]')
+            expect(apple.element.disabled).toBe(false)
+            expect(wrapper.get('[data-dialog-action="all"]').attributes('disabled')).toBeUndefined()
+            await apple.trigger('click')
+            expect(wrapper.emitted('command')?.at(-1)).toEqual([
+                { type: 'take_chest_item', chestId: 'chest', itemInstanceId: 'food-1' },
             ])
         } finally {
             wrapper.unmount()

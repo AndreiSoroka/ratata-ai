@@ -103,7 +103,8 @@ async function pickCrop(
     perform: (tree: AdventureResourceNode) => Promise<void>
 ) {
     const tree = await approachAppleTree(page)
-    const before = await applesInBag(page)
+    const before = await appleStacks(page)
+    const total = before.reduce((sum, quantity) => sum + quantity, 0) + tree.appleHarvest!.quantity
     const first = commands.length
     await perform(tree)
     await expect
@@ -112,7 +113,7 @@ async function pickCrop(
             type: 'auto_action',
             action: { kind: 'gather', nodeId: tree.id, operation: 'pick_apples' },
         })
-    await expect.poll(() => applesInBag(page)).toBe(before + tree.appleHarvest!.quantity)
+    await expect.poll(() => appleStacks(page)).toEqual(total <= 5 ? [total] : [5, total - 5])
     const after = await page.evaluate((id) => {
         const state = window.__ratataTest!.getState()
         const node = state.snapshot!.adventure!.resourceNodes.find((n) => n.id === id)!
@@ -129,12 +130,12 @@ async function pickCrop(
     return tree
 }
 
-function applesInBag(page: Page) {
-    return page.evaluate(
-        () =>
-            window
-                .__ratataTest!.getState()
-                .player!.inventory.filter((item) => item.itemId === 'food').length
+function appleStacks(page: Page) {
+    return page.evaluate(() =>
+        window
+            .__ratataTest!.getState()
+            .player!.inventory.filter((item) => item.itemId === 'food')
+            .map((item) => item.quantity ?? 1)
     )
 }
 

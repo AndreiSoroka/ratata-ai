@@ -58,6 +58,7 @@ export function knowledgeFactValues(): Readonly<Record<string, number>> {
         'forestry.apples.onePercent': APPLE_HARVEST.onePercent,
         'forestry.apples.twoPercent': APPLE_HARVEST.twoPercent,
         'forestry.apples.max': APPLE_HARVEST.max,
+        'forestry.apples.stackLimit': ITEM_DEFINITIONS.food.maxStack ?? 1,
         'forestry.apples.energy': APPLE_HARVEST.energy,
         'forestry.apples.regrowMs': APPLE_HARVEST.regrowMs,
         'forestry.sapling.stackLimit': ITEM_DEFINITIONS.sapling.maxStack ?? 1,

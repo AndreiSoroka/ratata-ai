@@ -13,10 +13,25 @@ import {
     addInventoryItems,
     countInventoryItem,
     createItemInstance,
+    itemQuantity,
 } from '../src/game/inventory'
 import { abilityHero } from './abilityTestHelpers'
 
 describe('finite city warehouse invariants', () => {
+    it('fills an apple stack across purchases and sells only the requested portion', () => {
+        const { actor, row, trade } = fixture()
+        const initial = row('food').stock
+        expect(trade('buy', 'food', 4).accepted).toBe(true)
+        const first = actor.inventory[0]
+        expect(trade('buy', 'food', 2).accepted).toBe(true)
+        expect(actor.inventory.map(itemQuantity)).toEqual([5, 1])
+        expect(actor.inventory[0]).toEqual({ ...first, quantity: 5 })
+        expect(row('food').stock).toBe(initial - 6)
+        expect(trade('sell', 'food', 2).accepted).toBe(true)
+        expect(countInventoryItem(actor.inventory, 'food')).toBe(4)
+        expect(row('food').stock).toBe(initial - 4)
+    })
+
     it('conserves material quantities across whole and partial-stack trades', () => {
         const setup = fixture()
         const initial = setup.row('grain').stock
@@ -41,7 +56,7 @@ describe('finite city warehouse invariants', () => {
         const setup = fixture()
         addInventoryItems(
             setup.actor.inventory,
-            Array.from({ length: 50 }, () => createItemInstance('food'))
+            Array.from({ length: 50 }, () => createItemInstance('stone'))
         )
         const stock = setup.row('wood').stock
         const gold = setup.wallet.gold

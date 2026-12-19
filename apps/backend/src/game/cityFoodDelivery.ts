@@ -1,13 +1,14 @@
 import type { Vector2 } from '@my-game-ratata/contracts'
 
+import { planAssetSettlement } from './assetSettlement'
 import type { GameCharacter } from './character'
 import type { CityEconomyService } from './cityEconomy'
-import { transferQuantity } from './cityEconomyStock'
 import { isCityResident } from './deathCause'
 import { isFreshFood } from './foodRecovery'
 import { distance } from './math'
 import type { NavigationService } from './navigation'
 import { availableInventoryQuantity } from './rewardReservations'
+import type { ScenarioLedger } from './scenarioLedger'
 import { canPerformSkillAction } from './skillProgression'
 
 export function cityFoodDropOff(
@@ -21,7 +22,7 @@ export function cityFoodDropOff(
 
 export function deliverCityApples(
     actor: GameCharacter,
-    instanceIds: readonly string[],
+    ledger: ScenarioLedger,
     navigation: NavigationService,
     economy: CityEconomyService,
     now: number,
@@ -35,27 +36,35 @@ export function deliverCityApples(
         return false
     }
     const stock = economy.questInventory(actor.locationId)
-    const apples = actor.inventory.filter(
-        (item) =>
-            item.itemId === 'food' &&
-            instanceIds.includes(item.instanceId) &&
-            isFreshFood(item, realNow) &&
-            availableInventoryQuantity(actor.inventory, item.instanceId) > 0
-    )
+    const items = []
+    let total = 0
+    for (const item of actor.inventory) {
+        if (item.itemId !== 'food' || !isFreshFood(item, realNow)) {
+            continue
+        }
+        const quantity = Math.min(
+            ledger.quantity(item),
+            availableInventoryQuantity(actor.inventory, item.instanceId)
+        )
+        if (quantity > 0) {
+            items.push({ instanceId: item.instanceId, quantity })
+            total += quantity
+        }
+    }
     if (
         stock === undefined ||
-        !transferQuantity(
-            actor.inventory,
-            stock,
-            'food',
-            apples.length,
-            Infinity,
-            apples
-        )
+        total === 0 ||
+        planAssetSettlement({
+            items: [
+                { from: actor.inventory, to: stock, items, capacity: Infinity },
+            ],
+            gold: [],
+        })?.commit() !== true
     ) {
         return false
     }
-    economy.recordQuestDelivery(actor.locationId, 'food', apples.length, now)
+    ledger.reconcile(actor.inventory)
+    economy.recordQuestDelivery(actor.locationId, 'food', total, now)
     return true
 }
 

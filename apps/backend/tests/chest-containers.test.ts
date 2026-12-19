@@ -53,7 +53,7 @@ describe('atomic shared chest transfers', () => {
     it('takes only what fits, preserves the remainder, and never duplicates on retries', () => {
         const { actor, inventory } = chestFixture()
         actor.inventory = Array.from({ length: INVENTORY_CAPACITY - 1 }, () =>
-            createItemInstance('food')
+            createItemInstance('stone')
         )
         inventory.openChestById(actor, chestId, now)
         const originals = inventory.containers.snapshot(actor, now)?.items ?? []
@@ -192,7 +192,7 @@ describe('chest transfer and legacy attack interaction', () => {
             throw new Error('Expected chest item')
         }
         actor.inventory = Array.from({ length: INVENTORY_CAPACITY }, () =>
-            createItemInstance('food')
+            createItemInstance('stone')
         )
         expect(
             inventory.containers.handle(
@@ -212,12 +212,15 @@ describe('chest transfer and legacy attack interaction', () => {
 })
 
 describe('validated shared chest deposits', () => {
-    it('updates all viewers without closing the lid or duplicating the deposited item', () => {
+    it('merges deposited apples once and shows the updated stack to both viewers', () => {
         const { actor, inventory } = chestFixture()
         const other = chestHero('other')
         inventory.openChestById(actor, chestId, now)
         inventory.openChestById(other, chestId, now)
-        const food = createItemInstance('food')
+        const existing = inventory.containers
+            .snapshot(actor, now)
+            ?.items.find((item) => item.itemId === 'food')
+        const food = createItemInstance('food', 4)
         actor.inventory.push(food)
         const event = inventory.applyInventoryAction(
             actor,
@@ -234,16 +237,19 @@ describe('validated shared chest deposits', () => {
         expect(actor.inventory).toEqual([])
         expect(inventory.snapshotChests()[0]).toMatchObject({
             state: 'open',
-            itemCount: 4,
+            itemCount: 3,
         })
-        expect(inventory.containers.snapshot(other, now)?.items.at(-1)).toEqual(
-            food
+        const stack = { ...existing, quantity: 5 }
+        expect(inventory.containers.snapshot(other, now)?.items).toContainEqual(
+            stack
         )
         expect(
             inventory.applyInventoryAction(actor, 'stash', food.instanceId)[0]
                 ?.kind
         ).toBe('notice')
-        expect(inventory.containers.snapshot(actor, now)?.items).toHaveLength(4)
+        const contents = inventory.containers.snapshot(actor, now)?.items
+        expect(contents).toHaveLength(3)
+        expect(contents).toContainEqual(stack)
     })
 
     it('rejects a deposit through a wall before removing anything from the bag', () => {

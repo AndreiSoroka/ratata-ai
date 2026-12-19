@@ -10,6 +10,7 @@ import { distance } from './math'
 import type { NavigationService } from './navigation'
 import { resourceReachable } from './resourcePlacement'
 import type { GameRoom } from './room'
+import type { ScenarioLedger } from './scenarioLedger'
 import { pickupRadius } from './worldPickup'
 
 const blockedMs = 3000
@@ -31,7 +32,7 @@ export function pickForagedApple(
     actor: GameCharacter,
     room: GameRoom,
     worldItemId: string,
-    trip: PathState,
+    trip: PathState & { ledger: ScenarioLedger },
     now: number
 ): 'picked' | 'walking' | 'missed' {
     const item = room
@@ -49,11 +50,18 @@ export function pickForagedApple(
             ? 'walking'
             : 'missed'
     }
+    const before = actor.inventory.map((item) => ({ ...item }))
     const events = room.requestPickup(actor, item.id, now)
     room.publishEvents(events)
-    return events.some(({ kind }) => kind === 'item_pickup')
-        ? 'picked'
-        : 'missed'
+    if (
+        !events.some(
+            ({ kind, itemId }) => kind === 'item_pickup' && itemId === 'food'
+        )
+    ) {
+        return 'missed'
+    }
+    trip.ledger.acquired(before, actor.inventory)
+    return 'picked'
 }
 
 export function stopWalk(actor: GameCharacter, trip: PathState): void {
@@ -126,17 +134,12 @@ export function walkToTree(
     )
 }
 
-export interface AppleDrop {
-    worldItemId: string
-    itemInstanceId: string
-}
-
 export function shakeForCity(
     actor: GameCharacter,
     nodeId: string,
     room: GameRoom,
     now: number
-): AppleDrop | undefined {
+): string | undefined {
     const result = room.requestAdventure(
         actor,
         {
@@ -147,15 +150,6 @@ export function shakeForCity(
         now
     )
     room.publishEvents(result.events)
-    const apple = result.events.find((event) => event.kind === 'apple_shake')
-    if (
-        apple?.worldItemId === undefined ||
-        apple.itemInstanceId === undefined
-    ) {
-        return undefined
-    }
-    return {
-        worldItemId: apple.worldItemId,
-        itemInstanceId: apple.itemInstanceId,
-    }
+    return result.events.find((event) => event.kind === 'apple_shake')
+        ?.worldItemId
 }

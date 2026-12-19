@@ -95,7 +95,7 @@ describe('ordinary mob scavenging', () => {
             () => victim
         )
         f.actor.inventory = Array.from({ length: INVENTORY_CAPACITY }, () =>
-            createItemInstance('food')
+            createItemInstance('stone')
         )
         expect(
             scavenge(f.actor, f.world, f.navigation, now, () => undefined)

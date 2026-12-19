@@ -189,7 +189,7 @@ describe('world inventory stashing', () => {
         )
         const player = createPlayerAt(chestPosition)
         const items = Array.from({ length: CHEST_CAPACITY }, () =>
-            createItemInstance('food')
+            createItemInstance('food', 5)
         )
         const overflow = createItemInstance('wood')
         player.inventory = [...items, overflow]

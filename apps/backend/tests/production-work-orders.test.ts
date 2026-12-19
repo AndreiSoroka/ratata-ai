@@ -51,7 +51,7 @@ describe('canonical production work orders', () => {
             [createItemInstance('wood', 6)],
             Infinity
         )
-        addInventoryItems(f.actor.inventory, [createItemInstance('food', 49)])
+        addInventoryItems(f.actor.inventory, [createItemInstance('stone', 49)])
         const stock = structuredClone(f.city.inventory)
         expect(f.orders.start(f.actor, f.recipe, 0)).toBe(false)
         expect(f.city.inventory).toEqual(stock)
