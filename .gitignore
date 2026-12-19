@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+/.codex/config.toml
 coverage/
 dist/
 node_modules/
