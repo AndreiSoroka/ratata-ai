@@ -33,6 +33,7 @@ export interface GuildQuestDefinition {
     description: string
     goal: number
     id: string
+    requiredItemId?: ItemId
     rewardGold: number
     title: string
     titleMessage?: LocalizedMessage
@@ -77,6 +78,7 @@ export interface PartySnapshot {
     noticeMessage?: LocalizedMessage
     partyId: string | null
 }
+import type { ItemId } from './inventory'
 import type { LocalizedMessage } from './locales'
 import type { QuestRewardMode, QuestRewardShare } from './questRewards'
 import type { WorkRequestSnapshot } from './workerRequests'

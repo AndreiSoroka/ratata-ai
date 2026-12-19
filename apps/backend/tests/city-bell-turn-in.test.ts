@@ -20,7 +20,6 @@ import {
     questTurn,
 } from './cityBellQuestFixture'
 import { miraId, npcReply } from './npcAiRuntimeFixture'
-import { joinScenarioRoom } from './scenarioRoomHelpers'
 import { receivedSnapshot } from './snapshotTestHelpers'
 
 beforeEach(() => {
@@ -37,134 +36,6 @@ afterEach(async () => {
 function clientView(f: ReturnType<typeof setup>): WorldSnapshot {
     return receivedSnapshot(f.player.sent)
 }
-
-function giftHearts(f: ReturnType<typeof setup>): void {
-    const donor = joinScenarioRoom(f.room, 'Собиратель сердец')
-    donor.actor.position = { ...f.player.actor.position }
-    giveHearts(donor.actor)
-    donor.send({ type: 'exchange_invite', targetId: f.player.actor.id })
-    const exchange = required(
-        f.room.social.exchanges.snapshot(f.player.actor.id)
-    )
-    f.player.send({
-        type: 'exchange_answer',
-        exchangeId: exchange.id,
-        accept: true,
-    })
-    donor.send({
-        type: 'exchange_offer',
-        exchangeId: exchange.id,
-        revision: required(f.room.social.exchanges.snapshot(donor.actor.id))
-            .revision,
-        gold: 0,
-        items: donor.actor.inventory
-            .filter((item) => item.itemId === 'slime_heart')
-            .map((item) => ({ instanceId: item.instanceId, quantity: 1 })),
-    })
-    const revision = required(
-        f.room.social.exchanges.snapshot(donor.actor.id)
-    ).revision
-    donor.send({ type: 'exchange_accept', exchangeId: exchange.id, revision })
-    f.player.send({
-        type: 'exchange_accept',
-        exchangeId: exchange.id,
-        revision,
-    })
-    expect(donor.actor.inventory).toHaveLength(0)
-    expect(f.player.actor.inventory).toHaveLength(3)
-}
-
-it('accepts exchanged hearts without a separate Bell contract while the hunt stays at zero', async () => {
-    const f = setup(miraId, 'city_coordinator')
-    placeForConversation(f, actor(f, miraId))
-    f.player.send({ type: 'guild_accept', questId: 'slime_hunt' })
-    await f.advance()
-    expect(clientView(f).party?.activeJobs).toEqual([])
-    await boardOffer(f, 'Хочу взять «Зачистку троп».', 'slime_hunt')
-    const hunt = required(clientView(f).social?.questOffer)
-    f.player.send({
-        type: 'quest_offer_answer',
-        offerId: hunt.id,
-        revision: hunt.revision,
-        accept: true,
-    })
-    await f.advance()
-    expect(clientView(f).party?.activeJobs[0]).toMatchObject({
-        id: 'slime_hunt',
-        progress: 0,
-    })
-    await boardOffer(f, 'Я готова взять «Сердца для колокола памяти».')
-    const storyOffer = required(clientView(f).social?.questOffer)
-    expect(storyOffer.authoredQuestId).toBe(questId)
-    f.player.send({
-        type: 'quest_offer_answer',
-        offerId: storyOffer.id,
-        revision: storyOffer.revision,
-        accept: false,
-    })
-    giftHearts(f)
-
-    const progress = await questTurn(
-        f,
-        'Как там заказ «Сердца для колокола памяти»?',
-        { personal: true }
-    )
-    expect(progress.contracts.directDeliveryProgress).toContainEqual({
-        orderId: questId,
-        items: [{ itemId: 'slime_heart', required: 3, available: 3 }],
-    })
-    await progress.respond('Все три сердца собраны.')
-    expect(clientView(f).social?.whisper?.messages.at(-1)?.text).toBe(
-        'Все три сердца собраны.'
-    )
-
-    const rival = joinScenarioRoom(f.room, 'Другой доставщик')
-    placeForConversation(f, actor(f, miraId), rival)
-    giveHearts(rival.actor)
-    const ambiguous = await questTurn(f, 'Я готова сдать квест', {
-        personal: true,
-    })
-    expect(ambiguous.contracts.issuerQuests).toMatchObject([
-        { id: 'slime_hunt', progress: [0] },
-    ])
-    await ambiguous.respond('Охота ещё не закончена. Ты о сердцах?')
-    expect(clientView(f).social?.questTurnIn).toBeNull()
-    // The next two players use the next ordinary four-request speech window.
-    vi.setSystemTime(Date.now() + 30_001)
-    await bellHandIn(f, 'Хочу сдать «Сердца для колокола памяти».')
-    await bellHandIn(f, 'Хочу сдать три сердца.', 'chat', rival)
-    const first = required(clientView(f).social?.questTurnIn)
-    const second = required(receivedSnapshot(rival.sent).social?.questTurnIn)
-    expect(first).toMatchObject({
-        source: 'story',
-        preAcceptance: true,
-        rewardGold: 40,
-    })
-    expect(clientView(f).adventure?.quest.status).toBe('available')
-    const confirm = {
-        type: 'quest_turn_in_confirm',
-        confirmationId: first.id,
-        accept: true,
-        rewardMode: 'submitter',
-    } as const
-    rival.send(confirm)
-    f.player.send(confirm)
-    f.player.send(confirm)
-    rival.send({ ...confirm, confirmationId: second.id })
-    await f.advance()
-    expect(clientView(f).party?.activeJobs[0]).toMatchObject({
-        id: 'slime_hunt',
-        progress: 0,
-    })
-    expect(clientView(f).adventure).toMatchObject({
-        gold: 40,
-        quest: { status: 'completed', kills: 0 },
-        cityState: { bellState: 'prepared' },
-    })
-    expect(f.player.actor.inventory).toHaveLength(0)
-    expect(receivedSnapshot(rival.sent).adventure?.gold).toBe(0)
-    expect(rival.actor.inventory).toHaveLength(3)
-})
 
 it.each([false, true])(
     'projects the Bell delivery from live bag contents (already accepted: %s)',
@@ -286,7 +157,7 @@ it.each([
         hunt: 'Зачистка троп',
         bell: 'Сердца для колокола памяти',
         frontier: 'Разведчики Пограничья',
-        description: 'Победите трёх враждебных слизней',
+        description: 'Принесите Мире три слизневых сердца',
         huntReward: '30 золота',
         progress: 'Прогресс: 0 / 3',
     },
@@ -301,7 +172,7 @@ it.each([
         hunt: 'Clear the Trails',
         bell: 'Hearts for the Bell of Memory',
         frontier: 'Scouts of the Borderlands',
-        description: 'Defeat three hostile slimes',
+        description: 'Bring Mira three slime hearts',
         huntReward: '30 gold',
         progress: 'Progress: 0 / 3',
     },
@@ -359,14 +230,14 @@ it.each([
             questId,
             example.hunt +
                 (example.locale === 'ru'
-                    ? ' даёт трофеи.'
-                    : ' can yield trophies.')
+                    ? ' тоже требует три трофея, для двух заказов нужно шесть.'
+                    : ' also needs three trophies. Bring six for both.')
         )
         const bell = required(clientView(f).social?.questOffer)
         expect(bell.authoredQuestId).toBe(questId)
         expect(lastReply()).toContain(example.hunt)
         expect(lastReply()).toContain(
-            example.locale === 'ru' ? 'трофеи' : 'trophies'
+            example.locale === 'ru' ? 'трофея' : 'trophies'
         )
         f.player.send({
             type: 'quest_offer_answer',

@@ -14,12 +14,13 @@ import { validateQuestDraft } from './npcQuestValidation'
 import {
     bellQuest,
     type BoardQuest,
+    boardRequirements,
     guildQuest,
     questBoardIssuerId,
 } from './questBoardEntries'
 export { type BoardQuest, questBoardIssuerId } from './questBoardEntries'
 import { validateQuestExcursion } from './questExcursions'
-import type { QuestTurnInEnvironment } from './questTurnInRules'
+import { canSubmitQuest, type QuestTurnInEnvironment } from './questTurnInRules'
 import { availableGold } from './rewardReservations'
 
 export class QuestBoardCatalog {
@@ -53,6 +54,7 @@ export class QuestBoardCatalog {
             ) {
                 entries.push({
                     entry: {
+                        ...boardRequirements(post.draft.objectives),
                         id: post.id,
                         revision: post.revision,
                         source: 'published',
@@ -91,6 +93,7 @@ export class QuestBoardCatalog {
             ) {
                 const { revision, title, description, rewardGold, status } = job
                 entries.push({
+                    ...boardRequirements(job.objectives),
                     id: job.instanceId,
                     revision,
                     title,
@@ -129,7 +132,11 @@ export class QuestBoardCatalog {
         job: BoardQuest,
         now: number
     ): boolean {
-        if (!this.groupCanTake(player, job)) {
+        // A city story is accepted personally. Delivery still requires leadership.
+        if (
+            job.entry.source !== 'story' &&
+            !canSubmitQuest(this.environment, player)
+        ) {
             return false
         }
         const request = job.guild?.workRequest
@@ -195,14 +202,6 @@ export class QuestBoardCatalog {
         }
     }
 
-    public groupCanTake(player: GameCharacter, job: BoardQuest): boolean {
-        if (job.entry.source === 'story') {
-            return true
-        }
-        const group = this.environment.parties.contractGroup(player.id)
-        return group.leaderId === player.id
-    }
-
     public directPreviewable(
         player: GameCharacter,
         job: BoardQuest,
@@ -212,6 +211,7 @@ export class QuestBoardCatalog {
         const request = job.guild?.workRequest
         return (
             issuer?.alive === true &&
+            canSubmitQuest(this.environment, player) &&
             job.entry.source !== 'guild' &&
             (request === undefined || request.stage === 'waiting') &&
             (request?.proofAccepted === true ||
@@ -265,6 +265,9 @@ export class QuestBoardCatalog {
         rewardMode: QuestRewardMode,
         now: number
     ): NpcQuestResult {
+        if (!canSubmitQuest(this.environment, player)) {
+            return questResult(false, 'Договор сдаёт лидер группы.')
+        }
         const { entry } = job
         switch (entry.source) {
             case 'story': {

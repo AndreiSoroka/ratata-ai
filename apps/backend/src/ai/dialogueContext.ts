@@ -6,7 +6,6 @@ import type { GameRoom } from '../game/room'
 import type { NpcConversationFeedback } from '../game/roomConversationDepartures'
 import { eatenSlimeAllies } from '../game/slimeMealMemory'
 import { npcCombatReactionContext } from './combatReactions'
-import { projectContracts } from './contractProjection'
 import type { NpcAiDialogue } from './dialogue'
 import { audienceConversation, privatePartner } from './dialogueAudience'
 import { dialogueConversationKey, taskConversationKey } from './dialogueMemory'
@@ -20,6 +19,12 @@ import { npcSpeechContext } from './npcSpeechInstructions'
 import { npcSpeechLanguageContext } from './npcSpeechLanguage'
 import { buildNpcAiObservation, type NpcAiObservation } from './observation'
 import { updateNpcAiSocialCapabilities } from './observationPolicy'
+import {
+    projectNearbyQuestDialogue,
+    questLookupContext,
+    restrictBroadcastQuestAnswer,
+    speakerContracts,
+} from './questLookup'
 import type { NpcAiActorState } from './runtimeState'
 import { savvaDialogueFacts } from './savvaDialogue'
 import { npcTemperamentContext } from './socialContext'
@@ -103,7 +108,7 @@ function conversationalContext(
     ) {
         observation.capabilities.intentions = ['speak', 'wait']
     }
-    return structuredClone({
+    const context: NpcAiContext = structuredClone({
         actorId: actor.id,
         role: state.config.role,
         personality: actor.soul.personality,
@@ -121,6 +126,7 @@ function conversationalContext(
         taskConsent: npcTaskConsent(room, state),
         ...(commandCapabilities === undefined ? {} : { commandCapabilities }),
         ...dialogueContextInput(state, dialogueService),
+        ...questLookupContext(room, actor, dialogue, now),
         memory: dialogueMemory(state, key),
         facts: taskContext ? state.facts : [],
         observation,
@@ -131,6 +137,8 @@ function conversationalContext(
         ),
         ...nearbyReplyContext(state),
     })
+    restrictBroadcastQuestAnswer(context, dialogue)
+    return context
 }
 
 function personalContext(
@@ -157,25 +165,13 @@ function filterSocialContext(
 ): void {
     const partnerId = privatePartner(state)
     if (partnerId === undefined) {
-        const event = state.dialogue
-        if (event?.nearby === 'addressed' && event.ambiguous !== true) {
-            const { availableOrders } = room.social.conversation(
-                actor.id,
-                event.senderId,
-                now
-            )
-            if (availableOrders !== undefined) {
-                observation.contracts = { availableOrders }
-            }
-            observation.social = {
-                hasQuestInvitation:
-                    room.social.quests.invitationFor(
-                        actor.id,
-                        event.senderId,
-                        now
-                    ) !== null,
-            }
-        }
+        projectNearbyQuestDialogue(
+            room,
+            actor,
+            state.dialogue,
+            now,
+            observation
+        )
         return
     }
     const exchange = observation.social?.exchange
@@ -189,10 +185,12 @@ function filterSocialContext(
         questOffer: offer?.issuerId === actor.id ? offer : null,
         whisper: room.social.whispers.snapshot(actor, now, partnerId),
         exchange: exchange?.partnerId === partnerId ? exchange : null,
-        issuerQuests: room.social.quests.conversation(actor.id, partnerId),
     }
-    observation.contracts = projectContracts(
-        room.social.conversation(actor.id, partnerId, now),
+    observation.contracts = speakerContracts(
+        room,
+        actor,
+        partnerId,
+        now,
         currentQuery(state)
     )
 }

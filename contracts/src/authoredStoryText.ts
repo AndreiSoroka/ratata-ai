@@ -5,12 +5,12 @@ export const authoredStoryLines = {
         'Hearts for the Bell of Memory',
     ],
     'story.description': [
-        'Забери три сердца из тел поверженных враждебных слизней и принеси их Мире в Новогород. Сердца вернут силу колоколу памяти.',
-        'Take three hearts from defeated hostile slimes and bring them to Mira in Novogorod. The hearts will restore the power of the Bell of Memory.',
+        'Принеси Мире в Новогород три слизневых сердца для колокола памяти. Их можно добыть заранее, купить или выменять.',
+        'Bring Mira three slime hearts in Novogorod to restore the Bell of Memory. You can collect the hearts in advance, buy them or trade for them.',
     ],
     'story.cityDescription': [
-        'Принеси Мире три настоящих слизневых сердца из рюкзака. Это общий городской заказ: после первой успешной сдачи Колокол памяти будет подготовлен, а остальные заявки закроются без расхода вещей. Подготовленный колокол нужно активировать внутри часовни.',
-        'Bring Mira three slime hearts from your bag. The first successful delivery prepares the Bell of Memory and closes all other requests without consuming their items. Activate the prepared bell inside the chapel.',
+        'Принеси Мире три свободных слизневых сердца. Их можно добыть заранее, купить или выменять. В отряде заказ сдаёт лидер. Первая сдача подготовит колокол и закроет остальные заявки на этот заказ без расхода сердец. Активируй колокол внутри часовни.',
+        'Bring Mira three unreserved slime hearts. You can collect them in advance, buy them or trade for them. In a party, the leader turns in the order. The first delivery prepares the bell and closes other requests for this order without consuming their hearts. Activate the bell inside the chapel.',
     ],
     'story.finished': [
         'Городской заказ уже выполнен. Вещи не израсходованы, награда не начислена.',
@@ -113,12 +113,12 @@ export const authoredStoryLines = {
         'I have food, swords, and boots. The bell has fallen silent and slimes infest the roads. Mira knows how to protect Novogorod again. Speak to her first.',
     ],
     'dialogue.available': [
-        'Я Мира, хранительница Новогорода. Колокол памяти треснул, и дороги начали терять имена. Обыщи тела поверженных враждебных слизней и принеси три сердца: их искры зажгут печать памяти. Я заплачу сорок золотых.',
-        'I’m Mira, keeper of Novogorod. The Bell of Memory cracked and the roads began to lose their names. Search defeated hostile slimes and bring me three hearts. Their sparks will light the seal of memory. I’ll pay forty gold.',
+        'Я Мира, хранительница Новогорода. Колокол памяти треснул, и дороги начали терять имена. Принеси мне три слизневых сердца. Их искры зажгут печать памяти. Я заплачу сорок золотых.',
+        'I’m Mira, keeper of Novogorod. The Bell of Memory cracked and the roads began to lose their names. Bring me three slime hearts. Their sparks will light the seal of memory. I’ll pay forty gold.',
     ],
     'dialogue.active': [
-        'В твоём рюкзаке {trophies} из трёх слизневых сердец. После победы над враждебным слизнем обыщи его тело и забери сердце в рюкзак. Принеси мне три сердца.',
-        'You have {trophies} out of three slime hearts. After defeating a hostile slime, search its body and take the heart. Bring me three.',
+        'Для сдачи доступно {trophies} из трёх слизневых сердец. Сердце можно забрать из тела враждебного слизня у пруда, купить или выменять.',
+        'You have {trophies} of the three slime hearts ready to hand in. You can take a heart from a fallen hostile slime near the pond, buy one or trade for one.',
     ],
     'dialogue.ready': [
         'Три сердца! В них ещё тлеет искра памяти. Отдай их мне, получи награду — и вместе восстановим колокол.',

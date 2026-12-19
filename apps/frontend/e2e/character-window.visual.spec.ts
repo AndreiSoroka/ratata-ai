@@ -3,6 +3,21 @@ import { expect, type Locator, test } from '@playwright/test'
 import { expectCharacterWindowAppearance, heroThemeCases } from './hero-theme-visual'
 import { readyUiStory } from './ui-story-ready'
 
+test('shows independent Bell and guild heart deliveries in the journal', async ({ page }) => {
+    await page.goto('/iframe.html?id=pages-gameplay-characterwindow--trophy-orders&viewMode=story')
+    const menu = page.getByRole('dialog', { name: 'Персонаж', exact: true })
+    await expect(
+        menu.getByText('Сердца для колокола памяти', { exact: true }).first()
+    ).toBeVisible()
+    await expect(menu.getByText(/понадобятся ещё три сердца/)).toBeVisible()
+    await expect(menu.getByText('40 золотых', { exact: true })).toBeVisible()
+    await menu.getByRole('button', { name: /Зачистка троп/ }).click()
+    await expect(menu.getByText('Слизневое сердце × 3')).toBeVisible()
+    await expect(menu.getByText('30 золотых', { exact: true })).toBeVisible()
+    await readyUiStory(page)
+    await expect(menu).toHaveScreenshot('character-trophy-orders-1280.png')
+})
+
 for (const width of [320, 390, 1280]) {
     for (const tab of ['statistics', 'development', 'crafting']) {
         const checkAppearance =

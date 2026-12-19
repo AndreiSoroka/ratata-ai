@@ -1,18 +1,14 @@
-import type { ItemId, QuestRewardShare } from '@my-game-ratata/contracts'
+import type { QuestRewardShare } from '@my-game-ratata/contracts'
 
 import { type AssetSettlementRequest } from './assetSettlement'
 import type { GameCharacter } from './character'
 import { spoilInventoryInPlace } from './foodSpoilage'
 import { rewardEligible } from './guildRules'
-import { itemQuantity } from './inventory'
 import type { NpcQuestEnvironment, NpcQuestRecord } from './npcQuestTypes'
 import { promisedItemsUnchanged } from './promisedReward'
-import { availableQuestDeliveryQuantity } from './questDelivery'
+import { selectDelivery } from './questDelivery'
 import { planQuestReward } from './questRewards'
-import {
-    type AssetWallet,
-    availableInventoryQuantity,
-} from './rewardReservations'
+import type { AssetWallet } from './rewardReservations'
 
 export function settleNpcQuest(
     job: NpcQuestRecord,
@@ -144,35 +140,4 @@ function settlementRequest(
         })
     }
     return { assets, shares }
-}
-
-function selectDelivery(
-    actor: GameCharacter,
-    itemId: ItemId,
-    quantity: number,
-    selected: Map<string, number>
-) {
-    if (availableQuestDeliveryQuantity(actor, itemId) < quantity) {
-        return undefined
-    }
-    const items: Array<{ instanceId: string; quantity: number }> = []
-    let remaining = quantity
-    for (const item of actor.inventory) {
-        const free =
-            Math.min(
-                itemQuantity(item),
-                availableInventoryQuantity(actor.inventory, item.instanceId)
-            ) - (selected.get(item.instanceId) ?? 0)
-        const amount =
-            item.itemId === itemId ? Math.min(remaining, Math.max(0, free)) : 0
-        if (amount > 0) {
-            items.push({ instanceId: item.instanceId, quantity: amount })
-            selected.set(
-                item.instanceId,
-                (selected.get(item.instanceId) ?? 0) + amount
-            )
-            remaining -= amount
-        }
-    }
-    return remaining === 0 ? items : undefined
 }

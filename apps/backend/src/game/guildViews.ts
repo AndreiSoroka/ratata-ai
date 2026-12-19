@@ -4,8 +4,9 @@ import {
     type GuildQuestSnapshot,
 } from '@my-game-ratata/contracts'
 
+import type { GameCharacter } from './character'
 import { guildRewardUnchanged } from './guildRewards'
-import type { GuildJob } from './guildRules'
+import { type GuildJob, guildProgress } from './guildRules'
 import type { WorkerGuildGateway } from './guildWorkerRequests'
 import type { QuestFunding } from './questFunding'
 
@@ -19,7 +20,11 @@ function rewardMissing(job: GuildJob, funding?: QuestFunding): boolean {
     )
 }
 
-function status(job: GuildJob, missing: boolean): GuildQuestSnapshot['status'] {
+function status(
+    job: GuildJob,
+    missing: boolean,
+    progress: number
+): GuildQuestSnapshot['status'] {
     if (job.cancelled === true) {
         return 'cancelled'
     }
@@ -29,13 +34,15 @@ function status(job: GuildJob, missing: boolean): GuildQuestSnapshot['status'] {
     if (missing) {
         return 'reward_missing'
     }
-    return job.progress >= job.definition.goal ? 'ready' : 'active'
+    return progress >= job.definition.goal ? 'ready' : 'active'
 }
 
-export function viewGuildJob(
+function viewGuildJob(
     job: GuildJob,
+    leader: GameCharacter | undefined,
     funding?: QuestFunding
 ): GuildQuestSnapshot {
+    const progress = guildProgress(job, leader)
     const missing = rewardMissing(job, funding)
     const rewardNotice = missing
         ? authoredPhrase('guild.quest.rewardMissing')
@@ -70,19 +77,20 @@ export function viewGuildJob(
             contribution: entry.contribution,
             eligible: entry.eligible,
         })),
-        progress: job.progress,
-        status: status(job, missing),
+        progress,
+        status: status(job, missing, progress),
     }
 }
 
 export function viewActiveGuildJob(
     job: GuildJob,
     key: string,
+    leader: GameCharacter | undefined,
     workers: WorkerGuildGateway | undefined,
     funding: QuestFunding | undefined
 ): GuildQuestSnapshot | undefined {
     if (job.definition.workRequest === undefined) {
-        return viewGuildJob(job, funding)
+        return viewGuildJob(job, leader, funding)
     }
     const request = workers?.active(key, job.definition.id)
     return request == null
@@ -93,6 +101,7 @@ export function viewActiveGuildJob(
                   definition: { ...job.definition, workRequest: request },
                   progress: request.stage === 'ready' ? job.definition.goal : 0,
               },
+              leader,
               funding
           )
 }
@@ -102,6 +111,7 @@ export function viewGuildHistory(
     active: ReadonlySet<string>,
     issuerId: string,
     personId: string,
+    leader: GameCharacter | undefined,
     funding: QuestFunding | undefined
 ): GuildQuestSnapshot[] {
     return [...history]
@@ -113,7 +123,7 @@ export function viewGuildHistory(
                         (job.acceptedBy === personId ||
                             job.participants.has(personId))))
         )
-        .map((job) => viewGuildJob(job, funding))
+        .map((job) => viewGuildJob(job, leader, funding))
 }
 
 export function availableGuildDefinitions(

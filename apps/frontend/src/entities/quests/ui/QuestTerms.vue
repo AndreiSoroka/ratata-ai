@@ -1,19 +1,24 @@
 <script setup lang="ts">
 import { type CharacterSnapshot, type QuestOfferSnapshot } from '@my-game-ratata/contracts'
+import { computed } from 'vue'
 
 import { characterName, tGame, tLocalized } from '@/shared/lib/i18n'
 import { itemAssetCatalog } from '@/shared/lib/item-assets'
 import { ItemSlot } from '@/shared/ui/common'
 
-import { questObjectiveText } from '../model/questTermsText'
+import { deliversToIssuer, questObjectiveText } from '../model/questTermsText'
 import QuestItemList from './QuestItemList.vue'
 
-defineProps<{
+const props = defineProps<{
     offer: QuestOfferSnapshot
     characters: CharacterSnapshot[]
     progress?: number[]
     detailsOnly?: boolean
 }>()
+const summarizedDelivery = computed(() => {
+    const { detailsOnly, offer } = props
+    return detailsOnly && (offer.guildQuestId || offer.authoredQuestId) && deliversToIssuer(offer)
+})
 </script>
 <template>
     <p>
@@ -22,7 +27,7 @@ defineProps<{
     </p>
     <h3>{{ tLocalized(offer.titleMessage, offer.title) }}</h3>
     <p>{{ tLocalized(offer.descriptionMessage, offer.description) }}</p>
-    <ol class="quest-terms__objectives">
+    <ol v-if="!summarizedDelivery" class="quest-terms__objectives">
         <li v-for="(objective, index) in offer.objectives" :key="index">
             <ItemSlot
                 v-if="!detailsOnly && objective.kind === 'deliver'"
@@ -34,11 +39,7 @@ defineProps<{
                 >{{ questObjectiveText(offer, index, objective, characters) }}
                 <span v-if="progress" class="quest-terms__progress">
                     · {{ progress[index] ?? 0 }} /
-                    {{
-                        objective.kind === 'deliver' || objective.kind === 'defeat'
-                            ? objective.quantity
-                            : 1
-                    }}</span
+                    {{ objective.kind === 'deliver' ? objective.quantity : 1 }}</span
                 ></span
             >
         </li>

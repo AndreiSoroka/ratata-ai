@@ -1,10 +1,5 @@
-import type {
-    GameEventPayload,
-    QuestObjective,
-} from '@my-game-ratata/contracts'
+import type { ItemId, QuestObjective } from '@my-game-ratata/contracts'
 
-import { creditsDefeat } from './damageEvents'
-import { creditOwnerId, nearKill, questDeath } from './guildRules'
 import {
     movementFingerprint,
     type NpcQuestEnvironment,
@@ -14,9 +9,7 @@ import {
 import { availableQuestDeliveryQuantity } from './questDelivery'
 
 export function objectiveGoal(objective: QuestObjective): number {
-    return objective.kind === 'defeat' || objective.kind === 'deliver'
-        ? objective.quantity
-        : 1
+    return objective.kind === 'deliver' ? objective.quantity : 1
 }
 
 export function refreshQuestProgress(
@@ -27,18 +20,20 @@ export function refreshQuestProgress(
         return
     }
     const group = environment.parties.contractRoster(job.view.instanceId)
+    const leader =
+        group.leaderId === undefined
+            ? undefined
+            : environment.getCharacter(group.leaderId)
+    const remaining = new Map<ItemId, number>()
     for (const [index, objective] of job.draft.objectives.entries()) {
         if (objective.kind === 'deliver') {
-            const quantities = [...group.members].map((id) =>
-                availableQuestDeliveryQuantity(
-                    environment.getCharacter(id),
-                    objective.itemId
-                )
-            )
-            job.view.progress[index] = Math.min(
-                objective.quantity,
-                Math.max(0, ...quantities)
-            )
+            const { itemId, quantity } = objective
+            const free =
+                remaining.get(itemId) ??
+                availableQuestDeliveryQuantity(leader, itemId)
+            const credited = Math.min(quantity, free)
+            job.view.progress[index] = credited
+            remaining.set(itemId, free - credited)
         }
         if (objective.kind === 'visit') {
             refreshVisit(job, index, objective, group.members, environment)
@@ -76,52 +71,6 @@ function refreshVisit(
             ) <= 32
         ) {
             job.view.progress[index] = 1
-        }
-    }
-}
-
-export function observeQuestDeath(
-    job: NpcQuestRecord,
-    event: GameEventPayload,
-    environment: NpcQuestEnvironment
-): void {
-    if (job.view.status !== 'active' || !creditsDefeat(event)) {
-        return
-    }
-    const target = environment.getCharacter(event.targetId ?? '')
-    const killer = environment.getCharacter(event.actorId ?? '')
-    if (target === undefined || killer === undefined || !questDeath(target)) {
-        return
-    }
-    const receipt = `death:${target.id}:${String(target.deathSequence)}`
-    const ownerId = creditOwnerId(killer)
-    const group = environment.parties.contractRoster(job.view.instanceId)
-    if (
-        ownerId === undefined ||
-        !group.members.has(ownerId) ||
-        !nearKill(environment.getCharacter(ownerId), target) ||
-        job.receipts.has(receipt)
-    ) {
-        return
-    }
-    job.receipts.add(receipt)
-    creditObjectives(job, target)
-}
-
-function creditObjectives(
-    job: NpcQuestRecord,
-    target: import('./character').GameCharacter
-): void {
-    for (const [index, objective] of job.draft.objectives.entries()) {
-        if (
-            objective.kind === 'defeat' &&
-            objective.archetype === target.archetype &&
-            objective.locationId === target.locationId
-        ) {
-            job.view.progress[index] = Math.min(
-                objective.quantity,
-                (job.view.progress[index] ?? 0) + 1
-            )
         }
     }
 }

@@ -9,7 +9,7 @@ import {
 
 type Pair = readonly [russian: string, english: string]
 
-export const npcQuestText: Readonly<Record<string, Pair>> = {
+export const npcQuestText = {
     ...npcStatusText,
     'authored.npc.quest.visitObjective': [
         'Посетить: {place}',
@@ -176,16 +176,16 @@ export const npcQuestText: Readonly<Record<string, Pair>> = {
         'Clear the Trails',
     ],
     'authored.guild.quest.slimeHuntDescription': [
-        'Победите трёх враждебных слизней. Их можно выманить, подойдя к пруду или выпив из него. Для общего зачёта участник отряда должен быть рядом в момент победы.',
-        'Defeat three hostile slimes. Approach a pond or drink from it to try to lure one out. A party member must be nearby for the victory to count toward shared progress.',
+        'Принесите Мире три слизневых сердца. Подойдут любые свободные сердца, в том числе добытые заранее, купленные или полученные при обмене. В отряде заказ сдаёт лидер.',
+        'Bring Mira three slime hearts. Any unreserved hearts count, including those collected earlier, bought or traded for. In a party, the leader turns in the order.',
     ],
     'authored.guild.quest.skeletonHuntTitle': [
         'Кости старого тракта',
         'Bones of the Old Road',
     ],
     'authored.guild.quest.skeletonHuntDescription': [
-        'Победите двух скелетов одной группой. Победы засчитываются при участии отряда поблизости.',
-        'Defeat two skeletons as a group. Victories count when party members take part nearby.',
+        'Принесите Мире две кости скелетов. Подойдут любые свободные кости, в том числе добытые заранее, купленные или полученные при обмене. В отряде заказ сдаёт лидер.',
+        'Bring Mira two skeleton bones. Any unreserved bones count, including those collected earlier, bought or traded for. In a party, the leader turns in the order.',
     ],
     'authored.guild.quest.frontierTitle': [
         'Разведчики Пограничья',
@@ -199,9 +199,22 @@ export const npcQuestText: Readonly<Record<string, Pair>> = {
         'Обмен недоступен.',
         'Trading is unavailable.',
     ],
+} as const satisfies Readonly<Record<string, Pair>>
+
+export function guildQuestText(
+    name: 'slimeHunt' | 'skeletonHunt' | 'frontier'
+) {
+    const title = `authored.guild.quest.${name}Title` as const
+    const description = `authored.guild.quest.${name}Description` as const
+    return {
+        title: npcQuestText[title][0],
+        description: npcQuestText[description][0],
+        titleMessage: { key: title },
+        descriptionMessage: { key: description },
+    }
 }
 
-const keysByText = new Map(
+const keysByText = new Map<string, string>(
     Object.entries(npcQuestText).map(([key, [russian]]) => [russian, key])
 )
 

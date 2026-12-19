@@ -25,7 +25,7 @@ function storyQuests(snapshot: WorldSnapshot): ActiveQuestEntry[] {
                   key: `story:${story.id}`,
                   source: 'story',
                   quest: story,
-                  trophies: snapshot.adventure?.trophies ?? 0,
+                  trophies: Math.min(story.goal, snapshot.adventure?.trophies ?? 0),
               },
           ]
         : []

@@ -18,9 +18,9 @@ import type { CityWorldState } from './cityWorldState'
 import type { InventoryItemInstance } from './inventory'
 import { resetMartyrStreak } from './martyr'
 import { setAuthoredNotice } from './notices'
+import { selectDelivery } from './questDelivery'
 import type { QuestFunding } from './questFunding'
 import { planQuestReward, type QuestGoldAwarder } from './questRewards'
-import { availableInventoryQuantity } from './rewardReservations'
 import { parkCart } from './worldCart'
 
 const finished = 'story.finished'
@@ -232,7 +232,11 @@ export class CityStoryQuests {
         if (state.questStatus !== expectedStatus) {
             return
         }
-        const items = selectHearts(actor, definition)
+        const items = selectDelivery(
+            actor,
+            definition.requiredItemId,
+            definition.quantity
+        )
         if (items === undefined) {
             setAuthoredNotice(state, 'story.heartsRequired')
             return
@@ -289,23 +293,4 @@ export class CityStoryQuests {
 
 function reservationId(definition: CityStoryDefinition): string {
     return `city-story-budget:${definition.cityId}:${definition.questId}`
-}
-
-function selectHearts(actor: GameCharacter, definition: CityStoryDefinition) {
-    let remaining = definition.quantity
-    const result: Array<{ instanceId: string; quantity: number }> = []
-    for (const item of actor.inventory) {
-        if (item.itemId !== definition.requiredItemId || remaining === 0) {
-            continue
-        }
-        const quantity = Math.min(
-            remaining,
-            availableInventoryQuantity(actor.inventory, item.instanceId)
-        )
-        if (quantity > 0) {
-            result.push({ instanceId: item.instanceId, quantity })
-        }
-        remaining -= quantity
-    }
-    return remaining === 0 ? result : undefined
 }

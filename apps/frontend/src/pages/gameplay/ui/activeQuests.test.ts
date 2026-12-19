@@ -9,6 +9,20 @@ import { questOfferFixture } from '@/game/testing/socialFixtures'
 import { activeQuests } from '../model/activeQuests'
 import CharacterQuests from './CharacterQuests.vue'
 
+it('caps Bell progress at the required amount and preserves the actual bag count', () => {
+    const adventure = adventureFixture()
+    const snapshot = {
+        ...worldFixture([]),
+        adventure: {
+            ...adventure,
+            trophies: 6,
+            quest: { ...adventure.quest, status: 'ready' as const },
+        },
+    }
+    expect(activeQuests(snapshot)).toMatchObject([{ source: 'story', trophies: 3 }])
+    expect(snapshot.adventure.trophies).toBe(6)
+})
+
 function npcQuest(status: NpcQuestSnapshot['status']): NpcQuestSnapshot {
     return {
         ...questOfferFixture(),

@@ -169,35 +169,28 @@ await movement
 
 ## Quest playthrough
 
-The current quest, **Сердца для колокола памяти**, is offered by Мира in Novogorod. This is a useful end-to-end scenario:
+Check **Сердца для колокола памяти** when the Bell is silent in Novogorod.
 
-1. Navigate to the observed **Гильдия искателей** building entrance. Once inside, find Мира (`Mira`) among observed character targets, approach her and execute the currently offered `interact` command.
-2. Read the observed dialogue choices. Submit the offered `accept_quest` choice and verify that `adventure.quest.status` becomes `active` (or `ready` if the bag already contains the required hearts).
-3. Close the conversation using its offered departure choice. Cross an observed exit to the outskirts. Approach a [drinking pond](play/exploration.md#drink-water) or take a sip to try to attract a wild slime. A successful drink does not guarantee a sighting. After a kill, try another pond during the ten-minute quiet period.
+1. Navigate to the **Гильдия искателей** entrance. Inside, find Мира (`Mira`) among observed character targets and approach her.
+2. Ask her for the order in chat. Read `social.questOffer` and send `quest_offer_answer` with its ID, revision and your chosen reward mode. Verify that `adventure.quest.status` becomes `active` or `ready`. You may also bring the hearts directly without accepting in advance.
+3. Cross an observed exit to the outskirts. Approach a [drinking pond](play/exploration.md#drink-water) or take a sip to try to attract a wild slime. A successful drink does not guarantee a sighting. After a kill, try another pond during the ten-minute quiet period.
 4. Find a hostile slime in the received snapshot. Use ordinary `attack`, a known `use_ability`, or `{ type: 'auto_action', action: { kind: 'attack', targetId } }` with that target ID. Ability repetition uses `{ kind: 'ability', abilityId, targetId }`; prayer repetition uses `{ kind: 'prayer', abilityId, intent }` with `pray`, `pray_road`, `pray_lantern` or `pray_grave`. Cancel with `{ type: 'auto_action', action: null }`. Observe HP, energy, cooldowns and life state; retreat or stop when necessary.
 5. After a confirmed death, approach its corpse, execute `open_chest` and inspect the private `chest` view. Use `take_chest_item` or `take_all_chest_items` to transfer actual contents. If the container was struck and spilled, approach and pick up the observed loose items instead.
 6. Repeat until the player's bag contains the quest's required quantity of `slime_heart` and the authoritative quest status is `ready`. Kill credit alone does not satisfy this quest.
-7. Return through ordinary exits to Novogorod, approach Мира again and submit the offered `turn_in_trophies` choice. Verify `completed`, the removal of three hearts and one payout of the 40-gold total, distributed according to the reward mode fixed at acceptance. The optional `restore_ward` choice then restores the bell.
+7. Return to Mira. Ask to hand in the Bell order. Inspect `social.questTurnIn` and confirm only after checking the title, reward and `canConfirm`. Check for three hearts consumed and one payout of the 40-gold total. Awaken the prepared Bell inside the chapel.
 
-Re-read dialogue choices after every step; choices depend on current quest state and inventory. Do not inject items, change character coordinates, edit HP or forge quest counters to make a playtest pass. A deterministic script choosing commands is not evidence that a live model is connected.
+For a separate guild check, accept **Зачистка троп**. Inspect `party.activeJobs`. Have the current leader send `{ type: 'chat', text: 'Я сделал квест' }` near Mira without a target. With one ready accepted job the confirmation should open. When both orders match, answer Mira’s clarification. Check that the second order needs three more hearts after the first hand-in. Use ordinary commands throughout. A deterministic fixture cannot verify live model reasoning.
 
 ```js
 const api = window.__ratataTest
-const choice = api
-    .observe()
-    .dialogueChoices.find(
-        (entry) =>
-            entry.command.type === 'dialogue_choice' &&
-            entry.command.choiceId === 'turn_in_trophies'
-    )
-if (!choice)
-    throw new Error('The current dialogue does not offer quest turn-in')
-const result = await api.act(choice.command, {
-    until: { type: 'quest', status: 'completed' },
-    timeoutMs: 5_000,
-})
+const prompt = api.getState().snapshot?.social?.questTurnIn
+if (prompt?.source !== 'story' || !prompt.canConfirm)
+    throw new Error('Review the Bell delivery before confirming')
+const result = await api.act(
+    { type: 'quest_turn_in_confirm', confirmationId: prompt.id, accept: true },
+    { until: { type: 'quest', status: 'completed' }, timeoutMs: 5_000 }
+)
 if (result.status !== 'condition_met') throw new Error(result.reason)
-// Check gold and consumed hearts against the observation before turn-in as well.
 ```
 
 ## NPC control is separate
@@ -233,7 +226,7 @@ material filters; stock, delivery and heating consume real items.
 
 ## Quest reward choices and worker requests
 
-Accept a quest with `rewardMode: 'submitter'` or `'party_equal'` (default) on `guild_accept`, or on the story `dialogue_choice` with `choiceId: 'accept_quest'`. Later commands cannot change it. The journal shows `rewardMode` and the resolved `rewardShares`; compare actual wallet deltas with your share, not the total advertised reward.
+Accept a quest with `rewardMode: 'submitter'` or `'party_equal'` (default) on `quest_offer_answer`. For a direct delivery choose the mode on `quest_turn_in_confirm`. Later commands cannot change it. The journal shows `rewardMode` and the resolved `rewardShares`; compare actual wallet deltas with your share, not the total advertised reward.
 
 Worker requests appear as dynamic guild jobs after the worker reaches the clerk. A skeleton must finish an attack against the worker to start the report. A hit, a targeted miss, a dodge or a parry all count. Ask the nearby clerk for the worker's request in chat, for example «Мира, хочу взять поручение Агафьи». Read and accept the offered terms. After clearing the site, bring the actual trophy and tell the clerk what you brought, for example «Мира, принёс кость». Confirm the hand-in to start the worker's physical trial. Watch `workRequest.stage` and `reason` on the matching entry in `party.activeJobs`. After the worker returns, stay in the city and let Mira approach the current leader or solo player. Check the actual gold delta and the worker’s return to ordinary work. The ready stage may last only one tick if Mira is already nearby. Final turn-in rechecks danger.
 

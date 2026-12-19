@@ -26,6 +26,7 @@ import { cancelPartyInvitation, inviteToParty } from './partyInvitations'
 import {
     partyContractGroup,
     partyContractRoster,
+    partyLeaderId,
     removePartyMember,
     resolvePartyGroup,
     rewardPartyMembers,
@@ -56,7 +57,10 @@ export class PartyService {
     private nextInvitation = 1
 
     public constructor(
-        private awardGold: QuestGoldAwarder = () => ({ ok: false, shares: [] }),
+        private readonly awardGold: QuestGoldAwarder = () => ({
+            ok: false,
+            shares: [],
+        }),
         private readonly options: {
             workers?: WorkerGuildGateway
             questRewards?: GuildRewardEnvironment
@@ -65,6 +69,10 @@ export class PartyService {
         } = {}
     ) {
         this.guild = new GuildService(
+            (key) => {
+                const id = partyLeaderId(key, this.parties)
+                return id === undefined ? undefined : this.characters.get(id)
+            },
             options.workers,
             this.contractSlots,
             options.questRewards
@@ -215,23 +223,14 @@ export class PartyService {
         return []
     }
 
-    public observe(
-        events: GameEventPayload[],
-        findCharacter: (id: string) => GameCharacter | undefined,
-        awardGold?: QuestGoldAwarder
-    ): GameEventPayload[] {
-        if (awardGold !== undefined) {
-            this.awardGold = awardGold
-        }
-        for (const event of events) {
-            if (event.kind === 'permadeath' && event.actorId !== undefined) {
-                this.remove(event.actorId)
-                this.guild.release(`solo:${event.actorId}`, this.currentNow)
-                this.notices.delete(event.actorId)
+    public onPermanentDeaths(events: readonly GameEventPayload[]): void {
+        for (const { kind, actorId } of events) {
+            if (kind === 'permadeath' && actorId !== undefined) {
+                this.remove(actorId)
+                this.guild.release(`solo:${actorId}`, this.currentNow)
+                this.notices.delete(actorId)
             }
         }
-        this.guild.observe(events, findCharacter, (id) => this.groupFor(id))
-        return []
     }
 
     private invite(

@@ -28,7 +28,8 @@ export function setup(
     actorId: string,
     role: NpcAiRole,
     initialBellState: CityBellState = 'silent',
-    proactive = false
+    proactive = false,
+    otherListeners: Array<{ actorId: string; role: NpcAiRole }> = []
 ) {
     const provider = controlledNpcProvider()
     const diagnostics = new NpcAiDiagnostics({ sink: () => Promise.resolve() })
@@ -42,7 +43,7 @@ export function setup(
             proactive,
             defaults: { timeoutMs: 10_000 },
             limits: { maxCallsPerHour: 120, reviewIntervalMs: 60_000 },
-            npcs: [{ actorId, role }],
+            npcs: [...otherListeners, { actorId, role }],
         },
         true
     )

@@ -9,6 +9,7 @@ import type { GameCharacter } from './character'
 import type { NavigationService } from './navigation'
 import { scriptedResident } from './npcRoster'
 import { afterNpcSpokenName, afterPlayerSpokenName } from './npcSpeechNames'
+import { questBoardIssuerId } from './questBoardEntries'
 import type { GameRoom } from './room'
 import type { NpcHeardSpeech } from './roomNpcConversations'
 import { canConverseWithNpc, speechAvailable } from './socialSpeech'
@@ -150,7 +151,15 @@ function receiveNearby(
             listeners.length > 1 ||
             (targetIds !== undefined && audibleNpcs.length > 1),
     }
-    deliverNearby(room, ai, actor, speech, recipient, listeners)
+    deliverNearby(
+        room,
+        ai,
+        actor,
+        speech,
+        recipient,
+        listeners,
+        targetIds === undefined
+    )
 }
 
 function deliverNearby(
@@ -159,7 +168,8 @@ function deliverNearby(
     actor: GameCharacter,
     speech: NpcHeardSpeech,
     recipient: GameCharacter | undefined,
-    listeners: GameCharacter[]
+    listeners: GameCharacter[],
+    untargeted: boolean
 ): void {
     const contacts = room.social.npcSpeech
     const heard =
@@ -176,6 +186,9 @@ function deliverNearby(
         return
     }
     for (const turn of contacts.turns.enqueueNearby(actor, listeners, heard)) {
+        if (untargeted && turn.npc.id === questBoardIssuerId) {
+            turn.speech.questBroadcast = true
+        }
         if (recipient === undefined) {
             room.rememberNpcMeeting(actor, turn.npc)
         }

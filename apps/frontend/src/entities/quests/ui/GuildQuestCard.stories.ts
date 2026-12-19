@@ -1,5 +1,6 @@
 import {
     type GuildQuestSnapshot,
+    guildQuestText,
     workerQuestMessages,
     type WorkRequestSnapshot,
 } from '@my-game-ratata/contracts'
@@ -13,23 +14,28 @@ import GuildQuestCard from './GuildQuestCard.vue'
 interface StoryArgs {
     job: GuildQuestSnapshot
     playerId: string
+    leaderId: string | null
     canAbandon: boolean
     onAbandon: (instanceId: string) => void
 }
 
-const contract: GuildQuestSnapshot = {
-    id: 'slime_hunt',
+const shared = {
     instanceId: 'guild-contract-1',
-    title: 'Зачистка троп',
-    description: 'Победите трёх враждебных слизней.',
-    goal: 3,
     rewardGold: 30,
     rewardMode: 'party_equal',
+} as const
+
+const contract: GuildQuestSnapshot = {
+    ...shared,
+    id: 'slime_hunt',
+    ...guildQuestText('slimeHunt'),
+    requiredItemId: 'slime_heart',
+    goal: 3,
     progress: 3,
     status: 'ready',
     participants: [
-        { id: 'self', nickname: 'Мира', contribution: 2, eligible: true },
-        { id: 'late', nickname: 'Лада', contribution: 1, eligible: true },
+        { id: 'self', nickname: 'Даг', contribution: 0, eligible: true },
+        { id: 'late', nickname: 'Фандю', contribution: 0, eligible: true },
     ],
 }
 
@@ -49,7 +55,7 @@ const workRequest: WorkRequestSnapshot = {
 }
 
 const workerContract: GuildQuestSnapshot = {
-    ...contract,
+    ...shared,
     id: workRequest.id,
     title: 'Помочь фермеру вернуться к работе',
     description: 'На ферме появились скелеты. Агафья ждёт помощи у распорядителя.',
@@ -65,12 +71,14 @@ const meta = {
     args: {
         job: contract,
         playerId: 'self',
+        leaderId: 'self',
         canAbandon: true,
         onAbandon: fn().mockName('abandon'),
     },
     argTypes: {
         job: { control: 'object' },
         playerId: { control: 'text' },
+        leaderId: { control: 'text' },
         canAbandon: { control: 'boolean' },
         onAbandon: { control: false },
     },
@@ -86,6 +94,31 @@ export default meta
 type Story = StoryObj<StoryArgs>
 
 export const Default: Story = {}
+
+export const PartyMember: Story = {
+    args: {
+        job: { ...contract, progress: 2, status: 'active' },
+        leaderId: 'late',
+        canAbandon: false,
+    },
+}
+
+export const SkeletonHunt: Story = {
+    args: {
+        job: {
+            ...shared,
+            id: 'skeleton_hunt',
+            ...guildQuestText('skeletonHunt'),
+            requiredItemId: 'bone',
+            goal: 2,
+            rewardGold: 40,
+            progress: 0,
+            status: 'active',
+            participants: [],
+        },
+        leaderId: null,
+    },
+}
 
 export const AwaitingProof: Story = { args: { job: workerContract } }
 

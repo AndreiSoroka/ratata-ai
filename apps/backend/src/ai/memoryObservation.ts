@@ -17,7 +17,7 @@ export function nearbyReplyContext(
     state: NpcAiActorState
 ): Pick<NpcAiContext, 'nearbyReplies'> {
     const { dialogue, mind } = state
-    if (dialogue?.nearby !== 'broadcast') {
+    if (dialogue?.nearby !== 'broadcast' || dialogue.channel === 'whisper') {
         return {}
     }
     const nearbyReplies = mind

@@ -19,6 +19,18 @@ type Terms = Pick<
 >
 type Names = ReadonlyArray<Pick<CharacterSnapshot, 'id' | 'nickname'>>
 
+export function deliversToIssuer(
+    terms: Pick<QuestOfferSnapshot, 'issuerId' | 'objectives' | 'objectiveLabels'>
+) {
+    return (
+        terms.objectives.length > 0 &&
+        (terms.objectiveLabels?.length ?? 0) <= terms.objectives.length &&
+        terms.objectives.every(
+            (objective) => objective.kind === 'deliver' && objective.recipientId === terms.issuerId
+        )
+    )
+}
+
 export function questObjectiveText(
     terms: Terms,
     index: number,
@@ -51,14 +63,6 @@ function describe(objective: QuestObjective, name: (id: string) => string): stri
         })
     if (objective.kind === 'visit')
         return tGame('game.quests.visitObjective', { place: locationName(objective.locationId) })
-    if (objective.kind === 'defeat')
-        return tGame('game.quests.defeatObjective', {
-            enemy: tGame(
-                objective.archetype === 'slime' ? 'game.quests.slimes' : 'game.quests.skeletons'
-            ),
-            quantity: objective.quantity,
-            place: locationName(objective.locationId),
-        })
     const inquiry = tGame('game.quests.inquireObjective', { target: name(objective.targetId) })
     return objective.question === undefined ? inquiry : `${inquiry} ${objective.question}`
 }

@@ -3,8 +3,7 @@ import type { CharacterSnapshot, ClientMessage, WorldSnapshot } from '@my-game-r
 import { computed, ref, watch } from 'vue'
 
 import { ItemIcon } from '@/entities/items'
-import { GuildQuestCard, QuestRewardSummary } from '@/entities/quests'
-import { QuestTerms } from '@/entities/quests'
+import { GuildQuestCard, QuestRewardSummary, QuestTerms } from '@/entities/quests'
 import { characterName, tGame, tLocalized } from '@/shared/lib/i18n'
 import { UiButton } from '@/shared/ui/common'
 
@@ -96,6 +95,7 @@ const leader = computed(
                         class="quest-detail__guild-card"
                         :job="selected.quest"
                         :player-id="player.id"
+                        :leader-id="snapshot?.party?.leaderId"
                         :can-abandon="leader && player.alive"
                         @abandon="emit('command', { type: 'guild_abandon', instanceId: $event })"
                     />
@@ -115,7 +115,7 @@ const leader = computed(
                             :item="{ itemId: selected.quest.requiredItemId ?? 'slime_heart' }"
                         />
                         <span
-                            >{{ tGame('game.character.collected') }} {{ selected.trophies }} /
+                            >{{ tGame('game.quests.availableInYourBag') }} {{ selected.trophies }} /
                             {{ selected.quest.goal }}</span
                         >
                     </p>
@@ -130,7 +130,11 @@ const leader = computed(
                         :mode="selected.quest.rewardMode"
                     />
                     <p class="quest-help">
-                        {{ tGame('game.quests.bellHeartDeliveryHelp') }}
+                        {{
+                            leader
+                                ? tGame('game.quests.bellHeartDeliveryHelp')
+                                : tGame('game.quests.tradeTrophiesToLeader')
+                        }}
                     </p>
                 </template>
             </article>

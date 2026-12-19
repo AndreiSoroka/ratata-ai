@@ -9,27 +9,25 @@ import {
 } from './adventureContent'
 import type { AdventureChoiceContext, PlayerAdventure } from './adventureState'
 import type { GameCharacter } from './character'
-import { consumeInventoryItems, countInventoryItem } from './inventory'
+import { consumeInventoryItems } from './inventory'
 import { canConsumeInventoryItems } from './inventoryStacks'
 import { resetMartyrStreak } from './martyr'
-import { availableItemQuantity } from './rewardReservations'
+import { availableQuestDeliveryQuantity } from './questDelivery'
 import { parkCart } from './worldCart'
 
 export function trophyProgress(
     state: PlayerAdventure,
     actor?: GameCharacter
 ): AdventureProgress {
-    const inventory = actor?.inventory ?? []
-    const trophies = countInventoryItem(inventory, 'slime_heart')
-    const deliverable =
-        state.cityBellState === undefined
-            ? trophies
-            : availableItemQuantity(inventory, 'slime_heart')
+    const trophies = availableQuestDeliveryQuantity(
+        actor,
+        adventureQuest.requiredItemId
+    )
     return {
         kills: state.kills,
         trophies,
         questStatus:
-            state.questStatus === 'active' && deliverable >= adventureQuest.goal
+            state.questStatus === 'active' && trophies >= adventureQuest.goal
                 ? 'ready'
                 : state.questStatus,
         wardRestored: state.wardRestored,

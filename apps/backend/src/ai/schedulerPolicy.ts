@@ -17,9 +17,15 @@ export function prioritizeNpcAiStates(
     const priority = turnPriority(b) - turnPriority(a)
     const first = a.inbox[0]
     const second = b.inbox[0]
-    return priority === 0 && first !== undefined && second !== undefined
+    if (priority !== 0 || first === undefined || second === undefined) {
+        return priority
+    }
+    // Let the board issuer handle the same broadcast before other listeners
+    // spend its call budget. Never jump ahead of older questions.
+    return first.at !== second.at
         ? first.at - second.at
-        : priority
+        : Number(second.questBroadcast === true) -
+              Number(first.questBroadcast === true)
 }
 
 function turnPriority(state: NpcAiActorState): number {

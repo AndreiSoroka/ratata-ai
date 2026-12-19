@@ -86,20 +86,26 @@ export function partyContractGroup(
     }
 }
 
+export function partyLeaderId(
+    key: string,
+    parties: ReadonlyMap<string, PartyRecord>
+): string | undefined {
+    return key.startsWith('solo:') ? key.slice(5) : parties.get(key)?.leaderId
+}
+
 export function partyContractRoster(
     instanceId: string,
     parties: ReadonlyMap<string, PartyRecord>,
     slots: ContractSlots
 ) {
-    const key = slots.keyFor(instanceId)
-    const party = parties.get(key ?? '')
-    const owner = key?.startsWith('solo:') === true ? key.slice(5) : undefined
-    return party === undefined
-        ? {
-              members: new Set(owner === undefined ? [] : [owner]),
-              leaderId: owner,
-          }
-        : { members: party.members, leaderId: party.leaderId }
+    const key = slots.keyFor(instanceId) ?? ''
+    const leaderId = partyLeaderId(key, parties)
+    return {
+        leaderId,
+        members:
+            parties.get(key)?.members ??
+            new Set(leaderId === undefined ? [] : [leaderId]),
+    }
 }
 
 export function removePartyMember(

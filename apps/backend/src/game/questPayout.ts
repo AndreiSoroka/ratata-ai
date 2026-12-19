@@ -9,6 +9,7 @@ import { planAssetSettlement } from './assetSettlement'
 import { setAuthoredNotice } from './notices'
 import {
     type FundedQuestSettlement,
+    type GuildTrophySettlement,
     planQuestReward,
     type QuestGoldAwarder,
 } from './questRewards'
@@ -63,13 +64,32 @@ function commitFundedPayment(
     return planAssetSettlement(settlement.assets)?.commit() === true
 }
 
-/** One receipt covers both the finite payer and every real item transfer. */
+function commitPayment(
+    settlement: FundedQuestSettlement | GuildTrophySettlement,
+    totalGold: number,
+    wallets: readonly WalletShare[]
+): boolean {
+    if ('assets' in settlement) {
+        return commitFundedPayment(settlement, totalGold, wallets)
+    }
+    const { trophies } = settlement
+    return (
+        trophies.items.length > 0 &&
+        planAssetSettlement({
+            items: [{ ...trophies, to: [] }],
+            gold: [],
+        })?.commit() === true
+    )
+}
+
+/** One receipt covers the reward and every real item transfer. */
 export function createQuestGoldAwarder(
     states: Map<string, PlayerAdventure>
 ): QuestGoldAwarder {
     const receipts = new Map<string, Receipt>()
     return (request, settlement) => {
-        const planned = planQuestReward(request, settlement !== undefined)
+        const funded = settlement !== undefined && 'assets' in settlement
+        const planned = planQuestReward(request, funded)
         if (planned === undefined) {
             return { ok: false, shares: [] }
         }
@@ -92,13 +112,13 @@ export function createQuestGoldAwarder(
         }
         if (
             settlement !== undefined &&
-            !commitFundedPayment(settlement, request.totalGold, wallets)
+            !commitPayment(settlement, request.totalGold, wallets)
         ) {
             return { ok: false, shares: [] }
         }
         for (const { share, state } of wallets) {
             states.set(share.characterId, state)
-            if (settlement === undefined) {
+            if (!funded) {
                 state.gold += share.gold
             }
             state.rewardKeys.add(request.receiptId)

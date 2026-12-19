@@ -1,77 +1,31 @@
 import {
-    type CharacterArchetype,
     HOSTILE_TROPHY_ITEMS,
     type NpcQuestSnapshot,
-    type QuestObjective,
 } from '@my-game-ratata/contracts'
 
-import { guildHuntArchetype } from './guildRules'
 import type { BoardQuest } from './questBoardCatalog'
+
+export interface QuestOverlap {
+    quest: NpcQuestSnapshot
+    kind: 'trophy'
+}
 
 export function offerOverlap(
     order: BoardQuest,
     active: NpcQuestSnapshot[]
 ): QuestOverlap | undefined {
-    const offered = huntGoals(order.entry.id, order.objectives)
-    for (const job of active) {
-        if (job.status !== 'active') {
-            continue
-        }
-        const remaining = job.objectives.filter(
-            (objective, index) =>
-                !('quantity' in objective) ||
-                (job.progress[index] ?? 0) < objective.quantity
-        )
-        const existing = huntGoals(job.id, remaining)
-        if (
-            offered.some((a) =>
-                existing.some(
-                    (b) =>
-                        a.archetype === b.archetype &&
-                        (a.locationId === undefined ||
-                            b.locationId === undefined ||
-                            a.locationId === b.locationId)
-                )
+    const trophies = Object.values(HOSTILE_TROPHY_ITEMS)
+    const offered = order.objectives
+        .filter((goal) => goal.kind === 'deliver')
+        .map((goal) => goal.itemId)
+        .filter((id) => trophies.includes(id))
+    const quest = active.find(
+        (job) =>
+            (job.status === 'active' || job.status === 'ready') &&
+            job.objectives.some(
+                (goal) =>
+                    goal.kind === 'deliver' && offered.includes(goal.itemId)
             )
-        ) {
-            return { quest: job, kind: 'defeat' }
-        }
-        if (
-            lootSupports(offered, remaining) ||
-            lootSupports(existing, order.objectives)
-        ) {
-            return { quest: job, kind: 'trophy' }
-        }
-    }
-    return undefined
-}
-
-interface HuntGoal {
-    archetype: CharacterArchetype
-    locationId?: string
-}
-
-export interface QuestOverlap {
-    quest: NpcQuestSnapshot
-    kind: 'defeat' | 'trophy'
-}
-
-function huntGoals(id: string, objectives: QuestObjective[]): HuntGoal[] {
-    const guildHunt = guildHuntArchetype(id)
-    return guildHunt === undefined
-        ? objectives.filter((objective) => objective.kind === 'defeat')
-        : [{ archetype: guildHunt }]
-}
-
-function lootSupports(
-    hunts: HuntGoal[],
-    objectives: QuestObjective[]
-): boolean {
-    return hunts.some(({ archetype }) =>
-        objectives.some(
-            (goal) =>
-                goal.kind === 'deliver' &&
-                goal.itemId === HOSTILE_TROPHY_ITEMS[archetype]
-        )
     )
+    return quest === undefined ? undefined : { quest, kind: 'trophy' }
 }

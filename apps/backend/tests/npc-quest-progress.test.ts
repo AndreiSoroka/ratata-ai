@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 
-import { GameCharacter } from '../src/game/character'
+import { parseQuestDraft } from '../src/game/npcQuestValidation'
+import { giveHearts } from './cityBellFixture'
 import { npcQuestFixture } from './npcQuestFixture'
 
 it('records information only after acceptance and makes repeated turn-in idempotent', () => {
@@ -56,121 +57,47 @@ it('rejects paid visits without a useful action but keeps unpaid movement object
     ])
 })
 
-it('deduplicates real hostile deaths and refuses deaths predating acceptance', () => {
+it('rejects hostile kill counters in an untrusted quest draft', () => {
     const f = npcQuestFixture()
-    const enemy = new GameCharacter({
-        id: 'enemy',
-        nickname: 'enemy',
-        archetype: 'slime',
-        controllerKind: 'mob1',
-        faction: 'monsters',
-        locationId: 'map-2-1',
-        spawnPosition: { x: 80, y: 80 },
-    })
-    f.characters.set(enemy.id, enemy)
-    f.player.locationId = enemy.locationId
-    f.issuer.locationId = enemy.locationId
-    enemy.applyDamage(enemy.hp, 1)
-    const event = {
-        kind: 'death' as const,
-        actorId: f.player.id,
-        targetId: enemy.id,
-    }
-    f.accept(
-        f.draft({
-            funding: 'personal',
-            rewardGold: 0,
+    expect(
+        parseQuestDraft({
+            ...f.draft(),
             objectives: [
                 {
                     kind: 'defeat',
                     archetype: 'slime',
                     quantity: 2,
-                    locationId: enemy.locationId,
+                    locationId: 'map-2-1',
                 },
             ],
         })
-    )
-    f.service.observe([event])
-    expect(f.service.snapshot(f.player.id, 21).quests?.[0]?.progress).toEqual([
-        0,
-    ])
-    enemy.alive = true
-    enemy.hp = enemy.maxHp
-    enemy.applyDamage(enemy.hp, 25)
-    f.service.observe([event, event])
-    f.service.update(26)
-    expect(f.service.snapshot(f.player.id, 26).quests?.[0]?.progress).toEqual([
-        1,
-    ])
+    ).toBeUndefined()
 })
 
-it('applies each qualifying kill to the accepted contracts independently', () => {
+it('counts previously collected trophies only once across a draft and consumes them once', () => {
     const f = npcQuestFixture()
-    const locationId = 'map-2-1'
-    f.player.locationId = locationId
-    f.issuer.locationId = locationId
-    const enemy = new GameCharacter({
-        id: 'parallel-slime',
-        nickname: 'Слизень',
-        archetype: 'slime',
-        controllerKind: 'mob1',
-        faction: 'monsters',
-        locationId,
-        spawnPosition: { x: 80, y: 80 },
-    })
-    f.characters.set(enemy.id, enemy)
-    const find = (id: string) => f.characters.get(id)
-    const event = {
-        kind: 'death' as const,
-        actorId: f.player.id,
-        targetId: enemy.id,
-    }
-    const observe = () => {
-        f.parties.observe([event, event], find)
-        f.service.observe([event, event])
-        f.service.update(26)
-    }
-    const hunt = (title: string) =>
-        f.draft({
-            title,
-            funding: 'personal',
-            rewardGold: 0,
-            objectives: [
-                { kind: 'defeat', archetype: 'slime', quantity: 2, locationId },
-            ],
-        })
-    f.parties.handle(
-        f.player,
-        { type: 'guild_accept', questId: 'slime_hunt' },
-        f.characters.values(),
-        10
+    giveHearts(f.player, 2)
+    const delivery = {
+        kind: 'deliver',
+        itemId: 'slime_heart',
+        quantity: 2,
+        recipientId: f.issuer.id,
+    } as const
+    const id = f.accept(
+        f.draft({ objectives: [delivery, { ...delivery, quantity: 1 }] })
     )
-    const first = f.accept(hunt('Слизни на поле'))
-    enemy.applyDamage(enemy.hp, 21)
-    observe()
-    const second = f.accept(hunt('Слизни у заставы'))
-    observe()
-    const progress = () =>
-        f.service
-            .snapshot(f.player.id, 26)
-            .quests?.map(({ instanceId, progress }) => ({
-                instanceId,
-                progress: progress[0],
-            }))
-    expect(progress()).toEqual([
-        { instanceId: first, progress: 1 },
-        { instanceId: second, progress: 0 },
-    ])
-    enemy.alive = true
-    enemy.hp = enemy.maxHp
-    enemy.applyDamage(enemy.hp, 25)
-    observe()
-    expect(progress()).toEqual([
-        { instanceId: first, progress: 2 },
-        { instanceId: second, progress: 1 },
-    ])
-    expect(f.parties.boardActiveJobs(f.player.id)[0]?.progress).toBe(2)
-    expect(f.turnIn(first).accepted).toBe(true)
-    expect(progress()).toEqual([{ instanceId: second, progress: 1 }])
-    expect(f.parties.boardActiveJobs(f.player.id)[0]?.progress).toBe(2)
+    const status = () => {
+        f.service.update(26)
+        return f.service.snapshot(f.player.id, 26).quests?.[0]
+    }
+    expect(status()).toMatchObject({ progress: [2, 0], status: 'active' })
+    expect(f.turnIn(id).accepted).toBe(false)
+    expect(f.player.inventory).toHaveLength(2)
+    giveHearts(f.player, 1)
+    expect(status()).toMatchObject({ progress: [2, 1], status: 'ready' })
+    expect(f.turnIn(id).accepted).toBe(true)
+    expect(f.turnIn(id).accepted).toBe(true)
+    expect(f.player.inventory).toHaveLength(0)
+    expect(f.issuer.inventory).toHaveLength(3)
+    expect(f.adventure.walletFor(f.player.id).gold).toBe(10)
 })

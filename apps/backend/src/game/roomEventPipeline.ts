@@ -25,7 +25,7 @@ interface EventPipelineOptions {
     now?: () => number
 }
 
-/** Fallen guards are observed immediately. Only their final defeat advances objectives. */
+/** Fallen guards are observed immediately. Combat rewards wait for their final defeat. */
 export class RoomEventPipeline {
     private readonly fallen = new WeakMap<
         GameCharacter,
@@ -99,7 +99,6 @@ export class RoomEventPipeline {
             find,
             (target) => world.get(target.locationId).navigation
         )
-        this.parties.observe(events, find)
         const killer = find(defeat.event.actorId ?? '')
         if (killer !== undefined && defeat.hostile) {
             this.publish([

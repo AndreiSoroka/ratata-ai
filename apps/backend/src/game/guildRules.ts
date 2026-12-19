@@ -5,13 +5,16 @@ import type {
     QuestRewardMode,
     QuestRewardShare,
 } from '@my-game-ratata/contracts'
-import { CENTER_LOCATION_ID } from '@my-game-ratata/contracts'
+import {
+    CENTER_LOCATION_ID,
+    guildQuestText,
+    HOSTILE_TROPHY_ITEMS,
+} from '@my-game-ratata/contracts'
 
-import { ashSummoner } from './ashSkeletonState'
 import type { GameCharacter } from './character'
 import type { GuildRewardPromise } from './guildRewards'
 import { resetMartyrStreak } from './martyr'
-import { distance } from './math'
+import { availableQuestDeliveryQuantity } from './questDelivery'
 
 export function resetSubmitterMartyr(
     characters: ReadonlyMap<string, GameCharacter>,
@@ -82,70 +85,51 @@ export function removeGuildParticipant(
     }
 }
 
+function trophyFor(archetype: 'slime' | 'skeleton') {
+    const itemId = HOSTILE_TROPHY_ITEMS[archetype]
+    if (itemId === undefined) {
+        throw new Error(`Missing guild trophy for ${archetype}`)
+    }
+    return itemId
+}
+
 export const guildQuests: Array<GuildQuestDefinition & { id: GuildQuestId }> = [
     {
         id: 'slime_hunt',
-        titleMessage: { key: 'authored.guild.quest.slimeHuntTitle' },
-        descriptionMessage: {
-            key: 'authored.guild.quest.slimeHuntDescription',
-        },
-        title: 'Зачистка троп',
-        description:
-            'Победите трёх враждебных слизней. Их можно выманить, подойдя к пруду или выпив из него. Для общего зачёта участник отряда должен быть рядом в момент победы.',
+        ...guildQuestText('slimeHunt'),
+        requiredItemId: trophyFor('slime'),
         goal: 3,
         rewardGold: 30,
     },
     {
         id: 'skeleton_hunt',
-        titleMessage: { key: 'authored.guild.quest.skeletonHuntTitle' },
-        descriptionMessage: {
-            key: 'authored.guild.quest.skeletonHuntDescription',
-        },
-        title: 'Кости старого тракта',
-        description:
-            'Победите двух скелетов одной группой. Победы засчитываются при участии отряда поблизости.',
+        ...guildQuestText('skeletonHunt'),
+        requiredItemId: trophyFor('skeleton'),
         goal: 2,
         rewardGold: 40,
     },
     {
         id: 'survey_frontier',
-        titleMessage: { key: 'authored.guild.quest.frontierTitle' },
-        descriptionMessage: { key: 'authored.guild.quest.frontierDescription' },
-        title: 'Разведчики Пограничья',
-        description:
-            'Исследуйте три разные земли за пределами Новогорода. Отряд делится результатами разведки.',
+        ...guildQuestText('frontier'),
         goal: 3,
         rewardGold: 35,
     },
 ]
 
-export function questDeath(target: GameCharacter): boolean {
-    return (
-        !target.alive &&
-        ashSummoner(target) === undefined &&
-        target.faction === 'monsters' &&
-        target.controllerKind !== 'network_player'
-    )
+/** A delivery follows the current leader's free inventory until settlement. */
+export function guildProgress(
+    job: GuildJob,
+    leader: GameCharacter | undefined
+): number {
+    const { requiredItemId, goal } = job.definition
+    return requiredItemId === undefined ||
+        job.completed ||
+        job.cancelled === true
+        ? job.progress
+        : Math.min(goal, availableQuestDeliveryQuantity(leader, requiredItemId))
 }
 
-export function guildHuntArchetype(
-    id: string
-): 'slime' | 'skeleton' | undefined {
-    switch (id) {
-        case 'slime_hunt':
-            return 'slime'
-        case 'skeleton_hunt':
-            return 'skeleton'
-        default:
-            return undefined
-    }
-}
-
-function matchesJob(job: GuildJob, target: GameCharacter): boolean {
-    return guildHuntArchetype(job.definition.id) === target.archetype
-}
-
-export function canContribute(
+function canContribute(
     character: GameCharacter | undefined
 ): character is GameCharacter {
     return (
@@ -153,17 +137,6 @@ export function canContribute(
         character.alive &&
         !character.tags.has('offline') &&
         !character.tags.has('state.retired')
-    )
-}
-
-export function nearKill(
-    character: GameCharacter | undefined,
-    target: GameCharacter
-): boolean {
-    return (
-        canContribute(character) &&
-        character.locationId === target.locationId &&
-        distance(character.position, target.position) <= 240
     )
 }
 
@@ -178,38 +151,6 @@ export function rewardEligible(
         character.connected &&
         !character.tags.has('offline') &&
         !character.tags.has('state.retired')
-    )
-}
-
-export function creditOwnerId(killer: GameCharacter): string | undefined {
-    return killer.controllerKind === 'network_player'
-        ? killer.id
-        : (killer.soul.companion?.leaderId ?? undefined)
-}
-
-export function canAdvanceJob(
-    job: GuildJob | undefined,
-    target: GameCharacter
-): job is GuildJob {
-    return (
-        job !== undefined &&
-        !job.completed &&
-        job.progress < job.definition.goal &&
-        matchesJob(job, target)
-    )
-}
-
-export function contributorsFor(
-    job: GuildJob,
-    members: Set<string>,
-    find: (id: string) => GameCharacter | undefined,
-    target: GameCharacter
-): Array<[string, { contribution: number }]> {
-    return [...job.participants].filter(
-        ([id, participant]) =>
-            participant.eligible &&
-            members.has(id) &&
-            nearKill(find(id), target)
     )
 }
 

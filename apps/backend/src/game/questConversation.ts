@@ -15,6 +15,7 @@ import { adventureNpcRoles, adventureQuest } from './adventureContent'
 import type { GameCharacter } from './character'
 import type { NpcQuestService } from './npcQuests'
 import type { PartyService } from './parties'
+import { guildObjectives } from './questBoardEntries'
 import { availableQuestDeliveryQuantity } from './questDelivery'
 
 export interface QuestConversationEnvironment {
@@ -118,17 +119,7 @@ function guildContract(
         issuerId,
         issuerName: issuerName(job, issuer, issuerId),
         ...questText(job),
-        objectives:
-            request === undefined || request.proofAccepted
-                ? []
-                : [
-                      {
-                          kind: 'deliver',
-                          itemId: request.requiredTrophyItemId,
-                          quantity: 1,
-                          recipientId: issuerId,
-                      },
-                  ],
+        objectives: guildObjectives(job, issuerId),
         objectiveLabels,
         objectiveMessages:
             request === undefined

@@ -101,13 +101,6 @@ function objectiveFingerprint(draft: QuestDraft): string {
                         objective.position?.x,
                         objective.position?.y,
                     ])
-                case 'defeat':
-                    return JSON.stringify([
-                        objective.kind,
-                        objective.archetype,
-                        objective.locationId,
-                        objective.quantity,
-                    ])
                 case 'inspect':
                     return JSON.stringify([objective.kind, objective.targetId])
             }

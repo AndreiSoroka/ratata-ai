@@ -60,12 +60,6 @@ function objective(value: unknown): value is QuestObjective {
                 (value['question'] === undefined ||
                     boundedString(value['question'], 300))
             )
-        case 'defeat':
-            return (
-                ['slime', 'skeleton'].includes(String(value['archetype'])) &&
-                quantity(value['quantity']) &&
-                boundedString(value['locationId'], 120)
-            )
         case 'visit':
             return (
                 boundedString(value['locationId'], 120) &&
@@ -141,7 +135,7 @@ export function validateQuestDraft(
         (draft.rewardGold > 0 || draft.rewardItems.length > 0) &&
         draft.objectives.every((entry) => entry.kind === 'visit')
     ) {
-        return 'Оплачиваемое поручение требует полезного действия: разговора по делу, доставки или победы, а не одного посещения.'
+        return 'Для оплачиваемого поручения нужно расспросить кого-нибудь по делу или доставить предметы. Одного посещения недостаточно.'
     }
     for (const entry of draft.objectives) {
         const error = validateObjective(issuer, entry, environment)
@@ -178,17 +172,14 @@ function validateObjective(
 
 function validateTravelObjective(
     issuer: GameCharacter,
-    entry: Extract<QuestObjective, { kind: 'visit' | 'defeat' }>,
+    entry: Extract<QuestObjective, { kind: 'visit' }>,
     environment: QuestValidationEnvironment
 ): string | null {
     const location = getWorldLocationDefinition(entry.locationId)
-    if (
-        location === undefined ||
-        (entry.kind === 'defeat' && location.dangerLevel === 0)
-    ) {
+    if (location === undefined) {
         return 'Такой цели в доступном мире нет.'
     }
-    if (entry.kind === 'visit' && entry.position !== undefined) {
+    if (entry.position !== undefined) {
         const navigation = environment.navigationFor({
             locationId: entry.locationId,
         })

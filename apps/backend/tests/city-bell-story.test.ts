@@ -133,7 +133,11 @@ describe('city story budget and start conditions', () => {
             )
         ).toBe(true)
         f.submit()
-        expect(f.snapshot().trophies).toBe(3)
+        expect(f.actor.inventory).toHaveLength(3)
+        expect(f.snapshot()).toMatchObject({
+            trophies: 2,
+            quest: { status: 'active' },
+        })
         expect(f.snapshot().gold).toBe(0)
         reservations.release('held-heart')
         f.service.walletFor(f.actor.id).gold = Number.MAX_SAFE_INTEGER

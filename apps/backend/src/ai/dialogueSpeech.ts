@@ -10,6 +10,7 @@ import { recordAdminSpeech } from './adminTurnResults'
 import type { NpcAiDiagnostics } from './diagnostics'
 import { replySpeech, speechRadius } from './dialogueResult'
 import { attributeNpcSpeech } from './memorySpeechAttribution'
+import { hasBroadcastQuestAccess } from './questLookup'
 import { reportNpcRequestStatus } from './requestStatus'
 import type { NpcAiActorState } from './runtimeState'
 import type { NpcAiEvent, NpcAiReply } from './types'
@@ -201,7 +202,10 @@ function recordDeliveredDialogue(
     if (delivered) {
         room.social.society.warnings.settle(actor, event)
         room.social.recordExchangeInquiry(actor, event, text)
-        if (event.ambiguous !== true && event.system !== true) {
+        if (
+            (event.ambiguous !== true || hasBroadcastQuestAccess(event)) &&
+            event.system !== true
+        ) {
             room.social.questDialogue.delivered(
                 actor,
                 event.senderId,

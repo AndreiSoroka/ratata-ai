@@ -3,6 +3,7 @@ import { expect, it } from 'vitest'
 
 import { GameCharacter } from '../src/game/character'
 import { parseClientMessage } from '../src/game/messages'
+import { giveHearts } from './cityBellFixture'
 import { npcQuestFixture } from './npcQuestFixture'
 
 function setup() {
@@ -94,6 +95,47 @@ it('transfers leadership across locations, cancels old invitations and rejects r
         'authored.party.transferUnavailable'
     )
     expect(parties.snapshot(friend.id)).toEqual(after)
+})
+
+it('rechecks trophies in the new leader’s bag without changing the contract or payout mode', () => {
+    const { parties, player, friend, issuer, command, transfer, adventure } =
+        setup()
+    giveHearts(player)
+    giveHearts(friend, 2)
+    command(player, {
+        type: 'guild_accept',
+        questId: 'slime_hunt',
+        rewardMode: 'submitter',
+    })
+    const job = parties.snapshot(friend.id).activeJobs[0]
+    if (job === undefined) {
+        throw new Error('Missing guild delivery')
+    }
+    expect(job).toMatchObject({ progress: 3, status: 'ready' })
+    command(player, transfer)
+    const current = { ...job, progress: 2, status: 'active' }
+    expect(parties.snapshot(player.id).activeJobs).toEqual([current])
+    expect(parties.questHistory(issuer.id, friend.id)).toEqual([current])
+    const submit = {
+        type: 'guild_turn_in',
+        instanceId: job.instanceId,
+    } as const
+    command(player, submit)
+    command(friend, submit)
+    expect(player.inventory).toHaveLength(3)
+    expect(friend.inventory).toHaveLength(2)
+    expect(adventure.walletFor(player.id).gold).toBe(0)
+    expect(adventure.walletFor(friend.id).gold).toBe(0)
+    giveHearts(friend, 1)
+    command(friend, submit)
+    expect(player.inventory).toHaveLength(3)
+    expect(friend.inventory).toHaveLength(0)
+    expect(adventure.walletFor(friend.id).gold).toBe(job.rewardGold)
+    expect(parties.questHistory(issuer.id, player.id)[0]).toMatchObject({
+        status: 'completed',
+        progress: 3,
+        receiptId: job.instanceId,
+    })
 })
 
 it('keeps partially explored land and pays the new submitter only once', () => {

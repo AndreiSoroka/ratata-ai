@@ -12,6 +12,7 @@ import { replySpeech, speechRadius } from './dialogueResult'
 import { attributeNpcSpeech } from './memorySpeechAttribution'
 import { completeNpcGreeting } from './npcBackgroundSpeech'
 import { replySpeechLanguage } from './npcSpeechLanguage'
+import { hasBroadcastQuestAccess } from './questLookup'
 import type { NpcAiActorState } from './runtimeState'
 import { rememberNpcReply } from './sessionMemory'
 import type { NpcReplyProblem } from './turnInformation'
@@ -77,7 +78,11 @@ export function npcQuestExecutionContext(
     event: Heard | undefined = state.dialogue
 ): NpcQuestDecisionContext {
     const fresh =
-        event !== undefined && event.system !== true && event.ambiguous !== true
+        event !== undefined &&
+        event.system !== true &&
+        (event.ambiguous !== true ||
+            (hasBroadcastQuestAccess(event) &&
+                isQuestDialogueDecision(reply.decision)))
     const introduction = replySpeech(reply)?.slice(
         0,
         event?.legacy === true ? 160 : 400

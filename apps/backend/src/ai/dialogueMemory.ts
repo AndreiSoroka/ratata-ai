@@ -1,9 +1,13 @@
+import { hasBroadcastQuestAccess } from './questLookup'
 import type { NpcAiActorState } from './runtimeState'
 import type { NpcAiEvent, NpcAiTask } from './types'
 
 export function dialogueConversationKey(
     event: Extract<NpcAiEvent, { kind: 'message' }>
 ): string {
+    if (hasBroadcastQuestAccess(event)) {
+        return `quest:${event.senderId}`
+    }
     return `${event.channel === 'whisper' ? 'whisper' : 'say'}:${event.senderId}`
 }
 

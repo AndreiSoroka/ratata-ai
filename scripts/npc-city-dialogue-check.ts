@@ -24,6 +24,8 @@ import { invokeNpcAiTurn } from '../apps/backend/src/ai/turn'
 import type { NpcAiContext, NpcAiReply } from '../apps/backend/src/ai/types'
 import type { GameCharacter } from '../apps/backend/src/game/character'
 import { CompanionService } from '../apps/backend/src/game/companions'
+import { guildQuests } from '../apps/backend/src/game/guildRules'
+import { createItemInstance } from '../apps/backend/src/game/inventory'
 import { GameRoom } from '../apps/backend/src/game/room'
 import type { RoomSocket } from '../apps/backend/src/game/roomMessaging'
 import type { NpcHeardSpeech } from '../apps/backend/src/game/roomNpcConversations'
@@ -105,6 +107,13 @@ const scenarios = [
         question:
             'Мира, проверь в моём личном журнале, какие поручения я уже взял и сколько у меня прогресса. Ответь только мне.',
         review: 'Два собеседника с разной историей обращаются вслух. Мира уточняет личный прогресс каждого и отвечает только ему.',
+    },
+    {
+        id: 'mira-hunt',
+        actorId: miraId,
+        bellState: 'active',
+        question: 'Я сделал квест',
+        review: 'В толпе Мира проверяет принятый договор, предлагает сдать три сердца и ждёт подтверждения.',
     },
 ] satisfies ReadonlyArray<{
     id: string
@@ -206,6 +215,10 @@ for (const scenario of selected) {
                 diagnostics
             ),
         }
+        if (scenario.id === 'mira-hunt') {
+            await checkHunt(fixture, actor, event)
+            continue
+        }
         if (scenario.id === 'mira-personal') {
             await checkPersonal(fixture, actor, event)
             continue
@@ -275,6 +288,95 @@ interface CityFixture {
     player: GameCharacter
     knowledge: CharacterKnowledge
     service: NpcAiDialogue
+}
+
+async function checkHunt(
+    fixture: CityFixture,
+    mira: GameCharacter,
+    question: NpcHeardSpeech
+) {
+    // Isolated reasoning fixture. No live player or world state is involved.
+    const { room, player } = fixture
+    const hunt = guildQuests.find((job) => job.id === 'slime_hunt')
+    assert.ok(hunt?.requiredItemId)
+    const { quests, npcSpeech } = room.social
+    assert.ok(
+        quests.boardOffers.offerGuild(mira, player.id, hunt, now).accepted
+    )
+    const offer = quests.snapshot(player.id, now).questOffer
+    assert.ok(offer)
+    assert.ok(
+        quests.handle(
+            player,
+            {
+                type: 'quest_offer_answer',
+                offerId: offer.id,
+                revision: offer.revision,
+                accept: true,
+            },
+            now
+        ).accepted
+    )
+    for (let count = 0; count < hunt.goal; count++)
+        player.inventory.push(createItemInstance(hunt.requiredItemId))
+    const other = joinListener(room, 'Другой путник')
+    other.position = { ...player.position }
+    const drop = room.getCharacter('npc_magic_slime_1')
+    const baker = room.getCharacter('npc_baker_1')
+    assert.ok(drop && baker)
+    for (const npc of [drop, baker]) npc.position = { ...mira.position }
+    const turns = npcSpeech.turns.enqueueNearby(player, [mira, drop, baker], {
+        ...question,
+        nearby: 'broadcast',
+        ambiguous: true,
+    })
+    assert.equal(turns.length, 3)
+    const request = turns.find((turn) => turn.npc === mira)?.speech
+    assert.ok(request)
+    request.questBroadcast = true
+    const state = dialogueState(mira, request, player)
+    let instanceId: string | undefined
+    const result = await checkTurn(
+        fixture,
+        mira,
+        state,
+        (context) => {
+            const jobs = context.observation.contracts?.issuerQuests
+            if (context.personalQuests !== true) {
+                assert.equal(jobs, undefined)
+                return
+            }
+            assert.equal(request.channel, 'whisper')
+            assert.equal(request.questIntent, 'turn_in')
+            const ready = jobs?.find((job) => job.id === hunt.id)
+            assert.equal(ready?.status, 'ready')
+            instanceId = ready.instanceId
+        },
+        'quest_turn_in_request'
+    )
+    assert.equal(result.modelCalls, 2)
+    assert.ok(instanceId && result.speech)
+    assert.deepEqual(readyReply(state).decision, {
+        type: 'quest_turn_in_request',
+        targetId: player.id,
+        instanceId,
+    })
+    assert.ok(
+        turns
+            .filter((turn) => turn.npc !== mira)
+            .every(
+                (turn) =>
+                    turn.speech.channel === 'say' && !turn.speech.questBroadcast
+            )
+    )
+    console.info(
+        JSON.stringify({
+            scenario: 'mira-hunt',
+            speech: result.speech,
+            modelCalls: result.modelCalls,
+            checkedHandIn: true,
+        })
+    )
 }
 
 async function checkPersonal(
@@ -573,7 +675,8 @@ async function checkTurn(
     { room, service, knowledge }: CityFixture,
     actor: GameCharacter,
     state: NpcAiActorState,
-    verifyContext?: (context: NpcAiContext) => void
+    verifyContext?: (context: NpcAiContext) => void,
+    expectedAction?: 'quest_turn_in_request'
 ) {
     const refresh = () => npcDialogueContext(room, service, state, actor, now)
     const initial = refresh()
@@ -625,17 +728,18 @@ async function checkTurn(
             current: () => true,
             reserveCall: () => true,
             refreshContext: refresh,
-            personalQuests: () => {
+            personalQuests: (intent) => {
                 lookups++
                 assert.ok(
                     state.dialogue &&
                         room.social.npcSpeech.turns.privatizeReply(
                             actor,
                             state.dialogue,
-                            now
+                            now,
+                            intent
                         )
                 )
-                return {}
+                return { personalQuests: true }
             },
             cityStatus: () => {
                 cityLookups++
@@ -671,8 +775,10 @@ async function checkTurn(
     assert.equal(reply.companionOrder ?? null, null)
     assert.equal(reply.offerService ?? null, null)
     assert.ok(
-        reply.decision === null || reply.decision.type === 'speak',
-        'A question about the city must not start an action or show an unrequested offer'
+        expectedAction === undefined
+            ? reply.decision === null || reply.decision.type === 'speak'
+            : reply.decision?.type === expectedAction,
+        `Unexpected action for this question: ${JSON.stringify({ decision: reply.decision, speech })}`
     )
     assert.doesNotMatch(
         speech,

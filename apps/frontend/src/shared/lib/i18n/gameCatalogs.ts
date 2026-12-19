@@ -173,7 +173,7 @@ export const itemDescriptions = withAuthoredRussian(
         map_ink: 'Ink used to draw or copy map entries.',
         cartographic_map: 'A drawn map. Read it in the Map tab.',
         lich_heart: 'A heart sealed in ash. The bond lasts as long as it remains in its own chest.',
-        bone: 'Take the bone from the body within a minute to keep the skeleton down. It can serve as proof for a worker’s request.',
+        bone: 'Take the bone from the body within a minute to keep the skeleton down. Bones of the Old Road requires two bones. A worker’s request takes one.',
         axe: 'Chops trees with little wear. Can be used in combat.',
         stone_axe: 'An inexpensive axe. Chops wood, but wears out sooner than an iron axe.',
         pickaxe: 'A sturdy tool for mining stone and iron ore.',
@@ -193,7 +193,8 @@ export const itemDescriptions = withAuthoredRussian(
         scrap: 'Smelted metal for making weapons and tools.',
         iron_ore: 'Ore for smelting iron in a furnace.',
         wood: 'A crafting material. Occupies a separate inventory slot.',
-        slime_heart: 'A heart from a hostile slime. Bring three to Mira for the Bell of Memory.',
+        slime_heart:
+            'A heart from a hostile slime. Mira takes three hearts for Clear the Trails and another three for the Bell of Memory.',
         boots: 'Reduces how far your footsteps can be heard by 10%.',
         warrior_boots: 'Adds 10 percentage points to dodge chance.',
         traveler_boots: 'Increases movement speed by 5%.',

@@ -296,8 +296,12 @@ See [quest contracts](../openspec/specs/quest-contracts/spec.md) for invitations
 revisions, progress and hand-in, and [quest rewards](../openspec/specs/quest-rewards/spec.md)
 for funding, distribution and retries.
 
-The model uses `quest_propose` for delivery, visit, hostile-defeat or inspection
-objectives. Use `worker_quest_propose` with a request from `city.requests` for a
+The model uses `quest_propose` for delivery, visit or inspection objectives.
+Hunts use `deliver` with the actual trophy. The server counts unreserved items
+in the current leader’s bag and rechecks them when the player confirms.
+Each order consumes its own items. The guild and Bell both accept slime hearts.
+For a grain request, use `quest_board_offer` with a current order ID and revision
+only if a matching delivery is available. Use `worker_quest_propose` with a request from `city.requests` for a
 worker's report. The clerk and guild read the same requests. A direct reply to
 a fresh player request can include `replaceOffer: { offerId, revision }` to
 replace the issuer's own pending offer. Do not send this field during an
@@ -465,11 +469,21 @@ JSON rather than a CLI tool:
 
 Claude and Codex use the same structured `informationRequest`. Choose one
 of `deep_memory`, `knowledge_search`, `savva_persuasion`, `{"type":"city_status"}`
-or `{"type":"personal_quests"}`. The latter two take no arguments. The server
+or `{"type":"personal_quests","intent":"turn_in"}`. Use `progress` to check a
+journal, `turn_in` to submit work and `offer` to ask for a contract. The server
 determines the location, role, living speaker and permitted data. A city lookup
-returns `cityStatus` with authorized details. A personal lookup on an addressed
-public question requires whisper range. It makes the whole reply private, even
-for an empty contract list. Losing access cancels delivery.
+returns `cityStatus` with authorized details.
+
+Mira gets priority for the same public message among nearby listeners.
+Her lookup is scoped to the current speaker and message, even in a crowd.
+Only `observation.contracts.issuerQuests` supplies the speaker’s contracts.
+The lookup requires whisper range and makes the reply private even for an
+empty journal. Losing contact cancels delivery. Choose `quest_turn_in_request`
+for one matching ready contract, ignoring unrelated open offers. For an explicit
+delivery with missing items, the same action shows the shortage. Use
+`quest_clarify` for several matching contracts. The player confirms any transfer.
+Run `bun run npc:city:dialogue --case=mira-hunt` to check model decisions
+in a separate synthetic world with two players, Mira, Kaplya and the baker.
 
 There are at most two model decisions per input. A technical failure can add
 one physical attempt, for a maximum of three calls charged to the rolling

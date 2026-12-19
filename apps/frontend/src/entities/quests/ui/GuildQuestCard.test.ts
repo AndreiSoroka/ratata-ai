@@ -1,4 +1,4 @@
-import type { GuildQuestSnapshot } from '@my-game-ratata/contracts'
+import { type GuildQuestSnapshot, guildQuestText } from '@my-game-ratata/contracts'
 import { mount } from '@vue/test-utils'
 import { afterEach, expect, it } from 'vitest'
 
@@ -36,6 +36,83 @@ const job: GuildQuestSnapshot = {
 afterEach(() => {
     setGameLocale('ru')
     localStorage.removeItem('ratata.locale')
+})
+
+const hunt: GuildQuestSnapshot = {
+    ...guildQuestText('slimeHunt'),
+    id: 'slime_hunt',
+    instanceId: 'contract-2',
+    requiredItemId: 'slime_heart',
+    goal: 3,
+    progress: 0,
+    status: 'active',
+    rewardGold: 30,
+    rewardMode: 'party_equal',
+    participants: [{ id: 'self', nickname: 'Даг', contribution: 0, eligible: true }],
+}
+
+it.each([
+    [
+        'ru',
+        'Слизневое сердце × 3',
+        'Принесите Мире три слизневых сердца',
+        'через обмен',
+        'Попросите Миру',
+    ],
+    ['en', 'Slime heart × 3', 'Bring Mira three slime hearts', 'Trade your trophies', 'Ask Mira'],
+] as const)(
+    'shows server trophy counts and turn-in guidance in %s',
+    async (locale, trophy, terms, member, leader) => {
+        setGameLocale(locale)
+        const card = mount(GuildQuestCard, {
+            props: { job: hunt, playerId: 'self', leaderId: 'other' },
+        })
+        try {
+            expect(card.text()).toContain(terms)
+            expect(card.get('li').text()).toBe(trophy)
+            expect(card.get('li img').attributes('src')).toBeTruthy()
+            expect(card.find('.guild-contributions').exists()).toBe(false)
+            const progress = card.get('[role="progressbar"]')
+            expect(progress.attributes('aria-valuenow')).toBe('0')
+            expect(progress.attributes('aria-valuemax')).toBe('3')
+            expect(card.text()).toContain(member)
+            await card.setProps({ leaderId: 'self', job: { ...hunt, progress: 2 } })
+            expect(progress.attributes('aria-valuenow')).toBe('2')
+            expect(card.text()).toContain(leader)
+            await card.setProps({ job: { ...hunt, progress: 3, status: 'ready' } })
+            expect(progress.attributes('aria-valuenow')).toBe('3')
+            await card.setProps({ job: hunt })
+            expect(progress.attributes('aria-valuenow')).toBe('0')
+            expect(card.emitted('abandon')).toBeUndefined()
+        } finally {
+            card.unmount()
+        }
+    }
+)
+
+it('retains exploration contributions for a contract without delivery requirements', () => {
+    const card = mount(GuildQuestCard, {
+        props: {
+            job: {
+                ...guildQuestText('frontier'),
+                id: 'survey_frontier',
+                instanceId: 'survey-1',
+                goal: 3,
+                progress: 1,
+                status: 'active',
+                rewardGold: 35,
+                rewardMode: 'party_equal',
+                participants: [{ id: 'self', nickname: 'Даг', contribution: 1, eligible: true }],
+            },
+        },
+    })
+    try {
+        expect(card.get('.guild-contributions').text()).toContain('1 · вклад в цель')
+        expect(card.text()).toContain('Исследовано разных земель')
+        expect(card.find('.quest-card-items').exists()).toBe(false)
+    } finally {
+        card.unmount()
+    }
 })
 
 it.each([

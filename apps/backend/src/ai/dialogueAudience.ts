@@ -6,7 +6,9 @@ import type { NpcAiActorState } from './runtimeState'
 export function privatePartner(state: NpcAiActorState): string | undefined {
     const { dialogue, task } = state
     if (dialogue !== undefined) {
-        return dialogue.channel === 'whisper' && dialogue.ambiguous !== true
+        return dialogue.channel === 'whisper' &&
+            dialogue.nearby !== 'broadcast' &&
+            dialogue.ambiguous !== true
             ? dialogue.senderId
             : undefined
     }

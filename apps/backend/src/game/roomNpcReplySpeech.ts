@@ -3,10 +3,12 @@ import {
     PUBLIC_SPEECH_RADIUS,
 } from '@my-game-ratata/contracts'
 
+import type { NpcQuestIntent } from '../ai/types'
 import type { AdventureService } from './adventure'
 import type { GameCharacter } from './character'
 import { herbalismOffer } from './herbalismDialogue'
 import type { NpcConversationSource, PendingNpcReply } from './npcReplyQueue'
+import { questBoardIssuerId } from './questBoardEntries'
 import type { GameRoom } from './room'
 import type { NpcHeardSpeech } from './roomNpcConversations'
 import { canConverseWithNpc } from './socialSpeech'
@@ -120,20 +122,34 @@ export function createNpcReplyPublisher({
     }
 }
 
+function acceptsQuestLookup(
+    npc: GameCharacter,
+    event: NpcHeardSpeech,
+    intent: NpcQuestIntent | undefined
+) {
+    return (
+        (event.nearby === 'addressed' && event.ambiguous !== true) ||
+        (npc.id === questBoardIssuerId &&
+            event.nearby === 'broadcast' &&
+            event.questBroadcast === true &&
+            intent !== undefined)
+    )
+}
+
 export function redirectToWhisper(
     room: GameRoom,
     npc: GameCharacter,
     event: NpcHeardSpeech,
     turn: PendingNpcReply,
-    now: number
+    now: number,
+    intent?: NpcQuestIntent
 ): boolean {
     const recipient = room.getCharacter(event.senderId)
     if (
         turn.id !== event.conversationId ||
-        event.nearby !== 'addressed' ||
+        !acceptsQuestLookup(npc, event, intent) ||
         event.channel !== 'say' ||
         event.system === true ||
-        event.ambiguous === true ||
         recipient?.controllerKind !== 'network_player' ||
         !room.social.whispers.available(npc, recipient, now)
     ) {
@@ -142,5 +158,8 @@ export function redirectToWhisper(
     // This is the NPC's queued copy. The already heard question stays public.
     turn.destination = 'whisper'
     event.channel = 'whisper'
+    if (intent !== undefined) {
+        event.questIntent = intent
+    }
     return true
 }

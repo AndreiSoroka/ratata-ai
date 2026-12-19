@@ -2,6 +2,7 @@
 import type { QuestBoardEntry, QuestBoardSnapshot } from '@my-game-ratata/contracts'
 import { onUnmounted } from 'vue'
 
+import { QuestItemList } from '@/entities/quests'
 import { focusWorldInput } from '@/game/ui/keyboardOwnership'
 import { tGame, tLocalized } from '@/shared/lib/i18n'
 
@@ -35,7 +36,13 @@ onUnmounted(() => {
                             {{ tLocalized(entry.objectiveMessages?.[index] ?? undefined, label) }}
                         </li>
                     </ul>
-                    <p class="quest-board__terms">
+                    <div class="quest-board__terms">
+                        <QuestItemList
+                            v-if="entry.requiredItems?.length"
+                            class="quest-board__items"
+                            :items="entry.requiredItems"
+                            :show-heading="false"
+                        />
                         <strong>{{
                             tGame('game.quests.boardReward', { gold: entry.rewardGold })
                         }}</strong>
@@ -46,7 +53,7 @@ onUnmounted(() => {
                                     : statusKeys[entry.status]
                             )
                         }}</span>
-                    </p>
+                    </div>
                 </li>
             </ul>
         </template>
@@ -55,6 +62,8 @@ onUnmounted(() => {
 
 <style scoped>
 .quest-board__orders {
+    --quest-item-list-surface: var(--dark-window-surface);
+    --quest-item-list-border: var(--ui-dark-panel-divider);
     display: grid;
     padding: 0;
     margin: 12px 0 0;
@@ -75,6 +84,14 @@ onUnmounted(() => {
 .quest-board__terms {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 4px 12px;
+}
+.quest-board__items {
+    margin-block: 0;
+}
+.quest-board__terms strong {
+    color: var(--ui-dark-panel-title);
+    font-weight: 600;
 }
 </style>

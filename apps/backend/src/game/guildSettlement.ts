@@ -12,6 +12,7 @@ import {
 } from './guildRewards'
 import {
     type GuildJob,
+    guildProgress,
     resetSubmitterMartyr,
     rewardEligible,
 } from './guildRules'
@@ -21,6 +22,7 @@ import {
     refreshWorkerJob,
     type WorkerGuildGateway,
 } from './guildWorkerRequests'
+import { selectDelivery } from './questDelivery'
 import { planQuestReward, type QuestGoldAwarder } from './questRewards'
 
 export interface GuildSettlement {
@@ -55,6 +57,16 @@ function payout(
     const { job, characters, rewards, workers, key, award } = input
     const promise = job.reward
     const submitter = characters.get(input.submitterId)
+    const { requiredItemId, goal } = job.definition
+    if (requiredItemId !== undefined) {
+        if (submitter === undefined || promise !== undefined) {
+            return { ok: false, shares: [] }
+        }
+        const items = selectDelivery(submitter, requiredItemId, goal)
+        return items === undefined
+            ? { ok: false, shares: [] }
+            : award(request, { trophies: { from: submitter.inventory, items } })
+    }
     const shares = planQuestReward(request, promise !== undefined)
     if (shares === undefined) {
         return { ok: false, shares: [] }
@@ -92,7 +104,7 @@ export function settleGuildJob(input: GuildSettlement): GuildNotice | null {
     const { job, workers, key, now, characters, members, submitterId } = input
     if (
         !refreshWorkerJob(workers, job, key) ||
-        job.progress < job.definition.goal
+        guildProgress(job, characters.get(submitterId)) < job.definition.goal
     ) {
         return authoredPhrase('guild.notice.notReady')
     }
@@ -117,6 +129,7 @@ export function settleGuildJob(input: GuildSettlement): GuildNotice | null {
     }
     job.rewardShares = result.shares
     resetSubmitterMartyr(characters, submitterId)
+    job.progress = job.definition.goal
     job.completed = true
     if (job.definition.workRequest !== undefined) {
         job.definition = {

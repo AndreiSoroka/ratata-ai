@@ -1,6 +1,6 @@
 import type { SpeechActivitySnapshot } from '@my-game-ratata/contracts'
 
-import type { NpcAiEvent } from '../ai/types'
+import type { NpcAiEvent, NpcQuestIntent } from '../ai/types'
 import type { AdventureService } from './adventure'
 import type { GameCharacter } from './character'
 import {
@@ -191,13 +191,14 @@ export class RoomNpcConversations {
     public privatizeReply(
         npc: GameCharacter,
         event: NpcHeardSpeech,
-        now: number
+        now: number,
+        intent?: NpcQuestIntent
     ): boolean {
         const turn = this.pending.get(event.senderId, 'say', npc.id)
         return (
             turn !== undefined &&
             this.available(npc, event, now) &&
-            redirectToWhisper(this.room, npc, event, turn, now)
+            redirectToWhisper(this.room, npc, event, turn, now, intent)
         )
     }
 

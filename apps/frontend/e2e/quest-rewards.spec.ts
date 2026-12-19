@@ -10,7 +10,6 @@ import {
     openObservedWorkerOffer,
     whisperQuestRequest,
 } from './worker-contract-helpers'
-import { approachBuilding } from './world-navigation'
 
 const scenarios = [
     {
@@ -237,10 +236,28 @@ for (const scenario of scenarios) {
             () => window.__ratataTest!.getState().snapshot!.party!.activeJobs[0]!.instanceId
         )
         try {
+            // No target or focus in the public message, even after speaking privately.
+            const whisper = page.getByRole('dialog', { name: /^Шёпот:/u })
+            await expect(whisper).toBeHidden()
+            await page.evaluate(() =>
+                window.__ratataTest!.send({ type: 'chat', text: 'Я сделал квест' })
+            )
+            const turnIn = page.getByRole('dialog', { name: 'Сдать поручение', exact: true })
+            await expect(turnIn).toContainText('Зачистка троп')
+            await expect(turnIn).toContainText('Слизневое сердце · доступно 0 из 3 · не хватает 3')
+            await expect(turnIn.getByRole('button', { name: 'Сдать', exact: true })).toBeDisabled()
+            await assertFitsViewport(turnIn)
+            await turnIn.getByRole('button', { name: 'Вернуться к разговору' }).click()
+            await expect(turnIn).toBeHidden()
+            await expect(whisper).toBeVisible()
+            await page.keyboard.press('Escape')
+            await expect(whisper).toBeHidden()
             const character = await openQuestJournal(page)
             await character.getByRole('button', { name: /Зачистка троп/ }).click()
             const active = character.getByRole('article', { name: 'Общий контракт' })
             await expect(active).toContainText(scenario.guildLabel)
+            await expect(active).toContainText('Слизневое сердце')
+            await expect(active).not.toContainText('вклад в цель')
             await expect(active.getByRole('radio')).toHaveCount(0)
             await assertFitsViewport(character)
             await page.screenshot({
@@ -421,7 +438,19 @@ async function openQuestJournal(page: Page): Promise<Locator> {
 
 async function readQuestBoard(page: Page): Promise<Locator> {
     const objectId = 'novogorod:quest-board'
-    await approachBuilding(page, 'Гильдия искателей')
+    // Navigate towards the observed entrance until the outdoor board comes into view.
+    const arrival = await page.evaluate(async (id) => {
+        const api = window.__ratataTest!
+        const targets = api.observe().targets
+        if (targets.some((t) => t.id === id)) return 'arrived'
+        const guild = targets.find((t) => t.kind === 'building' && t.name === 'Гильдия искателей')!
+        const result = await api.navigate(
+            { targetKey: guild.key },
+            { timeoutMs: 30_000, tolerance: 48 }
+        )
+        return result.status
+    }, objectId)
+    expect(arrival).toBe('arrived')
     await expect
         .poll(() =>
             page.evaluate(

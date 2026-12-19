@@ -1,9 +1,4 @@
-import type {
-    CharacterArchetype,
-    ItemId,
-    ItemInstanceSnapshot,
-    Vector2,
-} from './index'
+import type { ItemId, ItemInstanceSnapshot, Vector2 } from './index'
 import type { LocalizedMessage } from './locales'
 import type { GuildQuestId } from './party'
 import type { QuestRewardMode, QuestRewardShare } from './questRewards'
@@ -11,12 +6,6 @@ import type { QuestRewardMode, QuestRewardShare } from './questRewards'
 export type QuestObjective =
     | { kind: 'deliver'; itemId: ItemId; quantity: number; recipientId: string }
     | { kind: 'visit'; locationId: string; position?: Vector2 }
-    | {
-          kind: 'defeat'
-          archetype: CharacterArchetype
-          quantity: number
-          locationId: string
-      }
     | { kind: 'inspect'; targetId: string; question?: string }
 
 /** Untrusted narrative and references, never executable game rules. */

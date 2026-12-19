@@ -4,6 +4,7 @@ import { expectUiFits, readyUiStory, uiStoryUrl } from './ui-story-ready'
 
 const offer = {
     story: 'entities-quests-questofferpanel',
+    windowStory: 'pages-gameplay-questofferwindow',
     heading: 'Предложение поручения',
     confirm: 'Взять',
     cancel: 'Отказаться',
@@ -11,12 +12,26 @@ const offer = {
 }
 const turnIn = {
     story: 'entities-quests-questturninpanel',
+    windowStory: 'pages-gameplay-questturninwindow',
     heading: 'Сдать поручение',
     confirm: 'Сдать',
     cancel: 'Вернуться к разговору',
     screenshot: 'quest-turn-in',
 }
 const scrollHint = 'Прокрутите вниз'
+
+test('shows separate trophy orders on Mira’s board', async ({ page }) => {
+    await page.goto(uiStoryUrl('pages-gameplay-questboardwindow--default'))
+    const board = page.getByRole('dialog', { name: 'Доска заказов' })
+    await expect(board).toBeVisible()
+    await readyUiStory(page)
+    await expectUiFits(board, 1280)
+    await expect(board.getByText('Слизневое сердце × 3', { exact: true })).toHaveCount(2)
+    await expect(board.getByText('Кость × 2', { exact: true })).toBeVisible()
+    await expect(board.getByText('Награда 30 золотых', { exact: true })).toBeVisible()
+    await expect(board.getByText('Награда 40 золотых', { exact: true })).toHaveCount(2)
+    await expect(board).toHaveScreenshot('quest-board-trophies-1280.png')
+})
 
 async function openPanel(
     page: Page,
@@ -35,6 +50,22 @@ async function openPanel(
 }
 
 for (const quest of [offer, turnIn]) {
+    test(`${quest.screenshot} shows the real slime heart requirement and guild reward`, async ({
+        page,
+    }) => {
+        const panel = await openPanel(
+            page,
+            { ...quest, story: quest.windowStory },
+            390,
+            'slime-hunt'
+        )
+        await expect(panel.getByRole('heading', { name: 'Зачистка троп' })).toBeVisible()
+        await expect(panel.getByText('Слизневое сердце × 3', { exact: true })).toBeVisible()
+        await expect(panel).toContainText('30 золотых')
+        await expect(panel.getByRole('button', { name: quest.confirm, exact: true })).toBeEnabled()
+        await expect(panel).toHaveScreenshot(`${quest.screenshot}-slime-hunt-390.png`)
+    })
+
     for (const width of [1280, 390, 320]) {
         test(`${quest.screenshot} at ${width}px`, async ({ page }) => {
             const panel = await openPanel(page, quest, width)
@@ -95,7 +126,7 @@ test('disables both actions while a turn-in is pending', async ({ page }) => {
 test('explains which delivery item is missing and keeps the back action enabled', async ({
     page,
 }) => {
-    const windowStory = { ...turnIn, story: 'pages-gameplay-questturninwindow' }
+    const windowStory = { ...turnIn, story: turnIn.windowStory }
     const panel = await openPanel(page, windowStory, 390, 'missing-items')
     const missing = panel.getByRole('listitem').filter({ hasText: 'не хватает 2' })
     await expect(missing).toHaveText('Слизневое сердце · доступно 1 из 3 · не хватает 2')

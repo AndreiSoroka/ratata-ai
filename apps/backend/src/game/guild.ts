@@ -1,7 +1,6 @@
 import {
     authoredPhrase,
     DEFAULT_QUEST_REWARD_MODE,
-    type GameEventPayload,
     type GuildQuestSnapshot,
     type QuestRewardMode,
 } from '@my-game-ratata/contracts'
@@ -14,7 +13,6 @@ import {
     type GuildAcceptanceResult,
 } from './guildAcceptance'
 import { GuildJobLifecycle } from './guildJobLifecycle'
-import { GuildKillCredit } from './guildKillCredit'
 import type {
     GuildRewardEnvironment,
     NegotiatedWorkerReward,
@@ -47,12 +45,12 @@ export type { WorkerGuildGateway } from './guildWorkerRequests'
 export class GuildService {
     private readonly jobs = new Map<string, GuildJob>()
     private readonly completed = new Map<string, Set<string>>()
-    private readonly killCredit = new GuildKillCredit()
     private readonly history = new Map<string, GuildJob>()
     private nextJob = 1
     private readonly lifecycle: GuildJobLifecycle
 
     public constructor(
+        private readonly leaderFor: (key: string) => GameCharacter | undefined,
         private readonly workers?: WorkerGuildGateway,
         private readonly slots = new ContractSlots(),
         private readonly rewards?: GuildRewardEnvironment
@@ -113,10 +111,12 @@ export class GuildService {
         })
 
     public snapshots(key: string): GuildQuestSnapshot[] {
+        const leader = this.leaderFor(key)
         return this.activeJobs(key).flatMap((job) => {
             const view = viewActiveGuildJob(
                 job,
                 key,
+                leader,
                 this.workers,
                 this.rewards?.funding
             )
@@ -134,6 +134,7 @@ export class GuildService {
             this.slots.idsFor(key),
             issuerId,
             personId,
+            this.leaderFor(key),
             this.rewards?.funding
         )
     }
@@ -232,14 +233,6 @@ export class GuildService {
         }
     }
 
-    public observe(
-        events: GameEventPayload[],
-        find: (id: string) => GameCharacter | undefined,
-        group: (id: string) => { key: string; members: Set<string> }
-    ): void {
-        this.killCredit.observe(events, find, group, this.activeJobs)
-    }
-
     public update(
         key: string,
         members: Set<string>,
@@ -292,7 +285,7 @@ export class GuildService {
         now: number
     ): GuildNotice {
         const job = this.job(key, instanceId)
-        if (job === undefined) {
+        if (job === undefined || this.leaderFor(key)?.id !== submitterId) {
             return authoredPhrase('guild.notice.noReadyContract')
         }
         const error = settleGuildJob({

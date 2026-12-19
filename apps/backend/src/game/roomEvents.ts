@@ -60,10 +60,8 @@ export function publishRoomEvents(
             ? undefined
             : (actor) => world.get(actor.locationId).navigation
     )
-    const partyEvents = parties.observe(objectiveEvents, (id) =>
-        characters.get(id)
-    )
-    for (const event of [...events, ...partyEvents]) {
+    parties.onPermanentDeaths(objectiveEvents)
+    for (const event of events) {
         stampSpeechEvent(event, characters.get(event.actorId ?? ''))
         const recipients =
             event.audienceIds === undefined
@@ -81,7 +79,7 @@ export function publishRoomEvents(
         )
     }
     if (world !== undefined) {
-        rememberRoomSpeech([...events, ...partyEvents], characters, world, now)
+        rememberRoomSpeech(events, characters, world, now)
     }
 }
 

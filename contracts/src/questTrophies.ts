@@ -7,13 +7,13 @@ export const TROPHY_ITEM_DEFINITIONS = {
         name: 'Кость',
         maxStack: 1,
         description:
-            'Забери кость из тела в течение минуты, чтобы скелет не встал. Кость подойдёт как доказательство для обращения работника.',
+            'Забери кость из тела в течение минуты, чтобы скелет не встал. Для заказа «Кости старого тракта» нужны две кости, для обращения работника хватит одной.',
     },
     slime_heart: {
         id: 'slime_heart',
         name: 'Слизневое сердце',
         description:
-            'Сердце враждебного слизня. Принеси три Мире для колокола памяти.',
+            'Сердце враждебного слизня. Принеси Мире три сердца для «Зачистки троп» и ещё три для Колокола памяти.',
     },
     zombie_heart: {
         id: 'zombie_heart',
@@ -24,7 +24,7 @@ export const TROPHY_ITEM_DEFINITIONS = {
     },
 } as const satisfies Partial<Record<ItemId, ItemDefinition>>
 
-/** Authored trophy profiles, shared by corpse loot and workers' requests. */
+/** Authored trophy profiles shared by corpse loot, guild hunts and workers' requests. */
 export const HOSTILE_TROPHY_ITEMS: Partial<Record<CharacterArchetype, ItemId>> =
     {
         skeleton: 'bone',

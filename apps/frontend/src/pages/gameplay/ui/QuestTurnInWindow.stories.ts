@@ -1,6 +1,7 @@
 import type { QuestTurnInPromptSnapshot, WhisperSnapshot } from '@my-game-ratata/contracts'
 import type { Meta, StoryObj } from '@storybook/web-components-vite'
 
+import { slimeHuntTerms } from '@/game/testing/questFixture'
 import { questTurnInFixture, whisperFixture } from '@/game/testing/socialFixtures'
 import { renderVueStory } from '@/shared/lib/storybook'
 
@@ -17,12 +18,19 @@ const meta = {
     title: 'Pages/gameplay/QuestTurnInWindow',
     parameters: { backgrounds: { disable: false } },
     args: { prompt, serverTime: 1000, playerId: 'self', conversation: null },
-    render: (args) => renderVueStory(QuestTurnInWindow, { ...args }),
+    render(args) {
+        const host = renderVueStory(QuestTurnInWindow, { ...args })
+        host.style.minHeight = '100dvh'
+        return host
+    },
 } satisfies Meta<Args>
 export default meta
 type Story = StoryObj<Args>
 
 export const Default: Story = {}
+export const SlimeHunt: Story = {
+    args: { prompt: { ...prompt, ...slimeHuntTerms(), source: 'guild', canConfirm: true } },
+}
 export const Expired: Story = { args: { serverTime: prompt.expiresAt } }
 export const MissingItems: Story = {
     args: {

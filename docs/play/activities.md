@@ -86,7 +86,11 @@ before the baker’s reservation runs out. After that, anyone nearby can take th
 
 Ask Mira in your own words about available orders, delivery or progress. Stay
 within whisper range for a private answer about your own contracts. Your
-question in **Nearby** can still be heard by others. If you have medicinal
+question in **Nearby** can still be heard by others. You can say “I finished
+the quest” without selecting Mira, even in a crowd. If one accepted order
+is ready, she opens its confirmation. If several fit, answer her question
+to pick one. Name a delivery to see what is missing. **Turn in** stays
+disabled until you can hand over the required items. If you have medicinal
 herbs to sell, ask Mira or Zlata to open the sale window. You decide which
 items to sell. If the dialogue service fails, the game retries once while
 the conversation is still valid. No special retry button is needed.
@@ -98,12 +102,18 @@ to the guard if you describe where you saw a skeleton.
 - To pass the crown, choose **Transfer leadership** beside a party member and confirm their name.
   The new leader can immediately accept and turn in party quests. Both players must be alive and
   online, even if they are in different locations. Only the current leader needs to confirm.
-  Their pending invitations are cancelled. Membership, quest progress and reward terms stay the same.
+  Pending invitations are cancelled. Membership, exploration progress and reward terms stay the same.
+  Trade trophies to the current leader. Delivery progress follows the free items in that leader’s bag.
   [Party](../../knowledge/social/party.md)
-- If the Bell of Memory is silent, ask Mira at the guild about the city order. Accept it, bring three
-  slime hearts in your bag and turn them in. The first successful delivery prepares the
-  bell. Go into the chapel and use **Awaken** on the bell to open city trade, repairs and artisan
-  orders. [Bell of Memory](../../knowledge/quests/bell.md)
+- **Clear the Trails** requires three slime hearts for 30 gold. **Bones of the Old Road** requires
+  two skeleton bones for 40 gold. Collect trophies from bodies, buy them or trade for them.
+  Items acquired before acceptance count. Kills alone give no quest progress.
+  Each delivery consumes its own trophies.
+- If the Bell of Memory is silent, ask Mira at the guild about the city order. You can accept it
+  in advance or bring three slime hearts directly for 40 gold. Completing both heart orders
+  costs six hearts. Only the first delivery for the Bell earns the city reward.
+  Go into the chapel and use **Awaken** on the prepared bell to open city trade, repairs and
+  artisan orders. [Bell of Memory](../../knowledge/quests/bell.md)
 - For an ordinary contract, choose the reward split before accepting. Follow it in **P → Quests**.
   When ready, return to the quest giver, ask to hand in the contract and confirm **Turn in**. If you have
   several accepted contracts with the same giver, name the one you want to submit. Name a board

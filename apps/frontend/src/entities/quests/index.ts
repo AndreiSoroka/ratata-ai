@@ -1,4 +1,4 @@
-export { questObjectiveText } from './model/questTermsText'
+export { deliversToIssuer, questObjectiveText } from './model/questTermsText'
 export { default as GuildQuestCard } from './ui/GuildQuestCard.vue'
 export { default as QuestItemList } from './ui/QuestItemList.vue'
 export { default as QuestOfferPanel } from './ui/QuestOfferPanel.vue'

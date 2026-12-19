@@ -8,8 +8,13 @@ import type {
 } from '@my-game-ratata/contracts'
 import { computed, ref, watch } from 'vue'
 
-import { QuestItemList, QuestRewardSummary, QuestTurnInPanel } from '@/entities/quests'
-import { questObjectiveText } from '@/entities/quests'
+import {
+    deliversToIssuer,
+    QuestItemList,
+    questObjectiveText,
+    QuestRewardSummary,
+    QuestTurnInPanel,
+} from '@/entities/quests'
 import { characterName, tGame, tLocalized } from '@/shared/lib/i18n'
 
 import PrivateConversation from './PrivateConversation.vue'
@@ -41,12 +46,17 @@ const blockedReason = computed(() => {
             return undefined
     }
 })
-const objectives = computed(() =>
-    Array.from(
-        { length: Math.max(props.prompt.objectiveLabels.length, props.prompt.objectives.length) },
-        (_, index) => questObjectiveText(props.prompt, index, props.prompt.objectives[index])
+const objectives = computed(() => {
+    const { prompt } = props
+    // The item list uses current availability. A guild progress label is fixed when the prompt opens.
+    if (prompt.source !== 'npc' && prompt.action !== 'report' && deliversToIssuer(prompt)) {
+        return []
+    }
+    return Array.from(
+        { length: Math.max(prompt.objectiveLabels.length, prompt.objectives.length) },
+        (_, index) => questObjectiveText(prompt, index, prompt.objectives[index])
     )
-)
+})
 const requiredItems = computed(() => {
     const requirements = new Map<ItemId, number>()
     for (const objective of props.prompt.objectives) {
@@ -116,6 +126,9 @@ function answer(accept: boolean): void {
                 <li v-for="(label, index) in objectives" :key="index">{{ label }}</li>
             </ol>
             <QuestItemList :items="requiredItems" aria-live="polite" />
+            <p v-if="requiredItems.length && prompt.action !== 'report'" class="social-muted">
+                {{ tGame('game.quests.confirmDelivery') }}
+            </p>
             <p v-if="blockedReason" class="social-status" role="status">{{ blockedReason }}</p>
             <p v-if="prompt.action === 'report'" class="social-muted">
                 {{ tGame('game.quests.rewardIsPaidAfterWorker') }}

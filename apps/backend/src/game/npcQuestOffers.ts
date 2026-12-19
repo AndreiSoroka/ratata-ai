@@ -1,7 +1,6 @@
 import {
     DEFAULT_QUEST_REWARD_MODE,
     formatAuthoredText,
-    getWorldLocationDefinition,
     type GuildQuestDefinition,
     ITEM_DEFINITIONS,
     type QuestDraft,
@@ -18,6 +17,7 @@ import { npcQuestObjectiveMessage } from './npcQuestObjectiveText'
 import type { NpcQuestEnvironment, QuestOfferRecord } from './npcQuestTypes'
 import { questContact } from './npcQuestTypes'
 import { validateQuestDraft } from './npcQuestValidation'
+import { guildObjectives } from './questBoardEntries'
 import {
     namedQuestPlace,
     questCompass,
@@ -151,7 +151,7 @@ export function createGuildBoardOffer(
             description,
             ...(titleMessage === undefined ? {} : { titleMessage }),
             ...(descriptionMessage === undefined ? {} : { descriptionMessage }),
-            objectives: [],
+            objectives: guildObjectives(definition, issuer.id),
             rewardGold,
             rewardItems: [],
             funding: 'city',
@@ -251,8 +251,6 @@ export function objectiveLabel(
             const target = environment.getCharacter(objective.targetId)
             return `Расспросить по поручению: ${recipientName(objective.targetId, environment)}${target !== undefined ? ` — ${namedQuestPlace(target.locationId, target.position, environment)}${target.locationId === issuer.locationId ? `, ${questCompass(issuer.position, target.position)} от заказчика` : ''}` : ''}${objective.question !== undefined ? `. ${objective.question}` : ''}. Вернуться с отчётом к ${issuer.nickname}.`
         }
-        case 'defeat':
-            return `Победить ${objective.archetype === 'slime' ? 'враждебных слизней' : 'скелетов'} × ${String(objective.quantity)}: ${locationName(objective.locationId)}`
     }
 }
 
@@ -260,10 +258,6 @@ function recipientName(id: string, environment: NpcQuestEnvironment): string {
     return id.startsWith('city:')
         ? 'городской склад'
         : (environment.getCharacter(id)?.nickname ?? id)
-}
-
-function locationName(id: string): string {
-    return getWorldLocationDefinition(id)?.name ?? id
 }
 
 export function cloneQuestOffer(

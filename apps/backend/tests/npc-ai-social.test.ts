@@ -112,24 +112,24 @@ it('claims one ambiguous source before publishing acceptance and refuses a secon
     f.alice.send({ type: 'chat', text: 'Сходи к торговцу и вернись.' })
     await f.advance()
     const first = required(f.provider.turns[0])
-    expect(first.context.actorId).toBe(kaplyaId)
+    expect(first.context.actorId).toBe(miraId)
     expect(first.context.events[0]).toMatchObject({
         kind: 'message',
         ambiguous: true,
     })
     first.resolve(
         npcReply(
-            { type: 'move_to', target: nearbyScenarioPoint(f.room, f.actor) },
+            { type: 'move_to', target: nearbyScenarioPoint(f.room, mira) },
             {
                 done: false,
                 taskAcceptance: 'accept',
-                speech: 'Буль, схожу. Жди здесь.',
+                speech: 'Схожу. Жди здесь.',
             }
         )
     )
     await f.advance()
     const second = required(
-        f.provider.turns.find((turn) => turn.context.actorId === miraId)
+        f.provider.turns.find((turn) => turn.context.actorId === kaplyaId)
     )
     expect(second.context.events[0]).toMatchObject({
         kind: 'message',
@@ -140,7 +140,7 @@ it('claims one ambiguous source before publishing acceptance and refuses a secon
         npcReply(null, {
             done: false,
             taskAcceptance: 'accept',
-            speech: 'Мира тоже приняла поручение.',
+            speech: 'Капля тоже приняла поручение.',
         })
     )
     await f.advance()
@@ -150,20 +150,20 @@ it('claims one ambiguous source before publishing acceptance and refuses a secon
             : []
     )
     expect(
-        speeches.filter((text) => text === 'Буль, схожу. Жди здесь.')
+        speeches.filter((text) => text === 'Схожу. Жди здесь.')
     ).toHaveLength(1)
-    expect(speeches).not.toContain('Мира тоже приняла поручение.')
+    expect(speeches).not.toContain('Капля тоже приняла поручение.')
     expect(speeches).not.toContain(
         'Это поручение уже принято или сейчас недоступно.'
     )
-    expect(mira.hasPath()).toBe(false)
-    expect(mira.soul.companion?.leaderId ?? null).toBeNull()
+    expect(f.actor.hasPath()).toBe(false)
+    expect(f.actor.soul.companion?.leaderId ?? null).toBeNull()
     expect(
         f.alice.sent.some(
             (message) =>
                 message.type === 'event' &&
                 message.event.kind === 'npc_request_status' &&
-                message.event.requestStatus?.npcId === mira.id &&
+                message.event.requestStatus?.npcId === kaplyaId &&
                 message.event.requestStatus.state === 'declined'
         )
     ).toBe(true)
@@ -172,7 +172,7 @@ it('claims one ambiguous source before publishing acceptance and refuses a secon
             (message) =>
                 message.type === 'event' &&
                 message.event.kind === 'chat' &&
-                message.event.text === 'Буль, схожу. Жди здесь.'
+                message.event.text === 'Схожу. Жди здесь.'
         )
     ).toBe(true)
     expect(

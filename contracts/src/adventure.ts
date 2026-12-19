@@ -142,6 +142,7 @@ export interface AdventureShopOffer {
 }
 
 export interface QuestBoardEntry {
+    requiredItems?: Array<{ itemId: ItemId; quantity: number }>
     id: string
     revision: number
     source: 'guild' | 'worker' | 'story' | 'published'

@@ -12,9 +12,14 @@ export interface FundedQuestSettlement {
     assets: AssetSettlementRequest
 }
 
+/** Fixed guild rewards have no payer wallet. Their trophies are consumed. */
+export interface GuildTrophySettlement {
+    trophies: Pick<AssetSettlementRequest['items'][number], 'from' | 'items'>
+}
+
 export type QuestGoldAwarder = (
     request: QuestRewardRequest,
-    settlement?: FundedQuestSettlement
+    settlement?: FundedQuestSettlement | GuildTrophySettlement
 ) => QuestRewardResult
 
 /** The submitter receives the first leftover coin, then stable character IDs. */

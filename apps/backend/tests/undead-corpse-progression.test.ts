@@ -108,7 +108,7 @@ it('counts a fallen skeleton against its grave limit until its bone is collected
     )
 })
 
-it('credits the skeleton guild hunt once, after its second fall is made permanent', async () => {
+it('counts the collected bone even if someone else defeated the skeleton', async () => {
     vi.stubGlobal('Bun', { env: {} })
     vi.useFakeTimers()
     let now = startsAt
@@ -178,7 +178,7 @@ it('credits the skeleton guild hunt once, after its second fall is made permanen
         witness.locationId = hero.locationId
         witness.position = { ...hero.position }
 
-        const firstDeath = kill(witness, skeleton, now)
+        const firstDeath = kill(hero, skeleton, now)
         room.publishEvents(firstDeath)
         expect(progress()).toBe(0)
         await tickAt(now + returnDelay)
@@ -188,7 +188,7 @@ it('credits the skeleton guild hunt once, after its second fall is made permanen
 
         const secondDeath = now + 1_000
         now = secondDeath
-        const secondDefeat = kill(hero, skeleton, secondDeath)
+        const secondDefeat = kill(witness, skeleton, secondDeath)
         room.publishEvents(firstDeath.filter(({ kind }) => kind === 'death'))
         room.publishEvents(secondDefeat)
         expect(progress()).toBe(0)
@@ -198,6 +198,7 @@ it('credits the skeleton guild hunt once, after its second fall is made permanen
         expect(
             hero.inventory.filter(({ itemId }) => itemId === 'bone')
         ).toHaveLength(1)
+        expect(progress()).toBe(1)
         await tickAt(secondDeath + 1_000)
         expect(room.getCharacter(skeleton.id)).toBeUndefined()
         expect(progress()).toBe(1)

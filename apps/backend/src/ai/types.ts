@@ -79,6 +79,10 @@ export type NpcAiEvent =
           channel?: 'say' | 'whisper'
           nearby?: 'addressed' | 'broadcast'
           ambiguous?: boolean
+          /** Only the board issuer's copy of an untargeted public player message. */
+          questBroadcast?: true
+          /** Scope of the approved private lookup for this message only. */
+          questIntent?: NpcQuestIntent
           legacy?: boolean
           system?: boolean
           conversationId?: string
@@ -196,6 +200,7 @@ export interface NpcAiContext extends NpcConversationFeedback {
     }
     cityStatus?: import('./cityStatus').NpcCityStatus | null
     personalQuests?: true
+    questLookup?: 'available' | 'approach'
     informationResults?: import('./characterMemory').DeepMemoryResult
     savvaPersuasion?: SavvaPersuasionContext
     eatenAllies?: Array<{ victimName: string; eatenAt: number }>
@@ -230,12 +235,14 @@ export type NpcReplyIssue =
     | 'speech_language'
     | 'memory_changed'
 
+export type NpcQuestIntent = 'progress' | 'turn_in' | 'offer'
+
 export type NpcInformationRequest =
     | { type: 'deep_memory'; personId: string }
     | { type: 'knowledge_search'; query: string }
     | { type: 'savva_persuasion' }
     | { type: 'city_status' }
-    | { type: 'personal_quests' }
+    | { type: 'personal_quests'; intent?: NpcQuestIntent }
 
 export interface SavvaPersuasionResult {
     roll: number

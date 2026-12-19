@@ -1120,6 +1120,21 @@
                 {
                     "type": "object",
                     "additionalProperties": false,
+                    "required": ["type", "intent"],
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "enum": ["personal_quests"]
+                        },
+                        "intent": {
+                            "type": "string",
+                            "enum": ["progress", "turn_in", "offer"]
+                        }
+                    }
+                },
+                {
+                    "type": "object",
+                    "additionalProperties": false,
                     "required": ["type", "personId"],
                     "properties": {
                         "type": {
@@ -1281,36 +1296,6 @@
                                         "type": "number"
                                     }
                                 }
-                            }
-                        }
-                    },
-                    {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "required": [
-                            "kind",
-                            "archetype",
-                            "quantity",
-                            "locationId"
-                        ],
-                        "properties": {
-                            "kind": {
-                                "type": "string",
-                                "enum": ["defeat"]
-                            },
-                            "archetype": {
-                                "type": "string",
-                                "enum": ["human", "skeleton", "slime"]
-                            },
-                            "quantity": {
-                                "type": "integer",
-                                "minimum": 1,
-                                "maximum": 20
-                            },
-                            "locationId": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 100
                             }
                         }
                     },

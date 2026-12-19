@@ -10,6 +10,7 @@ import { npcAiActorAvailable, type NpcAiActorState } from './runtimeState'
 import { prepareSavvaPersuasion } from './savvaDialogue'
 import { NpcReplyRejected } from './taskConsent'
 import type { TurnInformation } from './turnInformation'
+import type { NpcQuestIntent } from './types'
 
 interface KnowledgeTurn {
     state: NpcAiActorState
@@ -47,7 +48,8 @@ export function npcKnowledgeInformation(
     )
     return {
         current,
-        personalQuests: () => privateQuestContext(turn, dialogue, current),
+        personalQuests: (intent) =>
+            privateQuestContext(turn, dialogue, current, intent),
         cityStatus: () => cityStatusFor(room, actor, turn.clock()) ?? null,
         ...(attemptPersuasion === undefined ? {} : { attemptPersuasion }),
         scope: () => characterKnowledgeScope(actor, false),
@@ -135,7 +137,8 @@ function audienceSearch(
 function privateQuestContext(
     turn: KnowledgeTurn,
     dialogue: NpcAiActorState['dialogue'],
-    current: () => boolean
+    current: () => boolean,
+    intent: NpcQuestIntent | undefined
 ) {
     const { state, room, actor } = turn
     if (
@@ -144,6 +147,9 @@ function privateQuestContext(
         state.dialogue !== dialogue ||
         dialogue.system === true ||
         dialogue.conversationId === undefined ||
+        (dialogue.nearby === 'broadcast' &&
+            (state.config.role !== 'city_coordinator' ||
+                state.config.mode === 'dialogue_only')) ||
         !(privatePartner(state) === dialogue.senderId
             ? room.social.npcSpeech.turns.available(
                   actor,
@@ -153,11 +159,12 @@ function privateQuestContext(
             : room.social.npcSpeech.turns.privatizeReply(
                   actor,
                   dialogue,
-                  turn.clock()
+                  turn.clock(),
+                  intent
               ))
     ) {
         throw new NpcReplyRejected('command_unavailable')
     }
     // refreshContext will now project the exact speaker's private data.
-    return {}
+    return { personalQuests: true as const }
 }

@@ -154,6 +154,13 @@ export function activeWorkerRequest(
         )?.workRequest
 }
 
+export function canSubmitQuest(
+    environment: QuestTurnInEnvironment,
+    player: GameCharacter
+): boolean {
+    return environment.parties.contractGroup(player.id).leaderId === player.id
+}
+
 export function turnInPreviewAction(
     environment: QuestTurnInEnvironment,
     player: GameCharacter,
@@ -162,10 +169,7 @@ export function turnInPreviewAction(
     if (!['active', 'ready'].includes(job.status)) {
         return undefined
     }
-    if (
-        !job.instanceId.startsWith('story:') &&
-        environment.parties.contractGroup(player.id).leaderId !== player.id
-    ) {
+    if (!canSubmitQuest(environment, player)) {
         return undefined
     }
     if (job.workerRequestId !== undefined) {

@@ -100,7 +100,7 @@ export function fixture() {
         }),
     }
     const wallet = new AdventureService()
-    const guild = new GuildService(gateway, undefined, {
+    const guild = new GuildService(() => actor, gateway, undefined, {
         funding: wallet.questFunding,
         walletFor: wallet.walletFor,
     })

@@ -1491,17 +1491,23 @@
                 "квест",
                 "поручение",
                 "готово",
+                "Зачистка троп",
+                "Кости старого тракта",
                 "сдать задание",
                 "получить награду"
             ],
             "sources": [
                 "apps/backend/src/game/npcQuests.ts",
+                "apps/backend/src/game/guildRules.ts",
+                "apps/backend/src/game/questDelivery.ts",
                 "apps/backend/src/game/questTurnInRules.ts",
                 "apps/backend/src/game/npcQuestValidation.ts",
                 "apps/backend/src/game/promisedReward.ts"
             ],
             "checks": [
                 "apps/backend/tests/npc-quests.test.ts",
+                "apps/backend/tests/npc-quest-progress.test.ts",
+                "apps/backend/tests/guild-bell-deliveries.test.ts",
                 "apps/backend/tests/quest-turn-in-confirmation.test.ts",
                 "apps/backend/tests/reward-reservations.test.ts"
             ],

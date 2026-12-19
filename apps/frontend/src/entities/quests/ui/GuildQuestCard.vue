@@ -13,6 +13,7 @@ import QuestRewardSummary from './QuestRewardSummary.vue'
 const props = defineProps<{
     job: GuildQuestSnapshot
     playerId?: string
+    leaderId?: string | null
     canAbandon?: boolean
 }>()
 const emit = defineEmits<{ abandon: [instanceId: string] }>()
@@ -65,13 +66,13 @@ const status = computed(() =>
                 reward_missing: tGame('game.quests.rewardMissing'),
             }[props.job.status]
 )
-const progressLabel = computed(() =>
-    props.job.id === 'survey_frontier'
-        ? tGame('game.quests.landsExplored')
-        : props.job.id === 'skeleton_hunt'
-          ? tGame('game.quests.skeletonsDefeated')
-          : tGame('game.quests.hostileSlimesDefeated')
-)
+const progressLabel = computed(() => {
+    if (!props.job.requiredItemId) return tGame('game.quests.landsExplored')
+    if (props.job.status === 'completed') return tGame('game.quests.trophiesDelivered')
+    return props.leaderId
+        ? tGame('game.quests.availableToLeader')
+        : tGame('game.quests.availableForDelivery')
+})
 </script>
 
 <template>
@@ -150,12 +151,14 @@ const progressLabel = computed(() =>
             </p>
         </div>
         <div v-else class="quest-card-objective">
-            <p class="quest-card-hint">
-                {{
-                    job.id === 'survey_frontier'
-                        ? tGame('game.quests.visitedLandsCount')
-                        : tGame('game.quests.combatContribution')
-                }}
+            <QuestItemList
+                v-if="job.requiredItemId"
+                class="quest-card-items"
+                :items="[{ itemId: job.requiredItemId, quantity: job.goal }]"
+                :show-heading="false"
+            />
+            <p v-else class="quest-card-hint">
+                {{ tGame('game.quests.visitedLandsCount') }}
             </p>
             <div class="quest-card-progress">
                 <p>
@@ -171,7 +174,7 @@ const progressLabel = computed(() =>
                     :shadow="false"
                 />
             </div>
-            <ul v-if="job.participants.length" class="guild-contributions">
+            <ul v-if="!job.requiredItemId && job.participants.length" class="guild-contributions">
                 <li v-for="participant in job.participants" :key="participant.id">
                     <span>{{ participant.nickname }}</span>
                     <strong
@@ -204,7 +207,14 @@ const progressLabel = computed(() =>
                 job.status === 'active' || job.status === 'ready' || job.status === 'reward_missing'
             "
         >
-            <p v-if="!request || request.stage === 'waiting'" class="quest-card-hint">
+            <p v-if="job.requiredItemId" class="quest-card-hint">
+                {{
+                    leaderId && leaderId !== playerId
+                        ? tGame('game.quests.tradeTrophiesToLeader')
+                        : tGame('game.quests.askMiraForDelivery')
+                }}
+            </p>
+            <p v-else-if="!request || request.stage === 'waiting'" class="quest-card-hint">
                 {{ tGame('game.character.askQuestGiverAboutNext') }}
             </p>
             <footer class="quest-card-actions">

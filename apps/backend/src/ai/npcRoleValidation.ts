@@ -11,6 +11,7 @@ import type { GameRoom } from '../game/room'
 import { canOfferHerbalismInConversation } from '../game/roomHerbalism'
 import { isNpcLootDecision, npcAiDecisionError } from './actions'
 import type { NpcAiObservation } from './observationTypes'
+import { broadcastQuestProblem } from './questLookup'
 import type { NpcAiActorState } from './runtimeState'
 import type { NpcReplyProblem } from './turnInformation'
 import type { NpcAiReply } from './types'
@@ -23,6 +24,7 @@ export function npcRoleProblem(
     now: number
 ): NpcReplyProblem | undefined {
     return (
+        broadcastQuestProblem(state, reply) ??
         (state.config.role === 'city_coordinator'
             ? guardReportProblem(room, actor, reply)
             : undefined) ??

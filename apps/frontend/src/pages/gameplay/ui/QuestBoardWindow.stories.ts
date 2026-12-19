@@ -1,6 +1,7 @@
-import type { QuestBoardSnapshot } from '@my-game-ratata/contracts'
+import { guildQuestText, type QuestBoardSnapshot } from '@my-game-ratata/contracts'
 import type { Meta, StoryObj } from '@storybook/web-components-vite'
 
+import { bellQuestTerms } from '@/game/testing/questFixture'
 import { renderVueStory } from '@/shared/lib/storybook'
 
 import QuestBoardWindow from './QuestBoardWindow.vue'
@@ -9,13 +10,28 @@ const board: QuestBoardSnapshot = {
     objectId: 'quest-board',
     entries: [
         {
-            id: 'bell',
+            id: 'slime_hunt',
             revision: 1,
             source: 'guild',
-            title: 'Колокол на границе',
-            description: 'Помогите восстановить сторожевой колокол.',
-            objectiveLabels: ['Принести три сердца слизи.'],
-            rewardGold: 15,
+            ...guildQuestText('slimeHunt'),
+            requiredItems: [{ itemId: 'slime_heart', quantity: 3 }],
+            rewardGold: 30,
+            status: 'available',
+        },
+        {
+            id: 'skeleton_hunt',
+            revision: 1,
+            source: 'guild',
+            ...guildQuestText('skeletonHunt'),
+            requiredItems: [{ itemId: 'bone', quantity: 2 }],
+            rewardGold: 40,
+            status: 'active',
+        },
+        {
+            ...bellQuestTerms,
+            revision: 1,
+            source: 'story',
+            requiredItems: [{ itemId: 'slime_heart', quantity: 3 }],
             status: 'available',
         },
         {
@@ -34,7 +50,11 @@ const meta = {
     title: 'Pages/gameplay/QuestBoardWindow',
     parameters: { backgrounds: { disable: false } },
     args: { board },
-    render: (args) => renderVueStory(QuestBoardWindow, { ...args }),
+    render(args) {
+        const host = renderVueStory(QuestBoardWindow, { ...args })
+        host.style.minHeight = '100dvh'
+        return host
+    },
 } satisfies Meta<Args>
 export default meta
 type Story = StoryObj<Args>

@@ -119,9 +119,17 @@ function miraFixture(context: NpcAiContext): NpcAiReply | undefined {
     const progress = text === 'Какие у меня активные квесты?'
     if (
         event.channel === 'say' &&
-        (progress || text.startsWith('Хочу сдать «'))
+        (progress ||
+            text.startsWith('Хочу сдать «') ||
+            text === 'Я сделал квест')
     ) {
-        return { ...reply, informationRequest: { type: 'personal_quests' } }
+        return {
+            ...reply,
+            informationRequest: {
+                type: 'personal_quests',
+                intent: progress ? 'progress' : 'turn_in',
+            },
+        }
     }
     return miraQuestReply(context, targetId, text, reply)
 }
@@ -169,7 +177,11 @@ function miraQuestReply(
     )
     const instanceId =
         direct?.id ??
-        (['Хочу сдать этот квест', 'сделал квест, готов сдать'].includes(text)
+        ([
+            'Я сделал квест',
+            'Хочу сдать этот квест',
+            'сделал квест, готов сдать',
+        ].includes(text)
             ? active?.[0]?.instanceId
             : undefined)
     if (instanceId !== undefined) {

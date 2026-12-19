@@ -2,7 +2,8 @@ import type { QuestTurnInPromptSnapshot } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import type { NpcQuestResult } from './npcQuests'
-import type { QuestTurnInEnvironment } from './questTurnInRules'
+import { questResult } from './npcQuestTypes'
+import { canSubmitQuest, type QuestTurnInEnvironment } from './questTurnInRules'
 
 function guildTurnIn(
     environment: QuestTurnInEnvironment,
@@ -82,6 +83,9 @@ export function executeQuestTurnIn(
     view: QuestTurnInPromptSnapshot,
     now: number
 ): NpcQuestResult {
+    if (!canSubmitQuest(environment, player)) {
+        return questResult(false, 'Договор сдаёт лидер группы.')
+    }
     if (view.source === 'guild') {
         return guildTurnIn(environment, player, view, now)
     }

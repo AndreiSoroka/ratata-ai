@@ -1,5 +1,5 @@
 import type { PersonMemoryUpdate } from './characterMemory'
-import type { NpcAiReply, NpcInformationRequest } from './types'
+import type { NpcAiReply, NpcInformationRequest, NpcQuestIntent } from './types'
 
 function record(value: unknown): value is Record<string, unknown> {
     return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -61,6 +61,18 @@ function isSimpleLookup(
     )
 }
 
+function isQuestIntent(value: unknown): value is NpcQuestIntent {
+    return value === 'progress' || value === 'turn_in' || value === 'offer'
+}
+
+function validSearch(value: unknown): value is string {
+    return (
+        typeof value === 'string' &&
+        value.length <= 300 &&
+        value.trim().length > 0
+    )
+}
+
 function informationRequest(value: unknown): NpcInformationRequest {
     if (!record(value)) {
         throw new Error('Invalid information request')
@@ -71,15 +83,13 @@ function informationRequest(value: unknown): NpcInformationRequest {
     if (Object.keys(value).length !== 2) {
         throw new Error('Invalid information request')
     }
+    if (value['type'] === 'personal_quests' && isQuestIntent(value['intent'])) {
+        return { type: 'personal_quests', intent: value['intent'] }
+    }
     if (value['type'] === 'deep_memory' && id(value['personId'])) {
         return { type: 'deep_memory', personId: value['personId'] }
     }
-    if (
-        value['type'] === 'knowledge_search' &&
-        typeof value['query'] === 'string' &&
-        value['query'].length <= 300 &&
-        value['query'].trim().length > 0
-    ) {
+    if (value['type'] === 'knowledge_search' && validSearch(value['query'])) {
         return { type: 'knowledge_search', query: value['query'].trim() }
     }
     throw new Error('Invalid information request')

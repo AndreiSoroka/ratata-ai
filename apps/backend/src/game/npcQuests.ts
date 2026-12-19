@@ -17,7 +17,7 @@ import { NpcQuestInvitations } from './npcQuestInvitations'
 import { recordNpcQuest, recordQuestOffer } from './npcQuestJournal'
 import { NpcQuestLifecycle } from './npcQuestLifecycle'
 import { NpcQuestOfferOperations } from './npcQuestOfferOperations'
-import { inspectQuest, observeQuestDeath } from './npcQuestProgress'
+import { inspectQuest } from './npcQuestProgress'
 import { conversationNpcQuests, snapshotNpcQuests } from './npcQuestSnapshots'
 import {
     type NpcQuestDecisionContext,
@@ -256,20 +256,17 @@ export class NpcQuestService {
 
     public observe(events: GameEventPayload[]): void {
         for (const event of events) {
-            if (event.kind === 'death') {
-                this.publications.closeOpen(event.targetId)
+            if (event.kind !== 'death') {
+                continue
             }
+            this.publications.closeOpen(event.targetId)
             for (const job of this.jobs.values()) {
-                if (
-                    event.kind === 'death' &&
-                    event.targetId === job.view.issuerId
-                ) {
+                if (event.targetId === job.view.issuerId) {
                     this.lifecycle.cancel(
                         job,
                         'Заказчик погиб. Договор отменён; резерв освобождён.'
                     )
                 }
-                observeQuestDeath(job, event, this.environment)
             }
         }
     }

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite'
 
 import { adventureFixture, characterFixture, worldFixture } from '@/game/testing/characterFixture'
+import { bellQuestTerms } from '@/game/testing/questFixture'
 import { renderVueStory } from '@/shared/lib/storybook'
 
 import CharacterQuests from './CharacterQuests.vue'
@@ -12,7 +13,7 @@ const snapshot: Args['snapshot'] = {
     ...worldFixture([player]),
     adventure: {
         ...adventure,
-        quest: { ...adventure.quest, status: 'active' },
+        quest: { ...adventure.quest, ...bellQuestTerms, status: 'active' },
     },
 }
 const meta = {

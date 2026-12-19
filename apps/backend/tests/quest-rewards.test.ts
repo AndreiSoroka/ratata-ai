@@ -6,6 +6,7 @@ import {
     type PlayerAdventure,
 } from '../src/game/adventureState'
 import { createAdventureWalletActions } from '../src/game/adventureWallet'
+import { createItemInstance } from '../src/game/inventory'
 import { planQuestReward } from '../src/game/questRewards'
 
 const request: QuestRewardRequest = {
@@ -62,6 +63,51 @@ describe('one fixed quest budget', () => {
         }
         expect(states.size).toBe(0)
     })
+})
+
+it('commits guild trophies and every share together, preserving newly obtained trophies on replay', () => {
+    const blocked = createAdventureState()
+    blocked.gold = Number.MAX_SAFE_INTEGER
+    const states = new Map([['b', blocked]])
+    const wallet = createAdventureWalletActions(states)
+    const first = createItemInstance('bone')
+    const second = createItemInstance('bone')
+    const bag = [first, second]
+    const submit = () =>
+        wallet.grantQuestGoldOnce(request, {
+            trophies: {
+                from: bag,
+                items: [first, second].map(({ instanceId }) => ({
+                    instanceId,
+                    quantity: 1,
+                })),
+            },
+        })
+    expect(submit().ok).toBe(false)
+    expect(bag).toEqual([first, second])
+    expect(states.size).toBe(1)
+    blocked.gold = 0
+    bag.pop()
+    expect(submit().ok).toBe(false)
+    expect(bag).toEqual([first])
+    expect(states.size).toBe(1)
+    bag.push(second)
+    const paid = submit()
+    expect(paid).toMatchObject({ ok: true, alreadyPaid: false })
+    expect(bag).toHaveLength(0)
+    const newBone = createItemInstance('bone')
+    bag.push(newBone)
+    const replay = wallet.grantQuestGoldOnce(request, {
+        trophies: {
+            from: bag,
+            items: [{ instanceId: newBone.instanceId, quantity: 1 }],
+        },
+    })
+    expect(replay).toEqual({ ...paid, alreadyPaid: true })
+    expect(bag).toEqual([newBone])
+    expect(
+        [...states.values()].reduce((sum, state) => sum + state.gold, 0)
+    ).toBe(40)
 })
 
 describe('atomic quest payments and receipts', () => {

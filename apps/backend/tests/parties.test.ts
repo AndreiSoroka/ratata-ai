@@ -1,12 +1,15 @@
-import type {
-    GameEventPayload,
-    PartyClientMessage,
-} from '@my-game-ratata/contracts'
+import type { PartyClientMessage } from '@my-game-ratata/contracts'
 import { describe, expect, it } from 'vitest'
 
 import { AdventureService } from '../src/game/adventure'
 import { GameCharacter } from '../src/game/character'
+import {
+    consumeInventoryItems,
+    createItemInstance,
+    transferInventoryItem,
+} from '../src/game/inventory'
 import { PartyService } from '../src/game/parties'
+import { giveHearts } from './cityBellFixture'
 
 describe('adventurer party consent and lifecycle', () => {
     it('requires the intended recipient to accept, expires invites, and permits refusal', () => {
@@ -75,10 +78,9 @@ describe('adventurer party consent and lifecycle', () => {
         expect(
             setup.party.snapshot(leader.id).members.map((entry) => entry.id)
         ).toEqual([leader.id, member.id])
-        setup.party.observe(
-            [{ actorId: leader.id, kind: 'permadeath' }],
-            setup.find
-        )
+        setup.party.onPermanentDeaths([
+            { actorId: leader.id, kind: 'permadeath' },
+        ])
         expect(setup.party.snapshot(member.id).leaderId).toBe(member.id)
         expect(setup.party.snapshot(leader.id).partyId).toBeNull()
     })
@@ -207,15 +209,15 @@ describe('guild reward choices', () => {
             questId: 'slime_hunt',
             rewardMode: 'party_equal',
         })
-        for (let index = 0; index < 3; index += 1) {
-            setup.kill(leader, 'slime', `proof-${String(index)}`)
-        }
+        giveHearts(leader)
         setup.command(leader, { type: 'guild_turn_in', instanceId: 'obsolete' })
+        expect(leader.inventory).toHaveLength(3)
         expect(setup.gold.snapshot(leader.id).gold).toBe(0)
         expect(setup.party.snapshot(leader.id).activeJobs[0]?.rewardMode).toBe(
             'submitter'
         )
         setup.turnIn(leader)
+        expect(leader.inventory).toHaveLength(0)
         expect(setup.gold.snapshot(leader.id).gold).toBe(30)
         expect(setup.gold.snapshot(member.id).gold).toBe(0)
     })
@@ -229,9 +231,7 @@ describe('guild reward choices', () => {
         }
         setup.join(leader, member)
         setup.command(leader, { type: 'guild_accept', questId: 'slime_hunt' })
-        for (let index = 0; index < 3; index += 1) {
-            setup.kill(leader, 'slime', `proof-${String(index)}`)
-        }
+        giveHearts(leader)
         setup.turnIn(leader)
         expect(setup.gold.snapshot(member.id).gold).toBe(15)
         setup.command(member, { type: 'party_leave' })
@@ -243,7 +243,7 @@ describe('guild reward choices', () => {
 })
 
 describe('shared guild contracts', () => {
-    it('credits nearby living participants once and splits one budget across the current roster once', () => {
+    it('takes three hearts from the leader once and splits one budget across the current roster', () => {
         const setup = scenario(4)
         const leader = setup.first()
         const [member, remote, downed] = setup.players.slice(1)
@@ -257,28 +257,27 @@ describe('shared guild contracts', () => {
         for (const player of [member, remote, downed]) {
             setup.join(leader, player)
         }
+        giveHearts(leader, 4)
         setup.command(leader, { questId: 'slime_hunt', type: 'guild_accept' })
         remote.position.x += 500
         downed.applyDamage(downed.hp, 10_000)
-        for (let index = 0; index < 3; index += 1) {
-            setup.kill(leader, 'slime', `slime-${String(index)}`, true)
-        }
         const job = setup.party.snapshot(leader.id).activeJobs[0]
-        expect(job).toMatchObject({ progress: 3, status: 'ready' })
-        expect(
-            job?.participants.find((entry) => entry.id === member.id)
-                ?.contribution
-        ).toBe(3)
-        expect(
-            job?.participants.find((entry) => entry.id === remote.id)
-                ?.contribution
-        ).toBe(0)
-        expect(
-            job?.participants.find((entry) => entry.id === downed.id)
-                ?.contribution
-        ).toBe(0)
-        setup.turnIn(leader)
-        setup.turnIn(leader)
+        expect(job).toMatchObject({
+            requiredItemId: 'slime_heart',
+            progress: 3,
+            status: 'ready',
+        })
+        expect(setup.party.snapshot(member.id).activeJobs).toEqual([job])
+        expect(job?.participants.every((p) => p.contribution === 0)).toBe(true)
+        const submit = {
+            type: 'guild_turn_in',
+            instanceId: job?.instanceId ?? '',
+        } as const
+        setup.command(leader, submit)
+        expect(leader.inventory).toHaveLength(1)
+        giveHearts(leader, 2)
+        setup.command(leader, submit)
+        expect(leader.inventory).toHaveLength(3)
         expect(setup.gold.snapshot(leader.id).gold).toBe(8)
         expect(setup.gold.snapshot(member.id).gold).toBe(8)
         expect(setup.gold.snapshot(remote.id).gold).toBe(7)
@@ -286,7 +285,12 @@ describe('shared guild contracts', () => {
         setup.command(leader, { questId: 'slime_hunt', type: 'guild_accept' })
         expect(setup.party.snapshot(leader.id).activeJobs).toEqual([])
         expect(setup.party.questHistory('', leader.id)).toContainEqual(
-            expect.objectContaining({ id: 'slime_hunt', status: 'completed' })
+            expect.objectContaining({
+                id: 'slime_hunt',
+                status: 'completed',
+                progress: 3,
+                receiptId: job?.instanceId,
+            })
         )
     })
 
@@ -304,10 +308,27 @@ describe('shared guild contracts', () => {
             type: 'guild_accept',
         })
         setup.join(leader, late)
-        setup.kill(late, 'skeleton', 'one')
+        const bone = createItemInstance('bone')
+        late.inventory.push(bone)
         setup.command(original, { type: 'party_leave' })
-        setup.kill(leader, 'skeleton', 'two')
+        leader.inventory.push(createItemInstance('bone'))
+        expect(setup.party.boardActiveJobs(leader.id)[0]).toMatchObject({
+            requiredItemId: 'bone',
+            progress: 1,
+            goal: 2,
+            status: 'active',
+        })
         setup.turnIn(leader)
+        expect(setup.gold.snapshot(leader.id).gold).toBe(0)
+        expect(
+            transferInventoryItem(
+                late.inventory,
+                leader.inventory,
+                bone.instanceId
+            )
+        ).toBeDefined()
+        setup.turnIn(leader)
+        expect(leader.inventory).toHaveLength(0)
         expect(setup.gold.snapshot(leader.id).gold).toBe(20)
         expect(setup.gold.snapshot(original.id).gold).toBe(0)
         expect(setup.gold.snapshot(late.id).gold).toBe(20)
@@ -318,31 +339,55 @@ describe('shared guild contracts', () => {
                 ?.participants.find((entry) => entry.id === late.id)?.eligible
         ).toBe(true)
     })
+})
 
-    it('credits a consenting NPC companion only through a nearby living owner', () => {
-        const setup = scenario()
-        const leader = setup.first()
-        const companion = new GameCharacter({
-            archetype: 'human',
-            controllerKind: 'scripted',
-            faction: 'peaceful',
-            id: 'companion',
-            nickname: 'Companion',
-            spawnPosition: { x: 80, y: 80 },
-        })
-        companion.soul.companion = {
-            canFight: true,
-            lastReply: null,
-            leaderId: leader.id,
-            order: 'help',
+it('refreshes the journal and issuer from free units on every read, without freezing readiness', () => {
+    const setup = scenario()
+    const leader = setup.first()
+    giveHearts(leader)
+    setup.command(leader, { questId: 'slime_hunt', type: 'guild_accept' })
+    const check = (progress: number) => {
+        const view = {
+            progress,
+            status: progress === 3 ? 'ready' : 'active',
         }
-        setup.characters.push(companion)
-        setup.command(leader, { questId: 'slime_hunt', type: 'guild_accept' })
-        setup.kill(companion, 'slime', 'earned')
-        leader.position.x += 500
-        setup.kill(companion, 'slime', 'remote')
-        expect(setup.party.snapshot(leader.id).activeJobs[0]?.progress).toBe(1)
-    })
+        expect(setup.party.snapshot(leader.id).activeJobs[0]).toMatchObject(
+            view
+        )
+        expect(
+            setup.party.questHistory(setup.contact.id, leader.id)[0]
+        ).toMatchObject(view)
+    }
+    check(3)
+    expect(consumeInventoryItems(leader.inventory, { slime_heart: 1 })).toBe(
+        true
+    )
+    check(2)
+    const held = createItemInstance('slime_heart')
+    leader.inventory.push(held)
+    check(3)
+    const reservations = setup.gold.questFunding.reservations
+    expect(
+        reservations.reserve(
+            'other-quest',
+            {
+                wallet: setup.gold.walletFor(leader.id),
+                inventory: leader.inventory,
+            },
+            0,
+            [{ instanceId: held.instanceId, quantity: 1 }]
+        )
+    ).toBe(true)
+    check(2)
+    setup.turnIn(leader)
+    expect(leader.inventory).toHaveLength(3)
+    expect(setup.gold.snapshot(leader.id).gold).toBe(0)
+    giveHearts(leader, 1)
+    check(3)
+    setup.turnIn(leader)
+    expect(leader.inventory).toEqual([held])
+    expect(reservations.valid('other-quest')).toBe(true)
+    expect(setup.gold.snapshot(leader.id).gold).toBe(30)
 })
 
 describe('guild exploration and contacts', () => {
@@ -422,8 +467,6 @@ function scenario(count = 3) {
         spawnPosition: { x: 80, y: 80 },
     })
     const characters = [...players, contact]
-    const find = (id: string) =>
-        characters.find((character) => character.id === id)
     const command = (actor: GameCharacter, message: PartyClientMessage) =>
         party.handle(actor, message, characters, 10_000)
     const join = (leader: GameCharacter, target: GameCharacter) => {
@@ -439,31 +482,6 @@ function scenario(count = 3) {
             invitationId: invitation.id,
             type: 'party_answer',
         })
-    }
-    const kill = (
-        actor: GameCharacter,
-        archetype: 'slime' | 'skeleton',
-        id: string,
-        replay = false
-    ) => {
-        const target = new GameCharacter({
-            archetype,
-            controllerKind: 'mob1',
-            faction: 'monsters',
-            id,
-            locationId: actor.locationId,
-            nickname: id,
-            spawnPosition: { x: 80, y: 88 },
-        })
-        target.applyDamage(target.hp, 10_000)
-        target.queueRespawn(10_000, 15_000)
-        characters.push(target)
-        const event: GameEventPayload = {
-            actorId: actor.id,
-            kind: 'death',
-            targetId: target.id,
-        }
-        party.observe(replay ? [event, event] : [event], find)
     }
     party.update(characters, 10_000)
     return {
@@ -481,8 +499,6 @@ function scenario(count = 3) {
                     'missing',
             }),
         join,
-        kill,
-        find,
         first: () => {
             const first = players[0]
             if (first === undefined) {

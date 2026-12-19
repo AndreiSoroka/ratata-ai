@@ -17,13 +17,35 @@ test('shows a ready contract with the shared progress bar and chat turn-in guida
     page,
 }) => {
     const card = await openCard(page, 'default', { width: 1280 })
-    const progress = card.getByRole('progressbar', { name: 'Побеждено враждебных слизней' })
+    const progress = card.getByRole('progressbar', { name: 'Доступно в рюкзаке лидера' })
     await expect(progress).toHaveAttribute('aria-valuenow', '3')
     await expect(progress).toHaveAttribute('aria-valuemax', '3')
-    await expect(card.getByText(/попросите принять работу/)).toBeVisible()
+    const trophy = card.getByRole('listitem').filter({ hasText: 'Слизневое сердце × 3' })
+    await expect(trophy.locator('img')).toBeVisible()
+    await expect(card.getByText(/Попросите Миру принять заказ/)).toBeVisible()
+    await expect(card).not.toContainText('вклад в цель')
     await expect(card.getByRole('button')).toHaveCount(1)
     await expect(card.getByRole('button', { name: 'Отказаться от договора' })).toBeEnabled()
     await expect(card).toHaveScreenshot('guild-quest-ready-1280.png')
+})
+
+test('asks a party member to trade hearts to the leader', async ({ page }) => {
+    const card = await openCard(page, 'party-member')
+    const progress = card.getByRole('progressbar', { name: 'Доступно в рюкзаке лидера' })
+    await expect(progress).toHaveAttribute('aria-valuenow', '2')
+    await expect(card.getByText(/Передайте трофеи лидеру через обмен/)).toBeVisible()
+    await expect(card.getByRole('button', { name: 'Отказаться от договора' })).toBeDisabled()
+    await expect(card).toHaveScreenshot('guild-quest-party-member-320.png')
+})
+
+test('shows two bones and an empty progress bar for the solo road contract', async ({ page }) => {
+    const card = await openCard(page, 'skeleton-hunt')
+    const progress = card.getByRole('progressbar', { name: 'Доступно для сдачи' })
+    await expect(progress).toHaveAttribute('aria-valuenow', '0')
+    await expect(progress).toHaveAttribute('aria-valuemax', '2')
+    await expect(card.getByText('Кость × 2')).toBeVisible()
+    await expect(card.getByText('40 золотых')).toBeVisible()
+    await expect(card).toHaveScreenshot('guild-quest-bones-320.png')
 })
 
 test('shows automatic settlement after the worker verifies the site', async ({ page }) => {

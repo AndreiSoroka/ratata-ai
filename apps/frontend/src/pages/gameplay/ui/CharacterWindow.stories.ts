@@ -8,6 +8,7 @@ import {
     constellationFixture,
     developmentCharacterFixture,
 } from '@/game/testing/developmentFixture'
+import { bellQuestTerms, guildQuestFixture } from '@/game/testing/questFixture'
 import { renderVueStory } from '@/shared/lib/storybook'
 
 import CharacterWindow from './CharacterWindow.vue'
@@ -67,6 +68,43 @@ function themedStory(
 }
 
 export const Statistics = themedStory((heroClass) => windowStory('stats', heroClass))
+export const TrophyOrders = themedStory((heroClass) => {
+    const player = developmentCharacterFixture(heroClass)
+    const adventure = adventureFixture()
+    const host = renderVueStory(
+        CharacterWindow,
+        {
+            player,
+            characters: [],
+            tab: 'quests',
+            snapshot: {
+                ...worldFixture([player]),
+                adventure: {
+                    ...adventure,
+                    trophies: 3,
+                    quest: {
+                        ...adventure.quest,
+                        ...bellQuestTerms,
+                        status: 'ready',
+                        rewardMode: 'party_equal',
+                    },
+                },
+                party: {
+                    activeJobs: [guildQuestFixture({ progress: 3, status: 'ready' })],
+                    leaderId: player.id,
+                    partyId: 'party',
+                    invitations: [],
+                    jobs: [],
+                    members: [],
+                    notice: null,
+                },
+            },
+        } satisfies Args,
+        { padding: '0' }
+    )
+    host.style.minHeight = '100dvh'
+    return host
+})
 export const Development = themedStory((heroClass) => windowStory('development', heroClass))
 export const Crafting = themedStory((heroClass) => {
     const adventure = adventureFixture()

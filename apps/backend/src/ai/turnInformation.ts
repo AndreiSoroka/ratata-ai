@@ -10,6 +10,7 @@ import type {
     NpcAiContext,
     NpcAiReply,
     NpcInformationRequest,
+    NpcQuestIntent,
     NpcReplyIssue,
     SavvaPersuasionResult,
 } from './types'
@@ -24,7 +25,7 @@ export interface TurnInformation {
     lookup?: (personId: string) => Promise<DeepMemoryResult>
     search?: (query: string) => Promise<KnowledgeResult>
     cityStatus?: () => NonNullable<NpcAiContext['cityStatus']> | null
-    personalQuests?: () => Partial<NpcAiContext>
+    personalQuests?: (intent?: NpcQuestIntent) => { personalQuests: true }
     scope?: () => NpcKnowledgeScope
     attemptPersuasion?: () => Promise<SavvaPersuasionResult | undefined>
 }
@@ -273,7 +274,7 @@ async function lookupContext(
         if (information.personalQuests === undefined) {
             throw new NpcReplyRejected('command_unavailable')
         }
-        return { ...information.personalQuests(), personalQuests: true }
+        return information.personalQuests(request.intent)
     }
     if (request.type === 'knowledge_search') {
         if (information.search === undefined) {

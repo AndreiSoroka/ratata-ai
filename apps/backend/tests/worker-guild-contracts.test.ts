@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { giveHearts } from './cityBellFixture'
 import { fixture } from './workerGuildFixture'
 
 describe('worker contracts through the guild', () => {
@@ -100,6 +101,7 @@ describe('worker contracts through the guild', () => {
 
     it('accepts a worker contract alongside an authored hunt and abandons only the named instance', () => {
         const f = fixture()
+        giveHearts(f.actor)
         f.guild.accept(
             'solo:hero',
             'slime_hunt',
@@ -115,8 +117,13 @@ describe('worker contracts through the guild', () => {
         ])
         f.guild.abandon('solo:hero', f.instance(), 2000)
         expect(f.gateway.abandon).toHaveBeenCalledTimes(1)
-        expect(f.guild.snapshots('solo:hero').map(({ id }) => id)).toEqual([
-            'slime_hunt',
-        ])
+        const remaining = f.guild.snapshots('solo:hero')
+        expect(remaining).toMatchObject([{ id: 'slime_hunt', status: 'ready' }])
+        const [hunt] = remaining
+        f.turnIn(hunt?.instanceId ?? '')
+        expect(f.actor.inventory).toHaveLength(0)
+        expect(f.wallet.walletFor(f.actor.id).gold).toBe(30)
+        expect(f.wallet.questFunding.availableGold(f.request.cityId)).toBe(300)
+        expect(f.gateway.complete).not.toHaveBeenCalled()
     })
 })

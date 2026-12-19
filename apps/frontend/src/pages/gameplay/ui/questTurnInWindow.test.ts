@@ -2,11 +2,49 @@ import type { QuestTurnInPromptSnapshot } from '@my-game-ratata/contracts'
 import { mount } from '@vue/test-utils'
 import { expect, it } from 'vitest'
 
+import { slimeHuntTerms } from '@/game/testing/questFixture'
 import { questTurnInFixture } from '@/game/testing/socialFixtures'
 
 import QuestTurnInWindow from './QuestTurnInWindow.vue'
 
 const prompt = questTurnInFixture()
+
+it('blocks a guild hand-in if a heart disappears before confirmation', async () => {
+    const ready: QuestTurnInPromptSnapshot = {
+        ...prompt,
+        ...slimeHuntTerms(),
+        objectiveLabels: ['Прогресс: 3 / 3'],
+        source: 'guild',
+        canConfirm: true,
+    }
+    const view = mount(QuestTurnInWindow, {
+        props: { prompt: ready, serverTime: 1000, playerId: 'self' },
+    })
+    try {
+        const submit = view.findAll('button').find((button) => button.text() === 'Сдать')!
+        expect(submit.attributes('disabled')).toBeUndefined()
+        expect(view.get('[aria-label="Нужные предметы"]').text()).toBe('Слизневое сердце × 3')
+        expect(view.text()).toContain('30 золотых')
+        for (const available of [2, 0]) {
+            await view.setProps({
+                prompt: {
+                    ...ready,
+                    canConfirm: false,
+                    missingItems: [{ itemId: 'slime_heart', required: 3, available }],
+                },
+            })
+            expect(view.text()).toContain(
+                `доступно ${available} из 3 · не хватает ${3 - available}`
+            )
+            expect(view.text()).not.toContain('Прогресс: 3 / 3')
+            expect(submit.attributes('disabled')).toBeDefined()
+            await submit.trigger('click')
+            expect(view.emitted('command')).toBeUndefined()
+        }
+    } finally {
+        view.unmount()
+    }
+})
 
 it('requires an explicit button, confirms the server prompt once and blocks repeated activation', async () => {
     const view = mount(QuestTurnInWindow, {

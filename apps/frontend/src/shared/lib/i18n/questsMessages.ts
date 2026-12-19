@@ -6,8 +6,6 @@ export const questsMessages = {
     boardHint: ['Назовите Мире нужный заказ в чате.', 'Tell Mira which order you want in chat.'],
     boardReward: ['Награда {gold} золотых', 'Reward {gold} gold'],
     cityWarehouse: ['городской склад', 'the city warehouse'],
-    slimes: ['враждебные слизни', 'hostile slimes'],
-    skeletons: ['скелеты', 'skeletons'],
     adventurersJournal: ['ЖУРНАЛ ПУТЕШЕСТВЕННИКА', 'ADVENTURER’S JOURNAL'],
     approachQuestGiver: ['Подойдите ближе к заказчику.', 'Move closer to the quest giver.'],
     afterDefeatingSlimeApproachIts: [
@@ -15,10 +13,17 @@ export const questsMessages = {
         'After defeating a slime, approach its body, face it and press',
     ],
     allToSubmitter: ['Вся награда сдающему', 'Entire reward to the quest submitter'],
+    askMiraForDelivery: [
+        'Попросите Миру принять заказ. При подтверждении она заберёт трофеи из вашего рюкзака.',
+        'Ask Mira to take the delivery. She will collect the trophies from your bag when you confirm.',
+    ],
+    availableForDelivery: ['Доступно для сдачи', 'Available to hand in'],
+    availableInYourBag: ['Доступно в вашем рюкзаке', 'Available in your bag'],
+    availableToLeader: ['Доступно в рюкзаке лидера', 'Available in the leader’s bag'],
     backConversation: ['Вернуться к разговору', 'Back to conversation'],
     bellHeartDeliveryHelp: [
-        'Подойдут сердца, найденные заранее или полученные через обмен. Попросите Миру принять сердца для колокола памяти.',
-        'Hearts collected beforehand or received in trade count. Ask Mira to accept the hearts for the Bell of Memory.',
+        'Попросите Миру принять сердца для колокола памяти. Для «Зачистки троп» понадобятся ещё три сердца.',
+        'Ask Mira to accept the hearts for the Bell of Memory. Clear the Trails requires three more hearts.',
     ],
     bellIsReadyEnterChapel: [
         'Колокол подготовлен. Последний шаг — подойти к нему внутри часовни и пробудить.',
@@ -36,11 +41,11 @@ export const questsMessages = {
     citySteward: ['Городской распорядитель', 'City steward'],
     closeJournal: ['Закрыть журнал', 'Close journal'],
     collectHearts: ['Соберите сердца', 'Collect hearts'],
-    combatContribution: [
-        'Засчитываются победы по принятому контракту. Сердца и другие предметы сдавать не нужно.',
-        'Victories during the active contract count. You do not need to turn in hearts or other items.',
-    ],
     completed: ['Завершено', 'Completed'],
+    confirmDelivery: [
+        'При подтверждении вы передадите эти предметы в счёт одного заказа.',
+        'Confirming hands over these items for this order only.',
+    ],
     confirmationExpiredAskQuestGiver: [
         'Подтверждение устарело. Попросите заказчика проверить договор снова.',
         'Confirmation expired. Ask the quest giver to check the contract again.',
@@ -49,10 +54,6 @@ export const questsMessages = {
     dangerLocation: ['Где замечен враг', 'Where the enemy was spotted'],
     declineContract: ['Отказаться от договора', 'Decline contract'],
     declineWorkerRequest: ['Отказаться от обращения', 'Decline request'],
-    defeatObjective: [
-        'Победить: {enemy} × {quantity}. Место: {place}.',
-        'Defeat {quantity} × {enemy}. Location: {place}.',
-    ],
     deliveryObjective: [
         'Доставить: {item} × {quantity}. Получатель: {recipient}.',
         'Deliver {quantity} × {item}. Recipient: {recipient}.',
@@ -73,17 +74,12 @@ export const questsMessages = {
         'hearts to Mira at the Novogorod guild hall to complete the city order.',
     ],
     heartsRewardDelivered: ['сердца. Награда выдана.', 'hearts. Reward delivered.'],
-    hostileSlimesDefeated: ['Побеждено враждебных слизней', 'Hostile slimes defeated'],
     inProgress: ['Выполняется', 'In progress'],
     inquireObjective: ['Расспросить по поручению: {target}.', 'Ask {target} about the quest.'],
     landsExplored: ['Исследовано разных земель', 'Different lands explored'],
     miraReceived: ['Мира получила', 'Mira received'],
     newStory: ['Новая история', 'A new story'],
     offerExpired: ['Предложение устарело.', 'The offer expired.'],
-    onlyHeartsInYourBackpack: [
-        'В счётчик входят только сердца в вашем рюкзаке.',
-        'Only hearts in your backpack count.',
-    ],
     pcsWhoeverTurnsItIn: ['шт. · сдающему', 'pcs. · to whoever turns it in'],
     personWhoTurnsInContract: [
         'Предметную награду получает тот, кто сдаёт договор.',
@@ -126,7 +122,6 @@ export const questsMessages = {
         'to search it. Take the heart from the loot window and put it in your backpack.',
     ],
     sharedContract: ['Общий контракт', 'Shared contract'],
-    skeletonsDefeated: ['Побеждено скелетов', 'Skeletons defeated'],
     slimeHeartsInYourBackpack: ['Слизневые сердца в рюкзаке:', 'Slime hearts in your backpack:'],
     speakMiraAcceptQuestYou: [
         'Поговорите с Мирой, чтобы принять задание. Сердца можно собрать заранее.',
@@ -146,6 +141,11 @@ export const questsMessages = {
     submitTrophy: ['Передать трофей и доложить', 'Hand in a trophy and report'],
     takeQuest: ['Взять', 'Accept'],
     totalReward: ['Общая награда:', 'Total reward:'],
+    tradeTrophiesToLeader: [
+        'Передайте трофеи лидеру через обмен. Он подтвердит сдачу у Миры.',
+        'Trade your trophies to the party leader. The leader confirms the delivery with Mira.',
+    ],
+    trophiesDelivered: ['Передано трофеев', 'Trophies delivered'],
     trophyAcceptedAnotherVerificationTrip: [
         'Трофей принят. Повторные пробные рейсы бесплатны.',
         'Trophy accepted. Another verification trip costs nothing.',
@@ -194,8 +194,4 @@ export const questsMessages = {
     ],
     yourContract: ['Ваш договор', 'Your contract'],
     youReceived: ['Получено вами:', 'You received:'],
-    yourSlimeKillsSinceAccepting: [
-        'Личных побед над слизнями после принятия задания:',
-        'Your slime kills since accepting the quest:',
-    ],
 } as const

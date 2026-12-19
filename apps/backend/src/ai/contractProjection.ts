@@ -27,16 +27,33 @@ export interface KnownContracts {
         items: NonNullable<QuestTurnInPromptSnapshot['missingItems']>
     }>
     isPartyLeader?: boolean
+    inTransferRange?: boolean
     orderOverlaps?: Array<{
         orderId: string
         instanceId: string
-        kind: 'trophy' | 'defeat'
+        kind: 'trophy'
     }>
     clarification?: {
         choices: Array<{ id: string; revision: number }>
         expiresAt: number
     }
 }
+/** Keep the canonical objectives and readable terms, omitting duplicate UI labels. */
+export function projectBoardOrders(
+    orders: NonNullable<KnownContracts['availableOrders']>
+) {
+    return orders.map((entry) => {
+        const order = { ...entry }
+        delete order.titleMessage
+        delete order.descriptionMessage
+        delete order.objectiveMessages
+        if (order.objectives !== undefined) {
+            delete order.requiredItems
+        }
+        return order
+    })
+}
+
 /** The journal stays complete on the server; a model receives current contracts and relevant history. */
 export function projectContracts(
     value: KnownContracts,
@@ -65,7 +82,7 @@ export function projectContracts(
         questHistory: relevant(value.questHistory, query),
         ...(value.availableOrders === undefined
             ? {}
-            : { availableOrders: value.availableOrders }),
+            : { availableOrders: projectBoardOrders(value.availableOrders) }),
         ...(value.activeWorkerRequests === undefined
             ? {}
             : { activeWorkerRequests: value.activeWorkerRequests }),
