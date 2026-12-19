@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util'
+
 import {
     DEFAULT_QUEST_REWARD_MODE,
     type NpcQuestClientMessage,
@@ -190,14 +192,10 @@ function rewardUnchanged(
         )
         return (
             item !== undefined &&
-            JSON.stringify({
-                ...snapshotItem(item),
-                quantity: promised.quantity ?? 1,
-            }) ===
-                JSON.stringify({
-                    ...promised,
-                    quantity: promised.quantity ?? 1,
-                })
+            isDeepStrictEqual(
+                { ...snapshotItem(item), quantity: promised.quantity ?? 1 },
+                { ...promised, quantity: promised.quantity ?? 1 }
+            )
         )
     })
 }

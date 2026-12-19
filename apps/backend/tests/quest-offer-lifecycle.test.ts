@@ -1,7 +1,7 @@
 import type { QuestOfferSnapshot } from '@my-game-ratata/contracts'
 import { expect, it } from 'vitest'
 
-import { createItemInstance } from '../src/game/inventory'
+import { addInventoryItem, createItemInstance } from '../src/game/inventory'
 import { parseNpcQuestDecision } from '../src/game/npcQuestCommands'
 import { inquiryPathTiles } from '../src/game/questExcursions'
 import { npcQuestFixture } from './npcQuestFixture'
@@ -79,6 +79,11 @@ it('revises the same offer with real rewards, rejects stale acceptance, and reta
         rewardGold: 17,
     })
     expect(revised.rewardItems[0]?.itemId).toBe('food')
+    // Adding a fresher apple leaves the promised quantity and expiry intact.
+    expect(
+        addInventoryItem(f.issuer.inventory, createItemInstance('food'))
+    ).toBe(true)
+    expect(f.issuer.inventory).toHaveLength(1)
     expect(
         f.service.handleDecision(f.issuer, { ...revision, revision: 2 }, 30)
             .accepted

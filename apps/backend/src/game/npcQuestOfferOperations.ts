@@ -1,4 +1,7 @@
+import { isDeepStrictEqual } from 'node:util'
+
 import type {
+    ItemInstanceSnapshot,
     NpcQuestDecision,
     QuestDraft,
     QuestOfferReplacement,
@@ -153,8 +156,10 @@ export class NpcQuestOfferOperations {
         })
         if (
             offer.view.rewardGold === decision.rewardGold &&
-            rewardFingerprint(offer.view.rewardItems) ===
-                rewardFingerprint(rewards)
+            isDeepStrictEqual(
+                sortedRewards(offer.view.rewardItems),
+                sortedRewards(rewards)
+            )
         ) {
             return result(true)
         }
@@ -204,14 +209,8 @@ export class NpcQuestOfferOperations {
     }
 }
 
-function rewardFingerprint(
-    items: ReadonlyArray<
-        import('@my-game-ratata/contracts').ItemInstanceSnapshot
-    >
-): string {
-    return JSON.stringify(
-        [...items].sort((left, right) =>
-            left.instanceId.localeCompare(right.instanceId)
-        )
+function sortedRewards(items: readonly ItemInstanceSnapshot[]) {
+    return [...items].sort((left, right) =>
+        left.instanceId.localeCompare(right.instanceId)
     )
 }

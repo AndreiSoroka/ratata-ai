@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util'
+
 import type { ItemInstanceSnapshot } from '@my-game-ratata/contracts'
 
 import { type InventoryItemInstance, snapshotItem } from './inventoryItems'
@@ -18,12 +20,9 @@ export function promisedItemsUnchanged(
         if (expected.expiresAt === undefined) {
             delete observed.expiresAt
         }
-        return (
-            JSON.stringify({
-                ...observed,
-                quantity: expected.quantity ?? 1,
-            }) ===
-            JSON.stringify({ ...expected, quantity: expected.quantity ?? 1 })
+        return isDeepStrictEqual(
+            { ...observed, quantity: expected.quantity ?? 1 },
+            { ...expected, quantity: expected.quantity ?? 1 }
         )
     })
 }

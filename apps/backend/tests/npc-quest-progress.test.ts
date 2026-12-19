@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 
+import { addInventoryItem, createItemInstance } from '../src/game/inventory'
 import { parseQuestDraft } from '../src/game/npcQuestValidation'
 import { giveHearts } from './cityBellFixture'
 import { npcQuestFixture } from './npcQuestFixture'
@@ -101,3 +102,56 @@ it('counts previously collected trophies only once across a draft and consumes t
     expect(f.issuer.inventory).toHaveLength(3)
     expect(f.adventure.walletFor(f.player.id).gold).toBe(10)
 })
+
+it.each([
+    { other: 'fresher', harvestedAt: 20, status: 'ready' },
+    { other: 'older', harvestedAt: 0, status: 'reward_missing' },
+])(
+    'checks the promised apple for a trophy delivery after adding $other apples',
+    ({ harvestedAt, status }) => {
+        const f = npcQuestFixture(() => 30)
+        const apple = createItemInstance('food', 1, 10)
+        const promisedExpiry = apple.expiresAt
+        f.issuer.inventory = [apple]
+        giveHearts(f.player, 3)
+        const id = f.accept(
+            f.draft({
+                objectives: [
+                    {
+                        kind: 'deliver',
+                        itemId: 'slime_heart',
+                        quantity: 3,
+                        recipientId: f.issuer.id,
+                    },
+                ],
+                rewardItems: [{ instanceId: apple.instanceId, quantity: 1 }],
+            })
+        )
+        expect(
+            addInventoryItem(
+                f.issuer.inventory,
+                createItemInstance('food', 2, harvestedAt)
+            )
+        ).toBe(true)
+        expect(f.issuer.inventory).toHaveLength(1)
+        f.service.update(25)
+        expect(f.service.snapshot(f.player.id, 25).quests?.[0]?.status).toBe(
+            status
+        )
+        if (status === 'reward_missing') {
+            expect(f.turnIn(id).accepted).toBe(false)
+            expect(f.player.inventory).toHaveLength(3)
+            expect(f.adventure.walletFor(f.player.id).gold).toBe(0)
+            return
+        }
+        expect(f.turnIn(id).accepted).toBe(true)
+        expect(f.turnIn(id).accepted).toBe(true)
+        expect(f.player.inventory).toMatchObject([
+            { itemId: 'food', expiresAt: promisedExpiry },
+        ])
+        expect(
+            f.issuer.inventory.find((item) => item.itemId === 'food')?.quantity
+        ).toBe(2)
+        expect(f.adventure.walletFor(f.player.id).gold).toBe(10)
+    }
+)
