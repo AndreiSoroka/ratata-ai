@@ -24,6 +24,24 @@ it('sends direct cartography without a substitute movement command', async () =>
     }
 })
 
+it('lets the server report missing paper when first using a viewpoint', () => {
+    const { player, snapshot } = atlasFixture()
+    player.inventory = []
+    snapshot.cartography!.maps = []
+    snapshot.cartography!.surveys = [{ id: 'flag', position: { x: 0, y: 20 } }]
+    const wrapper = mount(NearbyInteraction, {
+        props: { player, snapshot, characters: [], blocked: false },
+    })
+    try {
+        wrapper.vm.openMenu('survey:flag')
+        expect(wrapper.emitted('command')).toEqual([
+            [{ type: 'cartography', action: 'survey', pointId: 'flag' }],
+        ])
+    } finally {
+        wrapper.unmount()
+    }
+})
+
 it('uses a neutral release while opening the cartography sheet menu', async () => {
     const { player, snapshot } = atlasFixture()
     player.path = [{ x: 0, y: 32 }]

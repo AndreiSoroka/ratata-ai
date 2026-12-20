@@ -6,9 +6,10 @@ import {
     compilePlot,
     type PlotCommand,
     plotCost,
+    type PlotFeedback,
+    plotFeedbackText,
     plotMaterials,
     type PlotSnapshot,
-    plotText,
 } from '@my-game-ratata/contracts'
 import { computed, ref, watch } from 'vue'
 
@@ -23,7 +24,7 @@ const props = defineProps<{
     plot: PlotSnapshot
     player: CharacterSnapshot
     working: boolean
-    feedback?: string
+    feedback?: PlotFeedback
     pending?: boolean
 }>()
 const emit = defineEmits<{ close: []; revise: []; command: [command: PlotCommand] }>()
@@ -113,7 +114,9 @@ watch(
             <p v-if="!plot.complete && !plot.paused" class="automation-muted">
                 {{ tGame('game.construction.siteHint') }}
             </p>
-            <p v-if="feedback" role="status">{{ plotText(feedback, gameLocale) }}</p>
+            <p v-if="feedback" role="status">
+                {{ plotFeedbackText(feedback, gameLocale, itemName) }}
+            </p>
             <div class="automation-row">
                 <UiButton
                     v-if="!plot.complete && !plot.paused"
@@ -133,7 +136,7 @@ watch(
                     v-else-if="!plot.complete && !plot.paused"
                     size="small"
                     variant="primary"
-                    :disabled="pending || !plot.canWork"
+                    :disabled="pending"
                     @click="send('plot_work')"
                     >{{ tGame('game.construction.work') }}</UiButton
                 >

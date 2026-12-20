@@ -1,5 +1,4 @@
 import {
-    plotMaterials,
     type PlotPiece,
     plotPieceCost,
     type ProfessionActionSnapshot,
@@ -8,9 +7,10 @@ import {
 
 import type { GameCharacter } from './character'
 import { cancelCharacterControl } from './characterControl'
-import { adjacent, occupied, workPath } from './constructionApproach'
+import { adjacent, occupied } from './constructionApproach'
 import { operationCost, recordConstruction } from './constructionPractice'
-import { refreshRelated, type Site, workableParts } from './constructionSite'
+import { selectConstructionPart } from './constructionSelection'
+import { refreshRelated, type Site } from './constructionSite'
 import { setConstructionPath } from './doorNavigation'
 import { consumeInventoryItems } from './inventory'
 import { accepted, failed, type Outcome } from './plotPlacement'
@@ -55,9 +55,6 @@ export function present(actor: GameCharacter) {
         (actor.controllerKind !== 'network_player' || actor.connected)
     )
 }
-const unavailable =
-    'Нужны материалы, свободный подход или новый уровень планировщика.'
-
 export class ConstructionWork {
     private readonly jobs = new Map<GameCharacter, Job>()
     public readonly finishedTrial = new WeakMap<GameCharacter, string>()
@@ -108,12 +105,27 @@ export class ConstructionWork {
         ) {
             return failed('Сейчас это недоступно.')
         }
+        if (site.plot.paused) {
+            return failed('Работа на участке приостановлена.')
+        }
+        if (site.plot.complete) {
+            return failed('Постройка готова.')
+        }
         if (actor.energy < operationCost(actor).energy) {
             return failed('Не хватает сил.')
         }
-        const choice = this.choose(actor, site, now)
-        if (choice === undefined) {
-            return failed(unavailable)
+        const choice = selectConstructionPart(
+            {
+                actor,
+                site,
+                now,
+                location: this.env.world.get(site.plot.locationId),
+                actors: this.env.actors,
+            },
+            this.jobs.values()
+        )
+        if ('ok' in choice) {
+            return choice
         }
         cancelCharacterControl(actor)
         parkCart(actor)
@@ -147,48 +159,6 @@ export class ConstructionWork {
         } else {
             this.begin(job, now)
         }
-    }
-    private choose(actor: GameCharacter, site: Site, now: number) {
-        const { plot } = site
-        const location = this.env.world.get(plot.locationId)
-        const claimed = new Set<string>()
-        const free = { ...plot.stock }
-        for (const job of this.jobs.values()) {
-            if (job.site !== site) {
-                continue
-            }
-            claimed.add(job.piece.id)
-            const cost = plotPieceCost(job.piece)
-            for (const mat of plotMaterials) {
-                free[mat] = (free[mat] ?? 0) - (cost[mat] ?? 0)
-            }
-        }
-        for (const piece of workableParts(site)) {
-            const cost = plotPieceCost(piece)
-            if (
-                claimed.has(piece.id) ||
-                plotMaterials.some((mat) => (free[mat] ?? 0) < (cost[mat] ?? 0))
-            ) {
-                continue
-            }
-            if (
-                occupied(
-                    plot,
-                    piece,
-                    location,
-                    this.env.actors.values(),
-                    now,
-                    actor
-                )
-            ) {
-                continue
-            }
-            const path = workPath(location.navigation, actor, plot, piece)
-            if (path !== undefined) {
-                return { path, piece }
-            }
-        }
-        return undefined
     }
     private allowed(
         actor: GameCharacter,

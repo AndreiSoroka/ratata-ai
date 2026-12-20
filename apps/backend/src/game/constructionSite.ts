@@ -62,8 +62,8 @@ export function refreshSite(site: Site, planner?: GameCharacter) {
 }
 
 /** Build the envelope in order. Optional locked details do not stall the yard. */
-export function workableParts(site: Site) {
-    const { pending, plot, inventory } = site
+export function currentStageParts(site: Site) {
+    const { pending, plot } = site
     if (plot.paused) {
         return []
     }
@@ -79,10 +79,14 @@ export function workableParts(site: Site) {
         'entrance',
         'roof',
     ]
-    const group = structural.includes(first.kind)
+    return structural.includes(first.kind)
         ? pending.filter((p) => p.kind === first.kind)
         : pending
-    return group.filter(
+}
+
+function workableParts(site: Site) {
+    const { plot, inventory } = site
+    return currentStageParts(site).filter(
         (p) =>
             plotCatalog[p.kind].level <= plot.level &&
             canConsumeInventoryItems(inventory, plotPieceCost(p))

@@ -1,3 +1,10 @@
+import {
+    plotCatalog,
+    type PlotFeedback,
+    plotMaterials,
+    type PlotWorkBlock,
+} from './construction.ts'
+
 const translations: Record<string, string> = {
     'Дом выходит за границы участка.': 'The house extends outside the plot.',
     'Вход должен быть на южной стене между углами.':
@@ -44,8 +51,9 @@ const translations: Record<string, string> = {
     'Стройка остановлена.': 'Construction stopped.',
     'Строительство началось.': 'Construction started.',
     'Постройка готова.': 'Construction complete.',
-    'Нужны материалы, свободный подход или новый уровень планировщика.':
-        'Check supplies, access and planner level.',
+    'Работа на участке приостановлена.': 'Work on this plot is paused.',
+    'Все доступные детали уже строят.':
+        'The available pieces are already being built.',
     'Не хватает сил.': 'Not enough energy.',
     'Проект обновлён.': 'Project updated.',
     'Размеры участка и внешний контур дома закреплены.':
@@ -54,4 +62,51 @@ const translations: Record<string, string> = {
 }
 export function plotText(message: string, locale: string): string {
     return locale === 'en' ? (translations[message] ?? message) : message
+}
+
+export function plotWorkBlockText(
+    block: PlotWorkBlock,
+    locale: string,
+    itemName: (id: (typeof plotMaterials)[number]) => string
+): string {
+    const english = locale === 'en'
+    const entry = plotCatalog[block.piece]
+    const piece = english ? entry.en : entry.name
+    switch (block.reason) {
+        case 'materials': {
+            const missing = plotMaterials
+                .flatMap((id) => {
+                    const quantity = block.missing[id]
+                    return quantity === undefined
+                        ? []
+                        : [`${itemName(id)} × ${String(quantity)}`]
+                })
+                .join(', ')
+            return english
+                ? `The site needs more materials for “${piece}”. ${missing}.`
+                : `На стройке не хватает материалов для детали «${piece}». ${missing}.`
+        }
+        case 'occupied':
+            return english
+                ? `The space for “${piece}” is occupied.`
+                : `Место для детали «${piece}» занято.`
+        case 'approach':
+            return english
+                ? `There is no clear path to “${piece}”.`
+                : `Нет свободного подхода к детали «${piece}».`
+        case 'plannerLevel':
+            return english
+                ? `“${piece}” requires blueprint author level ${String(block.requiredLevel)}.`
+                : `Для детали «${piece}» автору проекта нужен уровень планировщика ${String(block.requiredLevel)}.`
+    }
+}
+
+export function plotFeedbackText(
+    feedback: Pick<PlotFeedback, 'message' | 'workBlock'>,
+    locale: string,
+    itemName: (id: (typeof plotMaterials)[number]) => string
+): string {
+    return feedback.workBlock === undefined
+        ? plotText(feedback.message, locale)
+        : plotWorkBlockText(feedback.workBlock, locale, itemName)
 }

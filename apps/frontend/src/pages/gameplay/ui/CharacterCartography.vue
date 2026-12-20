@@ -1,19 +1,15 @@
 <script setup lang="ts">
-import type {
-    CartographyCommand,
-    CharacterSnapshot,
-    WorldSnapshot,
-} from '@my-game-ratata/contracts'
+import type { CartographyCommand, WorldSnapshot } from '@my-game-ratata/contracts'
 import { computed, ref, watch } from 'vue'
 
-import { cartographyFieldMaps, hasCartographyPaper } from '@/game/ui/cartographyActions'
+import { cartographyFieldMaps } from '@/game/ui/cartographyActions'
 import { cartographyName, tGame } from '@/shared/lib/i18n'
 import { UiButton, UiSelect } from '@/shared/ui/common'
 
 import { areaForLocation, mapForLocation } from '../model/cartographyView'
 import CartographySheet from './CartographySheet.vue'
 
-const props = defineProps<{ snapshot?: WorldSnapshot; player: CharacterSnapshot }>()
+const props = defineProps<{ snapshot?: WorldSnapshot }>()
 const emit = defineEmits<{ command: [message: CartographyCommand] }>()
 const view = computed(() => props.snapshot?.cartography)
 const location = computed(() => props.snapshot?.location)
@@ -72,7 +68,7 @@ function merge(): void {
                 <UiButton
                     v-if="selected && view.canCopy"
                     size="small"
-                    :disabled="!selected.coverage || !hasCartographyPaper(player)"
+                    :disabled="!selected.coverage"
                     @click="
                         emit('command', {
                             type: 'cartography',
@@ -105,11 +101,7 @@ function merge(): void {
             >
                 {{ cartographyName(sheet) }} · {{ sheet.coverage }} · {{ sheet.author }}
             </UiButton>
-            <UiButton
-                size="small"
-                :disabled="mergeIds.length < 2 || !hasCartographyPaper(player)"
-                @click="merge"
-            >
+            <UiButton size="small" :disabled="mergeIds.length < 2" @click="merge">
                 {{ tGame('game.cartography.merge') }}
             </UiButton>
         </fieldset>

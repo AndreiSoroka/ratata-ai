@@ -1,11 +1,13 @@
 import {
     CARTOGRAPHY_STARS,
     CENTER_LOCATION_ID,
+    INVENTORY_CAPACITY,
     type Vector2,
 } from '@my-game-ratata/contracts'
-import { beforeAll, expect, it } from 'vitest'
+import { beforeAll, expect, it, vi } from 'vitest'
 
 import { CartographyField } from '../src/game/cartographyField'
+import type { CartographyNotice } from '../src/game/cartographySurvey'
 import { cartographyRoomViewpoint } from '../src/game/cartographyWorld'
 import { GameCharacter } from '../src/game/character'
 import {
@@ -43,12 +45,8 @@ function actorAt(locationId: string, position: Vector2, id = 'cartographer') {
     })
 }
 
-function field() {
-    return new CartographyField(
-        maps,
-        (id) => world.get(id),
-        () => undefined
-    )
+function field(notice: CartographyNotice = () => undefined) {
+    return new CartographyField(maps, (id) => world.get(id), notice)
 }
 
 function equipSupplies(actor: GameCharacter) {
@@ -58,6 +56,14 @@ function equipSupplies(actor: GameCharacter) {
         createItemInstance('map_ink'),
         createItemInstance('map_ink')
     )
+}
+
+function firstCityPoint() {
+    const point = maps.cartographySurface(CENTER_LOCATION_ID)?.points[0]
+    if (point === undefined) {
+        throw new Error('Expected a viewpoint')
+    }
+    return point
 }
 
 function survey(
@@ -132,6 +138,11 @@ it('records distinct surveys, uses physical supplies and gives the sheet to its 
     const bag = structuredClone(actor.inventory)
     survey(service, actor, first, sheet, 8000)
     expect(actor.inventory).toEqual(bag)
+    const paperIndex = actor.inventory.findIndex(
+        ({ itemId }) => itemId === 'map_paper'
+    )
+    expect(paperIndex).toBeGreaterThanOrEqual(0)
+    actor.inventory.splice(paperIndex, 1)
     survey(service, actor, second, sheet, 12_000)
     survey(service, actor, third, sheet, 16_000)
     expect(service.view(actor).maps[0]).toMatchObject({
@@ -151,12 +162,87 @@ it('records distinct surveys, uses physical supplies and gives the sheet to its 
     expect(service.view(reader).pose).toBeUndefined()
 })
 
+it.each([
+    {
+        paper: false,
+        nibs: 60,
+        ink: 40,
+        ru: 'бумаги (1 лист)',
+        en: 'paper (1 sheet)',
+    },
+    {
+        paper: true,
+        nibs: 0,
+        ink: 40,
+        ru: 'прочности пера (1 ед.)',
+        en: 'quill durability (1)',
+    },
+    { paper: true, nibs: 60, ink: 1, ru: 'чернил (1 ед.)', en: 'ink (1)' },
+    {
+        paper: false,
+        nibs: 0,
+        ink: 0,
+        ru: 'бумаги (1 лист), прочности пера (1 ед.) и чернил (2 ед.)',
+        en: 'paper (1 sheet), quill durability (1), and ink (2)',
+    },
+])(
+    'reports the exact map supply shortage for $ru',
+    ({ paper, nibs, ink, ru, en }) => {
+        const notice = vi.fn<CartographyNotice>()
+        const service = field(notice)
+        const point = firstCityPoint()
+        const actor = actorAt(CENTER_LOCATION_ID, point.position)
+        service.learn(actor)
+        if (paper) {
+            actor.inventory.push(createItemInstance('map_paper'))
+        }
+        actor.inventory.push(
+            { ...createItemInstance('quill'), durability: nibs },
+            { ...createItemInstance('map_ink'), durability: ink }
+        )
+        const bag = structuredClone(actor.inventory)
+        expect(survey(service, actor, point, undefined, 1000)).toBeUndefined()
+        expect(notice).toHaveBeenLastCalledWith(
+            actor,
+            `Для карты не хватает ${ru}.`,
+            `The map needs more ${en}.`
+        )
+        expect(actor.inventory).toEqual(bag)
+    }
+)
+
+it('reports a supply that became insufficient while preparing a drawing', () => {
+    const notice = vi.fn<CartographyNotice>()
+    const service = field(notice)
+    const point = firstCityPoint()
+    const actor = actorAt(CENTER_LOCATION_ID, point.position)
+    service.learn(actor)
+    const ink = { ...createItemInstance('map_ink'), durability: 2 }
+    actor.inventory.push(
+        ink,
+        createItemInstance('map_paper'),
+        createItemInstance('quill')
+    )
+    service.start(
+        actor,
+        { type: 'cartography', action: 'survey', pointId: point.id },
+        1000
+    )
+    expect(snapshotProfessionAction(actor, 1001)?.kind).toBe('cartography')
+    ink.durability = 1
+    const bag = structuredClone(actor.inventory)
+    service.advance(4000)
+    expect(notice).toHaveBeenLastCalledWith(
+        actor,
+        'Для карты не хватает чернил (1 ед.).',
+        'The map needs more ink (1).'
+    )
+    expect(actor.inventory).toEqual(bag)
+})
+
 it('interrupts active work on movement, damage and departure without charging', () => {
     const service = field()
-    const point = maps.cartographySurface(CENTER_LOCATION_ID)?.points[0]
-    if (point === undefined) {
-        throw new Error('Expected a viewpoint')
-    }
+    const point = firstCityPoint()
     const actor = actorAt(CENTER_LOCATION_ID, point.position)
     service.learn(actor)
     equipSupplies(actor)
@@ -182,10 +268,7 @@ it('interrupts active work on movement, damage and departure without charging', 
 
 it('keeps a survey when inputs release or update their movement mode', () => {
     const service = field()
-    const point = maps.cartographySurface(CENTER_LOCATION_ID)?.points[0]
-    if (point === undefined) {
-        throw new Error('Expected a viewpoint')
-    }
+    const point = firstCityPoint()
     const actor = actorAt(CENTER_LOCATION_ID, point.position)
     const room = { cartography: { field: service } } as GameRoom
     const scenarios = new ScenarioService({} as ScenarioAccess)
@@ -217,7 +300,8 @@ it('keeps a survey when inputs release or update their movement mode', () => {
 })
 
 it('opens stars through distinct fieldwork and keeps a copy independent of the original', () => {
-    const service = field()
+    const notice = vi.fn<CartographyNotice>()
+    const service = field(notice)
     const actor = actorAt(CENTER_LOCATION_ID, { x: 0, y: 0 })
     equipSupplies(actor)
     service.learn(actor)
@@ -232,6 +316,19 @@ it('opens stars through distinct fieldwork and keeps a copy independent of the o
     ).toBe(true)
     completeArea(service, actor, 'map-2-0', sheet, 24_000)
     expect(service.view(actor).canCopy).toBe(true)
+    const supplyCount = actor.inventory.length
+    while (actor.inventory.length < INVENTORY_CAPACITY) {
+        actor.inventory.push(createItemInstance('torch'))
+    }
+    const bag = structuredClone(actor.inventory)
+    service.reproduce(actor, [sheet], false, 34_000)
+    expect(notice).toHaveBeenLastCalledWith(
+        actor,
+        'Для нового листа нужно место в сумке.',
+        'Make room in your bag for the new sheet.'
+    )
+    expect(actor.inventory).toEqual(bag)
+    actor.inventory.splice(supplyCount)
     service.reproduce(actor, [sheet], false, 35_000)
     completeArea(service, actor, 'map-1-2', sheet, 36_000)
     const [original, copy] = service.view(actor).maps

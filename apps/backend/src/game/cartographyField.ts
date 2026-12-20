@@ -17,7 +17,7 @@ import {
     replaceInventory,
     reproduceSheet,
 } from './cartographySheets'
-import { planCartographySupplies } from './cartographySupplies'
+import { prepareCartographyPayment } from './cartographySupplies'
 import {
     type CartographyNotice,
     CartographySurvey,
@@ -27,7 +27,11 @@ import {
 } from './cartographySurvey'
 import type { GameCharacter } from './character'
 import { cancelCharacterControl } from './characterControl'
-import { addInventoryItems, type InventoryItemInstance } from './inventory'
+import {
+    addInventoryItems,
+    canAddInventoryItems,
+    type InventoryItemInstance,
+} from './inventory'
 import { distance } from './math'
 import {
     clearProfessionAction,
@@ -207,23 +211,19 @@ export class CartographyField {
             message.action === 'sketch' && knows(actor, CARTOGRAPHY_STARS.ink)
                 ? 1
                 : 2
-        const plan = planCartographySupplies(actor.inventory, {
-            paper,
-            nibs: 1,
-            ink,
-        })
+        const plan = prepareCartographyPayment(
+            actor,
+            { paper, nibs: 1, ink },
+            this.notice
+        )
         if (plan === undefined) {
-            this.notice(
-                actor,
-                'Нужны бумага, исправное перо и чернила.',
-                'You need paper, a usable quill and ink.'
-            )
-        } else if (
+            return undefined
+        }
+        if (
             paper > 0 &&
-            !addInventoryItems(
-                [...plan],
-                [{ instanceId: 'capacity-check', itemId: 'cartographic_map' }]
-            )
+            !canAddInventoryItems(plan, [
+                { instanceId: 'capacity-check', itemId: 'cartographic_map' },
+            ])
         ) {
             this.notice(
                 actor,

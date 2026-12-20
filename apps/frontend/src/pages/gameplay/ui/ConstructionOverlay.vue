@@ -231,7 +231,7 @@ onBeforeUnmount(() => clearTimeout(timer))
         :working="construction?.working === site.id"
         :player="player"
         :pending="!!pending"
-        :feedback="feedback?.message"
+        :feedback="feedback"
         @close="close"
         @revise="revise"
         @command="submit"

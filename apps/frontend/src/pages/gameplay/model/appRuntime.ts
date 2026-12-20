@@ -4,10 +4,10 @@ import type {
     HeroClass,
     WorldSnapshot,
 } from '@my-game-ratata/contracts'
-import { plotText } from '@my-game-ratata/contracts'
+import { plotFeedbackText } from '@my-game-ratata/contracts'
 import { nextTick, type Ref, toRaw } from 'vue'
 
-import { gameLocale, tGame } from '@/shared/lib/i18n'
+import { gameLocale, itemName, tGame } from '@/shared/lib/i18n'
 
 import type { ChatInputState } from '../../../game/runtime/chatInput'
 import { RatataGame } from '../../../game/runtime/ratataGame'
@@ -117,7 +117,7 @@ function observeConstruction(snapshot: WorldSnapshot, notices: AppRuntimeOptions
     const result = snapshot.construction?.feedback
     if (result && !result.requestId.startsWith('preview-')) {
         notices.observeReceipt('construction', result.requestId, () =>
-            plotText(result.message, gameLocale.value)
+            plotFeedbackText(result, gameLocale.value, itemName)
         )
     }
 }

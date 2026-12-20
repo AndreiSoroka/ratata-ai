@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { expect, it } from 'vitest'
 
+import { atlasFixture } from '@/game/testing/cartographyFixtures'
 import { adventureFixture, worldFixture } from '@/game/testing/characterFixture'
 import { developmentCharacterFixture, fixtureStarId } from '@/game/testing/developmentFixture'
 
@@ -159,6 +160,32 @@ it('opens the map tab with physical M and closes it only on a fresh press', asyn
         expect(view.emitted('close')).toBeUndefined()
         press()
         expect(view.emitted('close')).toHaveLength(1)
+    } finally {
+        view.unmount()
+    }
+})
+
+it('sends map copying and merging commands without paper for a server refusal', async () => {
+    const { player, snapshot } = atlasFixture()
+    const cartography = snapshot.cartography!
+    cartography.canMerge = true
+    cartography.maps = [...cartography.maps, { ...cartography.maps[0]!, instanceId: 'sheet-2' }]
+    player.inventory.push({ instanceId: 'sheet-2', itemId: 'cartographic_map' })
+    const view = mount(CharacterWindow, {
+        props: { player, characters: [], tab: 'map', snapshot },
+        global: { stubs: { CartographySheet: true } },
+    })
+    try {
+        const toolbar = view.get('#character-map-panel .map-actions')
+        await toolbar.get('button:not([aria-expanded])').trigger('click')
+        await toolbar.get('button[aria-expanded]').trigger('click')
+        const merge = view.get('fieldset')
+        await merge.get('button[aria-pressed=false]').trigger('click')
+        await merge.get('button:not([aria-pressed])').trigger('click')
+        expect(view.emitted('command')).toEqual([
+            [{ type: 'cartography', action: 'copy', mapId: 'sheet-1' }],
+            [{ type: 'cartography', action: 'merge', mapIds: ['sheet-1', 'sheet-2'] }],
+        ])
     } finally {
         view.unmount()
     }

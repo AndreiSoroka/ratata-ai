@@ -93,7 +93,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', toggleKey, true))
             <CharacterCartography
                 v-else-if="activeTab === 'map'"
                 :snapshot="snapshot"
-                :player="player"
                 @command="emit('command', $event)"
             />
             <template v-else-if="snapshot?.adventure">

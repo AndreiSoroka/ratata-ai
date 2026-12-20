@@ -67,6 +67,8 @@ their work or walk. They visit one at a time. You can still drink while a reside
 - Visit Nestor in Novogorod and choose **Learn cartography**. Bring **Map paper**, a **Quill** and
   **Map ink**. Approach a flag and click it or select it and press **F**. Choose a sheet to
   record a viewpoint outdoors or sketch the room underground. Progress belongs to the individual sheet.
+  Paper is needed for a new sheet. The game lists each supply you are short of when you try to draw,
+  copy or merge a map.
 - At Nestor use **Appraise and sell a map** to sell him your sheet if it contains new entries for
   his archive. To buy his survey data, choose **Order an archive copy**. Pay a deposit and return
   with the remaining gold and a free bag slot. [Nestor and cartography](../../knowledge/settlements/novogorod/nestor.md)

@@ -110,10 +110,16 @@ export interface PlotSnapshot extends Vector2 {
     plannerName: string
     level: number
 }
+export type PlotWorkBlock =
+    | { reason: 'materials'; piece: PlotPieceKind; missing: PlotCost }
+    | { reason: 'occupied' | 'approach'; piece: PlotPieceKind }
+    | { reason: 'plannerLevel'; piece: PlotPieceKind; requiredLevel: number }
+
 export interface PlotFeedback {
     requestId: string
     ok: boolean
     message: string
+    workBlock?: PlotWorkBlock
     blocked?: Vector2[]
     marker?: Vector2
 }

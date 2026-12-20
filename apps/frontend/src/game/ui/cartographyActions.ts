@@ -23,7 +23,7 @@ function cartographySurveyRange(snapshot: WorldSnapshot) {
     return (snapshot.location?.map.tileWidth ?? 16) * 2
 }
 
-export function hasCartographyPaper(player: CharacterSnapshot) {
+function hasCartographyPaper(player: CharacterSnapshot) {
     return player.inventory.some(({ itemId }) => itemId === 'map_paper')
 }
 
@@ -63,16 +63,17 @@ export function nearbyCartographyTargets(snapshot: WorldSnapshot, player: Charac
                     label: `${cartographyName(sheet)} · ${sheet.coverage} · ${sheet.author}`,
                     mapId: sheet.instanceId,
                 }))
-            const choices = hasPaper
-                ? [
-                      ...options,
-                      {
-                          id: 'cartography-new-sheet',
-                          label: tGame('game.cartography.newSheet'),
-                          mapId: undefined,
-                      },
-                  ]
-                : options
+            const choices =
+                hasPaper || options.length === 0
+                    ? [
+                          ...options,
+                          {
+                              id: 'cartography-new-sheet',
+                              label: tGame('game.cartography.newSheet'),
+                              mapId: undefined,
+                          },
+                      ]
+                    : options
             const labels = new Map<string, number>()
             for (const { label } of choices) labels.set(label, (labels.get(label) ?? 0) + 1)
             return {

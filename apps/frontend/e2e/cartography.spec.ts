@@ -63,6 +63,39 @@ async function surveyCity(page: Page) {
     const [first, ...others] = [...viewpoints].reverse().slice(0, 3)
     assert(first !== undefined)
     await approachFlag(page, first)
+
+    await test.step('Reports the missing paper through the first survey flag', async () => {
+        const previousDrops = await page.evaluate(() => {
+            const api = window.__ratataTest!
+            const { player, snapshot } = api.getState()
+            for (const paper of player!.inventory.filter(({ itemId }) => itemId === 'map_paper')) {
+                api.send({
+                    type: 'inventory_action',
+                    action: 'drop',
+                    itemInstanceId: paper.instanceId,
+                })
+            }
+            return snapshot!.items
+                .filter(({ itemId }) => itemId === 'map_paper')
+                .map(({ id }) => id)
+        })
+        await expect.poll(() => paperCount(page)).toBe(0)
+        await clickFlag(page, first.position)
+        await expect(page.locator('.game-notice')).toHaveText(
+            'Для карты не хватает бумаги (1 лист).'
+        )
+        await expect.poll(() => sheetSurveyCount(page)).toBe(0)
+        await page.evaluate((previousIds) => {
+            const api = window.__ratataTest!
+            for (const item of api.getState().snapshot!.items) {
+                if (item.itemId === 'map_paper' && !previousIds.includes(item.id)) {
+                    api.send({ type: 'pickup_item', worldItemId: item.id })
+                }
+            }
+        }, previousDrops)
+        await expect.poll(() => paperCount(page)).toBe(2)
+    })
+
     await clickFlag(page, first.position)
     await expect.poll(() => sheetSurveyCount(page)).toBe(1)
     for (const [index, point] of others.entries()) {
@@ -229,6 +262,15 @@ function visibleViewpoints(page: Page): Promise<string[]> {
     return page.evaluate(
         () =>
             window.__ratataTest!.getState().snapshot?.cartography?.surveys.map(({ id }) => id) ?? []
+    )
+}
+
+function paperCount(page: Page): Promise<number> {
+    return page.evaluate(() =>
+        window
+            .__ratataTest!.getState()
+            .player!.inventory.filter(({ itemId }) => itemId === 'map_paper')
+            .reduce((count, { quantity }) => count + (quantity ?? 1), 0)
     )
 }
 

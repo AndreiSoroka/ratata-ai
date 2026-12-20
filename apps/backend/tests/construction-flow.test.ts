@@ -33,6 +33,11 @@ it('finishes a commissioned locked house on a standard generated map by walking 
     })
     expect(plot().remaining).toEqual(plotCost(compilePlot(house)))
     send(planner, { ...site(), type: 'plot_work', requestId: 'empty' }, false)
+    expect(view().construction.feedback?.workBlock).toEqual({
+        reason: 'materials',
+        piece: 'foundation',
+        missing: { stone: 2 },
+    })
     f.deliver(planner)
     expect(planner.inventory).toEqual([])
     send(owner, { ...site(), type: 'plot_work', requestId: 'start' })
@@ -92,6 +97,80 @@ it('reserves separate jobs for two workers and accounts for every delivered item
     send(owner, work)
     send(owner, { ...work, requestId: 'again' }, false)
     expect(view(owner).construction.building).toBe(1)
+})
+
+it('reports occupied space, blocked access and a claimed piece separately', () => {
+    const f = fixture()
+    const { planner, owner, place, send, site, plot, view, navigation } = f
+    const piece = required(place.blueprint.pieces[0])
+    send(planner, {
+        ...place,
+        blueprint: { ...place.blueprint, pieces: [piece] },
+    })
+    f.deliver(planner)
+    const work = { ...site(), type: 'plot_work' } as const
+    const x = plot().x + piece.x
+    const y = plot().y + piece.y
+
+    owner.position = navigation.tileToWorld({ x, y })
+    send(planner, { ...work, requestId: 'occupied' }, false)
+    expect(view().construction.feedback?.workBlock).toEqual({
+        reason: 'occupied',
+        piece: 'chest',
+    })
+
+    owner.position = owner.spawnPosition
+    const width = navigation.grid.width
+    const approach = [
+        y * width + x - 1,
+        y * width + x + 1,
+        (y - 1) * width + x,
+        (y + 1) * width + x,
+    ]
+    for (const index of approach) {
+        navigation.setPlotObstacle(index, true)
+    }
+    send(planner, { ...work, requestId: 'no-path' }, false)
+    expect(view().construction.feedback?.workBlock).toEqual({
+        reason: 'approach',
+        piece: 'chest',
+    })
+
+    for (const index of approach) {
+        navigation.setPlotObstacle(index, false)
+    }
+    send(planner, { ...work, requestId: 'clear' })
+    send(owner, { ...work, requestId: 'already-claimed' }, false)
+    expect(view(owner).construction.feedback?.message).toBe(
+        'Все доступные детали уже строят.'
+    )
+    expect(plot().stock).toEqual({ wood: 2 })
+})
+
+it('reports the shortfall for the next piece when automatic construction stops', () => {
+    const f = fixture()
+    const { planner, place, owner, send, plot, site, view } = f
+    send(planner, place)
+    expect(
+        addInventoryItems(owner.inventory, [createItemInstance('wood', 3)])
+    ).toBe(true)
+    send(owner, { ...site(), type: 'plot_supply', requestId: 'partial' })
+    send(owner, { ...site(), type: 'plot_work', requestId: 'start' })
+    f.until(() => plot().built.length === 1)
+    expect(view(owner).construction.working).toBeUndefined()
+    expect(view(owner).construction.feedback).toMatchObject({
+        ok: false,
+        workBlock: {
+            reason: 'materials',
+            piece: 'barrel',
+            missing: { wood: 1 },
+        },
+    })
+    expect(view(owner).construction.feedback?.requestId).not.toBe('start')
+    expect(view(owner).construction.feedback?.message).toContain(
+        'Древесина × 1'
+    )
+    expect(plot().stock).toEqual({ wood: 1 })
 })
 
 it('requires current consent and free space for the deed, including after a failed or replayed answer', () => {
@@ -204,6 +283,11 @@ it('releases a waiting fixture when the same planner earns a milestone at a diff
     f.deliver(owner)
     expect(plot()).toMatchObject({ canWork: false, complete: false, level: 1 })
     send(owner, { ...site(), type: 'plot_work', requestId: 'locked' }, false)
+    expect(view(owner).construction.feedback?.workBlock).toEqual({
+        reason: 'plannerLevel',
+        piece: 'oven',
+        requiredLevel: 2,
+    })
     send(planner, {
         ...place,
         x: 9,

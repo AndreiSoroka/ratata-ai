@@ -30,3 +30,7 @@
         calc(100dvh - var(--ratata-game-notice-height, 0px) - 8px)
     );
 }
+
+.game-screen:has(#character-map-panel) .game-notice {
+    z-index: 96;
+}

@@ -56,8 +56,9 @@ Use **Search body** or **Search [name]** on a corpse. You can take remaining ite
    press **F** or tap **F · Start construction** or **F · Offer blueprint**. The deed needs a free
    bag slot. A client must accept the offer to receive it.
 4. Approach the plot marker and open **P → Crafting → Manage site → Deliver materials**. Anyone can
-   bring supplies or build. Use **Build** or press **F** nearby when the site has supplies and you
-   have energy. Move manually or use **Stop working** to pause without losing completed pieces.
+   bring supplies or build. Use **Build** or press **F** nearby. If work cannot continue, the game
+   gives the cause, such as a blocked approach, missing supplies for the next piece or the required
+   planning level. Move manually or use **Stop working** to pause without losing completed pieces.
 
 Use the deed to **Remodel** at the marker. Empty containers before removing them and finish active
 work before moving a station. Use **Collect surplus** to recover unused supplies. Claim the first

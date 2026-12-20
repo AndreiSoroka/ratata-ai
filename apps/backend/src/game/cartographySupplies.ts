@@ -4,6 +4,8 @@ import {
     type ItemId,
 } from '@my-game-ratata/contracts'
 
+import type { CartographyNotice } from './cartographySurvey'
+import type { GameCharacter } from './character'
 import { type InventoryItemInstance, itemQuantity } from './inventoryItems'
 import { reservedInventoryQuantity } from './rewardReservations'
 
@@ -45,11 +47,41 @@ export interface CartographySupplyCost {
     ink: number
 }
 
-/** Create a bag plan without changing the supplies or any reserved item. */
+type SupplyPlan =
+    | { inventory: InventoryItemInstance[] }
+    | { missing: ReadonlyMap<ItemId, number> }
+
 export function planCartographySupplies(
     inventory: readonly InventoryItemInstance[],
     cost: CartographySupplyCost
 ): InventoryItemInstance[] | undefined {
+    const result = evaluateSupplies(inventory, cost)
+    return result !== undefined && 'inventory' in result
+        ? result.inventory
+        : undefined
+}
+
+export function prepareCartographyPayment(
+    actor: GameCharacter,
+    cost: CartographySupplyCost,
+    notice: CartographyNotice
+): InventoryItemInstance[] | undefined {
+    const result = evaluateSupplies(actor.inventory, cost)
+    if (result === undefined) {
+        return undefined
+    }
+    if ('missing' in result) {
+        reportMissingSupplies(actor, result.missing, notice)
+        return undefined
+    }
+    return result.inventory
+}
+
+/** Create a bag plan without changing the supplies or any reserved item. */
+function evaluateSupplies(
+    inventory: readonly InventoryItemInstance[],
+    cost: CartographySupplyCost
+): SupplyPlan | undefined {
     const remaining = new Map<ItemId, number>([
         ['map_paper', cost.paper],
         ['quill', cost.nibs],
@@ -89,9 +121,41 @@ export function planCartographySupplies(
             plan.push(next)
         }
     }
-    return [...remaining.values()].every((value) => value === 0)
-        ? plan
-        : undefined
+    return [...remaining.values()].some((value) => value > 0)
+        ? { missing: remaining }
+        : { inventory: plan }
+}
+
+const supplyListRu = new Intl.ListFormat('ru')
+const supplyListEn = new Intl.ListFormat('en')
+
+function reportMissingSupplies(
+    actor: GameCharacter,
+    missing: ReadonlyMap<ItemId, number>,
+    notice: CartographyNotice
+): void {
+    const ru: string[] = []
+    const en: string[] = []
+    const paper = missing.get('map_paper') ?? 0
+    const nibs = missing.get('quill') ?? 0
+    const ink = missing.get('map_ink') ?? 0
+    if (paper > 0) {
+        ru.push(`бумаги (${paper === 1 ? '1 лист' : `${String(paper)} л.`})`)
+        en.push(`paper (${String(paper)} ${paper === 1 ? 'sheet' : 'sheets'})`)
+    }
+    if (nibs > 0) {
+        ru.push(`прочности пера (${String(nibs)} ед.)`)
+        en.push(`quill durability (${String(nibs)})`)
+    }
+    if (ink > 0) {
+        ru.push(`чернил (${String(ink)} ед.)`)
+        en.push(`ink (${String(ink)})`)
+    }
+    notice(
+        actor,
+        `Для карты не хватает ${supplyListRu.format(ru)}.`,
+        `The map needs more ${supplyListEn.format(en)}.`
+    )
 }
 
 function spentSupply(

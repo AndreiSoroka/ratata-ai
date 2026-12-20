@@ -16,7 +16,7 @@ import {
     recordPractice,
     requiredViews,
 } from './cartographyPractice'
-import { planCartographySupplies } from './cartographySupplies'
+import { prepareCartographyPayment } from './cartographySupplies'
 import type { CartographyNotice } from './cartographySurvey'
 import type { CartographySurveyPoint } from './cartographyWorld'
 import type { GameCharacter } from './character'
@@ -145,19 +145,19 @@ export function reproduceSheet(
         )
         return
     }
-    const plan = planCartographySupplies(actor.inventory, {
-        paper: 1,
-        nibs: map.coverage,
-        ink: 2 * map.coverage,
-    })
-    if (
-        plan === undefined ||
-        !addInventoryItems(plan, [createCartographyItem(map)])
-    ) {
+    const plan = prepareCartographyPayment(
+        actor,
+        { paper: 1, nibs: map.coverage, ink: 2 * map.coverage },
+        notice
+    )
+    if (plan === undefined) {
+        return
+    }
+    if (!addInventoryItems(plan, [createCartographyItem(map)])) {
         notice(
             actor,
-            'Нужны принадлежности и место для нового листа.',
-            'You need supplies and room for a new sheet.'
+            'Для нового листа нужно место в сумке.',
+            'Make room in your bag for the new sheet.'
         )
         return
     }
