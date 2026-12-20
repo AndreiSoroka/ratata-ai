@@ -1,5 +1,6 @@
 import type { GameCharacter } from './character'
 import type { CharacterController } from './controllers'
+import { available } from './crimeRules'
 import {
     advanceNecromancerHeartRite,
     canActAsNecromancer,
@@ -34,6 +35,8 @@ import {
     observeNecromancerScene,
 } from './necromancerTactics'
 import type { GameRoom } from './room'
+import { advanceTravelFood, interruptTravelFood } from './travelFood'
+import { eatTravelMeal } from './travelMeals'
 
 const controllers = new WeakMap<GameCharacter, NecromancerController>()
 
@@ -59,15 +62,14 @@ export class NecromancerController implements CharacterController {
 
     public update(actor: GameCharacter, room: GameRoom, now: number): void {
         controllers.set(actor, this)
-        if (
-            !actor.alive ||
-            actor.tags.has('offline') ||
-            now < this.nextStepAt
-        ) {
+        if (!available(actor) || now < this.nextStepAt) {
             return
         }
         this.nextStepAt = now + 300
         const scene = observeNecromancerScene(actor, room, now)
+        if (scene.threat !== undefined) {
+            interruptTravelFood(actor)
+        }
         this.scene = scene
         updateNecromancerEscort(actor, scene, now)
         this.planning.observe(scene, now)
@@ -82,6 +84,9 @@ export class NecromancerController implements CharacterController {
         if (canActAsNecromancer(actor, now)) {
             this.scenario.applyPending(actor, scene, now)
             this.act(actor, room, scene, now)
+        } else if (actor.actionLockUntil <= now) {
+            // A shake holds the action lock until the fruit can be collected.
+            interruptTravelFood(actor)
         }
     }
 
@@ -90,32 +95,26 @@ export class NecromancerController implements CharacterController {
         room: GameRoom,
         now: number
     ): NecromancerOffer | undefined {
-        const scene = this.scene
+        const { scene, activity, planning } = this
         if (scene === undefined) {
             return undefined
         }
         const woundedVisitor =
             scene.playerId !== undefined &&
             !this.offeredHelp.has(scene.playerId)
-        const phase = this.planning.due(
-            actor,
-            scene,
-            this.activity,
-            woundedVisitor,
-            now
-        )
+        const phase = planning.due(actor, scene, activity, woundedVisitor, now)
         if (phase === undefined) {
             return undefined
         }
         const findings = [...this.scenario.visited.values()].filter(
             (clue) => clue !== undefined
         )
-        const offer = this.planning.offer(
+        const offer = planning.offer(
             actor,
             room,
             scene,
             phase,
-            this.activity,
+            activity,
             findings,
             this.options(actor, room, scene, now),
             now
@@ -174,19 +173,23 @@ export class NecromancerController implements CharacterController {
         now: number
     ): void {
         if (aidWoundedSkeleton(actor, room, scene, now)) {
+            interruptTravelFood(actor)
             return
         }
-        if (scene.threat === undefined && this.recovering) {
-            if (actor.hp < actor.maxHp * 0.8 || actor.hasPath()) {
+        if (scene.threat === undefined) {
+            if (this.recovering) {
+                if (actor.hp < actor.maxHp * 0.8 || actor.hasPath()) {
+                    eatTravelMeal(actor, room, now)
+                    return
+                }
+                this.recovering = false
+            }
+            if (
+                advanceTravelFood(actor, room, now) ||
+                this.retinue.replenish(actor, room, scene, now)
+            ) {
                 return
             }
-            this.recovering = false
-        }
-        if (
-            scene.threat === undefined &&
-            this.retinue.replenish(actor, room, scene, now)
-        ) {
-            return
         }
         if (this.applyPlan(actor, room, scene, now)) {
             return

@@ -10,6 +10,8 @@ import type { GameRoom } from './room'
 import type { SimulationContext } from './roomSimulation'
 import { slimeFeedingFor } from './roomSlimeFeeding'
 import { wellVisitsFor } from './roomWellVisits'
+import { interruptTravelFood } from './travelFood'
+import { isFollowingCompanion } from './travelMeals'
 import { pauseWorkerActivity } from './workerActivityState'
 import { WORKER_SETTLEMENT_PROFILES } from './workerRequestData'
 import { economyWorkerController } from './workerRequestIncidents'
@@ -34,6 +36,7 @@ export function advanceControllers(
             continue
         }
         if (priorityOwnsTick(context, character, reacting.has(id))) {
+            interruptTravelFood(character)
             foraging.interrupt(character)
             continue
         }
@@ -45,6 +48,7 @@ export function advanceControllers(
                 conversations.has(id)
             )
         ) {
+            interruptTravelFood(character)
             continue
         }
         room.scenarios.advancePolicy(character, controller, room, now)
@@ -174,6 +178,7 @@ function advanceIdleController(
 ): boolean {
     if (
         actor.id === 'npc_magic_slime_1' &&
+        !isFollowingCompanion(actor) &&
         slimeFeedingFor(room)?.seek(actor, now) === true
     ) {
         return true

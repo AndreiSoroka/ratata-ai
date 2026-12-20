@@ -20,6 +20,7 @@ import {
 } from './companionNavigation'
 import type { CompanionProfile } from './companionProfiles'
 import { distance } from './math'
+import { interruptTravelFood } from './travelFood'
 
 export interface CompanionRuntime {
     anchor: Vector2
@@ -46,12 +47,15 @@ export function advanceCompanionIntent(
     leader: GameCharacter | undefined,
     state: CompanionRuntime,
     world: CompanionWorld,
-    now: number
+    now: number,
+    forage?: (leader: GameCharacter) => boolean
 ): GameEventPayload[] {
     if (advanceCompanionWait(character, leader, state, world, now)) {
+        interruptTravelFood(character)
         return []
     }
     if (leader !== undefined && needsCrossing(character, leader, state)) {
+        interruptTravelFood(character)
         return advanceCompanionTravel(character, leader, state, world, now)
     }
     const target = state.profile.canFight
@@ -61,21 +65,23 @@ export function advanceCompanionIntent(
               now
           )
         : undefined
-    const engagement =
-        target === undefined
-            ? undefined
-            : engage(character, target, state, world, now)
-    if (engagement !== undefined) {
-        return engagement
+    if (target !== undefined) {
+        interruptTravelFood(character)
+        const engagement = engage(character, target, state, world, now)
+        if (engagement !== undefined) {
+            return engagement
+        }
     }
     if (holdsPosition(state)) {
+        interruptTravelFood(character)
         character.setMoveInput({ x: 0, y: 0 })
         character.clearPath()
         return []
     }
     if (
         leader !== undefined &&
-        followLeader(character, leader, state, world, now)
+        (forage?.(leader) === true ||
+            followLeader(character, leader, state, world, now))
     ) {
         return []
     }

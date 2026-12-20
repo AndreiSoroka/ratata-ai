@@ -276,6 +276,8 @@ identity replacement and cancellation invalidate late replies.
   skeleton, or transfer the caster's experience to strengthen an ally. Savva's
   lich heart is permanently sealed at his refuge. See [life and death](../openspec/specs/character-lifecycle/spec.md)
   for how his return differs from a caster's heart bound to a chest.
+- Savva eats his own food or looks for nearby apples when hungry and safe.
+  Astral satiety protects him near living skeletons. He gathers no spare supplies.
 - **Mira** reviews authorized city stock, actual worker requests and worker idle
   reasons. She can inspect residents, walk through the city and offer validated
   quests to connected players. Her autonomous routes stay inside the city.
@@ -286,6 +288,12 @@ identity replacement and cancellation invalidate late replies.
   enemies and tries to walk back to Novogorod when its leader dies.
 - **Leia** supports allies with the Wayfarer's Prayer while walking. **Bran**
   can use his sword at close range and a basic shot from farther away.
+- During follow and help orders, companions [eat and gather apples](play/activities.md#eat-and-bake)
+  through the local controller. They can start a detour within three tiles of their leader,
+  walk up to six tiles for one target and spend up to four seconds including the shake.
+  They abandon the trip if the leader leaves the map or gets more than ten tiles away.
+  Taking damage interrupts gathering and delays the next apple search by five seconds.
+  Kaplya finishes an ongoing meal under the usual slime rules.
 
 For model leases and limits on companion orders, see
 [character control](../openspec/specs/character-control/spec.md).

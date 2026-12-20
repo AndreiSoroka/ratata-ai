@@ -2,6 +2,7 @@ import type { GameCharacter } from './character'
 import type { CompanionService } from './companions'
 import type { CharacterController } from './controllers'
 import type { GameRoom } from './room'
+import { advanceTravelFood } from './travelFood'
 
 export class CompanionController implements CharacterController {
     public readonly observesWhileCasting = true
@@ -9,7 +10,11 @@ export class CompanionController implements CharacterController {
     public constructor(private readonly service: CompanionService) {}
 
     public update(character: GameCharacter, room: GameRoom, now: number): void {
-        room.publishEvents(this.service.update(character, room, now))
+        room.publishEvents(
+            this.service.update(character, room, now, (leader) =>
+                advanceTravelFood(character, room, now, leader)
+            )
+        )
     }
 }
 

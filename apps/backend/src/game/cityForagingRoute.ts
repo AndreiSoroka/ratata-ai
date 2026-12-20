@@ -6,6 +6,7 @@ import {
 
 import type { GameCharacter } from './character'
 import { findActorPath } from './doorNavigation'
+import { standingAppleTree } from './harvestLifecycle'
 import { distance } from './math'
 import type { NavigationService } from './navigation'
 import { resourceReachable } from './resourcePlacement'
@@ -26,6 +27,14 @@ interface PathState {
 
 export type AppleTree = AdventureResourceNode & {
     bounds: NonNullable<AdventureResourceNode['bounds']>
+}
+
+export function availableTree(node: AdventureResourceNode): node is AppleTree {
+    return (
+        node.bounds !== undefined &&
+        standingAppleTree(node) &&
+        (node.appleHarvest?.quantity ?? 0) > 0
+    )
 }
 
 export function pickForagedApple(
@@ -51,17 +60,24 @@ export function pickForagedApple(
             : 'missed'
     }
     const before = actor.inventory.map((item) => ({ ...item }))
-    const events = room.requestPickup(actor, item.id, now)
-    room.publishEvents(events)
-    if (
-        !events.some(
-            ({ kind, itemId }) => kind === 'item_pickup' && itemId === 'food'
-        )
-    ) {
+    if (!pickupApple(actor, room, item.id, now)) {
         return 'missed'
     }
     trip.ledger.acquired(before, actor.inventory)
     return 'picked'
+}
+
+export function pickupApple(
+    actor: GameCharacter,
+    room: GameRoom,
+    worldItemId: string,
+    now: number
+): boolean {
+    const events = room.requestPickup(actor, worldItemId, now)
+    room.publishEvents(events)
+    return events.some(
+        ({ kind, itemId }) => kind === 'item_pickup' && itemId === 'food'
+    )
 }
 
 export function stopWalk(actor: GameCharacter, trip: PathState): void {
@@ -86,7 +102,7 @@ export function keepWalking(
     return now - walk.advancedAt < blockedMs
 }
 
-function startWalk(
+export function startWalk(
     actor: GameCharacter,
     path: Vector2[],
     trip: PathState,
@@ -134,7 +150,7 @@ export function walkToTree(
     )
 }
 
-export function shakeForCity(
+export function shakeForagedApple(
     actor: GameCharacter,
     nodeId: string,
     room: GameRoom,

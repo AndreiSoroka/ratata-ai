@@ -3,9 +3,11 @@ import { cityStarvationDeath, isCityResident } from './deathCause'
 import { spoilWorldFood } from './foodSpoilage'
 import { accrueRoadSatiety } from './roadPrayerSatiety'
 import type { SimulationContext } from './roomSimulation'
+import { rescueTraveler } from './travelMeals'
 
 export function advanceRoomHunger({
     characters,
+    companions,
     now,
     onEvents,
     room,
@@ -17,8 +19,19 @@ export function advanceRoomHunger({
     spoilWorldFood(characters.values(), world, room.realNow())
     const { cities, economy } = room.adventureForWorkers()
     for (const character of characters.values()) {
-        const events = advanceCharacterSatiety(character, now, room, (mealAt) =>
-            economy.feedResidentBeforeStarvation(character, mealAt)
+        const events = advanceCharacterSatiety(
+            character,
+            now,
+            room,
+            (mealAt) => {
+                const meal = economy.feedResidentBeforeStarvation(
+                    character,
+                    mealAt
+                )
+                return meal.length > 0
+                    ? meal
+                    : rescueTraveler(character, room, companions, mealAt)
+            }
         )
         if (events.length > 0) {
             const death = events.find((event) => event.kind === 'death')

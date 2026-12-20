@@ -511,6 +511,7 @@
                 "apps/backend/src/game/supportNpcs.ts",
                 "apps/backend/src/game/pondSlimes.ts",
                 "apps/backend/src/game/characterConfig.ts",
+                "apps/backend/src/game/travelFood.ts",
                 "apps/backend/src/game/slimePoison.ts"
             ],
             "checks": [
@@ -518,6 +519,7 @@
                 "apps/backend/tests/encounter-sources.test.ts",
                 "apps/backend/tests/pond-slimes.test.ts",
                 "apps/backend/tests/slime-combat.test.ts",
+                "apps/backend/tests/travel-food-npcs.test.ts",
                 "apps/backend/tests/character-control.test.ts"
             ],
             "facts": {}
@@ -1556,16 +1558,22 @@
                 "помоги",
                 "охранять",
                 "подожди",
+                "чем накормить спутника",
+                "яблоки в дорогу",
                 "идти вместе"
             ],
             "sources": [
                 "apps/backend/src/game/companionProfiles.ts",
                 "apps/backend/src/game/companionOrders.ts",
+                "apps/backend/src/game/travelFood.ts",
+                "apps/backend/src/game/travelMeals.ts",
                 "apps/backend/src/game/companionWait.ts"
             ],
             "checks": [
                 "apps/backend/tests/companions.test.ts",
                 "apps/backend/tests/companion-wait.test.ts",
+                "apps/backend/tests/companion-foraging.test.ts",
+                "apps/backend/tests/travel-meals.test.ts",
                 "apps/backend/tests/npc-assistance-policy.test.ts"
             ],
             "facts": {}

@@ -151,9 +151,15 @@ export class CompanionAssistance {
 
     public readonly hasConsent = (
         actorId: string,
-        npc: GameCharacter
+        npc: GameCharacter,
+        leaderDeathSequence?: number
     ): boolean => {
-        return this.stateFor(npc).leaderId === actorId
+        const state = this.stateFor(npc)
+        return (
+            state.leaderId === actorId &&
+            (leaderDeathSequence === undefined ||
+                state.leaderDeathSequence === leaderDeathSequence)
+        )
     }
 
     public readonly capabilities = (

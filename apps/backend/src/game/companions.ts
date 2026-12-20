@@ -224,17 +224,14 @@ export class CompanionService {
     public update(
         character: GameCharacter,
         world: CompanionWorld,
-        now: number
+        now: number,
+        forage?: (leader: GameCharacter) => boolean
     ): GameEventPayload[] {
         if (this.blocksScenario(character, now, world)) {
             return []
         }
         const state = this.stateFor(character)
-        if (
-            !character.alive ||
-            character.tags.has('offline') ||
-            character.tags.has('state.retired')
-        ) {
+        if (!availableLeader(character)) {
             release(character, state)
             return []
         }
@@ -258,7 +255,8 @@ export class CompanionService {
             leader,
             state,
             world,
-            now
+            now,
+            forage
         )
         sync(character, state)
         return [...support, ...actions]

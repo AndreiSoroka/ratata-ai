@@ -72,6 +72,14 @@ Watch **Satiety** on the HUD. A living hero can starve, including as an Echo aft
 Use fresh food from the bag to restore satiety or another resource. Check the tooltip for shelf
 life. Food keeps aging even when the server pauses world activity.
 
+At **25% satiety or less**, a companion following or helping you eats the fresh, unreserved
+food in their own bag that expires first. To share apples, drop them nearby. Companions
+look for loose apples before shaking a ripe tree and picking up the fallen fruit.
+With **fewer than 5 apples**, even a well-fed companion may take a short detour and catch up.
+With **5–14**, they gather only within reach. At **15**, they stop collecting.
+They skip a dropped stack if it would put them over the limit. Danger or a change of orders
+can interrupt a trip, so a fallen apple may still be on the ground.
+
 When Novogorod runs out of fresh food, watch the apple trees and the shop entrance. If at least
 two residents need food and the stores have been empty for 30 seconds, available townsfolk
 start gathering apples. If anyone is critically hungry, they go as soon as the stores are empty.

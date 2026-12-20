@@ -16,16 +16,15 @@ import {
     residentForager,
 } from './cityFoodShortage'
 import {
-    type AppleTree,
+    availableTree,
     keepWalking,
     pickForagedApple,
-    shakeForCity,
+    shakeForagedApple,
     stopWalk,
     type Walk,
     walkTo,
     walkToTree,
 } from './cityForagingRoute'
-import { standingAppleTree } from './harvestLifecycle'
 import { distance } from './math'
 import { resourceReachable } from './resourcePlacement'
 import type { GameRoom } from './room'
@@ -183,7 +182,7 @@ class CityAppleForaging {
         const target = candidates.find(({ id }) => id === trip.treeId)
         if (target !== undefined) {
             if (resourceReachable(actor, target.bounds, navigation)) {
-                const drop = shakeForCity(actor, target.id, this.room, now)
+                const drop = shakeForagedApple(actor, target.id, this.room, now)
                 if (drop !== undefined) {
                     trip.drop = drop
                     delete trip.walk
@@ -303,12 +302,4 @@ class CityAppleForaging {
         }
         delete trip.treeId
     }
-}
-
-function availableTree(node: AdventureResourceNode): node is AppleTree {
-    return (
-        node.bounds !== undefined &&
-        standingAppleTree(node) &&
-        (node.appleHarvest?.quantity ?? 0) > 0
-    )
 }

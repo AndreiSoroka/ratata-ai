@@ -23,6 +23,7 @@ import { NPC_OBSERVATION_RADIUS } from './queries'
 import { reservedInventoryQuantity } from './rewardReservations'
 import type { GameRoom } from './room'
 import { slimeFeedingFor } from './roomSlimeFeeding'
+import { SAVVA_ID } from './savvaTerritory'
 import { canPerformSkillAction } from './skillProgression'
 import { isIssuedFieldWorkerEquipment } from './workerEquipment'
 
@@ -77,11 +78,15 @@ export function npcLootIntention(
     actor: GameCharacter
 ): InventoryActionClientMessage | undefined {
     const hungry = satietyNeedsFood(actor)
-    const food = actor.inventory.find(
-        (item) =>
-            foodRecoveryFor(actor, item.itemId, hungry) !== undefined &&
-            !isReserved(actor, item)
-    )
+    // Savva's own controller chooses the earliest expiring ration when hungry.
+    const food =
+        actor.id === SAVVA_ID
+            ? undefined
+            : actor.inventory.find(
+                  (item) =>
+                      foodRecoveryFor(actor, item.itemId, hungry) !==
+                          undefined && !isReserved(actor, item)
+              )
     if (food !== undefined) {
         return {
             type: 'inventory_action',
