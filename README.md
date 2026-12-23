@@ -59,6 +59,12 @@ Combine flags as needed, for example `bun run start --debug --local-only`. Choos
 
 When running the dev commands in separate terminals with a custom backend port, pass the same `--backend-port` to both.
 
+## Local checks
+
+Run `bun run check` from the repository root for formatting, specifications, translations, types, lint, tests and builds. Browser tests run separately.
+
+Git checks out text files with LF on Windows and macOS. Existing working copies may still contain CRLF. The formatting check accepts either consistent line ending in each file. Editors and `bun run format:fix` use LF. You can keep your global Git settings.
+
 ## Gameplay specifications
 
 The [OpenSpec guide](AGENTS.md#openspec-and-game-rules) links to the rules and
