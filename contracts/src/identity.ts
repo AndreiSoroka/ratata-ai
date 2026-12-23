@@ -2,6 +2,9 @@ import type { CharacterArchetype } from './index'
 import type { HeroClass } from './life'
 import type { GameLocale } from './locales'
 
+/** Only a deliberate menu exit releases the party seat on close. */
+export const PLAYER_LOGOUT_CLOSE_CODE = 4001
+
 export interface JoinClientMessage {
     /** Generated names must create a new identity, never reconnect an existing one. */
     createOnly?: boolean

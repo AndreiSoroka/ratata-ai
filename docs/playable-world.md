@@ -18,7 +18,7 @@ The game waits up to 10 seconds for the server to confirm your return. If the at
 
 Choose **Back to sign-in** at any time to stop waiting. This keeps a valid saved key for a later sign-in in the same browser. Enter the same hero name to return. If the key is missing or rejected, the game takes no further action until you choose how to sign in. Permanent death ends that life. Restarting the server resets the world and its characters.
 
-While disconnected, your hero stays in the world as a vulnerable Echo. A running scenario can continue and your hero can leave the party or fall. Returning on the same page shows the current world and keeps your hotbar assignments and chat history. Old notifications stay dismissed. Wait for the map to load and check what happened before repeating an action. If only the map or graphics fail, use the retry button shown for that problem.
+While disconnected, your hero stays in the world as a vulnerable Echo. A running scenario can continue and your hero can fall. Your party keeps your place and crown for 10 seconds after the server detects a disconnect. If you return later, you need a new invitation. Choosing to leave the game releases your place immediately. Returning on the same page shows the current world and keeps your hotbar assignments and chat history. Old notifications stay dismissed. Wait for the map to load and check what happened before repeating an action. If only the map or graphics fail, use the retry button shown for that problem.
 
 ## Controls
 

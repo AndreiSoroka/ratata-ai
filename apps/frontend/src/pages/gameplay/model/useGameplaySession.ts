@@ -73,7 +73,7 @@ export function useGameplaySession(
     const cancelConnection = () => leaveSession('nickname')
     const { inventory, windows, characterApproach } = useGameplayWindows(
         state,
-        cancelConnection,
+        () => leaveSession('nickname', 'logout'),
         () => Boolean(recovery.state.value)
     )
     const { life, test, session } = useSessionControls(
@@ -83,11 +83,11 @@ export function useGameplaySession(
         entry.joinGame,
         () => leaveSession('hero-class')
     )
-    function leaveSession(focusId: string): void {
+    function leaveSession(focusId: string, reason?: 'logout'): void {
         if (focusId === 'hero-class') entry.retireCharacter()
         recovery.cancel()
         entry.pauseEntry()
-        session.leaveSession(focusId)
+        session.leaveSession(focusId, reason)
     }
 
     return {

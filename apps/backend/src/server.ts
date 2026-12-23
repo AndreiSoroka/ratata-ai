@@ -1,6 +1,7 @@
 import {
     CONTRACT_PROTOCOL_VERSION,
     type GameReadiness,
+    PLAYER_LOGOUT_CLOSE_CODE,
     type ServiceHealth,
 } from '@my-game-ratata/contracts'
 import type { ServerWebSocket } from 'bun'
@@ -132,7 +133,10 @@ export function createWebSocketHandlers(
         close(ws, code) {
             network?.close(ws, code)
             if (finishHeartbeat(ws)) {
-                activeRoom(ref)?.handleClose(ws)
+                activeRoom(ref)?.handleClose(
+                    ws,
+                    code === PLAYER_LOGOUT_CLOSE_CODE
+                )
             }
         },
         data: {} as RoomSocketData,

@@ -11,7 +11,7 @@ export function socketFixture(resumeIdentity?: RuntimeSocketHandlers['resumeIden
         public static readonly OPEN = 1
         public readonly readyState = TestSocket.OPEN
         public readonly send = vi.fn<(data: string) => void>()
-        public readonly close = vi.fn<() => void>()
+        public readonly close = vi.fn<(code?: number) => void>()
         public constructor() {
             super()
             sockets.push(this)

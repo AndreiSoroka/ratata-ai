@@ -12,7 +12,95 @@ import {
     cancelPartyInvitations,
     type PartyRecord,
     shouldRemoveMember,
+    staleInvitation,
 } from './partyRules'
+
+const reconnectWindowMs = 10_000
+
+export class PartyRoster {
+    public readonly parties = new Map<string, PartyRecord>()
+    public readonly membership = new Map<string, string>()
+    public readonly invitations = new Map<string, PartyInvitationSnapshot>()
+    private readonly disconnected = new Map<
+        string,
+        { partyId: string; expiresAt: number }
+    >()
+
+    public constructor(private readonly guild: () => GuildService) {}
+
+    public readonly disconnect = (playerId: string, realNow: number): void => {
+        cancelPartyInvitations(this.invitations, playerId)
+        const partyId = this.membership.get(playerId)
+        if (partyId !== undefined && !this.disconnected.has(playerId)) {
+            this.disconnected.set(playerId, {
+                partyId,
+                expiresAt: realNow + reconnectWindowMs,
+            })
+        }
+    }
+
+    public readonly reconnected = (playerId: string): void => {
+        this.disconnected.delete(playerId)
+    }
+
+    public readonly expireDisconnected = (
+        realNow: number,
+        gameplayNow: number
+    ): void => {
+        for (const [id, seat] of this.disconnected) {
+            if (this.membership.get(id) !== seat.partyId) {
+                this.disconnected.delete(id)
+            } else if (realNow >= seat.expiresAt) {
+                this.leave(id, gameplayNow)
+            }
+        }
+    }
+
+    public readonly leave = (playerId: string, gameplayNow: number): void => {
+        this.disconnected.delete(playerId)
+        const party = this.parties.get(this.membership.get(playerId) ?? '')
+        if (party !== undefined) {
+            const guild = this.guild()
+            party.members.delete(playerId)
+            guild.removeMember(party.id, playerId)
+            guild.refreshGroup(party.id, party.members)
+            if (party.members.size === 0) {
+                guild.release(party.id, gameplayNow)
+                this.parties.delete(party.id)
+            } else if (party.leaderId === playerId) {
+                const members = [...party.members]
+                party.leaderId =
+                    members.find((id) => !this.disconnected.has(id)) ??
+                    members[0] ??
+                    ''
+            }
+        }
+        this.membership.delete(playerId)
+        cancelPartyInvitations(this.invitations, playerId)
+    }
+
+    public update(characters: Map<string, GameCharacter>, now: number): void {
+        for (const [id, partyId] of this.membership) {
+            const character = characters.get(id)
+            if (
+                this.disconnected.get(id)?.partyId === partyId &&
+                character !== undefined &&
+                !character.tags.has('state.retired') &&
+                !character.tags.has('offline')
+            ) {
+                continue
+            }
+            if (shouldRemoveMember(character)) {
+                this.leave(id, now)
+            }
+        }
+        for (const [id, invitation] of this.invitations) {
+            if (staleInvitation(invitation, characters, now)) {
+                this.invitations.delete(id)
+            }
+        }
+    }
+}
 
 export function transferPartyLeadership(
     actorId: string,
@@ -106,28 +194,4 @@ export function partyContractRoster(
             parties.get(key)?.members ??
             new Set(leaderId === undefined ? [] : [leaderId]),
     }
-}
-
-export function removePartyMember(
-    playerId: string,
-    parties: Map<string, PartyRecord>,
-    membership: Map<string, string>,
-    guild: GuildService,
-    invitations: Map<string, PartyInvitationSnapshot>,
-    now = 0
-): void {
-    const party = parties.get(membership.get(playerId) ?? '')
-    if (party !== undefined) {
-        party.members.delete(playerId)
-        guild.removeMember(party.id, playerId)
-        guild.refreshGroup(party.id, party.members)
-        if (party.members.size === 0) {
-            guild.release(party.id, now)
-            parties.delete(party.id)
-        } else if (party.leaderId === playerId) {
-            party.leaderId = [...party.members][0] ?? ''
-        }
-    }
-    membership.delete(playerId)
-    cancelPartyInvitations(invitations, playerId)
 }
