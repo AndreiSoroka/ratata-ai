@@ -1,4 +1,8 @@
-import type { Vector2, WorldLocation } from '@my-game-ratata/contracts'
+import {
+    CENTER_LOCATION_ID,
+    type Vector2,
+    type WorldLocation,
+} from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import type { DungeonPassage } from './dungeonMapData'
@@ -10,6 +14,7 @@ import {
     canSpringSlimeTakeStair,
     recordSpringSlimeStairArrival,
 } from './pursuitDungeon'
+import { returnFromPursuit } from './pursuitState'
 import { pursuitPortalHomecoming, recordPursuitEntry } from './pursuitTravel'
 import type { LocationState } from './worldLocationState'
 import { canUsePassage, dungeonPassageDestination } from './worldPassages'
@@ -66,6 +71,24 @@ export function recordDungeonStairArrival(
     } else {
         recordSpringSlimeStairArrival(actor)
     }
+}
+
+export function canEnterPortal(
+    actor: GameCharacter,
+    next: LocationState,
+    now: number
+): boolean {
+    if (actor.archetype === 'wolf' && forbiddenCityEntry(actor, next)) {
+        returnFromPursuit(actor)
+        return false
+    }
+    return (
+        actor.archetype !== 'hare' &&
+        actor.dungeonSpringHome === undefined &&
+        (npcModelRole(actor.id) !== 'city_coordinator' ||
+            next.description.id === CENTER_LOCATION_ID) &&
+        canUsePassage(actor, now)
+    )
 }
 
 export function forbiddenCityEntry(

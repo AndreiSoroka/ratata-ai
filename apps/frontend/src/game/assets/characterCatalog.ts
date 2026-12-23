@@ -14,6 +14,8 @@ export const characterIds = [
     'skeleton_mace',
     'skeleton_swordless',
     'slime',
+    'wolf',
+    'hare',
 ] as const satisfies readonly CharacterVisualId[]
 
 export const characterActions = ['idle', 'walk', 'attack', 'damaged', 'death'] as const
@@ -243,6 +245,26 @@ export const characterCatalog: Record<CharacterId, CharacterDefinition> = {
         spriteHeight: 32,
         spriteWidth: 32,
         src: '/game/assets/characters/slime.png',
+    },
+    wolf: {
+        animations: enemyAnimations,
+        columns: 6,
+        id: 'wolf',
+        label: 'Волк',
+        rows: 13,
+        spriteHeight: 48,
+        spriteWidth: 48,
+        src: '/game/assets/characters/wolf.png',
+    },
+    hare: {
+        animations: { ...enemyAnimations, attack: undefined },
+        columns: 6,
+        id: 'hare',
+        label: 'Заяц',
+        rows: 13,
+        spriteHeight: 32,
+        spriteWidth: 32,
+        src: '/game/assets/characters/hare.png',
     },
 }
 

@@ -126,11 +126,15 @@ to the guard if you describe where you saw a skeleton.
 - For an ordinary contract, choose the reward split before accepting. Follow it in **P → Quests**.
   When ready, return to the quest giver, ask to hand in the contract and confirm **Turn in**. If you have
   several accepted contracts with the same giver, name the one you want to submit. Name a board
-  delivery to submit it alongside an active contract. A worker reports a skeleton after it attacks
-  them. A hit, a targeted miss, a dodge or a parry all count. Choose **Hand in a trophy and report**,
+  delivery to submit it alongside an active contract.
+- A worker runs to Mira on sight of a hostile wolf or slime. Bring **one wolf fang** for a wolf
+  sighting or **one slime heart** for a slime sighting. A worker reports a skeleton only after it
+  attacks them. A hit, a targeted miss, a dodge or a parry all count. Bring **one bone** in that case.
+  Choose **Hand in a trophy and report**,
   then wait for the worker to check the original worksite and come back. Mira walks to you
   in town and pays automatically. If you are in a party, she approaches the current leader
-  and uses the agreed reward split. Return to town if you left during the check.
+  and uses the agreed reward split. Return to town if you left during the check. If danger returns,
+  the worker repeats the check without taking another trophy.
   [Rewards](../../knowledge/quests/rewards.md) · [Worker requests](../../knowledge/work/requests.md)
 - At a merchant, choose **Show me your wares**. Artisans take orders with a deposit and the balance
   due on pickup. Ignat also repairs equipment. [Trade](../../knowledge/economy/trade.md) · [Artisan orders](../../knowledge/crafting/orders.md)

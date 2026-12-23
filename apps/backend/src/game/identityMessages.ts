@@ -1,9 +1,9 @@
 import {
-    characterArchetypes,
     heroClasses,
     isGameLocale,
     isPlayerResumeToken,
     type JoinClientMessage,
+    playableArchetypes,
 } from '@my-game-ratata/contracts'
 
 import type { ParseResult } from './messages'
@@ -30,7 +30,7 @@ export function parseJoin(record: Record<string, unknown>): ParseResult {
     if (typeof nickname !== 'string' || nickname.trim().length === 0) {
         return { error: 'Nickname is required' }
     }
-    const archetype = characterArchetypes.find(
+    const archetype = playableArchetypes.find(
         (candidate) => candidate === record['archetype']
     )
     if (record['archetype'] !== undefined && archetype === undefined) {

@@ -14,6 +14,8 @@ import {
     advanceCharacterSatiety,
     bakedSatietyUntil,
     refreshAstralSatiety,
+    restoreSatiety,
+    satietyNeedsFood,
     satietyPoints,
 } from '../src/game/characterHunger'
 import { restoreCharacter } from '../src/game/characterRecovery'
@@ -129,6 +131,25 @@ it('keeps an Echo vulnerable to starvation while the empty world is running', ()
     } finally {
         room.stop()
     }
+})
+
+it('uses a one-hour wolf reserve for hunger, meals and delayed starvation', () => {
+    const wolf = character('hunter', 'wolf')
+    const world = hungerWorld(wolf)
+    const minute = 60_000
+    expect(satietyPoints(wolf)).toBe(100)
+    advanceCharacterSatiety(wolf, 45 * minute - 1, world)
+    expect(satietyNeedsFood(wolf)).toBe(false)
+    advanceCharacterSatiety(wolf, 45 * minute, world)
+    expect(satietyPoints(wolf)).toBe(25)
+    expect(satietyNeedsFood(wolf)).toBe(true)
+    expect(restoreSatiety(wolf, 100)).toBe(true)
+    expect(satietyPoints(wolf)).toBe(100)
+    advanceCharacterSatiety(wolf, 105 * minute - 1, world)
+    expect(wolf.alive).toBe(true)
+    advanceCharacterSatiety(wolf, 105 * minute, world)
+    expect(wolf.alive).toBe(false)
+    expect(canAwardDefeatTrophy(wolf)).toBe(false)
 })
 
 it('resets even a full stomach to one minute of food on revival', () => {

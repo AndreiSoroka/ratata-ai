@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import {
     type CharacterArchetype,
-    characterArchetypes,
     type GameLocale,
     type HeroClass,
     heroClasses,
+    playableArchetypes,
 } from '@my-game-ratata/contracts'
 import { computed, nextTick, onBeforeUnmount, useTemplateRef, watch } from 'vue'
 
@@ -123,7 +123,7 @@ onBeforeUnmount(() => heightAnimation?.cancel())
             <div v-if="debugCharacterSelection" class="join-archetype">
                 <label for="character-archetype">{{ tGame('game.join.characterArchetype') }}</label>
                 <UiSelect id="character-archetype" v-model="archetype" :border-width="4">
-                    <option v-for="option in characterArchetypes" :key="option" :value="option">
+                    <option v-for="option in playableArchetypes" :key="option" :value="option">
                         {{ tGame(`game.join.${option}`) }}
                     </option>
                 </UiSelect>

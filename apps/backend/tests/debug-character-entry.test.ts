@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import {
     archetypeCreatureTypes,
     CENTER_LOCATION_ID,
-    characterArchetypes,
     type JoinClientMessage,
+    playableArchetypes,
     type ServerMessage,
     type WorldInitServerMessage,
 } from '@my-game-ratata/contracts'
@@ -18,22 +18,24 @@ import { createFetchHandler } from '../src/server'
 
 afterEach(() => vi.unstubAllGlobals())
 
-it('accepts known archetypes and rejects an unknown explicit archetype', () => {
-    for (const archetype of characterArchetypes) {
+it('allows only playable archetypes at entry', () => {
+    for (const archetype of playableArchetypes) {
         const command = { type: 'join', nickname: 'Tester', archetype }
         expect(parseClientMessage(JSON.stringify(command))).toEqual({
             message: command,
         })
     }
-    expect(
-        parseClientMessage(
-            JSON.stringify({
-                type: 'join',
-                nickname: 'Tester',
-                archetype: 'dragon',
-            })
-        )
-    ).toEqual({ error: 'Unknown character archetype' })
+    for (const archetype of ['wolf', 'hare', 'dragon']) {
+        expect(
+            parseClientMessage(
+                JSON.stringify({
+                    type: 'join',
+                    nickname: 'Tester',
+                    archetype,
+                })
+            )
+        ).toEqual({ error: 'Unknown character archetype' })
+    }
 })
 
 it('gates debug characters on the server without detaching an active human', async () => {
@@ -46,7 +48,7 @@ it('gates debug characters on the server without detaching an active human', asy
         assert(joined !== undefined)
         const actor = room.getCharacter(joined.playerId)
         assert(actor !== undefined)
-        for (const archetype of characterArchetypes) {
+        for (const archetype of playableArchetypes) {
             if (archetype === 'human') {
                 continue
             }
@@ -78,7 +80,7 @@ it('joins the Proving Grounds with species rules and resumes the same living cha
             state: 'ready',
             debugCharacterSelection: true,
         })
-        for (const archetype of characterArchetypes) {
+        for (const archetype of playableArchetypes) {
             const client = socket(room)
             const nickname = `Test ${archetype}`
             const joined = client.join({

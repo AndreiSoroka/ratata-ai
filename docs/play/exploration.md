@@ -11,6 +11,27 @@ end before the edge. Inside a settlement, walk through a building’s doorway to
 Danger increases farther from Novogorod. Some enemies can follow you across a boundary.
 [Travel](../../knowledge/world/travel.md) · [Dangers](../../knowledge/world/danger.md)
 
+## Wolves, hares and skeletons
+
+When a region opens, look for surface skeletons near Savva’s refuge or on maps with a descent
+into the catacombs. Other dangerous surface maps start with packs of two or three wolves.
+Watch the gravestones there too. An active grave can raise its first skeleton after ten minutes.
+
+If one wolf spots you, packmates within ten tiles of that wolf join the chase. Break their line
+of sight and move away from the last place they saw you. Wolves can search that spot for four
+seconds. They will abandon a hare to attack a visible enemy. Take a **Wolf fang** from a fallen
+wolf to help a worker who fled the pack.
+
+Hares graze on grass throughout the dangerous surface region. Only wolves can hunt them.
+A full wolf gets hungry after 45 minutes and runs out of food after an hour, three times as long
+as a human. Each kill feeds one nearby wolf, starting with the hungriest.
+
+Each map starts with four hares and can support six. A pack can grow by one beyond its starting
+size. With at least two survivors, another hare can appear after four minutes or a wolf after
+ten. With fewer survivors, the wait is 15–30 minutes for a hare or 30–90 for a wolf.
+New arrivals wait until all players leave the map. A wolf chasing you across a boundary still
+counts toward its home pack.
+
 ## Drink water
 
 Use **Drink** at a well, a spring, or a reachable pond shore to recover energy and a little

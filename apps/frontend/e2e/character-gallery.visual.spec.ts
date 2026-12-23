@@ -12,7 +12,7 @@ test.describe('Storybook character gallery visuals', () => {
         await openStoryCanvas(
             page,
             'characters-characters--all',
-            'action:attack;direction:left;frame:2;animate:false;zoom:2;showFrameGrid:true'
+            'action:walk;direction:left;frame:2;animate:false;zoom:2;showFrameGrid:true'
         )
 
         await expect(page.locator('canvas')).toHaveScreenshot('characters-all.png')
@@ -27,6 +27,28 @@ test.describe('Storybook character gallery visuals', () => {
 
         await expect(page.locator('canvas')).toHaveScreenshot('characters-all-frames.png')
     })
+
+    for (const [character, action] of [
+        ['wolf', 'attack'],
+        ['hare', 'walk'],
+    ] as const) {
+        test(`renders the ${character} ${action} cycle and mirrors the side view`, async ({
+            page,
+        }, info) => {
+            const errors = await recordWebGLErrors(page)
+            for (const direction of ['right', 'left']) {
+                await openStoryCanvas(
+                    page,
+                    'characters-characters--all-frames',
+                    `character:${character};action:${action};direction:${direction};zoom:3;showFrameGrid:false`
+                )
+                await page.locator('canvas').screenshot({
+                    path: info.outputPath(`${character}-${direction}.png`),
+                })
+            }
+            expect(errors).toEqual([])
+        })
+    }
 
     test('renders Fat Zombie animations and both side facings', async ({ page }) => {
         test.setTimeout(60_000)

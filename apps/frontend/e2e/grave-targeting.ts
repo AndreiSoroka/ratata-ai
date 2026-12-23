@@ -82,7 +82,7 @@ interface GraveMap {
 
 export async function travelParty(
     pages: Page[],
-    direction: 'west' | 'south',
+    direction: 'west' | 'south' | 'north',
     timeoutMs = 30_000
 ): Promise<Vector2> {
     const cleric = pages[0]!

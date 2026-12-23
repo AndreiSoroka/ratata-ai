@@ -2,7 +2,16 @@ import { HERBALIST_MERCHANT_ID } from '@my-game-ratata/contracts'
 
 import { loadNpcAiConfig } from '../src/ai/config'
 import type { NpcAiContext, NpcAiProvider, NpcAiReply } from '../src/ai/types'
-import { startBackend } from '../src/startBackend'
+
+// The browser fixture never requests admin codes via the Unix terminal socket.
+if (process.platform === 'win32') {
+    const { mock } = await import('bun:test')
+    await mock.module('../src/worldAdminTerminal', () => ({
+        openAdminTerminal: () => Promise.resolve(() => undefined),
+    }))
+}
+
+const { startBackend } = await import('../src/startBackend')
 
 const publishBoardDelivery = Bun.env['E2E_BOARD_DELIVERY'] === '1'
 const boardDeliveryTitle = 'Хворост для городского склада'

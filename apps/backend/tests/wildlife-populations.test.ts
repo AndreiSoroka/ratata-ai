@@ -1,0 +1,263 @@
+import {
+    CENTER_LOCATION_ID,
+    GRAVE_SPAWN_INTERVAL_MS,
+} from '@my-game-ratata/contracts'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { GameCharacter } from '../src/game/character'
+import { CompanionService } from '../src/game/companions'
+import { NavigationService } from '../src/game/navigation'
+import { GameRoom } from '../src/game/room'
+import {
+    type CharacterRegistrationEnvironment,
+    registerRoomCharacter,
+} from '../src/game/roomCharacterRegistration'
+import { WildlifePopulations } from '../src/game/wildlifePopulations'
+import { initialWolves, type WildSpecies } from '../src/game/wildlifeSpawns'
+import { WorldLocations } from '../src/game/worldLocations'
+import { WorldMaps } from '../src/game/worldMaps'
+
+const minute = 60_000
+beforeEach(() => {
+    vi.stubGlobal('Bun', { env: {} })
+    vi.useFakeTimers()
+})
+afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+})
+
+function habitat(id = 'map-3-2', roll = 0.5) {
+    const world = new WorldLocations(
+        new NavigationService({
+            height: 32,
+            id: 'clearing',
+            solid: Array<boolean>(32 * 32).fill(false),
+            solidLayerNames: [],
+            tileHeight: 16,
+            tileWidth: 16,
+            width: 32,
+        })
+    )
+    const location = world.get(id)
+    world.locations.clear()
+    world.locations.set(id, location)
+    const { navigation, description } = location
+    const registry: CharacterRegistrationEnvironment = {
+        characters: new Map(),
+        controllers: new Map(),
+        companions: new CompanionService(),
+    }
+    for (const animal of initialWolves(navigation, description)) {
+        registerRoomCharacter(animal, registry)
+    }
+    const random = vi.fn(() => roll)
+    const population = new WildlifePopulations(world, registry, 0, random)
+    const living = (species: WildSpecies) =>
+        [...registry.characters.values()].filter(
+            (actor) => actor.alive && actor.archetype === species
+        )
+    const join = (name: string) => {
+        const hero = new GameCharacter({
+            id: name,
+            nickname: name,
+            locationId: id,
+            archetype: 'human',
+            controllerKind: 'network_player',
+            faction: 'peaceful',
+            spawnPosition: { x: 40, y: 40 },
+        })
+        registry.characters.set(name, hero)
+        return hero
+    }
+    return { population, registry, random, navigation, living, join }
+}
+
+describe('wildlife populations by home map', () => {
+    it.each([
+        ['map-3-2', 2],
+        ['map-0-0', 3],
+    ] as const)(
+        'grows independently up to local capacity in %s',
+        (id, count) => {
+            const { population, living, registry, random } = habitat(id)
+            expect(living('wolf')).toHaveLength(count)
+            expect(living('hare')).toHaveLength(4)
+            population.advance(4 * minute - 1)
+            expect(living('hare')).toHaveLength(4)
+            population.advance(4 * minute)
+            expect(living('hare')).toHaveLength(5)
+            population.advance(8 * minute)
+            expect(living('hare')).toHaveLength(6)
+            population.advance(10 * minute - 1)
+            expect(living('wolf')).toHaveLength(count)
+            population.advance(10 * minute)
+            expect(living('wolf')).toHaveLength(count + 1)
+            population.advance(200 * minute)
+            expect(registry.characters.size).toBe(count + 7)
+            expect(registry.controllers.size).toBe(registry.characters.size)
+            expect(random).not.toHaveBeenCalled()
+        }
+    )
+
+    it('waits for the last connected player, never banks multiple arrivals and retries blocked terrain', () => {
+        const { population, living, navigation, join } = habitat()
+        const first = join('first')
+        const second = join('second')
+        const now = 120 * minute
+        population.advance(now)
+        first.locationId = CENTER_LOCATION_ID
+        population.advance(now + 50)
+        expect(living('wolf')).toHaveLength(2)
+        expect(living('hare')).toHaveLength(4)
+        second.connected = false
+        navigation.grid.solid.fill(true)
+        population.advance(now + 100)
+        expect(living('wolf')).toHaveLength(2)
+        expect(living('hare')).toHaveLength(4)
+        navigation.grid.solid.fill(false)
+        population.advance(now + 1100)
+        population.advance(now + 1100)
+        expect(living('wolf')).toHaveLength(3)
+        expect(living('hare')).toHaveLength(5)
+        const arrival = living('wolf').at(-1)
+        expect(arrival?.lifeStartedAt).toBe(now + 1100)
+        expect(arrival?.satietyReserveMs).toBe(60 * minute)
+        population.advance(now + 1100 + 4 * minute)
+        expect(living('hare')).toHaveLength(6)
+    })
+
+    it('resets the schedule on death away from home, not on crossing the edge', () => {
+        const { population, living, random } = habitat()
+        const traveler = living('wolf')[0]
+        if (traveler === undefined) {
+            throw new Error('Missing starting wolf')
+        }
+        traveler.locationId = 'map-3-1'
+        population.advance(10 * minute)
+        population.advance(20 * minute)
+        expect(living('wolf')).toHaveLength(3)
+        traveler.applyDamage(traveler.maxHp, 21 * minute)
+        population.advance(31 * minute - 1)
+        expect(living('wolf')).toHaveLength(2)
+        population.advance(31 * minute)
+        expect(living('wolf')).toHaveLength(3)
+        expect(
+            living('wolf').every(
+                (wolf) =>
+                    wolf.locationId === 'map-3-2' && wolf.id !== traveler.id
+            )
+        ).toBe(true)
+        expect(random).not.toHaveBeenCalled()
+    })
+
+    it.each([
+        ['wolf', 0, 30],
+        ['wolf', 0.5, 60],
+        ['wolf', 0.999999999, 90],
+        ['hare', 0, 15],
+        ['hare', 0.5, 22.5],
+        ['hare', 0.999999999, 30],
+    ] as const)(
+        'repopulates %s after extinction, roll %s waits %s minutes per solitary arrival',
+        (species, roll, delay) => {
+            const { population, living, random } = habitat('map-3-2', roll)
+            const original = living(species)
+            for (const actor of original) {
+                actor.applyDamage(actor.maxHp, 0)
+            }
+            expect(random).toHaveBeenCalledTimes(2)
+            const wait = minute * delay
+            population.advance(wait - 1)
+            expect(living(species)).toHaveLength(0)
+            population.advance(wait)
+            expect(living(species)).toHaveLength(1)
+            population.advance(2 * wait - 1)
+            expect(living(species)).toHaveLength(1)
+            population.advance(2 * wait)
+            expect(living(species)).toHaveLength(2)
+            expect(random).toHaveBeenCalledTimes(3)
+            population.advance(
+                2 * wait + (species === 'wolf' ? 10 : 4) * minute
+            )
+            expect(living(species)).toHaveLength(3)
+            expect(original.every((actor) => !actor.alive)).toBe(true)
+        }
+    )
+})
+
+it('uses actual refuge and descent metadata, keeps underground encounters and leaves wolf-map graves active', () => {
+    let now = 1_000
+    const maps = new WorldMaps({ seed: 'fortifications-browser-2026' })
+    const room = new GameRoom(maps.navigation(CENTER_LOCATION_ID), {
+        worldMaps: maps,
+        worldClock: () => now,
+        emptyWorldMode: 'always',
+    })
+    const locals = (id: string) =>
+        [...room.characterIds()]
+            .map(room.getCharacter)
+            .filter((actor) => actor !== undefined)
+            .filter((actor) => actor.locationId === id)
+    const wolfMaps: string[] = []
+    try {
+        for (const { id, dangerLevel } of maps.surfaceLocations) {
+            const { grid } = maps.navigation(id)
+            const residents = locals(id)
+            const hasUndead =
+                grid.encounters?.ashRefuge !== undefined ||
+                grid.dungeonPassages?.some(
+                    (exit) => exit.direction === 'down'
+                ) === true
+            const wolves = residents.filter((a) => a.archetype === 'wolf')
+            const hares = residents.filter((a) => a.archetype === 'hare')
+            expect(hares, id).toHaveLength(dangerLevel > 0 ? 4 : 0)
+            expect(
+                residents.some(
+                    (a) =>
+                        a.archetype === 'skeleton' &&
+                        a.id.startsWith('mob_skeleton_1_')
+                ),
+                id
+            ).toBe(dangerLevel > 0 && hasUndead)
+            if (dangerLevel > 0 && !hasUndead) {
+                wolfMaps.push(id)
+                expect([2, 3], id).toContain(wolves.length)
+            } else {
+                expect(wolves, id).toHaveLength(0)
+            }
+            for (const animal of [...wolves, ...hares]) {
+                expect(maps.navigation(id).surfaceAt(animal.position)).toBe(
+                    'grass'
+                )
+                expect(animal.respawnPolicy).toBe('none')
+                expect(animal.revivable).toBe(false)
+            }
+        }
+        expect(wolfMaps).toContain('map-2-3')
+        expect(wolfMaps).not.toContain('map-2-1')
+        expect(maps.dungeons.length).toBeGreaterThan(0)
+        for (const { id } of maps.dungeons) {
+            expect(
+                locals(id).some(
+                    (a) => a.archetype === 'wolf' || a.archetype === 'hare'
+                )
+            ).toBe(false)
+        }
+        room.start()
+        now += GRAVE_SPAWN_INTERVAL_MS - 1
+        vi.advanceTimersByTime(50)
+        expect(locals('map-2-3').some((a) => a.archetype === 'skeleton')).toBe(
+            false
+        )
+        now++
+        vi.advanceTimersByTime(50)
+        expect(
+            locals('map-2-3').filter((a) =>
+                a.id.startsWith('mob_skeleton_1_grave_')
+            )
+        ).toHaveLength(1)
+    } finally {
+        room.stop()
+    }
+}, 60_000)

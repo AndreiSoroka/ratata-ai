@@ -138,7 +138,7 @@ export type CharacterFacing = 'up' | 'down' | 'left' | 'right'
 
 export type CharacterControllerKind = 'network_player' | 'mob1' | 'scripted'
 
-export type CharacterFactionId = 'monsters' | 'peaceful'
+export type CharacterFactionId = 'monsters' | 'peaceful' | 'wildlife'
 
 export const characterVisualIds = [
     'fat_zombie',
@@ -152,6 +152,8 @@ export const characterVisualIds = [
     'skeleton_mace',
     'skeleton_swordless',
     'slime',
+    'wolf',
+    'hare',
     'zombie',
     'training_dummy',
     'zombie_mage',

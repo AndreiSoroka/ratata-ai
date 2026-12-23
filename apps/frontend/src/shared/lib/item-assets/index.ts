@@ -34,6 +34,7 @@ export const itemAssetCatalog: Record<ItemId, ItemAssetDefinition> = {
     grain: nativeItemAsset('grain'),
     wheat_seed: nativeItemAsset('wheat_seed'),
     bone: nativeItemAsset('bone'),
+    wolf_fang: nativeItemAsset('wolf_fang'),
     lich_heart: nativeItemAsset('lich_heart'),
     herbs: nativeItemAsset('herbs'),
     common_herb: nativeItemAsset('common_herb'),
