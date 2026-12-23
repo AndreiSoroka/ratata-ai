@@ -1,4 +1,5 @@
 import {
+    cpSync,
     mkdirSync,
     mkdtempSync,
     rmSync,
@@ -6,7 +7,7 @@ import {
     writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, sep } from 'node:path'
 
 import { afterEach, expect, it, vi } from 'vitest'
 
@@ -234,7 +235,46 @@ it('loads author-selected order, validates a parent chain and ignores READMEs', 
     expect(Object.isFrozen(articles[0]?.audiences[0])).toBe(true)
 })
 
-it('rejects symlink escapes, including a catalog outside the corpus root', () => {
+async function corpusWithLink(
+    target: string,
+    alias: string,
+    type: 'file' | 'dir' = 'file'
+) {
+    try {
+        symlinkSync(
+            target,
+            alias,
+            type === 'dir' && process.platform === 'win32' ? 'junction' : type
+        )
+        return loadKnowledgeCorpus
+    } catch (error) {
+        if (
+            process.platform !== 'win32' ||
+            (error as NodeJS.ErrnoException).code !== 'EPERM'
+        ) {
+            throw error
+        }
+    }
+    // Restricted Windows accounts can deny links. Keep file access real and
+    // simulate only the canonical path returned for this link and its children.
+    cpSync(target, alias, { recursive: type === 'dir' })
+    vi.resetModules()
+    vi.doMock('node:fs', async (importOriginal) => {
+        const fs = await importOriginal<typeof import('node:fs')>()
+        return {
+            ...fs,
+            realpathSync: (path: string) =>
+                fs.realpathSync(
+                    path === alias || path.startsWith(alias + sep)
+                        ? target + path.slice(alias.length)
+                        : path
+                ),
+        }
+    })
+    return (await import('../src/ai/knowledgeCorpus')).loadKnowledgeCorpus
+}
+
+it('rejects symlink escapes, including a catalog outside the corpus root', async () => {
     const outside = directory({
         'article.md': prose,
         'catalog.json': JSON.stringify({
@@ -243,24 +283,37 @@ it('rejects symlink escapes, including a catalog outside the corpus root', () =>
         }),
     })
     const root = source([metadata({ file: 'linked.md' })], {})
-    symlinkSync(join(outside, 'article.md'), join(root, 'linked.md'))
-    expect(() => loadKnowledgeCorpus(root)).toThrow(/escapes/u)
-    rmSync(join(root, 'catalog.json'))
-    symlinkSync(join(outside, 'catalog.json'), join(root, 'catalog.json'))
-    expect(() => loadKnowledgeCorpus(root)).toThrow(/escapes/u)
+    const readArticle = await corpusWithLink(
+        join(outside, 'article.md'),
+        join(root, 'linked.md')
+    )
+    expect(() => readArticle(root)).toThrow(/escapes/u)
+    const catalogRoot = directory({ 'example.md': prose })
+    const readCatalog = await corpusWithLink(
+        join(outside, 'catalog.json'),
+        join(catalogRoot, 'catalog.json')
+    )
+    expect(() => readCatalog(catalogRoot)).toThrow(/escapes/u)
 })
 
-it('rejects directory symlink escapes and multiple names for the same body', () => {
+it('rejects directory symlink escapes and multiple names for the same body', async () => {
     const outside = directory({ 'article.md': prose })
     const root = source([metadata({ file: 'nested/article.md' })], {})
-    symlinkSync(outside, join(root, 'nested'))
-    expect(() => loadKnowledgeCorpus(root)).toThrow(/escapes/u)
+    const readNested = await corpusWithLink(
+        outside,
+        join(root, 'nested'),
+        'dir'
+    )
+    expect(() => readNested(root)).toThrow(/escapes/u)
     const repeated = source([
         metadata(),
         metadata({ id: 'other.article', file: 'alias.md' }),
     ])
-    symlinkSync(join(repeated, 'example.md'), join(repeated, 'alias.md'))
-    expect(() => loadKnowledgeCorpus(repeated)).toThrow(
+    const readAlias = await corpusWithLink(
+        join(repeated, 'example.md'),
+        join(repeated, 'alias.md')
+    )
+    expect(() => readAlias(repeated)).toThrow(
         /Repeated knowledge article file/u
     )
 })

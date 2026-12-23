@@ -1,5 +1,5 @@
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { setImmediate } from 'node:timers'
 
 import { afterEach, expect, it, vi } from 'vitest'
@@ -152,7 +152,7 @@ it('retries acquisition if stale cleanup removes its empty directory before mark
         removed = false
     const { file, lock, run } = await setup({
         open: async (...args) => {
-            if (String(args[0]).startsWith(`${target}/`) && !removed) {
+            if (dirname(String(args[0])) === target && !removed) {
                 removed = true
                 await fs.rmdir(target)
             }
@@ -172,7 +172,7 @@ it('does not enter work when initialization adds its marker to a replacement own
     const live = marker(process.pid, 3)
     const { file, lock, run } = await setup({
         open: async (...args) => {
-            if (String(args[0]).startsWith(`${target}/`) && !replaced) {
+            if (dirname(String(args[0])) === target && !replaced) {
                 replaced = true
                 await fs.rmdir(target)
                 await fs.mkdir(target)
