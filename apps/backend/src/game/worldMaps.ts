@@ -38,7 +38,8 @@ import {
     readDungeonSecrets,
 } from './dungeonSecretData'
 import { readHarvestSources } from './harvestData'
-import { NavigationService, resolveMapRoot } from './navigation'
+import { configuredMapRoot } from './mapFiles'
+import { NavigationService } from './navigation'
 import { buildGrid, readTiledMap, type TiledMap } from './navigationGrid'
 import { serverEpoch } from './serverEpoch'
 import { readWorldObjects } from './worldObjectData'
@@ -150,9 +151,11 @@ export class WorldMaps {
         return dungeons
     }
 
-    private addStandardSurface(options: WorldMapOptions) {
-        const mapRoot = options.mapRoot ?? resolveMapRoot()
-        const generated = options.mapRoot === undefined
+    private addStandardSurface({
+        cityStyle,
+        mapRoot = configuredMapRoot(),
+    }: WorldMapOptions) {
+        const generated = mapRoot === undefined
         const dungeons = generated
             ? generateDungeonRegion(this.seed, this.surfaceLocations)
             : []
@@ -166,7 +169,7 @@ export class WorldMaps {
                 id,
                 surfaceMap(
                     definition,
-                    options,
+                    cityStyle,
                     this.seed,
                     mapRoot,
                     dungeonEntrance,
@@ -221,6 +224,7 @@ export class WorldMaps {
                 properties: map.properties.filter(
                     ({ name, value }) =>
                         name !== 'dungeonProfile' &&
+                        name !== 'roadSeed' &&
                         (name !== 'generationSeed' || value !== this.seed)
                 ),
             }),

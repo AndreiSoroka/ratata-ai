@@ -6,6 +6,7 @@ import { WORLD_LOCATION_DEFINITIONS } from '@my-game-ratata/contracts'
 import { describe, expect, it } from 'vitest'
 
 import { loadWorldObjects } from '../src/game/worldObjectData'
+import { waterComponents } from './waterComponents'
 
 interface GeneratedMap {
     width: number
@@ -16,53 +17,10 @@ const root = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
     '../../frontend/public/game/map'
 )
-function waterComponents(map: GeneratedMap): Array<Set<number>> {
-    const terrain =
-        map.layers.find((layer) => layer.name === 'Paths and ponds')?.data ?? []
-    const unseen = new Set(
-        terrain.flatMap((gid, cell) => (gid >= 110 && gid < 134 ? [cell] : []))
-    )
-    const result: Array<Set<number>> = []
-    while (unseen.size > 0) {
-        const first = unseen.values().next().value
-        if (first === undefined) {
-            break
-        }
-        const component = new Set([first])
-        unseen.delete(first)
-        for (const cell of component) {
-            const x = cell % map.width,
-                y = Math.floor(cell / map.width)
-            for (const [nx, ny] of [
-                [x - 1, y],
-                [x + 1, y],
-                [x, y - 1],
-                [x, y + 1],
-            ]) {
-                if (
-                    nx === undefined ||
-                    ny === undefined ||
-                    nx < 0 ||
-                    nx >= map.width ||
-                    ny < 0 ||
-                    ny >= map.height
-                ) {
-                    continue
-                }
-                const next = ny * map.width + nx
-                if (unseen.delete(next)) {
-                    component.add(next)
-                }
-            }
-        }
-        result.push(component)
-    }
-    return result
-}
 
 describe('generated pond footprints', () => {
     it.each(WORLD_LOCATION_DEFINITIONS.map((location) => location.id))(
-        '%s exposes each small pond as one exact water union and omits large lakes',
+        '%s exposes each small pond as one exact water union and omits rivers and large lakes',
         (id) => {
             const map = JSON.parse(
                 fs.readFileSync(path.join(root, `${id}.json`), 'utf8')
@@ -71,7 +29,26 @@ describe('generated pond footprints', () => {
                 (object) => object.interactionAreas !== undefined
             )
             const seen = new Set<string>()
-            for (const component of waterComponents(map)) {
+            const terrain =
+                map.layers.find(({ name }) => name === 'Paths and ponds')
+                    ?.data ?? []
+            const wet = terrain.flatMap((gid, cell) =>
+                gid >= 110 && gid < 134 ? [cell] : []
+            )
+            for (const component of waterComponents(map.width, wet)) {
+                const crossesBorder = [...component].some((cell) => {
+                    const x = cell % map.width
+                    const y = Math.floor(cell / map.width)
+                    return (
+                        x === 0 ||
+                        y === 0 ||
+                        x === map.width - 1 ||
+                        y === map.height - 1
+                    )
+                })
+                if (crossesBorder) {
+                    expect(component.size).toBeGreaterThan(64)
+                }
                 const matches = ponds.filter(
                     (pond) =>
                         pond.interactionAreas?.some((area) =>

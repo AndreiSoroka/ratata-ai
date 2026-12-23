@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -32,6 +33,7 @@ interface Layer {
     data?: number[]
     objects?: MapObject[]
     visible?: boolean
+    opacity?: number
 }
 interface GeneratedMap {
     width: number
@@ -125,9 +127,10 @@ describe('complete map art and physical interactions', () => {
             expect(
                 data(map, 'Trees and landmarks').every((gid) => gid === 0)
             ).toBe(true)
-            expect(data(map, 'Paths and ponds')).not.toContain(94)
+            const terrain = data(map, 'Paths and ponds')
+            expect(terrain).not.toContain(94)
             const surfaces = data(map, 'Footstep surfaces')
-            data(map, 'Paths and ponds').forEach((gid, index) => {
+            terrain.forEach((gid, index) => {
                 if (gid === 1024) {
                     expect(surfaces[index]).toBe(94)
                 }
@@ -146,12 +149,57 @@ describe('complete map art and physical interactions', () => {
                         path.resolve(path.dirname(source), tileset.image)
                     )
                 ).toBe(true)
-                return { first: reference.firstgid, count: tileset.tilecount }
+                return {
+                    source: reference.source,
+                    first: reference.firstgid,
+                    count: tileset.tilecount,
+                }
             })
+            const decks = data(map, 'Bridges')
+            const { grid } = loadNavigationService(id)
+            const crossings = terrain.flatMap((gid, cell) =>
+                gid >= 110 && gid < 134 && grid.roads?.has(cell) === true
+                    ? [cell]
+                    : []
+            )
+            assert.deepEqual(
+                decks.flatMap((gid, cell) => (gid > 0 ? [cell] : [])),
+                crossings,
+                id
+            )
+            if (crossings.length > 0) {
+                const layer = map.layers.find(({ name }) => name === 'Bridges')
+                const atlas = references.find(({ source }) =>
+                    source.endsWith('/bridges.json')
+                )
+                assert(layer !== undefined && atlas !== undefined, id)
+                expect(layer.visible).toBe(true)
+                expect(layer.opacity).toBeGreaterThan(0)
+                expect(map.layers.indexOf(layer)).toBeGreaterThan(
+                    map.layers.findIndex(
+                        ({ name }) => name === 'Paths and ponds'
+                    )
+                )
+                for (const cell of crossings) {
+                    expect(decks[cell]).toBeGreaterThanOrEqual(atlas.first)
+                    expect(decks[cell]).toBeLessThan(atlas.first + atlas.count)
+                    expect(grid.solid[cell]).toBe(false)
+                    expect(grid.surfaces?.[cell]).toBe('wood')
+                }
+            }
             const props = objects(map, 'Depth props')
             expect(props.length).toBeGreaterThan(0)
             for (const prop of props) {
                 const tiles = propTiles(prop)
+                if (prop.name === 'pond plants' || prop.name === 'water rock') {
+                    for (let y = prop.y; y < prop.y + prop.height; y += 16) {
+                        for (let x = prop.x; x < prop.x + prop.width; x += 16) {
+                            expect(
+                                decks[(y / 16) * map.width + x / 16] ?? 0
+                            ).toBe(0)
+                        }
+                    }
+                }
                 expect(prop.type).toBe('depth_prop')
                 expect(Number(property(prop, 'columns')) * 16).toBe(prop.width)
                 expect(tiles.length).toBe((prop.width * prop.height) / 256)
@@ -229,8 +277,13 @@ describe('physical world interactions', () => {
             )
             expect(new Set(ids).size).toBe(ids.length)
             expect(
-                interactions.filter((object) => object.type === 'sign').length
-            ).toBeGreaterThanOrEqual(5)
+                interactions.some(
+                    (object) =>
+                        object.type === 'sign' &&
+                        property(object, 'nameMessageKey') ===
+                            `authored.sign.${id}.name`
+                )
+            ).toBe(true)
             for (const object of interactions.filter(
                 (object) => object.type !== 'door'
             )) {

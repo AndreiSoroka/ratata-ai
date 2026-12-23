@@ -1,7 +1,17 @@
 /** Pick the authored edge tile for a filled cell in a 3×3 connected palette. */
-export function terrainEdgeTile(mask, width, height, x, y, firstgid) {
+export function terrainEdgeTile(
+    mask,
+    width,
+    height,
+    x,
+    y,
+    firstgid,
+    continuesAtEdge = false
+) {
     const has = (px, py) =>
-        px >= 0 && py >= 0 && px < width && py < height && mask[py * width + px]
+        px >= 0 && py >= 0 && px < width && py < height
+            ? mask[py * width + px]
+            : continuesAtEdge
     const tx = !has(x - 1, y) ? 1 : !has(x + 1, y) ? 3 : 2
     const ty = !has(x, y - 1) ? 0 : !has(x, y + 1) ? 2 : 1
     return firstgid + ty * 6 + tx

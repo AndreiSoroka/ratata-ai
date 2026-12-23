@@ -4,10 +4,8 @@ import { findCartFrontApproach } from '../game/cartApproach'
 import type { GameCharacter } from '../game/character'
 import { cancelCharacterControl } from '../game/characterControl'
 import type { CompanionService } from '../game/companions'
-import { findActorPath } from '../game/doorNavigation'
 import { distance } from '../game/math'
-import { isRoad } from '../game/navigation'
-import { regionalExit, regionalRoute } from '../game/regionalNavigation'
+import { regionalCartExit } from '../game/regionalNavigation'
 import type { GameRoom } from '../game/room'
 import { canReachCartSide, parkCart, type WorldCart } from '../game/worldCart'
 import { visibleCart } from './cartTaskConsent'
@@ -192,20 +190,7 @@ function crossRoadWithCart(
     now: number,
     locationId: string
 ): void {
-    const navigation = room.navigationFor(actor)
-    const next = regionalRoute(actor.locationId, locationId)?.[1]
-    const exit =
-        next === undefined
-            ? undefined
-            : regionalExit(
-                  actor.position,
-                  actor.locationId,
-                  next,
-                  navigation,
-                  undefined,
-                  (point) => findActorPath(navigation, actor, point),
-                  (point) => isRoad(navigation, point)
-              )
+    const exit = regionalCartExit(actor, locationId, room)
     if (exit === undefined) {
         task.planAt = now + planIntervalMs
         return

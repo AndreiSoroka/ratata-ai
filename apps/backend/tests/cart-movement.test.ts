@@ -13,6 +13,10 @@ import { createItemInstance } from '../src/game/inventory'
 import { advanceCharacter } from '../src/game/movement'
 import { handleMovementCommand } from '../src/game/movementActions'
 import { NavigationService } from '../src/game/navigation'
+import type { GameRoom } from '../src/game/room'
+import { characterMovementIntent } from '../src/game/roomTravel'
+import { navigateScenario } from '../src/game/scenarioNavigation'
+import { stepState } from '../src/game/scenarioState'
 import { handleCartControl, type WorldCart } from '../src/game/worldCart'
 import { WorldLocations } from '../src/game/worldLocations'
 import { required } from './containerTestHelpers'
@@ -198,6 +202,75 @@ describe('authoritative cart movement', () => {
             cart.id
         )
     })
+})
+
+describe('scenario cart crossings', () => {
+    it.each([
+        {
+            side: 'east',
+            start: { x: 504, y: 136 },
+            arrival: { x: 40, y: 184 },
+            returnTo: { x: 472, y: 184 },
+            axis: right,
+            centerTile: 11,
+        },
+        {
+            side: 'south',
+            start: { x: 264, y: 248 },
+            arrival: { x: 200, y: 40 },
+            returnTo: { x: 200, y: 216 },
+            axis: down,
+            centerTile: 12,
+        },
+    ] as const)(
+        'tows cargo sideways onto the shifted $side road and back via a scenario',
+        ({ side, start, arrival, returnTo, axis, centerTile }) => {
+            const roads = new Set<number>()
+            for (let i = 0; i < 32 * 16; i++) {
+                const tile = side === 'east' ? Math.floor(i / 32) : i % 32
+                if (Math.abs(tile - centerTile) <= 1) {
+                    roads.add(i)
+                }
+            }
+            const { actor, cart, navigation } = movementFixture(
+                roads,
+                'network_player',
+                start
+            )
+            const cargo = cart.contents[0]
+            const world = new WorldLocations(navigation)
+            const next = required(
+                worldLocationNeighbor(CENTER_LOCATION_ID, side)
+            )
+            const room = {
+                navigationFor: (character: GameCharacter) =>
+                    world.get(character.locationId).navigation,
+            } as GameRoom
+            world.get().inventory.carts.register(cart)
+            let now = 1000
+            expect(world.travel(actor, axis, now)).toBeUndefined()
+            expect(cart.locationId).toBe(CENTER_LOCATION_ID)
+            const cross = (to: string, point: Vector2) => {
+                const run = { step: stepState(actor) }
+                const from = actor.locationId
+                for (let i = 0; i < 80 && actor.locationId === from; i++) {
+                    now += 50
+                    navigateScenario(actor, run, room, to, point, 0, now)
+                    const intent = characterMovementIntent(actor, now, 50)
+                    step(actor, room.navigationFor(actor), now, 50)
+                    world.travel(actor, intent, now)
+                }
+                expect(actor.locationId).toBe(to)
+                expect(actor.position).toEqual(point)
+                expect(actor.cart).toBe(cart)
+                expect(cart.locationId).toBe(to)
+                expect(cart.contents).toHaveLength(1)
+                expect(cart.contents[0]).toBe(cargo)
+            }
+            cross(next.id, arrival)
+            cross(CENTER_LOCATION_ID, returnTo)
+        }
+    )
 })
 
 describe('towing along solid edges', () => {

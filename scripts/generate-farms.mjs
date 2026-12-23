@@ -19,7 +19,11 @@ export function addFarmSettlement(ctx, location) {
         throw new Error(`No shared farm plots for ${location.id}`)
     // A reclaimed clearing west of the encounters, connected to the east-west road.
     clearFarmGround(ctx, 19, 43, 38, 53)
-    for (let y = 40; y <= 53; y += 1) paveFarmPath(ctx, 30, y)
+    // Skirt the beds so their soil is never marked as a cart road.
+    for (let y = 40; y <= 43; y += 1) paveFarmPath(ctx, 30, y)
+    for (let x = 30; x <= 38; x += 1) paveFarmPath(ctx, x, 43)
+    for (let y = 43; y <= 51; y += 1) paveFarmPath(ctx, 38, y)
+    for (let y = 48; y <= 53; y += 1) paveFarmPath(ctx, 30, y)
     for (let x = 24; x <= 37; x += 1) paveFarmPath(ctx, x, 51)
     const covers = Array(width * height).fill(0)
     const barn = addInteriorBuilding(
@@ -81,7 +85,7 @@ export function addAbandonedFarmSettlement(ctx, location) {
     const { width, height, at, plants, objects, solid } = ctx
     clearFarmGround(ctx, 37, 47, 45, 57)
     // The frontage meets the central road. It leaves the pond to the west intact.
-    for (let x = 37; x <= 46; x += 1) paveFarmPath(ctx, x, 54)
+    for (let x = 37; x <= 47; x += 1) paveFarmPath(ctx, x, 54)
     for (const plot of ABANDONED_FARM_PLOTS) paintFarmBed(ctx, plot)
 
     const covers = Array(width * height).fill(0)
@@ -147,11 +151,21 @@ export function addAbandonedFarmSettlement(ctx, location) {
 }
 
 function clearFarmGround(ctx, left, top, right, bottom) {
-    const { at, grass, terrain, plants, structures, objects, solid, reserved } =
-        ctx
+    const {
+        at,
+        grass,
+        terrain,
+        plants,
+        structures,
+        objects,
+        solid,
+        reserved,
+        roads,
+    } = ctx
     for (let y = top; y <= bottom; y += 1)
         for (let x = left; x <= right; x += 1) {
             const i = at(x, y)
+            roads[i] = false
             grass[i] = 37
             terrain[i] = 0
             plants[i] = 0

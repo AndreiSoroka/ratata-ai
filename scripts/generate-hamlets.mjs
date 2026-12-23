@@ -23,6 +23,8 @@ export function addHamlets(ctx) {
         [42, 62],
         [9, 18],
         [60, 63],
+        // Clear of the northwest chest and both approaches for every road layout.
+        [8, 7],
     ]
     let placed = 0
     const doors = []

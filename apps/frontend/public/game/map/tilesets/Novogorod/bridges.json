@@ -1,0 +1,15 @@
+{
+    "columns": 6,
+    "image": "../../assets/Novogorod/bridges.svg",
+    "imageheight": 96,
+    "imagewidth": 96,
+    "margin": 0,
+    "name": "bridges",
+    "spacing": 0,
+    "tilecount": 36,
+    "tiledversion": "1.11.2",
+    "tileheight": 16,
+    "tilewidth": 16,
+    "type": "tileset",
+    "version": "1.10"
+}

@@ -148,10 +148,12 @@ export function createWorldInteractions(ctx, location, landmarks) {
     }
     const signs = [
         { key: location.id, x: 45, y: 36 },
-        { key: `${location.id}-east-road`, x: 90, y: 37 },
-        { key: `${location.id}-west-road`, x: 5, y: 37 },
-        { key: `${location.id}-north-road`, x: 45, y: 5 },
-        { key: `${location.id}-south-road`, x: 45, y: 74 },
+        ...['east', 'west', 'north', 'south']
+            .filter((direction) => ctx.roadSigns[direction])
+            .map((direction) => ({
+                key: `${location.id}-${direction}-road`,
+                ...ctx.roadSigns[direction],
+            })),
         ...landmarks.map((sign) => ({
             key: landmarkSignId(location.id, sign),
             id: sign.properties?.find((entry) => entry.name === 'interactionId')

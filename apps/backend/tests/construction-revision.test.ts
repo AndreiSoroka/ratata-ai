@@ -59,9 +59,12 @@ function warehouse(chestX?: number): PlotBlueprint {
 }
 
 function completedWarehouse() {
-    const f = constructionFixture()
+    const f = constructionFixture({
+        blueprint: warehouse(1),
+        revisions: [warehouse(2), warehouse()],
+    })
     const { send, planner, owner, plot, site } = f
-    send(planner, { ...f.place, blueprint: warehouse(1) })
+    send(planner, f.place)
     f.deliver(owner)
     send(owner, { ...site(), type: 'plot_work', requestId: 'build' })
     f.until(() => plot().complete)
@@ -143,7 +146,7 @@ it('applies the latest deed and revision at the marker, moves a full chest priva
 })
 
 function keyedHouse() {
-    const f = constructionFixture(true)
+    const f = constructionFixture({ standard: true })
     const { planner, owner, plot, send, site, navigation } = f
     send(planner, f.place)
     f.deliver(owner)
