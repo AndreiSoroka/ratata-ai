@@ -1,5 +1,6 @@
 import {
     type AdventureSnapshot,
+    MARKET_MAX_TRADE_QUANTITY,
     type MarketCatalogItemId,
     type MarketRow,
     type MarketSide,
@@ -25,6 +26,10 @@ export function createMarketTradeStore(
         getMarket().rows.map((row) => ({
             row,
             inventory: getInventory()?.[row.itemId] ?? { owned: 0, sellable: 0 },
+            maxBundles:
+                side.value === 'buy' && row.buyPrice !== null && row.lotSize
+                    ? Math.floor(MARKET_MAX_TRADE_QUANTITY / row.lotSize)
+                    : undefined,
             quote:
                 quantityValid.value &&
                 (side.value === 'buy' ? row.buyPrice : row.sellPrice) !== null

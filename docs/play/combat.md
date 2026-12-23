@@ -20,7 +20,9 @@ Melee is disabled while holding a ranged weapon, wand, staff or amulet in the ma
 
 A new Ranger starts with a two-handed slingshot. Use **Quick Shot** to fire a free pebble. Craft a replacement with three brushwood. Equip a bow and carry arrows for **Sniper Shot**. Both shots work with any bow once learned. Short bows trade reach for speed, long bows trade speed for reach and damage, and hunting bows improve critical chance.
 
-Buy arrows in batches of ten or craft ten with one wood. Add one iron for iron-tipped arrows that deal two extra base damage. Select a stack in the bag and press **Use** to choose a type. The arrows cell shows the remaining usable count across stacks. Auto-repeat stops when that supply runs out. Select the other type to continue. A released shot wears the weapon and spends one arrow with a bow, even on a miss. Interrupting the draw saves both.
+Buy arrows in batches of ten or craft ten with one wood. Add one iron for iron-tipped arrows that deal two extra base damage. Select a stack in the bag and press **Use** to choose a type. If you try to switch during an attack or its recovery, you get a notice and keep your previous selection. Try again once the attack ends.
+
+The arrows cell shows the remaining usable count across stacks. Auto-repeat stops when that supply runs out. Select the other type to continue. Bran can choose another type from his own bag. A released shot wears the weapon and spends one arrow with a bow, even on a miss. Interrupting the draw saves both.
 
 Press **C** to sneak. Choose a target, check your bag or cancel your aim safely. Both shots reveal you when the arrow leaves the bow, even on a miss. A melee swing, counterattack, spell, prayer or dash reveals you as it starts. Listen for noisy actions such as knocking, chopping, mining or changing gear. Getting caught stealing also reveals you. After the action, get out of every enemy’s sight and press **C** again. There is no extra wait.
 

@@ -188,7 +188,7 @@ function tradeLabel(row: MarketRow): string {
                 color="var(--city-market-accent)"
             >
                 <div
-                    v-for="{ row, inventory: counts, quote } in quotedRows"
+                    v-for="{ row, inventory: counts, quote, maxBundles } in quotedRows"
                     :key="row.itemId"
                     class="market-row"
                 >
@@ -251,14 +251,19 @@ function tradeLabel(row: MarketRow): string {
                                     {{ tGame('game.trade.cityTaxAmount', { tax: quote.tax }) }}
                                 </small>
                             </template>
-                            <template v-else-if="quantityValid">
+                            <template v-else-if="!quantityValid">
+                                {{ tGame('game.trade.quantityRequired') }}
+                            </template>
+                            <template v-else-if="maxBundles !== undefined && quantity > maxBundles">
+                                {{ tGame('game.trade.bundleLimit', { count: maxBundles }) }}
+                            </template>
+                            <template v-else>
                                 {{
                                     tGame(
                                         side === 'buy' ? 'game.trade.noGoods' : 'game.trade.noBuyer'
                                     )
                                 }}
                             </template>
-                            <template v-else>{{ tGame('game.trade.quantityRequired') }}</template>
                         </UiButton>
                         <small
                             v-if="side === 'buy' && quote && !debugSupply"

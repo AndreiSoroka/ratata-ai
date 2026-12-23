@@ -110,9 +110,10 @@ function applyPlayerInventory(
         )
         if (
             !result.accepted &&
-            (message.type === 'equipment_action' ||
-                (message.type === 'inventory_action' &&
-                    message.action === 'equip'))
+            'action' in message &&
+            (message.action === 'equip' ||
+                message.action === 'unequip' ||
+                message.action === 'select_ammo')
         ) {
             sendEvents([
                 ...result.events,
@@ -120,7 +121,11 @@ function applyPlayerInventory(
                     kind: 'notice',
                     actorId: player.id,
                     audienceIds: [player.id],
-                    ...authoredPhrase('equipment.changeUnavailable'),
+                    ...authoredPhrase(
+                        message.action === 'select_ammo'
+                            ? 'equipment.arrowsUnavailable'
+                            : 'equipment.changeUnavailable'
+                    ),
                 },
             ])
         } else {

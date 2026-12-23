@@ -255,7 +255,8 @@ export function sideStepDestination(
     actor: GameCharacter,
     occupied: readonly Vector2[],
     navigation: NavigationService,
-    accepts: (point: Vector2) => boolean = () => true
+    accepts: (point: Vector2) => boolean = () => true,
+    stride = stepAsideDistance
 ): Vector2 | undefined {
     let rotation = 0
     for (const char of actor.id) {
@@ -266,7 +267,7 @@ export function sideStepDestination(
         ...standingDirections.slice(rotation),
         ...standingDirections.slice(0, rotation),
     ]) {
-        const position = offset(actor.position, direction, stepAsideDistance)
+        const position = offset(actor.position, direction, stride)
         if (!accepts(position)) {
             continue
         }

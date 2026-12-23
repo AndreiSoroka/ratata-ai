@@ -1,4 +1,7 @@
-import { ABILITY_DEFINITIONS } from '@my-game-ratata/contracts'
+import {
+    ABILITY_DEFINITIONS,
+    type GameEventPayload,
+} from '@my-game-ratata/contracts'
 import { expect, it } from 'vitest'
 
 import { availableAmmunition, selectAmmunition } from '../src/game/ammunition'
@@ -11,7 +14,9 @@ import {
 import { resolveRawAttackDamage } from '../src/game/combatDamage'
 import { effectiveAbility } from '../src/game/effectiveParameters'
 import { createItemInstance } from '../src/game/inventory'
+import { applyPlayerMessage } from '../src/game/playerMessages'
 import { RewardReservations } from '../src/game/rewardReservations'
+import { WorldInventory } from '../src/game/worldInventory'
 import { autoActionFixture } from './autoActionTestFixture'
 import { bladeDuel } from './bladeCombatFixture'
 
@@ -117,6 +122,55 @@ it.each(['missing ammunition', 'changed bow'] as const)(
         expect(actor.combat.selectedArrow).toBeUndefined()
     }
 )
+
+it('privately reports a refused arrow change until the shot has recovered', () => {
+    const { actor, navigation, attack, at } = bladeDuel('ranger')
+    const iron = createItemInstance('iron_arrow', 10)
+    actor.inventory.push(iron)
+    const worldInventory = new WorldInventory(navigation)
+    const selectIron = (now: number) => {
+        const events: GameEventPayload[] = []
+        applyPlayerMessage({
+            player: actor,
+            characters: new Map([[actor.id, actor]]),
+            connections: new Map(),
+            navigation,
+            worldInventory,
+            now,
+            message: {
+                type: 'inventory_action',
+                action: 'select_ammo',
+                itemInstanceId: iron.instanceId,
+            },
+            requestAttack: () => undefined,
+            sendEvents: (batch) => events.push(...batch),
+        })
+        return events
+    }
+
+    const refusal = [
+        {
+            kind: 'notice',
+            actorId: actor.id,
+            audienceIds: [actor.id],
+            textMessage: { key: 'authored.equipment.arrowsUnavailable' },
+        },
+    ]
+    expect(attemptAbilityAttack(attack, 'sniper_shot')[0]?.phase).toBe(
+        'started'
+    )
+    const hitAt = attack.now + ABILITY_DEFINITIONS.sniper_shot.windupMs
+    expect(selectIron(hitAt - 1)).toMatchObject(refusal)
+    expect(actor.combat.selectedArrow).toBeUndefined()
+    expect(resolvePendingAttackHit(at(hitAt))[0]?.phase).toBe('completed')
+    const { readyAt } = actor.combat
+    expect(readyAt).toBeGreaterThan(hitAt)
+    expect(selectIron(readyAt - 1)).toMatchObject(refusal)
+    expect(actor.combat.selectedArrow).toBe('wooden_arrow')
+    expect(selectIron(readyAt)).toEqual([])
+    expect(actor.combat.selectedArrow).toBe('iron_arrow')
+    expect(iron.quantity).toBe(10)
+})
 
 it('spends the last wooden arrow on a miss once, stops repeat and waits for explicit iron selection', () => {
     const f = autoActionFixture('ranger')

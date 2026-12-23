@@ -9,7 +9,37 @@ import {
 import type { GameCharacter } from './character'
 import { effectiveAbility } from './effectiveParameters'
 import { effectiveOrdinaryAttackZones } from './fatZombieModifiers'
-import { distance } from './math'
+import { distance, resolveFacing } from './math'
+import type { NavigationService } from './navigation'
+
+/** Project an ordinary attack facing the target without turning the actor. */
+export function inAttackReach(
+    actor: GameCharacter,
+    origin: Vector2,
+    target: Vector2,
+    navigation: NavigationService
+): boolean {
+    const facing = resolveFacing(
+        { x: target.x - origin.x, y: target.y - origin.y },
+        actor.facing
+    )
+    const tileWidth = navigation.grid.tileWidth
+    const kind = actor.config.basicAttackKind
+    return isInZones(
+        { position: target },
+        kind === 'melee'
+            ? buildAttackZones(actor, tileWidth, origin, facing)
+            : forwardAttackZones(
+                  { id: actor.id, position: origin, facing },
+                  effectiveAbility(
+                      actor,
+                      kind === 'arrow' ? 'shot' : 'spark',
+                      tileWidth
+                  ).range,
+                  kind === 'arrow' ? SHOT_HALF_WIDTH : SPARK_HALF_WIDTH
+              )
+    )
+}
 
 export function buildAttackZones(
     actor: Pick<

@@ -45,7 +45,8 @@ export function findVisibleTarget(
     navigation: NavigationService,
     observer: GameCharacter,
     radius: number,
-    now = Date.now()
+    now = Date.now(),
+    matches?: (target: GameCharacter) => boolean
 ): GameCharacter | undefined {
     return [...characters]
         .filter(
@@ -61,8 +62,10 @@ export function findVisibleTarget(
                 distance(observer.position, target.position) <=
                 visibilityRadius(observer, target, radius, now)
         )
-        .filter((target) =>
-            navigation.hasLineOfSight(observer.position, target.position)
+        .filter(
+            (target) =>
+                navigation.hasLineOfSight(observer.position, target.position) &&
+                (matches === undefined || matches(target))
         )
         .sort(
             (a, b) =>

@@ -12,7 +12,7 @@ import {
     findStandingApproach,
 } from './characterSpacing'
 import { isTargetInAttackRange } from './combat'
-import { sightForCompanion, tryCompanionShot } from './companionAbilities'
+import { sightForCompanion } from './companionAbilities'
 import {
     advanceCompanionTravel,
     type CompanionTravelLeg,
@@ -21,11 +21,13 @@ import {
 import type { CompanionProfile } from './companionProfiles'
 import { distance } from './math'
 import { interruptTravelFood } from './travelFood'
+import { tryCompanionShot } from './veteranCombat'
 
 export interface CompanionRuntime {
     anchor: Vector2
     anchorLocation: string
     lastPlanAt: number
+    meleeTargetId?: string
     lastReply: string | null
     leaderId: string | null
     leaderDeathSequence?: number
@@ -58,13 +60,7 @@ export function advanceCompanionIntent(
         interruptTravelFood(character)
         return advanceCompanionTravel(character, leader, state, world, now)
     }
-    const target = state.profile.canFight
-        ? world.findVisibleTarget(
-              character,
-              sightForCompanion(character, state, world),
-              now
-          )
-        : undefined
+    const target = companionTarget(character, state, world, now)
     if (target !== undefined) {
         interruptTravelFood(character)
         const engagement = engage(character, target, state, world, now)
@@ -88,6 +84,25 @@ export function advanceCompanionIntent(
     character.setMoveInput({ x: 0, y: 0 })
     character.clearPath()
     return []
+}
+
+function companionTarget(
+    character: GameCharacter,
+    state: CompanionRuntime,
+    world: CompanionWorld,
+    now: number
+) {
+    const target = state.profile.canFight
+        ? world.findVisibleTarget(
+              character,
+              sightForCompanion(character, state, world),
+              now
+          )
+        : undefined
+    if (state.meleeTargetId !== target?.id) {
+        delete state.meleeTargetId
+    }
+    return target
 }
 
 function followLeader(
@@ -211,11 +226,15 @@ function engage(
     const close =
         isTargetInAttackRange(character, target, navigation.grid.tileWidth) &&
         navigation.hasLineOfSight(character.position, target.position)
-    const shot = tryCompanionShot(character, target, world, now, close)
+    const shot = tryCompanionShot(
+        { character, target, world, now, state },
+        close
+    )
     if (shot !== undefined) {
         return shot
     }
     if (close) {
+        delete state.meleeTargetId
         character.setMoveInput({ x: 0, y: 0 })
         character.clearPath()
         world.requestAttack(character, now, target.id)

@@ -49,7 +49,7 @@ interface PendingChange {
 }
 
 const pending = new WeakMap<GameCharacter, PendingChange>()
-const slotDuration: Record<EquipmentSlotId, number> = {
+export const slotDuration: Readonly<Record<EquipmentSlotId, number>> = {
     weapon: 1000,
     offhand: 1000,
     boots: 2000,

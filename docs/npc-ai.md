@@ -286,8 +286,13 @@ identity replacement and cancellation invalidate late replies.
   physically enters the shop, interacts, retains observed offers, returns and
   answers. Kaplya can follow between locations after consent. It flees visible
   enemies and tries to walk back to Novogorod when its leader dies.
-- **Leia** supports allies with the Wayfarer's Prayer while walking. **Bran**
-  can use his sword at close range and a basic shot from farther away.
+- **Leia** supports allies with the Wayfarer's Prayer while walking.
+- **Bran** keeps his sword if a visible enemy can already hit him. With a bow
+  drawn, he can shoot at close range and select another arrow type when his
+  current supply runs out. If he lacks energy or arrows, he tries to make room
+  to switch to melee. After an interrupted swap he can dash away and stow the
+  bow to use his knife. With a full bag, he needs time to swap the bow for
+  his sword. He holds his position when ordered to guard.
 - During follow and help orders, companions [eat and gather apples](play/activities.md#eat-and-bake)
   through the local controller. They can start a detour within three tiles of their leader,
   walk up to six tiles for one target and spend up to four seconds including the shake.
