@@ -12,6 +12,7 @@
         "npc:invitations:dialogue": "bun scripts/npc-invitation-dialogue-check.ts",
         "npc:identity:dialogue": "bun scripts/npc-identity-dialogue-check.ts",
         "npc:navigation:dialogue": "bun scripts/npc-navigation-dialogue-check.ts",
+        "benchmark:five-players": "node scripts/five-players-benchmark.mjs",
         "benchmark:room": "bun scripts/room-tick-benchmark.ts",
         "benchmark:snapshots": "bun scripts/snapshot-network-benchmark.ts",
         "start": "bun scripts/start-game.ts start",

@@ -5,10 +5,15 @@ import { defineConfig, devices } from '@playwright/test'
 
 import { russianGameStorageState } from './e2e/game-locale-fixture'
 
+interface AppPlaywrightOptions {
+    graveOnly?: boolean
+    portOffset?: number
+    graveViewport?: 'desktop' | 'mobile'
+    networkLogFile?: string
+}
+
 /** Share browser/server settings while destructive source-lifecycle tests get a fresh world. */
-export function createAppPlaywrightConfig(
-    options: { graveOnly?: boolean; portOffset?: number; graveViewport?: 'desktop' | 'mobile' } = {}
-) {
+export function createAppPlaywrightConfig(options: AppPlaywrightOptions = {}) {
     const graveOnly = options.graveOnly ?? false
     const offset = options.portOffset ?? 0
     const backendPort = readPortEnv('E2E_BACKEND_PORT', 3500, offset)
@@ -61,7 +66,8 @@ export function createAppPlaywrightConfig(
                 command: 'bun run --cwd ../backend start:e2e',
                 env: {
                     ...backendEnvironment(graveOnly),
-                    GAME_NETWORK_LOG_FILE: resolve('test-results', phase, 'network.jsonl'),
+                    GAME_NETWORK_LOG_FILE:
+                        options.networkLogFile ?? resolve('test-results', phase, 'network.jsonl'),
                     PORT: String(backendPort),
                     GAME_LOCAL_ADMIN_PORT: String(adminPort),
                     GAME_LOCAL_ADMIN_ORIGIN: `http://127.0.0.1:${String(frontendPort)}`,
