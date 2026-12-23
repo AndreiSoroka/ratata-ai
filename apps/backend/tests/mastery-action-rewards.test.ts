@@ -36,6 +36,7 @@ import {
 import {
     abilityContext,
     abilityHero,
+    equipTestBow,
     resolveTestSpells,
 } from './abilityTestHelpers'
 
@@ -127,6 +128,7 @@ describe('weapon and spell mastery rewards', () => {
             expect(attemptAttack({ ...attack, now: 2000 })).toHaveLength(1)
         } else {
             actor.abilities.known.add('shot')
+            equipTestBow(actor)
             attemptAbilityAttack(attack, 'shot')
         }
         resolvePendingAttackHit({ ...attack, now: 3000 })

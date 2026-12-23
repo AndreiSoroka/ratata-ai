@@ -228,6 +228,9 @@
                 "атаковать",
                 "ближний бой",
                 "оружие",
+                "меч",
+                "щит",
+                "вторая рука",
                 "уклонение",
                 "оглушение",
                 "урон"
@@ -280,6 +283,8 @@
             "audiences": ["common"],
             "aliases": [
                 "магия",
+                "жезл",
+                "посох",
                 "искра",
                 "барьер",
                 "оковы",
@@ -313,6 +318,9 @@
             "audiences": ["common"],
             "aliases": [
                 "стрелять",
+                "рогатка",
+                "лук",
+                "стрелы",
                 "выстрел",
                 "быстрый выстрел",
                 "снайперский выстрел",
@@ -433,17 +441,22 @@
             "aliases": [
                 "крафт",
                 "сделать вещь",
+                "сделать рогатку",
+                "сделать стрелы",
                 "рецепт",
                 "ингредиенты",
                 "материалы"
             ],
             "sources": [
                 "apps/backend/src/game/adventure.ts",
+                "apps/backend/src/game/adventureCrafting.ts",
+                "apps/backend/src/game/adventureResourceData.ts",
                 "apps/backend/src/game/productionMaterials.ts",
                 "apps/backend/src/game/productionWorkOrders.ts"
             ],
             "checks": [
                 "apps/backend/tests/adventure.test.ts",
+                "apps/backend/tests/armory-supply.test.ts",
                 "apps/backend/tests/materials-inventory.test.ts",
                 "apps/backend/tests/production-work-orders.test.ts"
             ],
@@ -680,6 +693,8 @@
             "aliases": [
                 "продать",
                 "купить",
+                "купить стрелы",
+                "купить лук",
                 "цена",
                 "склад",
                 "торговля",
@@ -687,11 +702,13 @@
             ],
             "sources": [
                 "apps/backend/src/game/cityEconomy.ts",
+                "apps/backend/src/game/cityEconomyStock.ts",
                 "apps/backend/src/game/cityMarketRules.ts",
                 "contracts/src/economy.ts"
             ],
             "checks": [
                 "apps/backend/tests/city-economy.test.ts",
+                "apps/backend/tests/armory-supply.test.ts",
                 "apps/backend/tests/economy-invariants.test.ts",
                 "apps/backend/tests/economy-commands.test.ts"
             ],
@@ -905,6 +922,7 @@
             "audiences": ["common"],
             "aliases": [
                 "боги",
+                "амулет",
                 "Угольная Мать",
                 "Безымянный Путник",
                 "Слепой Архивариус",

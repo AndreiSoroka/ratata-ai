@@ -262,6 +262,7 @@ export interface PickupItemClientMessage {
 }
 
 export interface InventoryActionClientMessage {
+    slot?: EquipmentSlotId
     action: InventoryActionKind
     itemInstanceId: string
     type: 'inventory_action'

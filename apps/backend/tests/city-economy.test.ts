@@ -395,6 +395,10 @@ it('repairs equipment and inventory together atomically; no coins or condition c
     const chainmail = createItemInstance('chainmail')
     equipDirect(actor.equipment, chainmail)
     chainmail.durability = 0
+    const shield = createItemInstance('wooden_shield')
+    equipDirect(actor.equipment, shield)
+    shield.durability = 0
+    expect(actor.equipment.offhand).toBe(shield)
     actor.inventory.push(createItemInstance('simple_sword'))
     required(actor.inventory[0]).durability = 0
     service.grantGoldOnce(actor.id, 100, 'seed')
@@ -418,6 +422,7 @@ it('repairs equipment and inventory together atomically; no coins or condition c
     ).toBe(false)
     expect(required(actor.equipment.boots).durability).toBe(0)
     expect(chainmail.durability).toBe(0)
+    expect(shield.durability).toBe(0)
     expect(required(actor.inventory[0]).durability).toBe(0)
     expect(service.snapshot(actor.id).gold).toBe(100)
     expect(
@@ -430,6 +435,7 @@ it('repairs equipment and inventory together atomically; no coins or condition c
         ).accepted
     ).toBe(true)
     expect(chainmail.durability).toBe(1000)
+    expect(shield.durability).toBe(100)
     expect(repairSnapshot(actor).total).toBe(0)
 })
 

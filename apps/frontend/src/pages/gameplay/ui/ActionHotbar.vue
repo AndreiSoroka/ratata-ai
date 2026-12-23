@@ -22,7 +22,7 @@ import {
     type HotbarItemId,
     isHotbarItem,
 } from '../model/hotbarBindings'
-import { abilityCostLabel } from '../model/hotbarPresentation'
+import { abilityCostLabel, arrowCount } from '../model/hotbarPresentation'
 import { worldHudButtonAttrs } from '../model/uiKeyboard'
 import { useDialogEscape } from '../model/useDialogEscape'
 import { useGameOverlayHeight } from '../model/useGameOverlayHeight'
@@ -101,7 +101,7 @@ function describeAction(binding: Binding | null, index: number): QuickAction | n
             binding.kind === 'item'
                 ? { kind: 'image', src: itemAssetCatalog[binding.id].src }
                 : { kind: 'glyph', text: binding.kind === 'attack' ? '⚔' : glyphs[binding.id] },
-        quantity: binding.kind === 'item' ? stock(binding.id) : undefined,
+        quantity: binding.kind === 'item' ? stock(binding.id) : arrowCount(binding, props.player),
         cooldownMs: cooldown(binding),
         active: isActive,
         repeat:

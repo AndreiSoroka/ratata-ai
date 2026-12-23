@@ -1,10 +1,7 @@
-import {
-    type GameEventPayload,
-    isItemBroken,
-    type Vector2,
-} from '@my-game-ratata/contracts'
+import type { GameEventPayload, Vector2 } from '@my-game-ratata/contracts'
 
 import { agentSpeech } from './agentSpeech'
+import { basicEquipmentReady } from './attackEquipment'
 import type { GameCharacter } from './character'
 import type { ReactionAction } from './characterReactions'
 import { canUseCombat } from './combatPermission'
@@ -205,8 +202,7 @@ export function canFight(
     return (
         actor.soul.companion?.leaderId !== offender.id &&
         canUseCombat(actor) &&
-        (actor.equipment.weapon === undefined ||
-            !isItemBroken(actor.equipment.weapon))
+        basicEquipmentReady(actor)
     )
 }
 

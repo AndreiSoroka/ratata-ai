@@ -5,6 +5,13 @@ import {
     type WorldSnapshot,
 } from '@my-game-ratata/contracts'
 
+export function bowEquipmentFixture() {
+    return {
+        equipment: { weapon: { itemId: 'simple_bow', instanceId: 'bow' } },
+        ammunition: { itemId: 'wooden_arrow', quantity: 10 },
+    } as const
+}
+
 export function characterFixture(
     id: string,
     overrides: Partial<CharacterSnapshot> = {}

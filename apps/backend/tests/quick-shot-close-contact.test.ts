@@ -75,6 +75,7 @@ describe('Quick Shot in close contact', () => {
             expect(hit).toMatchObject({ kind: outcome, targetId: skeleton.id })
             if (outcome === 'damage') {
                 expect(release?.projectile).toEqual({
+                    ammunition: 'wooden_arrow',
                     origin: actor.position,
                     endpoint: actor.position,
                 })

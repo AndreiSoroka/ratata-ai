@@ -2,6 +2,7 @@ import {
     type DeityId,
     type DeityMood,
     type DeitySnapshot,
+    matchingAmulet,
     RESURRECTION_SUCCESS_CAP,
 } from '@my-game-ratata/contracts'
 
@@ -64,7 +65,23 @@ export function miracleChance(
     deityId = character.progression.patron
 ): number {
     const mood = deityMood(deityId, now)
-    return prayerAnswerChance(mood)
+    return withAmuletChance(character, deityId, prayerAnswerChance(mood))
+}
+
+/** Guaranteed outcomes stay guaranteed. No extra random draw for an amulet. */
+export function withAmuletChance(
+    character: GameCharacter,
+    deityId: DeityId,
+    chance: number
+): number {
+    const amulet = matchingAmulet(character.equipment, deityId)
+    if (amulet === undefined || chance >= RESURRECTION_SUCCESS_CAP) {
+        return chance
+    }
+    return Math.min(
+        RESURRECTION_SUCCESS_CAP,
+        Math.round((chance + amulet.chanceBonus) * 10000) / 10000
+    )
 }
 
 export function resolveMiracle(

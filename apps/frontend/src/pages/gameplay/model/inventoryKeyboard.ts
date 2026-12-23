@@ -2,8 +2,9 @@ import { type NavigationDirection, navigationDirection } from '@/shared/lib/inpu
 
 import { activateFocusedButton } from './uiKeyboard'
 
-const bagColumns = 10
-const bagStep = { left: -1, right: 1, up: -bagColumns, down: bagColumns }
+function bagColumns(panel: HTMLElement) {
+    return Number(getComputedStyle(panel).getPropertyValue('--inventory-columns')) || 10
+}
 const bagSlots = '.inventory-slot'
 const equipmentSlots = '.equipment-slot'
 
@@ -37,6 +38,11 @@ function inventoryNeighbor(
 ): HTMLButtonElement | undefined {
     if (current?.matches(bagSlots)) return bagNeighbor(panel, current, direction)
     if (current?.matches(equipmentSlots)) return equipmentNeighbor(panel, current, direction)
+    if (current?.closest('.equipment-actions'))
+        return (
+            panel.querySelector<HTMLButtonElement>('.equipment-slot[aria-pressed=true]') ??
+            undefined
+        )
     if (current?.closest('.inventory-actions')) return actionNeighbor(panel, current, direction)
     return selectedBagCell(panel)
 }
@@ -48,13 +54,18 @@ function bagNeighbor(
 ): HTMLButtonElement | undefined {
     const slots = buttonsIn(panel, bagSlots)
     const index = slots.indexOf(current)
-    if (direction === 'left' && index % bagColumns === 0) {
+    const columns = bagColumns(panel)
+    const step = { left: -1, right: 1, up: -columns, down: columns }
+    if (columns < 10 && direction === 'up' && index < columns) {
+        return buttonsIn(panel, equipmentSlots)[index < columns / 2 ? 4 : 5]
+    }
+    if (direction === 'left' && index % columns === 0) {
         const equipment = buttonsIn(panel, equipmentSlots)
-        const row = Math.floor(index / bagColumns)
-        const equipmentSlot = equipment[Math.min(row, equipment.length - 1)]
+        const row = Math.floor(index / columns)
+        const equipmentSlot = equipment[Math.min(row * 2 + 1, equipment.length - 1)]
         if (equipmentSlot) return equipmentSlot
     }
-    return wrappedNeighbor(slots, index, bagStep[direction])
+    return wrappedNeighbor(slots, index, step[direction])
 }
 
 function equipmentNeighbor(
@@ -64,10 +75,14 @@ function equipmentNeighbor(
 ): HTMLButtonElement | undefined {
     const equipment = buttonsIn(panel, equipmentSlots)
     const index = equipment.indexOf(current)
-    if (direction === 'right') return buttonsIn(panel, bagSlots)[index * bagColumns]
+    const columns = bagColumns(panel)
+    if (columns < 10 && direction === 'down' && index >= 4)
+        return buttonsIn(panel, bagSlots)[index === 4 ? 0 : columns - 1]
+    if (direction === 'right' && index % 2 === 1)
+        return buttonsIn(panel, bagSlots)[Math.floor(index / 2) * columns]
     if (direction === 'up' || direction === 'down')
-        return wrappedNeighbor(equipment, index, direction === 'up' ? -1 : 1)
-    return undefined
+        return wrappedNeighbor(equipment, index, direction === 'up' ? -2 : 2)
+    return equipment[index + (direction === 'left' ? -1 : 1)]
 }
 
 function actionNeighbor(
@@ -78,7 +93,7 @@ function actionNeighbor(
     if (direction === 'left' || direction === 'right') {
         const slots = buttonsIn(panel, '.inventory-hotbar-slots button:not(:disabled)')
         const index = slots.indexOf(current)
-        return index < 0 ? undefined : wrappedNeighbor(slots, index, bagStep[direction])
+        return index < 0 ? undefined : wrappedNeighbor(slots, index, direction === 'left' ? -1 : 1)
     }
     const actions = buttonsIn(panel, '.inventory-actions button:not(:disabled)')
     const index = actions.indexOf(current)

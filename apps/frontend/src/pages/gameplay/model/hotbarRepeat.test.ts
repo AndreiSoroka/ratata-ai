@@ -7,7 +7,7 @@ import {
 import { mount } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { characterFixture } from '../../../game/testing/characterFixture'
+import { bowEquipmentFixture, characterFixture } from '../../../game/testing/characterFixture'
 import { clickWithPointer } from '../../../game/testing/clickWithPointer'
 import ActionHotbar from '../ui/ActionHotbar.vue'
 
@@ -444,6 +444,7 @@ it('fires Shot forward without selecting a target and previews the shared facing
         basicAttackKind: 'melee',
         facing: 'left',
         position: { x: 100, y: 100 },
+        ...bowEquipmentFixture(),
         abilities: { known: ['shot'], cooldowns: {}, barrier: null, casting: null },
     })
     const wrapper = mount(ActionHotbar, { props: { player, characters: [player], blocked: false } })

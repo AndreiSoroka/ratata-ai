@@ -112,10 +112,11 @@ it('shares the once-rolled loot of an authored dungeon location', () => {
     neighbor.locationId = locationId
     inventory.openChestById(actor, chestId, now)
     const items = inventory.containers.snapshot(actor, now)?.items
-    expect(items?.map((item) => item.itemId)).toEqual([
-        'simple_sword',
-        'food',
-        'scout_jacket',
+    expect(items).toMatchObject([
+        { itemId: 'simple_bow' },
+        { itemId: 'wooden_arrow', quantity: 10 },
+        { itemId: 'food' },
+        { itemId: 'scout_jacket' },
     ])
     inventory.openChestById(neighbor, chestId, now)
     expect(inventory.containers.snapshot(neighbor, now)?.items).toEqual(items)

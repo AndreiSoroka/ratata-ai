@@ -40,7 +40,7 @@ it.each(
     ({ swords, count }) => {
         const f = fixture()
         const weapons = swords.map((itemId, index) =>
-            f.drop(itemId, 73 - index)
+            f.drop(itemId, 33 - index)
         )
         const unrelated = f.drop('axe')
         f.dropBones(9)
@@ -250,7 +250,7 @@ it('preserves the ingredients until a new bone falls after space for both skelet
 it('returns one skeleton after a minute and permanently defeats the one whose bone is taken', () => {
     vi.useFakeTimers()
     const f = fixture()
-    const sword = f.drop('old_sword', 51)
+    const sword = f.drop('old_sword', 31)
     f.dropBones(10)
     const spawned = f.snapshot().characters.filter(isSkeleton)
     const armed = spawned.find(({ visualId }) => visualId === 'skeleton')

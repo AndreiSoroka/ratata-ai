@@ -1,3 +1,4 @@
+import { arrowItemIds, extraGearIds } from '../contracts/src/armoryIds.ts'
 import { COOKING_RECIPE_IDS } from '../contracts/src/cooking.ts'
 
 const id = { type: 'string', minLength: 1, maxLength: 100 }
@@ -48,6 +49,15 @@ gather.properties.operation = {
         'shake_apple_tree',
     ],
 }
+const inventoryAction = command('inventory_action', {
+    action: {
+        enum: ['equip', 'eat', 'drop', 'stash', 'discard', 'select_ammo'],
+    },
+    itemInstanceId: id,
+})
+inventoryAction.properties.slot = {
+    enum: ['weapon', 'offhand', 'body', 'boots', 'light'],
+}
 export const economyDecisionSchemas = [
     gather,
     interact,
@@ -61,6 +71,8 @@ export const economyDecisionSchemas = [
                 'axe',
                 'pickaxe',
                 'stone_axe',
+                'slingshot',
+                ...arrowItemIds,
             ],
         },
     }),
@@ -82,7 +94,17 @@ export const economyDecisionSchemas = [
     command('market_trade', {
         npcId: id,
         side: { enum: ['buy', 'sell'] },
-        itemId: { enum: [...items, ...marketBakedItems, 'torch', 'lantern'] },
+        itemId: {
+            enum: [
+                ...items,
+                ...marketBakedItems,
+                'torch',
+                'lantern',
+                'old_sword',
+                ...extraGearIds,
+                ...arrowItemIds,
+            ],
+        },
         quantity: { type: 'integer', minimum: 1, maximum: 100 },
         expectedTotal: { type: 'integer', minimum: 0 },
         requestId: id,
@@ -106,19 +128,16 @@ export const economyDecisionSchemas = [
             type: 'array',
             items: id,
             minItems: 1,
-            maxItems: 52,
+            maxItems: 55,
             uniqueItems: true,
         },
         expectedTotal: { type: 'integer', minimum: 0 },
         requestId: id,
     }),
-    command('inventory_action', {
-        action: { enum: ['equip', 'eat', 'drop', 'stash', 'discard'] },
-        itemInstanceId: id,
-    }),
+    inventoryAction,
     command('equipment_action', {
         action: { const: 'unequip' },
-        slot: { enum: ['weapon', 'boots', 'light', 'body'] },
+        slot: inventoryAction.properties.slot,
     }),
     command('cancel_equipment', {}),
 ]

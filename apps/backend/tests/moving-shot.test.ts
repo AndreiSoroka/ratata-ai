@@ -7,6 +7,7 @@ import {
 import { combatMovementTime } from '../src/game/combatMovement'
 import { resolveConstellationCardEffectRows } from '../src/game/constellationCardEffects'
 import { advanceCharacter } from '../src/game/movement'
+import { equipTestBow } from './abilityTestHelpers'
 import { bladeDuel } from './bladeCombatFixture'
 import { pursuitFixture } from './pursuitTestHelpers'
 
@@ -44,6 +45,7 @@ it.each([0, 1, 2])(
         skeleton.position.x = 104
         archer.position.x = 168
         archer.abilities.known.add('shot')
+        equipTestBow(archer)
         const { opened } = archer.progression.constellations
         opened.add('arrow.moving_shot')
         for (let i = 1; i <= upgrades; i++) {

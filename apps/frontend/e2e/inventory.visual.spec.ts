@@ -44,7 +44,7 @@ for (const width of [1280, 390, 320]) {
             const body = dialog.locator('[data-equipment-slot="body"]')
             await expect(body).toBeVisible()
             await expect(body.getByRole('img', { name: 'Стёганка' })).toHaveCount(equipped)
-            await expect(body.getByText(/\+2.*брони/u)).toHaveCount(equipped)
+            await expect(dialog.locator('.equipment-slot')).toHaveCount(6)
             await expect(body.getByRole('meter')).toHaveCount(equipped)
             const slots = dialog.locator('.inventory-slot')
             await expect(slots).toHaveCount(50)
@@ -61,8 +61,38 @@ for (const width of [1280, 390, 320]) {
                 await Promise.all(Array.from(document.images, (image) => image.decode()))
             })
             await expect(dialog).toHaveScreenshot(`inventory-${state}-${width}.png`)
+            await body.click()
+            await expect(
+                dialog.locator('.equipment-actions').filter({ hasText: /\+2.*брони/u })
+            ).toHaveCount(equipped)
+            await expect(dialog.locator('.equipment-actions button:focus')).toHaveCount(equipped)
         })
     }
+
+    test(`two-handed bow and arrow choice at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 844 })
+        await page.goto(uiStoryUrl('pages-gameplay-inventoryoverlay--archery'))
+        const dialog = page.getByRole('dialog', { name: 'Инвентарь и снаряжение' })
+        const blocked = dialog.locator('[data-equipment-slot="offhand"]')
+        await expect(blocked).toHaveAccessibleDescription(/Обе руки заняты.*Длинный лук/u)
+        await expect(dialog.locator('[data-equipment-slot="ammo"]')).toContainText('32')
+        await readyUiStory(page)
+        await expectUiFits(dialog.locator('.inventory-overlay__equipment'), width)
+        await expect(dialog).toHaveScreenshot(`inventory-archery-${width}.png`)
+        await dialog.locator('[data-item-instance-id="iron"]').click()
+        await expect(
+            dialog.getByRole('button', { name: 'Использовать', exact: true })
+        ).toBeFocused()
+        await dialog.locator('[data-item-instance-id="amulet"]').click()
+        await expect(
+            dialog.getByRole('button', { name: 'В основную руку', exact: true })
+        ).toBeFocused()
+        await page.keyboard.press('ArrowDown')
+        await expect(
+            dialog.getByRole('button', { name: 'Во вторую руку', exact: true })
+        ).toBeFocused()
+        await expectUiFits(dialog.locator('.inventory-actions'), width)
+    })
 }
 
 for (const width of [1280, 390]) {

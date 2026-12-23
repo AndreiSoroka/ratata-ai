@@ -109,6 +109,9 @@ export function releaseAttackProjectiles(
     const { origin, endpoint } = path
     const projectile = {
         ...path,
+        ...(attack.arrow !== undefined && {
+            ammunition: attack.arrow.ammunition,
+        }),
         endpoint: {
             ...(navigation?.visibleLineEndpoint(origin, endpoint) ?? endpoint),
         },

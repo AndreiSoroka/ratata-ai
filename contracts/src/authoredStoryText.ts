@@ -209,6 +209,12 @@ export const authoredStoryLines = {
     'recipe.food': ['Приготовить походную еду', 'Prepare trail rations'],
     'recipe.boots': ['Сплести сапоги', 'Weave boots'],
     'recipe.simple_sword': ['Собрать простой меч', 'Craft a simple sword'],
+    'recipe.slingshot': ['Сделать рогатку', 'Make a slingshot'],
+    'recipe.wooden_arrow': ['Сделать деревянные стрелы', 'Craft wooden arrows'],
+    'recipe.iron_arrow': [
+        'Сделать стрелы с железным наконечником',
+        'Craft iron-tipped arrows',
+    ],
     'recipe.axe': ['Сделать топор', 'Make an axe'],
     'recipe.pickaxe': ['Сделать кирку', 'Make a pickaxe'],
 } as const

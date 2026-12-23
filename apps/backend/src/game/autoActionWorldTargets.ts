@@ -1,7 +1,6 @@
 import {
     type CharacterAutoAction as AnyAutoAction,
     isBladeAttackAbility,
-    isItemBroken,
     isMotherPrayer,
     type WorldCombatTarget,
 } from '@my-game-ratata/contracts'
@@ -49,18 +48,7 @@ export function legalAutoWorldTarget(
     ) {
         return false
     }
-    if (cannotTargetGrave(action)) {
-        return false
-    }
-    const weaponAction =
-        action.kind === 'attack'
-            ? actor.config.basicAttackKind === 'melee'
-            : action.abilityId === 'skeleton_strike'
-    return !(
-        weaponAction &&
-        actor.equipment.weapon !== undefined &&
-        isItemBroken(actor.equipment.weapon)
-    )
+    return !cannotTargetGrave(action)
 }
 
 function cannotTargetGrave(action: CharacterAutoAction): boolean {

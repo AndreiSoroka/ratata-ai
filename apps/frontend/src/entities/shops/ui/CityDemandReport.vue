@@ -80,6 +80,9 @@ function stockStatus({ stock, target, capacity }: MarketRow) {
                         </td>
                         <td class="city-demand__price">
                             {{ row.sellPrice ?? '—' }} / {{ row.buyPrice ?? '—' }} ◈
+                            <small v-if="row.lotSize">{{
+                                tGame('game.trade.arrowBundle', { count: row.lotSize })
+                            }}</small>
                         </td>
                         <td>{{ row.deliveredLast10Minutes }} / {{ row.consumedLast10Minutes }}</td>
                         <td>{{ row.spoiledLast10Minutes }}</td>

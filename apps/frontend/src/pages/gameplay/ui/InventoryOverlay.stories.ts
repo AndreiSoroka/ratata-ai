@@ -18,6 +18,7 @@ function character(equipped = false) {
         equipment: equipped
             ? {
                   weapon: { instanceId: 'axe', itemId: 'axe', durability: 700 },
+                  offhand: { instanceId: 'shield', itemId: 'wooden_shield', durability: 90 },
                   boots: { instanceId: 'traveler-boots', itemId: 'traveler_boots' },
                   light: { instanceId: 'lantern', itemId: 'lantern' },
                   body: { instanceId: 'padded-armor', itemId: 'padded_armor' },
@@ -46,6 +47,23 @@ export const Default: Story = {
 }
 export const UserInventory: Story = { ...Default }
 export const Equipment: Story = { ...Default, args: { character: character(true) } }
+export const Archery: Story = {
+    ...Default,
+    args: {
+        character: characterFixture('archer', {
+            equipment: { weapon: { instanceId: 'bow', itemId: 'long_bow', durability: 161 } },
+            ammunition: { itemId: 'wooden_arrow', quantity: 32 },
+            inventory: [
+                { instanceId: 'wooden', itemId: 'wooden_arrow', quantity: 32 },
+                { instanceId: 'iron', itemId: 'iron_arrow', quantity: 20 },
+                { instanceId: 'amulet', itemId: 'blessed_lantern_amulet' },
+                { instanceId: 'sword', itemId: 'dueling_sword' },
+                { instanceId: 'sling', itemId: 'slingshot', durability: 0 },
+                { instanceId: 'offhand', itemId: 'iron_shield' },
+            ],
+        }),
+    },
+}
 
 export const ChangingEquipment: Story = {
     ...Default,

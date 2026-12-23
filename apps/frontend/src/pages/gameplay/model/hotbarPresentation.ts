@@ -1,4 +1,9 @@
-import { type AbilityId, isArrowAbility, isAttackAbility } from '@my-game-ratata/contracts'
+import {
+    type AbilityId,
+    isArrowAbility,
+    isAttackAbility,
+    ITEM_DEFINITIONS,
+} from '@my-game-ratata/contracts'
 
 import { itemSatietyLabel } from '@/entities/items'
 import { abilityUsage } from '@/entities/progression'
@@ -9,6 +14,13 @@ import type { HotbarProps } from './hotbarActions'
 import type { HotbarBinding } from './hotbarBindings'
 import { focusedCombatAddress, focusedTargetBeyondReach } from './hotbarCombatTarget'
 import { magicActionTooltip } from './magicHotbar'
+
+export function arrowCount(binding: HotbarBinding, player: HotbarProps['player']) {
+    if (binding.kind !== 'ability' || !isArrowAbility(binding.id)) return
+    const weapon = player.equipment.weapon
+    const bow = weapon && ITEM_DEFINITIONS[weapon.itemId].bow
+    if (bow && !bow.slingshot) return player.ammunition?.quantity ?? 0
+}
 
 export function abilityCostLabel(player: HotbarProps['player'], id: AbilityId): string {
     const { mana, energy } = abilityUsage(player, id)

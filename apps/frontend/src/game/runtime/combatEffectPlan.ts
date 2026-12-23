@@ -80,12 +80,13 @@ export function channelEnded(
     return Boolean(cue?.channel && !abilities?.casting && !abilities?.ashCasting)
 }
 function attackShape(event: GameEventPayload, actor: CharacterSnapshot): EffectShape {
+    const ammunition = event.projectile?.ammunition
+    if (ammunition === 'pebble' || ammunition === 'wooden_arrow') return ammunition
     if (isArrowAbility(event.abilityId)) return 'arrow'
     if (event.abilityId === 'spark') return 'spark'
     if (event.abilityId === 'skeleton_strike') return 'bone'
-    if (actor.basicAttackKind === 'arrow') return 'arrow'
-    if (actor.basicAttackKind === 'spark') return 'spark'
-    return 'slash'
+    const basic = actor.basicAttackKind ?? 'melee'
+    return basic === 'melee' ? 'slash' : basic
 }
 export function combatEffectCues(event: GameEventPayload, actor: CharacterSnapshot): EffectCue[] {
     const deity = eventDeity(event, actor)
@@ -114,13 +115,11 @@ function attackCues(
     base: Omit<EffectCue, 'kind'>
 ): EffectCue[] {
     if (actor.archetype === 'skeleton' && !actor.equipment.weapon && !event.abilityId) return []
-    if (
-        (!isArrowAbility(event.abilityId) && event.abilityId !== 'spark') ||
-        event.phase === undefined
-    )
-        return [attackCue(event, actor, base)]
-    if (event.phase === 'completed' && event.projectile) return [attackCue(event, actor, base)]
-    if (event.phase !== 'started' || event.abilityId === 'spark') return []
+    const { abilityId, phase, projectile } = event
+    const aimed = isArrowAbility(abilityId) || abilityId === 'spark'
+    if (!aimed || phase === undefined) return [attackCue(event, actor, base)]
+    if (phase === 'completed' && projectile) return [attackCue(event, actor, base)]
+    if (phase !== 'started' || abilityId === 'spark') return []
     return [
         {
             kind: 'aim',
@@ -128,7 +127,7 @@ function attackCues(
             targetId: actor.id,
             deity: base.deity,
             color: base.color,
-            duration: event.durationMs ?? ABILITY_DEFINITIONS[event.abilityId].windupMs,
+            duration: event.durationMs ?? ABILITY_DEFINITIONS[abilityId].windupMs,
             aimActionId: event.actionId,
             count: 0,
         },
@@ -257,7 +256,7 @@ function attackCue(
     base: Omit<EffectCue, 'kind'>
 ): EffectCue {
     const kind = attackShape(event, actor)
-    const travel = ['arrow', 'spark', 'fireball'].includes(kind)
+    const physical = ['arrow', 'wooden_arrow', 'pebble'].includes(kind)
     const colors: Partial<Record<EffectShape, string>> = {
         arrow: '#dfe5e8',
         spark: SPARK_COLOR,
@@ -267,11 +266,11 @@ function attackCue(
         ...base,
         kind,
         fromId: actor.id,
-        travel,
+        travel: physical || kind === 'spark' || kind === 'fireball',
         color: colors[kind] ?? base.color,
         duration: attackDuration(event, kind),
         ...(event.projectile ? { projectile: event.projectile } : {}),
-        count: kind === 'arrow' ? 0 : 6,
+        count: physical ? 0 : 6,
     }
 }
 

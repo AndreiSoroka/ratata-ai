@@ -1,7 +1,10 @@
 import {
     type AdventureSnapshot,
+    ARROW_BUNDLE_SIZE,
+    arrowItemIds,
     CLOTHING_ITEMS,
     clothingItemIds,
+    ITEM_DEFINITIONS,
     MARKET_MAX_TRADE_QUANTITY,
     type MarketSide,
     type MarketSnapshot,
@@ -76,6 +79,37 @@ export default meta
 type Story = StoryObj<StoryArgs>
 
 export const Default: Story = {}
+
+export const ArrowBundles: Story = {
+    args: {
+        gold: 15,
+        market: {
+            ...cityMarketExample,
+            rows: arrowItemIds.map((itemId) => {
+                const definition = ITEM_DEFINITIONS[itemId]
+                const row = {
+                    itemId,
+                    label: definition.name,
+                    stock: 20,
+                    target: 20,
+                    capacity: 40,
+                    lotSize: ARROW_BUNDLE_SIZE,
+                    basePrice: definition.price ?? 0,
+                    fixedPrice: true,
+                    consumptionPer10Minutes: 0,
+                    deliveredLast10Minutes: 0,
+                    consumedLast10Minutes: 0,
+                    spoiledLast10Minutes: 0,
+                }
+                return {
+                    ...row,
+                    buyPrice: quoteMarketTrade(row, 'buy', row.lotSize),
+                    sellPrice: null,
+                }
+            }),
+        },
+    },
+}
 
 export const Blocked: Story = { args: { blocked: true } }
 

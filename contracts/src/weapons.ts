@@ -1,4 +1,11 @@
-import type { CharacterArchetype } from './index'
+import type {
+    AbilityId,
+    CharacterArchetype,
+    DeityId,
+    EquipmentSlotId,
+    EquipmentSnapshot,
+    ItemId,
+} from './index'
 import { isItemBroken, ITEM_DEFINITIONS, type ItemCondition } from './inventory'
 
 /** One ordinary human strike, before earned constellation modifiers. */
@@ -23,6 +30,7 @@ export const BACKUP_KNIFE = {
     maxDamage: 4,
 } as const
 export interface CombatWeapon {
+    meleeCompatible: boolean
     kind: 'knife' | 'sword' | 'axe' | 'other' | 'natural'
     name: string
     description?: string
@@ -41,18 +49,19 @@ export function resolveCombatWeapon(
             ? {
                   ...BACKUP_KNIFE,
                   kind: 'knife',
+                  meleeCompatible: true,
                   bladeCompatible: true,
                   broken: false,
               }
             : {
                   kind: 'natural',
+                  meleeCompatible: true,
                   name: 'Обычный удар',
                   bladeCompatible: false,
                   broken: false,
               }
     }
-    const sword =
-        weapon.itemId === 'old_sword' || weapon.itemId === 'simple_sword'
+    const sword = ITEM_DEFINITIONS[weapon.itemId].blade === true
     const axe = weapon.itemId === 'axe' || weapon.itemId === 'stone_axe'
     const definition = ITEM_DEFINITIONS[weapon.itemId]
     return {
@@ -60,6 +69,61 @@ export function resolveCombatWeapon(
         name: sword ? 'Удар мечом' : axe ? 'Удар топором' : 'Удар оружием',
         ...definition.weapon,
         bladeCompatible: sword,
+        meleeCompatible: definition.weapon !== undefined,
         broken: isItemBroken(weapon),
     }
+}
+
+export function displacedEquipmentSlots(
+    equipment: EquipmentSnapshot,
+    itemId: ItemId,
+    slot: EquipmentSlotId
+): EquipmentSlotId[] {
+    const slots: EquipmentSlotId[] = equipment[slot] !== undefined ? [slot] : []
+    if (
+        slot === 'weapon' &&
+        ITEM_DEFINITIONS[itemId].hands === 2 &&
+        equipment.offhand !== undefined
+    ) {
+        slots.push('offhand')
+    }
+    if (
+        slot === 'offhand' &&
+        equipment.weapon !== undefined &&
+        ITEM_DEFINITIONS[equipment.weapon.itemId].hands === 2
+    ) {
+        slots.push('weapon')
+    }
+    return slots
+}
+
+export function magicWeaponMultiplier(
+    equipment: EquipmentSnapshot,
+    id: AbilityId
+): number {
+    const weapon = equipment.weapon
+    if (weapon === undefined || isItemBroken(weapon)) {
+        return 1
+    }
+    const magic = ITEM_DEFINITIONS[weapon.itemId].magic
+    return magic !== undefined &&
+        (id === 'fireball' ||
+            id === 'greater_fireball' ||
+            (id === 'spark' && !magic.fireOnly))
+        ? magic.multiplier
+        : 1
+}
+
+export function matchingAmulet(equipment: EquipmentSnapshot, deityId: DeityId) {
+    for (const slot of ['weapon', 'offhand'] as const) {
+        const item = equipment[slot]
+        if (item === undefined || isItemBroken(item)) {
+            continue
+        }
+        const amulet = ITEM_DEFINITIONS[item.itemId].amulet
+        if (amulet?.deityId === deityId) {
+            return { slot, ...amulet }
+        }
+    }
+    return undefined
 }

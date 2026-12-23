@@ -11,6 +11,7 @@ import {
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
 import { RuntimeSnapshotStream } from '../src/game/runtime/runtimeSnapshotStream'
+import { buyStarterBow } from './starter-market'
 import {
     areaId,
     dummyId,
@@ -22,6 +23,7 @@ import {
     waitForAttackIdle,
     waitForTrainingFrame,
 } from './training-ground-fixture'
+import { captureInitialSnapshot } from './world-navigation'
 import { selectedWorldTarget } from './world-target-ui'
 
 test('shows the learned prayer radius in the authored training interior without a target', async ({
@@ -131,33 +133,9 @@ for (const mobile of [false, true]) {
     test(`trains with ordinary attacks and clears guides outside the pen (${mobile ? 'mobile' : 'desktop'})`, async ({
         page,
     }, info) => {
-        test.setTimeout(150_000)
-        const hits: GameEventPayload[] = []
-        const arrowPhases: GameEventPayload[] = []
-        let socketUrl = ''
-        page.on('websocket', (socket) => {
-            if (new URL(socket.url()).pathname !== '/ws' || socketUrl) return
-            socketUrl = socket.url()
-            socket.on('framereceived', (frame) => {
-                if (typeof frame.payload !== 'string') return
-                const message = JSON.parse(frame.payload) as {
-                    type: string
-                    event?: GameEventPayload
-                }
-                if (
-                    message.type === 'event' &&
-                    message.event?.kind === 'damage' &&
-                    message.event.targetId === dummyId
-                )
-                    hits.push(message.event)
-                if (
-                    message.type === 'event' &&
-                    message.event?.kind === 'attack' &&
-                    isArrowAbility(message.event.abilityId)
-                )
-                    arrowPhases.push(message.event)
-            })
-        })
+        test.setTimeout(240_000)
+        const initialSnapshot = captureInitialSnapshot(page)
+        const { hits, arrowPhases, socketUrl } = recordTrainingShots(page)
         await page.setViewportSize(
             mobile ? { width: 390, height: 844 } : { width: 1280, height: 800 }
         )
@@ -179,6 +157,11 @@ for (const mobile of [false, true]) {
         const before = await dummyState(page)
         await expectCloseQuickShot(page, playerId, arrowPhases, hits, before.position)
         expect(await dummyState(page)).toEqual(before)
+        await page.keyboard.press('Escape')
+        await buyStarterBow(page, initialSnapshot()!)
+        await navigate(page, yard.closeDiagonal)
+        await canvas.focus()
+        await selectTrainingTarget(page)
         await page.getByRole('button', { name: /^3: Снайперский выстрел/ }).click()
         await expectArrowHit(playerId, 'sniper_shot', arrowPhases, hits)
         await waitForAttackIdle(page)
@@ -214,7 +197,7 @@ for (const mobile of [false, true]) {
         // A second ranger connects and walks through the same validated socket
         // commands. Its shot is observed from outside without opening another
         // WebGL page or changing either character's authoritative state.
-        const guest = await shootAsGuest(socketUrl, `${name}-g`, yard.inside)
+        const guest = await shootAsGuest(socketUrl(), `${name}-g`, yard.closeDiagonal)
         expect(guest.amount).toBeGreaterThan(0)
         await expect
             .poll(() => hits.slice(outsideHit).some((hit) => hit.actorId === guest.actorId))
@@ -287,6 +270,36 @@ async function playerPosition(page: Page) {
     return page.evaluate(() => window.__ratataTest!.getState().player!.position)
 }
 
+function recordTrainingShots(page: Page) {
+    const hits: GameEventPayload[] = []
+    const arrowPhases: GameEventPayload[] = []
+    let socketUrl = ''
+    page.on('websocket', (socket) => {
+        if (new URL(socket.url()).pathname !== '/ws' || socketUrl) return
+        socketUrl = socket.url()
+        socket.on('framereceived', (frame) => {
+            if (typeof frame.payload !== 'string') return
+            const message = JSON.parse(frame.payload) as {
+                type: string
+                event?: GameEventPayload
+            }
+            if (
+                message.type === 'event' &&
+                message.event?.kind === 'damage' &&
+                message.event.targetId === dummyId
+            )
+                hits.push(message.event)
+            if (
+                message.type === 'event' &&
+                message.event?.kind === 'attack' &&
+                isArrowAbility(message.event.abilityId)
+            )
+                arrowPhases.push(message.event)
+        })
+    })
+    return { hits, arrowPhases, socketUrl: () => socketUrl }
+}
+
 async function expectCloseQuickShot(
     page: Page,
     playerId: string | undefined,
@@ -302,7 +315,7 @@ async function expectCloseQuickShot(
     expect(quickHit?.hitQuality).toMatch(/weak|normal|strong|critical/)
     expect(
         phases.find((event) => event.actionId === quickHit?.actionId && event.phase === 'completed')
-    ).toMatchObject({ projectile: { origin, endpoint: targetPosition } })
+    ).toMatchObject({ projectile: { origin, endpoint: targetPosition, ammunition: 'pebble' } })
     await waitForAttackIdle(page)
     expect(await playerPosition(page)).toEqual(origin)
 }
@@ -330,6 +343,7 @@ async function expectArrowHit(
     else expect(started?.targetId).toBe(dummyId)
     expect(completed).toMatchObject({ actionId: started!.actionId })
     expect(completed?.projectile).toBeDefined()
+    if (abilityId === 'sniper_shot') expect(completed?.projectile?.ammunition).toBe('wooden_arrow')
     const hit = () => hits.find((event) => event.actionId === started?.actionId)
     await expect.poll(() => hit()?.amount).toBeGreaterThan(0)
     return hit()

@@ -5,6 +5,7 @@ import type {
 
 import type { AbilityContext } from './abilityContext'
 import type { GameCharacter } from './character'
+import { wearEquippedItem } from './itemDurability'
 import {
     advanceMagicProjectile,
     type MagicProjectile,
@@ -99,6 +100,7 @@ export class MagicCombat {
             const result = advanceMagicProjectile(projectile, context)
             if (wasWindingUp && (projectile.launched || result !== undefined)) {
                 this.windingUp.delete(projectile.actor)
+                events.push(...wearReleasedFocus(projectile, now))
             }
             if (result === undefined) {
                 continue
@@ -198,4 +200,12 @@ export function ensureMagicCombat(
     const combat = context.magic ?? magicCombatFor(actor) ?? new MagicCombat()
     bindMagicCombat(combat, new Set([actor, ...context.characters]))
     return combat
+}
+
+function wearReleasedFocus(projectile: MagicProjectile, now: number) {
+    return projectile.launched &&
+        projectile.abilityId !== 'ash_exhaustion' &&
+        projectile.focusInstanceId !== undefined
+        ? wearEquippedItem(projectile.actor, 'weapon', now)
+        : []
 }

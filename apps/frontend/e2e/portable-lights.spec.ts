@@ -17,9 +17,10 @@ test('buys, equips, swaps and unequips portable lights through the shop and inve
     await page.addStyleTag({ content: '.test-panel { display: none !important }' })
 
     const sources = initialSnapshot()?.adventure?.resourceNodes ?? []
+    // The equipment scenario can already have used three fibers for boots.
     const supplies = [
-        { itemId: 'fiber', name: 'Волокно', quantity: 8 },
-        { itemId: 'brushwood', name: 'Хворост', quantity: 2 },
+        { itemId: 'fiber', name: 'Волокно', quantity: 5 },
+        { itemId: 'brushwood', name: 'Хворост', quantity: 5 },
     ] as const
     for (const { itemId, quantity } of supplies)
         await gatherStarterMaterial(page, sources, itemId, quantity)
@@ -89,6 +90,7 @@ test('buys, equips, swaps and unequips portable lights through the shop and inve
     await page.keyboard.press('KeyI')
     await expect(bag).toBeVisible()
     await lightSlot.click()
+    await bag.getByRole('button', { name: 'Снять', exact: true }).click()
     await expect.poll(light).toBeUndefined()
     await expect(lightSlot).toHaveAccessibleName('Свет')
     await expect(bag.getByRole('button', { name: 'Фонарь', exact: true })).toBeVisible()

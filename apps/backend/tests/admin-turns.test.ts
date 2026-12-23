@@ -360,15 +360,8 @@ function expectRecordedWirePrompt(
     )
     expect(attempt?.input['observation']).toMatchObject({
         knownPlaces: {
-            rows: [
-                [
-                    'location:map-2-2',
-                    'location',
-                    'Новогород',
-                    'map-2-2',
-                    'Здесь',
-                ],
-            ],
+            columns: ['key', 'name', 'direction'],
+            rows: [['location:map-2-2', 'Новогород', 'Здесь']],
         },
     })
     expect(wire.input).toBe(

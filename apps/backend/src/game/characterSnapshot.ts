@@ -5,6 +5,7 @@ import type {
 } from '@my-game-ratata/contracts'
 
 import { snapshotAbilities } from './abilityState'
+import { availableAmmunition } from './ammunition'
 import type { GameCharacter } from './character'
 import { displayVisualId } from './characterAppearance'
 import { snapshotControl } from './characterControl'
@@ -124,6 +125,9 @@ function snapshotCarriedItems(
     includePrivate: boolean
 ) {
     const equipment = snapshotEquipment(character.equipment)
+    const ammunition = includePrivate
+        ? availableAmmunition(character)
+        : undefined
     if (!includePrivate) {
         delete equipment.light
     }
@@ -133,6 +137,7 @@ function snapshotCarriedItems(
         : undefined
     return {
         equipment,
+        ...(ammunition !== undefined ? { ammunition } : {}),
         inventory: character.inventory.map(snapshotItem),
         ...(lightSource === undefined ? {} : { lightSource }),
         ...(equipmentChange === undefined

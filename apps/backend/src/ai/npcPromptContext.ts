@@ -1,5 +1,6 @@
 import type { MarketRow, MarketSnapshot } from '@my-game-ratata/contracts'
 
+import { packResourceChecks } from './npcPromptResources'
 import type { NpcAiTarget } from './observationTypes'
 import type { NpcAiContext } from './types'
 
@@ -63,6 +64,7 @@ const marketColumns = [
     'capacity',
     'basePrice',
     'fixedPrice',
+    'lotSize',
     'consumptionPer10Minutes',
     'buyPrice',
     'sellPrice',
@@ -76,19 +78,38 @@ function packObservationTables(context: NpcAiContext) {
         context.observation
     const navigationRows = targets.flatMap(packNavigationTarget)
     const navigationKeys = new Set(navigationRows.map(({ key }) => key))
+    const { resourceChecks, ...self } = observation.self
+    // Building routes omit the local map ID. Landmarks already use the full place key.
+    const names = new Map(knownPlaces?.map(({ key, name }) => [key, name]))
+    const namedRoutes = navigationRows.every(({ key, kind, id, name }) => {
+        const place = `${kind}:${observation.locationId}:${id}`
+        return (
+            (key === `${kind}:${id}` || key === place) &&
+            names.get(place) === name
+        )
+    })
+    const keyedPlaces = knownPlaces?.every(({ key, kind, locationId }) =>
+        kind === 'location'
+            ? key === `location:${locationId}`
+            : key.startsWith(`${kind}:${locationId}:`)
+    )
     return {
         ...context,
         observation: {
             ...observation,
+            self: {
+                ...self,
+                resourceChecks: packResourceChecks(resourceChecks),
+            },
             targets: targets.filter(({ key }) => !navigationKeys.has(key)),
             ...(navigationRows.length === 0
                 ? {}
                 : {
                       navigationTargets: packRows(navigationRows, [
                           'key',
-                          'kind',
-                          'id',
-                          'name',
+                          ...(namedRoutes
+                              ? []
+                              : (['kind', 'id', 'name'] as const)),
                           'position',
                           'entered',
                           'direction',
@@ -102,9 +123,10 @@ function packObservationTables(context: NpcAiContext) {
                 : {
                       knownPlaces: packRows(knownPlaces, [
                           'key',
-                          'kind',
                           'name',
-                          'locationId',
+                          ...(keyedPlaces === true
+                              ? []
+                              : (['kind', 'locationId'] as const)),
                           'direction',
                       ]),
                   }),
@@ -154,17 +176,34 @@ function packCity(city: NonNullable<NpcAiContext['observation']['city']>) {
         ...(residentHomes === undefined
             ? {}
             : {
-                  residentHomes: packRows(residentHomes, [
-                      'id',
-                      'name',
-                      'position',
-                  ]),
+                  residentHomes: packRows(
+                      residentHomes.map(({ position, ...home }) => ({
+                          ...home,
+                          position: [position.x, position.y],
+                      })),
+                      ['id', 'name', 'position']
+                  ),
               }),
     }
 }
 
 function packMarket({ rows, ...market }: MarketSnapshot) {
-    return { ...market, ...packRows(rows, marketColumns) }
+    const zeros = marketColumns.filter(
+        (column) =>
+            column.endsWith('Last10Minutes') &&
+            rows.every((row) => row[column] === 0)
+    )
+    return {
+        ...market,
+        defaults:
+            zeros.length === 0
+                ? undefined
+                : Object.fromEntries(zeros.map((column) => [column, 0])),
+        ...packRows(
+            rows,
+            marketColumns.filter((column) => !zeros.includes(column))
+        ),
+    }
 }
 
 function packRows<Row extends object>(

@@ -1,5 +1,6 @@
 import {
     characterEquipmentSlots,
+    displacedEquipmentSlots,
     type EquipmentChangeSnapshot,
     type EquipmentSlotId,
     type GameEventPayload,
@@ -11,8 +12,8 @@ import { cancelCharacterControl } from './characterControl'
 import { invalidateWeaponAction } from './combatState'
 import {
     canAddInventoryItems,
+    canEquipFromBag,
     equipInventoryItem,
-    itemFitsSlot,
     preferredEquipmentSlot,
     unequipItem,
 } from './inventory'
@@ -50,6 +51,7 @@ interface PendingChange {
 const pending = new WeakMap<GameCharacter, PendingChange>()
 const slotDuration: Record<EquipmentSlotId, number> = {
     weapon: 1000,
+    offhand: 1000,
     boots: 2000,
     light: 1000,
     body: 3000,
@@ -72,7 +74,8 @@ export function canWearEquipmentSlot(
 export function beginInventoryEquip(
     actor: GameCharacter,
     instanceId: string,
-    now: number
+    now: number,
+    destination?: EquipmentSlotId
 ): EquipmentChangeResult {
     const item = actor.inventory.find(
         (candidate) => candidate.instanceId === instanceId
@@ -80,26 +83,31 @@ export function beginInventoryEquip(
     if (item === undefined) {
         return unavailable()
     }
-    const slot = preferredEquipmentSlot(item)
+    const slot = destination ?? preferredEquipmentSlot(item)
     if (
         slot === undefined ||
         !canWearEquipmentSlot(actor, slot) ||
-        !itemFitsSlot(item, slot) ||
+        !canEquipFromBag(actor.inventory, actor.equipment, item, slot) ||
         reservedInventoryQuantity(actor.inventory, instanceId) > 0
     ) {
         return unavailable()
     }
-    const previous = actor.equipment[slot]
+    const watched: EquipmentSlotId[] =
+        slot === 'weapon' || slot === 'offhand' ? ['weapon', 'offhand'] : [slot]
+    const previous = watched.map((key) => actor.equipment[key]?.instanceId)
+    const replaces = displacedEquipmentSlots(actor.equipment, item.itemId, slot)
     return beginEquipmentChange(
         actor,
         {
             slot,
             itemId: item.itemId,
-            action: previous === undefined ? 'equip' : 'swap',
+            action: replaces.length === 0 ? 'equip' : 'swap',
             complete: () => {
                 if (
-                    actor.equipment[slot]?.instanceId !==
-                        previous?.instanceId ||
+                    watched.some(
+                        (key, index) =>
+                            actor.equipment[key]?.instanceId !== previous[index]
+                    ) ||
                     !canWearEquipmentSlot(actor, slot)
                 ) {
                     return undefined
@@ -107,7 +115,8 @@ export function beginInventoryEquip(
                 const equipped = equipInventoryItem(
                     actor.inventory,
                     actor.equipment,
-                    instanceId
+                    instanceId,
+                    slot
                 )
                 return equipped === undefined ? undefined : []
             },
@@ -249,7 +258,7 @@ export function advanceEquipmentChange(
     if (events === undefined) {
         return [interrupted(actor, view)]
     }
-    if (view.slot === 'weapon') {
+    if (view.slot === 'weapon' || view.slot === 'offhand') {
         invalidateWeaponAction(actor, now)
     }
     resetMartyrStreak(actor)

@@ -346,15 +346,21 @@ it('lets visible danger interrupt Kaplya’s route and increases separation from
 it('makes a real ranged attack with Bran and a real melee attack once the enemy closes', async () => {
     const { player, npc, room, east } = fixture('npc_veteran_1')
     npc.locationId = east.id
-    const enemies = room
+    const target = room
         .charactersFor(npc)
-        .filter((actor) => actor.faction === 'monsters')
-    const target = enemies.find((actor) => actor.archetype === 'slime')
+        .find(
+            (actor) =>
+                actor.faction === 'monsters' && actor.archetype === 'slime'
+        )
     if (target === undefined) {
         throw new Error('Expected an ordinary enemy')
     }
-    for (const enemy of enemies) {
-        enemy.tags.add('offline')
+    // Keep monsters from neighboring maps from arriving during the timed swap.
+    for (const id of room.characterIds()) {
+        const enemy = room.getCharacter(id)
+        if (enemy?.faction === 'monsters') {
+            enemy.tags.add('offline')
+        }
     }
     npc.position = { x: 96, y: 96 }
     player.actor.position = { ...npc.position }
@@ -367,8 +373,12 @@ it('makes a real ranged attack with Bran and a real melee attack once the enemy 
     expect(hasStar(npc, 'blade.root')).toBe(true)
     expect(hasStar(npc, 'arrow.root')).toBe(true)
     room.start()
-    await waitForNpcAi(() => npc.pendingAttack?.abilityId === 'shot', 1_000)
+    await waitForNpcAi(() => npc.pendingAttack?.abilityId === 'shot', 4_000)
+    expect(npc.equipment.weapon?.itemId).toBe('simple_bow')
     await waitForNpcAi(() => target.hp < 100, 1_000)
+    expect(
+        npc.inventory.find((item) => item.itemId === 'wooden_arrow')?.quantity
+    ).toBe(29)
     target.tags.add('offline')
     await vi.advanceTimersByTimeAsync(1_500)
     target.tags.delete('offline')
@@ -382,7 +392,7 @@ it('makes a real ranged attack with Bran and a real melee attack once the enemy 
                     message.event.actorId === npc.id &&
                     message.event.abilityId === undefined
             ),
-        1_000
+        4_000
     )
     expect(npc.equipment.weapon?.itemId).toBe('old_sword')
 })

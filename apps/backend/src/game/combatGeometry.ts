@@ -14,7 +14,13 @@ import { distance } from './math'
 export function buildAttackZones(
     actor: Pick<
         GameCharacter,
-        'archetype' | 'config' | 'position' | 'facing' | 'id' | 'progression'
+        | 'archetype'
+        | 'config'
+        | 'position'
+        | 'facing'
+        | 'id'
+        | 'progression'
+        | 'equipment'
     >,
     tileSize: number,
     position = actor.position,

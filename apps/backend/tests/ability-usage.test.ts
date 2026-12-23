@@ -8,7 +8,7 @@ import {
 } from '../src/game/combat'
 import { observeCharacterCombat } from '../src/game/combatObservation'
 import { NavigationService } from '../src/game/navigation'
-import { abilityContext, abilityHero } from './abilityTestHelpers'
+import { abilityContext, abilityHero, equipTestBow } from './abilityTestHelpers'
 
 describe('public effective ability usage', () => {
     it('projects Pommel Strike in local, down-facing pixels for the current map', () => {
@@ -175,6 +175,7 @@ it('keeps the fraction for portal prices and reveals the rounded amount only to 
 function trainedActor() {
     const actor = abilityHero('arcanist')
     actor.abilities.known.add('shot')
+    equipTestBow(actor)
     actor.abilities.known.add('pray')
     for (const id of [
         'arrow.range1',

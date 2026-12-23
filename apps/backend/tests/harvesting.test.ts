@@ -108,7 +108,7 @@ describe('shared authoritative logging and mining', () => {
 
     it('wears a sword twenty times faster and enforces its longer work lock', () => {
         const f = fixture()
-        const sword = createItemInstance('old_sword')
+        const sword = createItemInstance('simple_sword')
         f.actor.equipment.weapon = sword
         const energy = f.actor.energy
         f.gather()
@@ -297,7 +297,7 @@ describe('artisan logging', () => {
         f.actor.progression.constellations.opened.add(ARTISAN_STARS.root)
         expect(f.gather()[0]?.kind).toBe('notice')
         expect(f.actor.equipment.weapon).toBe(sword)
-        expect(sword.durability).toBe(200)
+        expect(sword.durability).toBe(40)
         expect(reserved.durability).toBe(1000)
         expect(working.durability).toBe(99)
     })

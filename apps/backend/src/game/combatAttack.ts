@@ -6,11 +6,11 @@ import {
     HUMAN_MELEE_RULES,
     isArrowAbility,
     isBladeAttackAbility,
-    isItemBroken,
     type ProjectilePath,
 } from '@my-game-ratata/contracts'
 
 import { knowsAbility } from './abilityState'
+import { attackEquipmentReady, projectileFor } from './attackEquipment'
 import { prepareComboTarget } from './bladeCombo'
 import { attemptBladeTechnique } from './bladeTechniques'
 import type { GameCharacter } from './character'
@@ -45,7 +45,11 @@ export function attemptAttack(context: AttackContext): GameEventPayload[] {
         )
     }
     const { actor, now } = context
-    if (brokenWeapon(actor) || !ready(context) || !prepareTarget(context)) {
+    if (
+        !attackEquipmentReady(actor) ||
+        !ready(context) ||
+        !prepareTarget(context)
+    ) {
         return []
     }
     actor.attackZones = buildAttackZones(actor, context.tileSize)
@@ -109,15 +113,21 @@ export function attemptAbilityAttack(
     if (geometry === undefined) {
         return []
     }
-    const arrow = isArrowAbility(id)
-        ? startArrowAttack(
-              context,
-              id,
-              definition.range,
-              id === 'shot' && definition.movementMs === 0,
-              selected
-          )
-        : undefined
+    let arrow: ArrowAttack | undefined
+    if (isArrowAbility(id)) {
+        const ammunition = projectileFor(actor, id)
+        if (ammunition === undefined) {
+            return []
+        }
+        arrow = startArrowAttack(
+            context,
+            id,
+            definition.range,
+            id === 'shot' && definition.movementMs === 0,
+            selected,
+            ammunition
+        )
+    }
     return [
         payAbilityAttack(context, id, definition, geometry, arrow, selected),
     ]
@@ -247,17 +257,11 @@ function abilityStartReady(
     id: AttackAbilityId
 ): boolean {
     return (
-        !(id === 'skeleton_strike' && brokenWeapon(context.actor)) &&
+        attackEquipmentReady(context.actor, id) &&
         !attackAbilityMovementBlocked(context.actor, id, context.now) &&
         ready(context) &&
         abilityReady(context.actor, id, context.now) &&
         prepareTarget(context, id)
-    )
-}
-function brokenWeapon(actor: GameCharacter): boolean {
-    return (
-        actor.equipment.weapon !== undefined &&
-        isItemBroken(actor.equipment.weapon)
     )
 }
 function abilityReady(

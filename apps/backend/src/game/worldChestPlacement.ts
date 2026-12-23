@@ -54,7 +54,13 @@ export function createWorldChests(
     )
     for (const { id, position, rich } of spawns) {
         chests.set(id, {
-            contents: generateChestContents(rich, random, dungeon, realNow),
+            contents: generateChestContents(
+                rich,
+                random,
+                dungeon,
+                realNow,
+                locationId
+            ),
             id,
             opened: false,
             position,

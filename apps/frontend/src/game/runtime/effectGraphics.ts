@@ -7,6 +7,8 @@ export type EffectShape =
     | PrayerShape
     | 'aim'
     | 'arrow'
+    | 'wooden_arrow'
+    | 'pebble'
     | 'spark'
     | 'fireball'
     | 'slash'
@@ -36,10 +38,10 @@ function aim(ctx: Context): void {
     ctx.lineTo(0, -3)
     ctx.stroke()
 }
-function arrow(ctx: Context): void {
+function arrow(ctx: Context, wooden = false): void {
     ctx.fillStyle = '#caa76b'
     ctx.fillRect(-16, -1, 29, 2)
-    ctx.fillStyle = '#dfe5e8'
+    ctx.fillStyle = wooden ? '#e5c186' : '#dfe5e8'
     ctx.beginPath()
     ctx.moveTo(18, 0)
     ctx.lineTo(9, -4)
@@ -49,6 +51,15 @@ function arrow(ctx: Context): void {
     ctx.fillStyle = '#acced0'
     ctx.fillRect(-16, -4, 5, 2)
     ctx.fillRect(-16, 2, 5, 2)
+}
+function pebble(ctx: Context): void {
+    ctx.fillStyle = '#5c564e'
+    ctx.fillRect(-3, -2, 6, 4)
+    ctx.fillRect(-2, -3, 4, 6)
+    ctx.fillStyle = '#b7ada0'
+    ctx.fillRect(-2, -2, 4, 3)
+    ctx.fillStyle = '#e2dac7'
+    ctx.fillRect(-1, -2, 2, 1)
 }
 function spark(ctx: Context): void {
     ctx.fillStyle = SPARK_COLOR
@@ -164,6 +175,8 @@ export function drawEffectGraphic(
     const renderers: Partial<Record<EffectShape, (ctx: Context) => void>> = {
         aim,
         arrow,
+        wooden_arrow: (context) => arrow(context, true),
+        pebble,
         spark,
         fireball,
         barrier,

@@ -1,3 +1,10 @@
+import { ARMORY_ITEMS, arrowItemIds, extraGearIds } from './armory'
+export {
+    type ArrowItemId,
+    arrowItemIds,
+    extraGearIds,
+    isArrowItem,
+} from './armory'
 import { CARTOGRAPHY_SUPPLY_IDS } from './cartography'
 import { CARTOGRAPHY_ITEMS } from './cartographyItems'
 import { CLOTHING_ITEMS, clothingItemIds } from './clothing'
@@ -5,6 +12,7 @@ import { APPLE_ITEM, BAKED_ITEM_DEFINITIONS, BAKED_ITEM_IDS } from './cooking'
 import type { CharacterArchetype } from './creatures'
 import { HERB_ITEM_DEFINITIONS } from './herbs'
 import type { ItemInstanceSnapshot } from './index'
+import type { ItemDefinition } from './inventoryTypes'
 import { PLOT_ITEM_IDS, PLOT_ITEMS } from './plotItems'
 import { PORTABLE_LIGHT_ITEMS } from './portableLights'
 import { TROPHY_ITEM_DEFINITIONS } from './questTrophies'
@@ -14,6 +22,8 @@ export { CLOTHING_ITEMS, clothingItemIds } from './clothing'
 export const INVENTORY_CAPACITY = 50
 
 export const itemIds = [
+    ...extraGearIds,
+    ...arrowItemIds,
     ...clothingItemIds,
     'food',
     'old_sword',
@@ -57,7 +67,13 @@ export function isConcreteItemId(
     return typeof value === 'string' && concreteItemIds.has(value)
 }
 
-export const equipmentSlotIds = ['weapon', 'boots', 'light', 'body'] as const
+export const equipmentSlotIds = [
+    'weapon',
+    'offhand',
+    'body',
+    'boots',
+    'light',
+] as const
 export type EquipmentSlotId = (typeof equipmentSlotIds)[number]
 
 export const characterEquipmentSlots: Record<
@@ -70,57 +86,18 @@ export const characterEquipmentSlots: Record<
     slime: [],
 }
 
-export type InventoryActionKind = 'discard' | 'drop' | 'eat' | 'equip' | 'stash'
+export type InventoryActionKind =
+    'discard' | 'drop' | 'eat' | 'equip' | 'stash' | 'select_ammo'
 
 export type EquipmentActionKind = 'unequip'
 
-export interface ItemWeaponStats {
-    maxDamage: number
-    minDamage: number
-}
-
-export interface ItemStatBonuses {
-    armor?: number
-    dodgeChance?: number
-    footstepRadiusMultiplier?: number
-    moveSpeedMultiplier?: number
-}
-
-interface GatheringCapability {
-    energy: number
-    durationMs: number
-    wear: number
-}
-
-export interface ItemDefinition {
-    maxStack?: number
-    description?: string
-    equipmentSlots?: readonly EquipmentSlotId[]
-    healHp?: number
-    restoreMana?: number
-    restoreEnergy?: number
-    restoreSatiety?: number
-    shelfLifeMs?: number
-    id: ItemId
-    name: string
-    price?: number
-    maxDurability?: number
-    gathering?: {
-        tree?: GatheringCapability & { removalEnergy?: number }
-        stone?: GatheringCapability
-        bush?: GatheringCapability
-    }
-    fullRepairPrice?: number
-    durabilityWear?: {
-        attack?: number
-        walkPixels?: number
-        hit?: number
-    }
-    statBonuses?: ItemStatBonuses
-    weapon?: ItemWeaponStats
-}
-
+export type {
+    ItemDefinition,
+    ItemStatBonuses,
+    ItemWeaponStats,
+} from './inventoryTypes'
 export const ITEM_DEFINITIONS: Record<ItemId, ItemDefinition> = {
+    ...ARMORY_ITEMS,
     ...CLOTHING_ITEMS,
     ...BAKED_ITEM_DEFINITIONS,
     ...HERB_ITEM_DEFINITIONS,
@@ -239,6 +216,8 @@ export const ITEM_DEFINITIONS: Record<ItemId, ItemDefinition> = {
     },
     food: APPLE_ITEM,
     old_sword: {
+        hands: 1,
+        blade: true,
         gathering: {
             tree: { energy: 20, removalEnergy: 10, durationMs: 4000, wear: 20 },
             bush: { energy: 2, durationMs: 600, wear: 1 },
@@ -247,7 +226,7 @@ export const ITEM_DEFINITIONS: Record<ItemId, ItemDefinition> = {
         id: 'old_sword',
         name: 'Old Sword',
         price: 12,
-        maxDurability: 200,
+        maxDurability: 40,
         fullRepairPrice: 5,
         durabilityWear: { attack: 1 },
         weapon: {
@@ -256,6 +235,8 @@ export const ITEM_DEFINITIONS: Record<ItemId, ItemDefinition> = {
         },
     },
     simple_sword: {
+        hands: 1,
+        blade: true,
         gathering: {
             tree: { energy: 20, removalEnergy: 10, durationMs: 4000, wear: 20 },
             bush: { energy: 2, durationMs: 600, wear: 1 },

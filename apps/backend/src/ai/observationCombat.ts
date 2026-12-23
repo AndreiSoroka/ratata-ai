@@ -124,6 +124,7 @@ function inAttackReach(
     const pose = {
         id: actor.id,
         config: actor.config,
+        equipment: actor.equipment,
         archetype: actor.archetype,
         progression: actor.progression,
         position: origin,

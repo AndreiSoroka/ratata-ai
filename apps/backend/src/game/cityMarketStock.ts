@@ -113,6 +113,9 @@ export function cityMarketSnapshot(
                 capacity: definition.target * 2,
                 basePrice: definition.basePrice,
                 ...(definition.fixedPrice === true ? { fixedPrice: true } : {}),
+                ...(definition.lotSize === undefined
+                    ? {}
+                    : { lotSize: definition.lotSize }),
                 consumptionPer10Minutes: definition.consumption,
                 buyPrice: null,
                 sellPrice: null,
@@ -120,7 +123,7 @@ export function cityMarketSnapshot(
                 consumedLast10Minutes: consumed.get(definition.itemId) ?? 0,
                 spoiledLast10Minutes: spoiled.get(definition.itemId) ?? 0,
             }
-            row.buyPrice = quoteMarketTrade(row, 'buy', 1)
+            row.buyPrice = quoteMarketTrade(row, 'buy', row.lotSize ?? 1)
             row.sellPrice = quoteMarketTrade(row, 'sell', 1)
             return row
         }),

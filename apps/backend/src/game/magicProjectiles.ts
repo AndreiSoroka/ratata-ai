@@ -50,6 +50,7 @@ export interface ProjectileFlight {
 }
 
 interface FireProjectile extends ProjectileFlight {
+    focusInstanceId?: string | undefined
     abilityId: SpellSkillId
     focus?: { targetId: string; range: number }
     minDamage: number
@@ -116,7 +117,15 @@ function resolveProjectileImpact(
         : explode(projectile, context)
 }
 
-function canLaunch({ actor, locationId }: ProjectileFlight, now: number) {
+function canLaunch(projectile: MagicProjectile, now: number) {
+    const { actor, locationId } = projectile
+    if (
+        projectile.abilityId !== 'ash_exhaustion' &&
+        projectile.focusInstanceId !== undefined &&
+        projectile.focusInstanceId !== actor.equipment.weapon?.instanceId
+    ) {
+        return false
+    }
     return (
         availableToAttack(actor, now) &&
         actor.locationId === locationId &&

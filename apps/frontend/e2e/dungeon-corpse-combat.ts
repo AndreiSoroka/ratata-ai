@@ -118,7 +118,7 @@ function dungeonCombatFrame({ id, spawn, collision, width, retreatPoints }: Dung
     }
 
     function shoot(player: CharacterSnapshot, target: CharacterSnapshot) {
-        const abilityId = range <= 52 ? 'shot' : 'sniper_shot'
+        const abilityId = 'shot'
         const action = player.control?.action
         if (
             action?.kind === 'ability' &&

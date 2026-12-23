@@ -21,7 +21,7 @@ afterEach(() => {
     vi.unstubAllGlobals()
 })
 
-function setup(distance: number) {
+function setup(distance: number, armed = false) {
     vi.stubGlobal('Bun', { env: {} })
     vi.useFakeTimers()
     vi.setSystemTime(1000)
@@ -49,23 +49,35 @@ function setup(distance: number) {
     })
     room = new GameRoom(navigation)
     room.start()
-    const { actor, send, sent } = joinScenarioRoom(
+    const { actor, send, sent, socket } = joinScenarioRoom(
         room,
         'Ranger queue',
         'ranger'
     )
+    expect(actor.equipment.weapon?.itemId).toBe('slingshot')
     actor.position = { x: 100, y: 100 }
     const knife = { kind: 'attack', targetId, once: true } as const
+    if (!armed) {
+        send({ type: 'equipment_action', action: 'unequip', slot: 'weapon' })
+    }
+    vi.advanceTimersByTime(1_100)
     send({ type: 'auto_action', action: knife })
     vi.advanceTimersByTime(roomTickMs)
-    expect(snapshotControl(actor)).toMatchObject({
-        mode: 'action',
-        action: knife,
-        waiting: 'range',
-    })
-    expect(actor.hasPath()).toBe(true)
+    if (armed) {
+        expect(snapshotControl(actor).mode).toBe('none')
+        expect(actor.hasPath()).toBe(false)
+    } else {
+        expect(snapshotControl(actor)).toMatchObject({
+            mode: 'action',
+            action: knife,
+            waiting: 'range',
+        })
+        expect(actor.hasPath()).toBe(true)
+    }
     return {
         actor,
+        game: room,
+        socket,
         knife,
         send,
         shot: (id = targetId) =>
@@ -79,7 +91,7 @@ function setup(distance: number) {
     }
 }
 
-it('keeps the knife approach and resolves one swing after rejecting an out-of-range Quick Shot', () => {
+it('keeps the knife approach and resolves one swing after rejecting an unequipped Quick Shot', () => {
     const f = setup(80)
     const path = f.actor.path
     const energy = f.actor.energy
@@ -108,8 +120,21 @@ it('keeps the knife approach and resolves one swing after rejecting an out-of-ra
     )
 })
 
-it('cancels the knife approach as soon as a valid Quick Shot starts', () => {
-    const f = setup(56)
+it('does not reissue starter equipment when a living ranger rejoins', () => {
+    const { actor, game, socket } = setup(56)
+    const sling = actor.inventory.find((item) => item.itemId === 'slingshot')
+    expect(sling).toBeDefined()
+    game.handleClose(socket)
+    const joined = joinScenarioRoom(game, 'Ranger queue')
+    expect(joined.actor).toBe(actor)
+    expect(joined.actor.equipment.weapon).toBeUndefined()
+    expect(
+        joined.actor.inventory.filter((item) => item.itemId === 'slingshot')
+    ).toEqual([sling])
+})
+
+it('rejects a knife approach with a slingshot and allows a valid Quick Shot', () => {
+    const f = setup(40, true)
 
     f.shot()
 

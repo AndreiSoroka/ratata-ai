@@ -2,9 +2,11 @@ import {
     type AttackGeometry,
     type GameEventPayload,
     isItemBroken,
+    magicWeaponMultiplier,
     type Vector2,
 } from '@my-game-ratata/contracts'
 
+import { consumeArrow } from './ammunition'
 import type { GameCharacter } from './character'
 import type { PendingAttackHit } from './characterState'
 import {
@@ -32,7 +34,7 @@ import {
 import { pendingWallContact } from './combatSecretWalls'
 import { tryFragileFloorHit } from './dungeonCollapse'
 import { findGraveHit, legalGraveTarget } from './graveCombat'
-import { usesAttackWeapon } from './itemDurability'
+import { usesAttackWeapon, wearEquippedItem } from './itemDurability'
 import { distance } from './math'
 
 export function resolvePendingAttackHit(
@@ -46,7 +48,24 @@ export function resolvePendingAttackHit(
     if (!availableToAttack(actor, now) || !validPendingWeapon(actor, attack)) {
         return interruptedAttack(actor, attack)
     }
-    return resolveAttackContacts(context, attack)
+    const ammunition = attack.arrow?.ammunition
+    if (
+        ammunition !== undefined &&
+        ammunition !== 'pebble' &&
+        !consumeArrow(actor, ammunition)
+    ) {
+        return interruptedAttack(actor, attack)
+    }
+    // Contact resolution still uses the weapon on its last point of durability.
+    const events = resolveAttackContacts(context, attack)
+    if (
+        attack.arrow !== undefined ||
+        (attack.sparkPath !== undefined &&
+            magicWeaponMultiplier(actor.equipment, 'spark') > 1)
+    ) {
+        events.push(...wearEquippedItem(actor, 'weapon', now))
+    }
+    return events
 }
 
 function resolveAttackContacts(
@@ -228,7 +247,7 @@ function validPendingWeapon(
     attack: PendingAttackHit
 ): boolean {
     return (
-        !usesAttackWeapon(attack) ||
+        (!usesAttackWeapon(attack) && attack.arrow === undefined) ||
         (attack.weaponInstanceId === actor.equipment.weapon?.instanceId &&
             (actor.equipment.weapon === undefined ||
                 !isItemBroken(actor.equipment.weapon)))

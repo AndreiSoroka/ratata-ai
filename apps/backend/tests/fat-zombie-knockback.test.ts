@@ -103,6 +103,7 @@ function aim(target: GameCharacter): void {
         targetEnergyDrain: 0,
         windupMs: 1000,
         arrow: {
+            ammunition: 'wooden_arrow',
             abilityId: 'shot',
             origin: { ...target.position },
             aim: { x: 0, y: -1 },

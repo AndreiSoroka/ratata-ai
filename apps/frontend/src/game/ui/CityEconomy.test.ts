@@ -25,6 +25,44 @@ const market: MarketSnapshot = {
         },
     ],
 }
+it('quotes whole bundles and requests the actual arrow count', async () => {
+    const [row] = market.rows
+    if (!row) throw new Error('Missing market fixture')
+    const wrapper = mount(CityMarket, {
+        props: {
+            market: {
+                ...market,
+                rows: [
+                    {
+                        ...row,
+                        itemId: 'wooden_arrow',
+                        label: 'Деревянная стрела',
+                        stock: 20,
+                        fixedPrice: true,
+                        lotSize: 10,
+                        basePrice: 5,
+                        buyPrice: 5,
+                        sellPrice: null,
+                    },
+                ],
+            },
+            gold: 15,
+        },
+    })
+    const button = wrapper.get('.market-row button')
+    expect(wrapper.text()).toContain('Пачка из 10 стрел')
+    expect(button.text()).toBe('Купить 10 · 5 ◈')
+    await wrapper.get('input').setValue(2)
+    expect(button.text()).toBe('Купить 20 · 10 ◈')
+    await button.trigger('click')
+    expect(wrapper.emitted('trade')).toEqual([
+        [{ side: 'buy', itemId: 'wooden_arrow', quantity: 20, expectedTotal: 10 }],
+    ])
+    await wrapper.get('input').setValue(3)
+    expect(button.attributes('disabled')).toBeDefined()
+    wrapper.unmount()
+})
+
 describe('city economy panels', () => {
     it('shows who pays the tax and emits the quoted totals after tax', async () => {
         const wrapper = mount(CityMarket, {

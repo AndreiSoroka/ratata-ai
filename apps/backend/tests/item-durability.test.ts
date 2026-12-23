@@ -41,7 +41,7 @@ describe('durable item identity and restoration', () => {
             expect(snapshotItem(item).durability).toBe(item.durability)
         }
         const legacy = { instanceId: 'legacy', itemId: 'old_sword' as const }
-        expect(snapshotItem(legacy).durability).toBe(200)
+        expect(snapshotItem(legacy).durability).toBe(40)
         expect(legacy).not.toHaveProperty('durability')
         expect(itemDurability(createItemInstance('food'))).toBeUndefined()
     })

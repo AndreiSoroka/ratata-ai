@@ -3,15 +3,20 @@ import {
     type CombatHitQuality,
     type GameEventPayload,
     HUMAN_MELEE_RULES,
+    isArrowAbility,
     isBladeAttackAbility,
+    ITEM_DEFINITIONS,
+    magicWeaponMultiplier,
 } from '@my-game-ratata/contracts'
 
+import { usableBow } from './attackEquipment'
 import type { GameCharacter } from './character'
 import type { PendingAttackHit } from './characterState'
 import { resolveCharacterStats } from './characterStats'
 import { combatHitQuality } from './combatHitQuality'
 import { clearCombatTransient } from './combatState'
 import { constellationModifiers } from './constellationModifiers'
+import { arrowDamageRange } from './effectiveArrowParameters'
 import { fatZombieBonuses } from './fatZombieModifiers'
 import { magicRootedUntil } from './magicState'
 import {
@@ -95,6 +100,9 @@ function attackDamageRange(
     attack: PendingAttackHit,
     stats: ReturnType<typeof resolveCharacterStats>
 ) {
+    if (attack.arrow !== undefined) {
+        return arrowDamageRange(attack.arrow.abilityId, attack.arrow.ammunition)
+    }
     const definition =
         attack.abilityId === undefined
             ? undefined
@@ -133,6 +141,16 @@ export function resolveAttackDamage(
     })
     return { ...result, amount: Math.max(1, Math.round(result.amount)) }
 }
+function swordBonus(
+    actor: GameCharacter,
+    stat: 'critBonus' | 'stunBonus'
+): number {
+    const item = actor.equipment.weapon
+    return item !== undefined
+        ? (ITEM_DEFINITIONS[item.itemId].weapon?.[stat] ?? 0)
+        : 0
+}
+
 function attackCritical(
     actor: GameCharacter,
     attack: PendingAttackHit,
@@ -142,19 +160,23 @@ function attackCritical(
     effects: PrayerAuraEffects
 ): boolean {
     const modifiers = constellationModifiers(actor)
-    const sword =
+    let bonus = 0
+    if (isArrowAbility(attack.abilityId)) {
+        bonus =
+            (usableBow(actor)?.critBonus ?? 0) +
+            (attack.abilityId === 'shot'
+                ? modifiers.shotCritBonus
+                : modifiers.sniperCritBonus)
+        if (attack.arrow?.moved === true) {
+            bonus += modifiers.movingShotCritBonus
+        }
+    } else if (
         (attack.abilityId === undefined ||
             isBladeAttackAbility(attack.abilityId)) &&
         hasEquippedSword(actor)
-    const bonus =
-        attack.abilityId === 'shot'
-            ? modifiers.shotCritBonus +
-              (attack.arrow?.moved === true ? modifiers.movingShotCritBonus : 0)
-            : attack.abilityId === 'sniper_shot'
-              ? modifiers.sniperCritBonus
-              : sword
-                ? modifiers.swordCritBonus
-                : 0
+    ) {
+        bonus = modifiers.swordCritBonus + swordBonus(actor, 'critBonus')
+    }
     return (
         !effects.minimumDamage &&
         rollCharacterCheck(
@@ -168,11 +190,17 @@ function attackCritical(
 }
 function attackBonus(actor: GameCharacter, attack: PendingAttackHit): number {
     const modifiers = constellationModifiers(actor)
-    if (attack.abilityId === 'shot') {
-        return modifiers.shotDamageMultiplier
+    if (isArrowAbility(attack.abilityId)) {
+        return (
+            (attack.abilityId === 'shot' ? modifiers.shotDamageMultiplier : 1) *
+            (usableBow(actor)?.damageMultiplier ?? 1)
+        )
     }
     if (attack.abilityId === 'spark') {
-        return modifiers.sparkDamageMultiplier
+        return (
+            modifiers.sparkDamageMultiplier *
+            magicWeaponMultiplier(actor.equipment, 'spark')
+        )
     }
     return (attack.abilityId === undefined ||
         isBladeAttackAbility(attack.abilityId)) &&
@@ -195,7 +223,8 @@ export function applyAttackStun(
     const heavy = attack.abilityId === 'skeleton_strike'
     const pommel = attack.abilityId === 'pommel_strike'
     const chance = hasEquippedSword(actor)
-        ? constellationModifiers(actor).bladeStunChance
+        ? constellationModifiers(actor).bladeStunChance +
+          swordBonus(actor, 'stunBonus')
         : actor.config.combat.stunChance
     if (
         !heavy &&

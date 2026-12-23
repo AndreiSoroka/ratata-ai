@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import {
+    type ArrowItemId,
+    type EquipmentSlotId,
+    type EquipmentSnapshot,
+    type InventoryActionClientMessage,
     type InventoryActionKind,
+    isArrowItem,
     isEdibleItem,
     ITEM_DEFINITIONS,
     type ItemInstanceSnapshot,
@@ -10,6 +15,7 @@ import { computed } from 'vue'
 import { cartographyName, itemDescription, itemName, tGame } from '@/shared/lib/i18n'
 import { UiButton } from '@/shared/ui/common'
 
+import { equipChoices, equipmentSummary } from '../model/equipmentSummary'
 import { itemFreshnessLabel, itemIsFresh, useItemFreshnessClock } from '../model/itemFreshness'
 import { itemSatietyLabel, itemStackLabel } from '../model/itemLabels'
 import ItemCondition from './ItemCondition.vue'
@@ -20,16 +26,22 @@ const props = withDefaults(
         changingEquipment?: boolean
         canEat?: boolean
         canEquip?: boolean
+        equipment?: EquipmentSnapshot
+        selectedAmmo?: ArrowItemId | undefined
         realTime?: number
     }>(),
     { canEat: true, canEquip: true }
 )
 const emit = defineEmits<{
-    inventoryAction: [payload: { action: InventoryActionKind; itemInstanceId: string }]
+    inventoryAction: [payload: Omit<InventoryActionClientMessage, 'type'>]
     assignHotbar: [slot: number]
     plant: []
 }>()
 const definition = computed(() => ITEM_DEFINITIONS[props.item.itemId])
+const choices = computed(() =>
+    props.canEquip ? equipChoices(props.item.itemId, props.equipment ?? {}) : []
+)
+const currentAmmo = computed(() => props.selectedAmmo === props.item.itemId)
 const providedTime = useItemFreshnessClock()
 const realTime = computed(() => props.realTime ?? providedTime())
 const freshness = computed(() => itemFreshnessLabel(props.item, realTime.value))
@@ -46,9 +58,13 @@ const slotItemName = computed(() => {
     if (props.item.itemId === 'food') return tGame('game.character.appleAccusative')
     return `«${itemName(props.item.itemId)}»`
 })
-function act(action: InventoryActionKind): void {
+function act(action: InventoryActionKind, slot?: EquipmentSlotId): void {
     if (!props.changingEquipment)
-        emit('inventoryAction', { action, itemInstanceId: props.item.instanceId })
+        emit('inventoryAction', {
+            action,
+            itemInstanceId: props.item.instanceId,
+            ...(slot ? { slot } : {}),
+        })
 }
 </script>
 <template>
@@ -65,6 +81,7 @@ function act(action: InventoryActionKind): void {
                 tGame('game.cartography.entries', { count: item.cartography.coverage })
             }}</small>
         </template>
+        <small v-if="equipmentSummary(item)">{{ equipmentSummary(item) }}</small>
         <ItemCondition :item="item" />
         <small v-if="freshness">{{ freshness }}</small>
         <small v-if="satiety">{{ satiety }}</small>
@@ -94,16 +111,30 @@ function act(action: InventoryActionKind): void {
         >
             {{ tGame('game.character.eatItem') }}
         </UiButton>
+        <template v-for="choice in choices" :key="choice.slot">
+            <UiButton
+                size="small"
+                variant="primary"
+                :disabled="choice.forbidden"
+                :aria-disabled="changingEquipment || choice.forbidden || undefined"
+                @click="act('equip', choices.length > 1 ? choice.slot : undefined)"
+            >
+                {{ choice.label }}
+            </UiButton>
+            <small v-if="choice.hint">{{ choice.hint }}</small>
+        </template>
         <UiButton
+            v-if="isArrowItem(item.itemId)"
             size="small"
             variant="primary"
-            v-if="canEquip && definition.equipmentSlots !== undefined"
-            type="button"
-            :aria-disabled="changingEquipment || undefined"
-            @click="act('equip')"
+            :aria-pressed="currentAmmo"
+            :selected="currentAmmo"
+            :aria-disabled="changingEquipment || currentAmmo || undefined"
+            @click="!currentAmmo && act('select_ammo')"
+            >{{
+                tGame(currentAmmo ? 'game.character.usingArrows' : 'game.character.useArrows')
+            }}</UiButton
         >
-            {{ tGame('game.character.equipItem') }}
-        </UiButton>
         <UiButton
             size="small"
             variant="danger"

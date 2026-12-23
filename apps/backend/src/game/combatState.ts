@@ -8,6 +8,7 @@ import type { GameCharacter } from './character'
 import type { UsefulArrowHit } from './characterState'
 
 export interface CharacterCombatState {
+    selectedArrow?: import('@my-game-ratata/contracts').ArrowItemId
     /** The only deadline for starting another attacking action. */
     readyAt: number
     recentDamageUntil: number

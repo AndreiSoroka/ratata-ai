@@ -4,7 +4,9 @@
     left: 14px;
     z-index: 10;
     display: grid;
-    grid-template-columns: 180px minmax(318px, 392px);
+    --inventory-columns: 10;
+    grid-template-columns: 288px minmax(318px, 392px);
+    align-items: start;
     gap: 10px;
     max-width: calc(100vw - 28px);
     max-height: calc(100dvh - 130px);
@@ -51,7 +53,7 @@
 
 .inventory-grid {
     display: grid;
-    grid-template-columns: repeat(10, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--inventory-columns), minmax(0, 1fr));
     gap: 4px;
 }
 
@@ -86,9 +88,30 @@
 
 @media (max-width: 720px) {
     .inventory-overlay {
-        grid-template-columns: 1fr;
+        --inventory-columns: 6;
+        grid-template-columns: minmax(0, 1fr);
         right: 14px;
-        overflow: auto;
+        max-width: min(390px, calc(100vw - 28px));
+    }
+    .inventory-grid {
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        max-height: clamp(110px, 29dvh, 255px);
+        padding: 4px;
+        margin: -4px;
+        scroll-padding: 4px;
+    }
+    .inventory-grid .inventory-slot {
+        --ui-item-slot-image-size: 32px;
+    }
+    .inventory-overlay .inventory-actions button,
+    .inventory-overlay .equipment-actions button {
+        min-height: 44px;
+    }
+}
+@media (max-width: 350px) {
+    .inventory-overlay {
+        --inventory-columns: 5;
     }
 }
 

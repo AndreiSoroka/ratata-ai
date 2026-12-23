@@ -11,6 +11,7 @@ import {
 } from '@my-game-ratata/contracts'
 
 import { knowsAbility } from './abilityState'
+import { usableBow } from './attackEquipment'
 import type { GameCharacter } from './character'
 import { constellationModifiers } from './constellationModifiers'
 import { hasStar } from './constellations'
@@ -121,7 +122,10 @@ function arrowCritBonus(actor: GameCharacter, id: AbilityId): number {
         return 0
     }
     const bonuses = constellationModifiers(actor)
-    return id === 'shot' ? bonuses.shotCritBonus : bonuses.sniperCritBonus
+    return (
+        (id === 'shot' ? bonuses.shotCritBonus : bonuses.sniperCritBonus) +
+        (usableBow(actor)?.critBonus ?? 0)
+    )
 }
 
 function observeAttack(

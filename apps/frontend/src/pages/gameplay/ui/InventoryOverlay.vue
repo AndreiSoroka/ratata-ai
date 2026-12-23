@@ -9,17 +9,17 @@ import {
     type EquipmentActionKind,
     type EquipmentSlotId,
     INVENTORY_CAPACITY,
-    type InventoryActionKind,
+    type InventoryActionClientMessage,
     ITEM_DEFINITIONS,
     type ItemInstanceSnapshot,
     type WorldChestSnapshot,
 } from '@my-game-ratata/contracts'
 import { computed, inject, nextTick, ref, watch } from 'vue'
 
-import { ItemCondition } from '@/entities/items'
-import { InventoryEquipment } from '@/entities/items'
-import { InventoryItemDetails } from '@/entities/items'
 import {
+    InventoryEquipment,
+    InventoryItemDetails,
+    ItemCondition,
     itemFreshnessLabel,
     itemStackLabel,
     itemTooltip,
@@ -55,18 +55,14 @@ const emit = defineEmits<{
             slot: EquipmentSlotId
         },
     ]
-    inventoryAction: [
-        payload: {
-            action: InventoryActionKind
-            itemInstanceId: string
-        },
-    ]
+    inventoryAction: [payload: Omit<InventoryActionClientMessage, 'type'>]
 }>()
 
 const panel = ref<HTMLElement>()
 const focusSurface = useInventoryFocus(panel, () => emit('close'))
 const playUiSound = inject(gameUiSoundKey)
 const selectedItemId = ref<string>()
+const equipmentSelection = ref<EquipmentSlotId | 'ammo'>()
 const focusedItemId = ref<string>()
 const assignedSlot = ref<{ slot: number; itemId: HotbarItemId }>()
 const realTime = useItemFreshnessClock()
@@ -81,11 +77,10 @@ const canEquipSelected = computed(() => {
     const slot = item && ITEM_DEFINITIONS[item.itemId].equipmentSlots?.[0]
     return slot !== undefined && characterEquipmentSlots[props.character.archetype].includes(slot)
 })
-const inspectedItem = computed(
-    () =>
-        selectedItem.value ??
-        props.character.inventory.find((item) => item.instanceId === focusedItemId.value)
-)
+const inspectedItem = computed(() => {
+    if (equipmentSelection.value || selectedItem.value) return undefined
+    return props.character.inventory.find((item) => item.instanceId === focusedItemId.value)
+})
 const canEat = computed(() => props.character.creatureType !== 'undead')
 const hasNearbyChest = computed(() =>
     props.chests.some(
@@ -171,7 +166,7 @@ function restoreFocus(
         )
             return
         const action = preferAction
-            ? surface.querySelector<HTMLButtonElement>('.inventory-actions button')
+            ? surface.querySelector<HTMLButtonElement>('.inventory-actions button:not(:disabled)')
             : null
         const slot =
             surface.querySelectorAll<HTMLButtonElement>('.inventory-slot')[Math.max(0, slotIndex)]
@@ -181,16 +176,13 @@ function restoreFocus(
 }
 
 function selectItem(item: ItemInstanceSnapshot | undefined): void {
-    if (item === undefined) {
-        selectedItemId.value = undefined
-        return
-    }
-
-    selectedItemId.value = selectedItemId.value === item.instanceId ? undefined : item.instanceId
+    selectedItemId.value = selectedItemId.value === item?.instanceId ? undefined : item?.instanceId
     if (selectedItemId.value) {
         playSlotSound()
         void nextTick(() =>
-            panel.value?.querySelector<HTMLButtonElement>('.inventory-actions button')?.focus()
+            panel.value
+                ?.querySelector<HTMLButtonElement>('.inventory-actions button:not(:disabled)')
+                ?.focus()
         )
     }
 }
@@ -225,13 +217,16 @@ function itemName(item: ItemInstanceSnapshot): string {
             @cancel="emit('cancelEquipment')"
         />
         <InventoryEquipment
+            v-model:selection="equipmentSelection"
             :character="character"
+            @focusin="!character.equipmentChange && (selectedItemId = undefined)"
             :changing-equipment="character.equipmentChange !== undefined"
             @unequip="emit('equipmentAction', { action: 'unequip', slot: $event })"
         />
 
         <section
             class="inventory-overlay__inventory game-frame-host"
+            @focusin="equipmentSelection = undefined"
             :aria-label="tGame('game.character.inventoryPanel')"
         >
             <UiFrame variant="window" />
@@ -286,7 +281,7 @@ function itemName(item: ItemInstanceSnapshot): string {
                 />
             </div>
 
-            <div v-if="!selectedItem && inspectedItem" class="inventory-inspection">
+            <div v-if="inspectedItem" class="inventory-inspection">
                 <strong>{{ itemName(inspectedItem) }}</strong
                 ><ItemCondition :item="inspectedItem" />
                 <small v-if="inspectedItem.expiresAt !== undefined">
@@ -296,6 +291,8 @@ function itemName(item: ItemInstanceSnapshot): string {
             <InventoryItemDetails
                 v-if="selectedItem"
                 :item="selectedItem"
+                :equipment="character.equipment"
+                :selected-ammo="character.ammunition?.itemId"
                 :has-nearby-chest="hasNearbyChest"
                 :changing-equipment="character.equipmentChange !== undefined"
                 :can-eat="canEat"

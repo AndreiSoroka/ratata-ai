@@ -191,6 +191,27 @@ it('uses the resolved prayer radius for cosmetic waves without changing their bu
     expect(cues[0]).toMatchObject({ kind: 'wave', radius: 96, count: 12 })
 })
 
+it.each([
+    ['pebble', 'pebble'],
+    ['wooden_arrow', 'wooden_arrow'],
+    ['iron_arrow', 'arrow'],
+] as const)('renders the released %s even if the shooter changes gear', (ammunition, kind) => {
+    const projectile = { ammunition, origin: { x: 5, y: 1 }, endpoint: { x: 45, y: 1 } }
+    const actor = characterFixture('ranger')
+    expect(
+        combatEffectCues(
+            {
+                kind: 'attack',
+                abilityId: 'shot',
+                actorId: actor.id,
+                phase: 'completed',
+                projectile,
+            },
+            actor
+        )
+    ).toMatchObject([{ kind, projectile, travel: true }])
+})
+
 it.each(['shot', 'sniper_shot'] as const)(
     'renders %s aim and launch only in their authoritative arrow phases',
     (abilityId) => {

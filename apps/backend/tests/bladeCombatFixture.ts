@@ -6,6 +6,7 @@ import type {
 import { GameCharacter } from '../src/game/character'
 import type { AttackContext } from '../src/game/combat'
 import { NavigationService } from '../src/game/navigation'
+import { equipTestBow } from './abilityTestHelpers'
 
 /** Domain fixture positions, never mutations of a running multiplayer world. */
 export function bladeDuel(
@@ -30,6 +31,9 @@ export function bladeDuel(
         faction: 'monsters',
         spawnPosition: { x: 100, y: 112 },
     })
+    if (heroClass === 'ranger') {
+        equipTestBow(actor)
+    }
     for (const character of [actor, target]) {
         character.progression.constellations.opened.clear()
         character.config.combat.critChance = 0

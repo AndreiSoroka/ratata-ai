@@ -67,6 +67,10 @@ function themedHotbarStory(heroClass: HeroClass): Story {
         render() {
             const player = characterFixture('adventurer', {
                 heroClass,
+                equipment:
+                    heroClass === 'ranger'
+                        ? { weapon: { itemId: 'slingshot', instanceId: 'starter' } }
+                        : {},
                 abilities: {
                     known: [...starterAbilities[heroClass]],
                     cooldowns: {},

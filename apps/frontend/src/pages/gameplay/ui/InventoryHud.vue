@@ -3,7 +3,7 @@ import type {
     CharacterSnapshot,
     EquipmentActionKind,
     EquipmentSlotId,
-    InventoryActionKind,
+    InventoryActionClientMessage,
     WorldSnapshot,
 } from '@my-game-ratata/contracts'
 
@@ -26,7 +26,7 @@ const emit = defineEmits<{
     plant: []
     assignHotbar: [payload: { slot: number; itemId: HotbarItemId }]
     equipmentAction: [payload: { action: EquipmentActionKind; slot: EquipmentSlotId }]
-    inventoryAction: [payload: { action: InventoryActionKind; itemInstanceId: string }]
+    inventoryAction: [payload: Omit<InventoryActionClientMessage, 'type'>]
 }>()
 </script>
 

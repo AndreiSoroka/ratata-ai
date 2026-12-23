@@ -79,7 +79,7 @@ describe('validated economy commands', () => {
     })
     it('rejects forged types, fractional quantities, invalid totals and repeated repair IDs', () => {
         for (const change of [
-            { itemId: 'old_sword' },
+            { itemId: 'lich_heart' },
             { quantity: 1.5 },
             { quantity: -1 },
             { quantity: 101 },

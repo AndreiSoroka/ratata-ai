@@ -15,7 +15,7 @@ it.each<[ItemId | undefined, number, number]>([
 ])(
     'applies stone mitigation after the raw melee roll with %s and ordinary wear',
     (itemId, amount, wear) => {
-        const f = graveCombatFixture()
+        const f = graveCombatFixture('cleric')
         const weapon =
             itemId === undefined ? undefined : createItemInstance(itemId)
         if (weapon !== undefined) {
@@ -53,7 +53,7 @@ it.each<[ItemId | undefined, number, number]>([
     }
 )
 it('mitigates a critical roll after its multiplier, retains sub-one damage and never invents minimum damage', () => {
-    const f = graveCombatFixture()
+    const f = graveCombatFixture('cleric')
     f.actor.equipment.weapon = createItemInstance('simple_sword')
     attemptAttack(f.attack())
     const random = vi.fn().mockReturnValueOnce(0.5).mockReturnValueOnce(0)
@@ -81,7 +81,7 @@ it.each([
     'retired',
     'dual-target',
 ] as const)('rejects %s before costs or a pending attack', (reason) => {
-    const f = graveCombatFixture()
+    const f = graveCombatFixture('cleric')
     const request = f.attack()
     if (reason === 'broken') {
         f.actor.equipment.weapon = {
@@ -138,7 +138,7 @@ it.each([
 ] as const)(
     'revalidates %s at windup resolution without retargeting or wear',
     (reason) => {
-        const f = graveCombatFixture()
+        const f = graveCombatFixture('cleric')
         const sword = createItemInstance('simple_sword')
         if (reason !== 'equip') {
             f.actor.equipment.weapon = sword
@@ -202,7 +202,7 @@ it.each([
     }
 )
 it('pins a copied grave reference and emits one world ruin outcome without character rewards', () => {
-    const f = graveCombatFixture()
+    const f = graveCombatFixture('cleric')
     f.service.damage('grave', 99.99, 0)
     const target = { ...f.reference }
     expect(attemptAttack({ ...f.attack(), target })[0]?.kind).toBe('attack')

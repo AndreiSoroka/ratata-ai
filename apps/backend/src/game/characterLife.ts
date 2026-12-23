@@ -19,6 +19,7 @@ import { corpseReturnFinalized, defersCorpseRetirement } from './corpseReturns'
 import { currentDeathIsPermanent } from './deathCause'
 import { resolveMiracle } from './deities'
 import { createCharacterConfig } from './heroClasses'
+import { wearPrayerAmulet } from './itemDurability'
 import { distance } from './math'
 import { advancePrayerCast, beginPrayerCast } from './prayer'
 import { cancelPrayerCast } from './prayerCancellation'
@@ -195,17 +196,21 @@ export function advanceRevive(
                 cast.receiptId,
                 cast.abilityId
             ),
+            ...wearPrayerAmulet(caster, cast.abilityId, now),
         ]
     }
-    return completeReviveWithoutContext(
-        caster,
-        target,
-        cast,
-        now,
-        outcome,
-        resurrection,
-        randomSource
-    )
+    return [
+        ...completeReviveWithoutContext(
+            caster,
+            target,
+            cast,
+            now,
+            outcome,
+            resurrection,
+            randomSource
+        ),
+        ...wearPrayerAmulet(caster, cast.abilityId, now),
+    ]
 }
 
 /** Compatibility callers reuse the room's authoritative geometry, never an invented map. */

@@ -1,6 +1,7 @@
-import type {
-    AttackAbilityId,
-    CharacterAutoAction,
+import {
+    type AttackAbilityId,
+    type CharacterAutoAction,
+    isArrowAbility,
 } from '@my-game-ratata/contracts'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -11,6 +12,7 @@ import {
 import { enqueueCharacterRoute } from '../src/game/characterRoute'
 import { createItemInstance } from '../src/game/inventory'
 import { advanceCharacter } from '../src/game/movement'
+import { equipTestBow } from './abilityTestHelpers'
 import { autoActionFixture } from './autoActionTestFixture'
 
 const offensiveAbilities: readonly AttackAbilityId[] = [
@@ -27,7 +29,11 @@ const offensiveAbilities: readonly AttackAbilityId[] = [
 function armed(abilityId: AttackAbilityId) {
     const f = autoActionFixture('arcanist')
     f.hostile()
-    f.actor.equipment.weapon = createItemInstance('simple_sword')
+    if (isArrowAbility(abilityId)) {
+        equipTestBow(f.actor)
+    } else {
+        f.actor.equipment.weapon = createItemInstance('simple_sword')
+    }
     f.actor.abilities.known.add(abilityId)
     f.actor.facing = 'left'
     const repeat = {

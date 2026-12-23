@@ -31,6 +31,7 @@ describe('one ordinary human attack deadline', () => {
         'uses the same 450/50/450 phases and 15 energy for %s before earned stars',
         (background) => {
             const f = bladeDuel(background)
+            delete f.actor.equipment.weapon
             const energy = f.actor.energy
             expect(attemptAttack(f.attack)).toHaveLength(1)
             expect(f.actor.combat.action).toMatchObject({

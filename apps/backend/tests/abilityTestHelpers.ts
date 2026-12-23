@@ -6,6 +6,7 @@ import type {
 
 import type { AbilityContext } from '../src/game/abilityContext'
 import { GameCharacter } from '../src/game/character'
+import { createItemInstance } from '../src/game/inventory'
 import { magicCombatFor } from '../src/game/magicState'
 import { NavigationService } from '../src/game/navigation'
 let serial = 0
@@ -14,7 +15,7 @@ export function abilityHero(
     creatureType: CreatureType = 'humanoid',
     controllerKind: CharacterControllerKind = 'network_player'
 ): GameCharacter {
-    return new GameCharacter({
+    const actor = new GameCharacter({
         id: `ability-${String(++serial)}`,
         nickname: 'Ability',
         archetype: creatureType === 'undead' ? 'skeleton' : 'human',
@@ -24,6 +25,16 @@ export function abilityHero(
         faction: 'peaceful',
         spawnPosition: { x: 100, y: 100 },
     })
+    if (heroClass === 'ranger') {
+        equipTestBow(actor)
+    }
+    return actor
+}
+
+/** Unmodified shot profiles use a real old bow with a finite stock of arrows. */
+export function equipTestBow(actor: GameCharacter) {
+    actor.equipment.weapon = createItemInstance('old_bow')
+    actor.inventory.push(createItemInstance('wooden_arrow', 20))
 }
 export function abilityContext(
     characters: GameCharacter[],

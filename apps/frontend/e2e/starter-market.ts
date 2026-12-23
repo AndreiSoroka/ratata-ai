@@ -59,6 +59,26 @@ export async function buyStarterTool(
     for (const [itemId] of financing) await tradeStarterItem(page, itemId, 'sell')
     if (alsoBuyAxe) await tradeStarterItem(page, 'stone_axe', 'buy')
     await tradeStarterItem(page, tool, 'buy')
+    await equipStarterItem(page, tool)
+}
+
+/** Use ordinary gathering, trading and the timed swap from the starting sling. */
+export async function buyStarterBow(page: Page, world: WorldSnapshot): Promise<void> {
+    const resources = world.adventure!.resourceNodes
+    // At the minimum bid, eleven resources pay for one old bow and ten arrows after tax.
+    const brushwood = world.adventure!.market!.rows.find(({ itemId }) => itemId === 'brushwood')!
+    const sticks = Math.min(11, brushwood.capacity - brushwood.stock)
+    if (sticks) await gatherStarterMaterial(page, resources, 'brushwood', sticks)
+    if (sticks < 11) await gatherStarterMaterial(page, resources, 'fiber', 11 - sticks)
+    await approachForestMarket(page)
+    if (sticks) await tradeStarterItem(page, 'brushwood', 'sell')
+    if (sticks < 11) await tradeStarterItem(page, 'fiber', 'sell')
+    await tradeStarterItem(page, 'old_bow', 'buy')
+    await tradeStarterItem(page, 'wooden_arrow', 'buy')
+    await equipStarterItem(page, 'old_bow')
+}
+
+async function equipStarterItem(page: Page, tool: MarketItemId) {
     await page.evaluate((itemId) => {
         const api = window.__ratataTest!
         const item = api.getState().player!.inventory.find((entry) => entry.itemId === itemId)!
@@ -86,11 +106,11 @@ export async function gatherStarterMaterial(
         candidates.sort((a, b) => distance(a.position) - distance(b.position))
         const source = candidates.shift()!
         await page.evaluate(
-            async ({ source, carried, count }) => {
+            async ({ source, carried, count, timeoutMs }) => {
                 const api = window.__ratataTest!
                 const reached = await api.navigate(source.position, {
                     tolerance: 22,
-                    timeoutMs: 15_000,
+                    timeoutMs,
                 })
                 if (reached.status !== 'arrived') return
                 const node = api
@@ -110,7 +130,7 @@ export async function gatherStarterMaterial(
                 )
                 api.stop()
             },
-            { source, carried, count }
+            { source, carried, count, timeoutMs: forestNavigationTimeoutMs }
         )
         carried = await materialCount(page, material)
     }
@@ -147,7 +167,7 @@ export async function tradeStarterItem(
     }, itemId)
     const quantity =
         side === 'buy'
-            ? 1
+            ? (before.row.lotSize ?? 1)
             : Math.min(amount, before.carried, before.row.capacity - before.row.stock)
     if (quantity <= 0) return
     const expectedTotal = quoteMarketTrade(before.row, side, quantity)

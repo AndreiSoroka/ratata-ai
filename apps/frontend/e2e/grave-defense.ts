@@ -162,28 +162,28 @@ export async function maintainShot(page: Page, targetId: string, lane: number): 
                 const action = player.control?.action
                 return (
                     action?.kind === 'ability' &&
-                    action.abilityId === 'sniper_shot' &&
+                    action.abilityId === 'shot' &&
                     action.targetId === id
                 )
             }
-            if (distance >= 40 && distance <= range) {
+            if (distance >= 18 && distance <= range) {
                 if (!activeShot())
                     api.send({
                         type: 'auto_action',
-                        action: { kind: 'ability', abilityId: 'sniper_shot', targetId: id },
+                        action: { kind: 'ability', abilityId: 'shot', targetId: id },
                     })
                 return
             }
             // Approach from separate sides. If chased into melee, retreat radially
-            // so the rangers can resume their ordinary long-range shots.
+            // so the rangers can resume their ordinary slingshot attacks.
             const angle = Math.atan2(dy, dx),
                 desired = Math.atan2(direction.y, direction.x)
             const turn = Math.atan2(Math.sin(desired - angle), Math.cos(desired - angle))
             const nextAngle =
-                distance < 40
+                distance < 18
                     ? angle
                     : angle + Math.sign(turn) * Math.min(Math.abs(turn), Math.PI / 2)
-            const radius = range - 28
+            const radius = range - 8
             const map = state.location!.map
             const position = {
                 x: Math.max(
@@ -197,6 +197,6 @@ export async function maintainShot(page: Page, targetId: string, lane: number): 
             }
             api.send({ type: 'move_to', target: position })
         },
-        { id: targetId, lane, range: ABILITY_DEFINITIONS.sniper_shot.range }
+        { id: targetId, lane, range: ABILITY_DEFINITIONS.shot.range - 16 }
     )
 }

@@ -22,7 +22,7 @@ test.describe('inventory equipment keyboard focus', () => {
             await page.addStyleTag({ content: '.test-panel { display: none !important }' })
             await acquireBoots(page, initialSnapshot())
             try {
-                const frame = await checkKeyboardEquip(page)
+                const frame = await checkKeyboardEquip(page, mobile ? 6 : 10)
                 await expect(page.locator('canvas[data-game-canvas=true]')).toBeFocused()
                 await info.attach('equipment-progress', { body: frame, contentType: 'image/png' })
             } finally {
@@ -91,7 +91,7 @@ test.describe('inventory equipment keyboard focus', () => {
     })
 })
 
-async function checkKeyboardEquip(page: Page) {
+async function checkKeyboardEquip(page: Page, columns: number) {
     const before = await page.evaluate(() => window.__ratataTest!.getState().player!)
     const boots = before.inventory.find((item) => item.itemId === 'boots')!
     const index = before.inventory.indexOf(boots)
@@ -100,6 +100,10 @@ async function checkKeyboardEquip(page: Page) {
     const inventory = page.getByRole('dialog', { name: 'Инвентарь и снаряжение' })
     const slots = inventory.locator('.inventory-slot')
     await expect(slots.nth(index)).toBeFocused()
+    const grid = inventory.locator('.inventory-grid')
+    expect(
+        await grid.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)
+    ).toBe(columns)
     await page.keyboard.press('Enter')
     await expect(inventory.getByRole('button', { name: 'Надеть', exact: true })).toBeFocused()
     await page.keyboard.down('Enter')
@@ -148,7 +152,7 @@ async function checkKeyboardEquip(page: Page) {
     await page.keyboard.press('KeyA')
     await expect(slots.nth(index)).toBeFocused()
     await page.keyboard.press('KeyS')
-    await expect(slots.nth(index + 10)).toBeFocused()
+    await expect(slots.nth(index + columns)).toBeFocused()
     await page.keyboard.press('KeyW')
     await expect(slots.nth(index)).toBeFocused()
     await page.keyboard.press('Escape')
@@ -160,10 +164,10 @@ async function acquireBoots(page: Page, initial: WorldSnapshot | undefined) {
     if (await pickUpBoots(page, initial)) return
 
     const sources =
+        initial?.adventure?.resourceNodes ??
         (await page.evaluate(
             () => window.__ratataTest!.getState().snapshot?.adventure?.resourceNodes
         )) ??
-        initial?.adventure?.resourceNodes ??
         []
     await gatherStarterMaterial(page, sources, 'fiber', 3)
     await page.locator('canvas[data-game-canvas=true]').focus()

@@ -208,18 +208,18 @@ function engage(
         x: target.position.x - character.position.x,
         y: target.position.y - character.position.y,
     })
-    if (
+    const close =
         isTargetInAttackRange(character, target, navigation.grid.tileWidth) &&
         navigation.hasLineOfSight(character.position, target.position)
-    ) {
+    const shot = tryCompanionShot(character, target, world, now, close)
+    if (shot !== undefined) {
+        return shot
+    }
+    if (close) {
         character.setMoveInput({ x: 0, y: 0 })
         character.clearPath()
         world.requestAttack(character, now, target.id)
         return []
-    }
-    const shot = tryCompanionShot(character, target, world, now)
-    if (shot !== undefined) {
-        return shot
     }
     if (state.profile.stationary || state.order === 'guard') {
         return undefined
