@@ -24,6 +24,7 @@ const calls = vi.hoisted(() => ({
     loaderComplete: true,
     present: vi.fn<(locationId: string) => void>(),
     connect: vi.fn<() => void>(),
+    close: vi.fn<RuntimeSocket['close']>(),
     socketHandlers: undefined as ConstructorParameters<typeof RuntimeSocket>[0] | undefined,
     music: vi.fn<() => void>(),
     ambience: vi.fn<() => void>(),
@@ -161,9 +162,7 @@ vi.mock('./runtimeSocket', () => ({
         public connect = calls.connect
         public send = calls.send
         public estimateMotionReceiptTime = () => undefined
-        public close(): void {
-            /* No server is needed for an unjoined runtime. */
-        }
+        public close = calls.close
     },
 }))
 beforeEach(() => {

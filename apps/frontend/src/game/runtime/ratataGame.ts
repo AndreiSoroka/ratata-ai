@@ -150,12 +150,12 @@ export class RatataGame {
         return Promise.resolve()
     }
 
-    public stop(): void {
+    public stop(reason?: 'logout'): void {
         if (this.stopped) return
         this.chat.stopActivity()
         this.stopped = true
         this.releaseInputs()
-        this.socket.close()
+        this.socket.close(reason)
         this.world.stop()
         this.planting.dispose()
 

@@ -1,11 +1,13 @@
-import type {
-    ClientMessage,
-    GameLocale,
-    JoinClientMessage,
-    ServerMessage,
-    SpeechTranslationServerMessage,
+import {
+    type ClientMessage,
+    CONTRACT_PROTOCOL_VERSION,
+    type GameLocale,
+    isPlayerResumeToken,
+    type JoinClientMessage,
+    PLAYER_LOGOUT_CLOSE_CODE,
+    type ServerMessage,
+    type SpeechTranslationServerMessage,
 } from '@my-game-ratata/contracts'
-import { CONTRACT_PROTOCOL_VERSION, isPlayerResumeToken } from '@my-game-ratata/contracts'
 import { watch, type WatchHandle } from 'vue'
 
 import { resolveBackendHttpUrl, resolveBackendWebSocketUrl } from '@/shared/api'
@@ -121,10 +123,12 @@ export class RuntimeSocket {
         if (interrupted) this.handlers.onDisconnected?.()
     }
 
-    public close(): void {
+    public close(reason?: 'logout'): void {
         const socket = this.socket
+        const logout = reason === 'logout' && this.initialized && !this.retired
         this.disconnect()
-        socket?.close()
+        if (logout && socket?.readyState === WebSocket.OPEN) socket.close(PLAYER_LOGOUT_CLOSE_CODE)
+        else socket?.close()
     }
 
     private disconnect(): void {

@@ -20,7 +20,7 @@ import * as roomEconomy from './roomEconomy'
 import { createRoomItemPicker } from './roomItems'
 import { RoomLife } from './roomLife'
 import { RoomLoop, roomTickMs } from './roomLoop'
-import { openRoomSocket, type RoomSocket } from './roomMessaging'
+import type { RoomSocket } from './roomMessaging'
 import { createRoomPlayerConnections } from './roomPlayerConnections'
 import * as roomQueries from './roomQueries'
 import * as roomScenarios from './roomScenarios'
@@ -148,15 +148,6 @@ export class GameRoom {
         this.speechTranslations.stop()
         this.social.stop()
         this.loop.stop()
-    }
-
-    public handleOpen(ws: RoomSocket): void {
-        openRoomSocket(this.connections, ws)
-    }
-
-    public handleClose(ws: RoomSocket): void {
-        this.playerConnections.leave(ws)
-        this.refreshPresence()
     }
 
     private readonly onCloseConversations: RoomServices['closeConversations']
@@ -303,10 +294,14 @@ export class GameRoom {
         controllers: this.controllers,
         nicknames: this.playerIdsByNickname,
         room: this,
-        onAttached: this.refreshPresence,
+        refreshPresence: this.refreshPresence,
+        parties: () => this.parties,
         world: () => this.world,
         tickMs: roomTickMs,
     })
+
+    public readonly handleOpen = this.playerConnections.open
+    public readonly handleClose = this.playerConnections.leave
 
     private simulationFrame() {
         return {

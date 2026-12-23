@@ -115,6 +115,10 @@ Mira warns you when the warehouse has three or fewer available portions and
 again when it runs out. She can tell you about recent deaths or send a report
 to the guard if you describe where you saw a skeleton.
 
+- After a disconnect, your party keeps your place and leadership for 10 seconds.
+  While the leader is offline, the others must wait to turn in shared contracts.
+  Members who are offline at payout receive no share. Rejoining does not repeat a payout.
+  If the leader stays away, the crown passes to a remaining member when the 10 seconds end.
 - To pass the crown, choose **Transfer leadership** beside a party member and confirm their name.
   The new leader can immediately accept and turn in party quests. Both players must be alive and
   online, even if they are in different locations. Only the current leader needs to confirm.

@@ -2,6 +2,7 @@ import {
     CONTRACT_PROTOCOL_VERSION,
     type GameEventPayload,
     type JoinClientMessage,
+    PLAYER_LOGOUT_CLOSE_CODE,
 } from '@my-game-ratata/contracts'
 import { afterEach, expect, it, vi } from 'vitest'
 
@@ -108,6 +109,25 @@ it.each(['exit', 'permadeath', 'replaced'])('ignores a close after %s', (reason)
     expect(f.onDisconnected).not.toHaveBeenCalled()
     f.runtime.close()
 })
+
+it.each(['logout', 'teardown', 'pending', 'retired', 'closing'])(
+    'marks only an explicit logout from an active session (%s)',
+    (reason) => {
+        const f = socketFixture()
+        f.runtime.connect('Hero')
+        const socket = f.sockets[0]!
+        if (reason !== 'pending') socket.receive(initial)
+        if (reason === 'retired')
+            socket.receive({ type: 'event', event: { kind: 'permadeath', actorId: 'hero' } })
+        if (reason === 'closing') Object.defineProperty(socket, 'readyState', { value: 2 })
+        if (reason === 'teardown') f.runtime.close()
+        else f.runtime.close('logout')
+        socket.dispatchEvent(new Event('close'))
+        const expected = reason === 'logout' ? [PLAYER_LOGOUT_CLOSE_CODE] : []
+        expect(socket.close.mock.calls).toEqual([expected])
+        expect(f.onDisconnected).not.toHaveBeenCalled()
+    }
+)
 
 it('never falls back to joining by name when a reconnect lacks a valid credential', () => {
     const f = socketFixture(identity)

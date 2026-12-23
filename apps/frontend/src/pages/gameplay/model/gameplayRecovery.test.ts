@@ -22,7 +22,7 @@ import { useGameplaySession } from './useGameplaySession'
 
 const runtime = vi.hoisted(() => ({
     attempts: [] as RatataGameOptions[],
-    stop: vi.fn<() => void>(),
+    stop: vi.fn<(reason?: 'logout') => void>(),
     send: vi.fn<(command: ClientMessage) => void>(),
 }))
 vi.mock('../../../game/runtime/ratataGame', () => ({
@@ -374,6 +374,7 @@ it.each(['protocol', 'resume_busy', undefined])(
         const last = current()
         expect(runtime.attempts.length).toBe(code === 'protocol' ? 2 : 3)
         session.cancelConnection()
+        expect(runtime.stop).not.toHaveBeenCalledWith('logout')
         accept(last)
         last.onDisconnected?.()
         vi.advanceTimersByTime(30_000)
@@ -394,6 +395,7 @@ it.each([true, false])('cancels the timer and startup on unmount (started %s)', 
     current().onDisconnected?.()
     vi.advanceTimersByTime(20_000)
     expect(runtime.stop).toHaveBeenCalledTimes(started ? 2 : 1)
+    expect(runtime.stop).not.toHaveBeenCalledWith('logout')
     expect(runtime.attempts.length).toBe(started ? 2 : 1)
     expect(session.connectionRecovery.value).toBeUndefined()
 })

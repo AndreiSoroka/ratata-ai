@@ -158,7 +158,7 @@ async function assertToastBelowInvitations(page: Page, toast: Locator) {
         })
     }
     await page.evaluate(() => window.__ratataTest!.send({ type: 'craft', recipeId: 'stone_axe' }))
-    await expect(toast).toHaveText('Не хватает материалов. Собери ресурсы в мире.')
+    await expect(toast).toHaveText('Не хватает материалов для ремесла. Камень × 2, Древесина × 1.')
     await expect(toast).toBeInViewport({ ratio: 1 })
     await expect
         .poll(async () => {
