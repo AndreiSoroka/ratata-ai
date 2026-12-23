@@ -4,6 +4,7 @@ import { vi } from 'vitest'
 import type { GameRoomOptions } from '../src/ai/roomAi'
 import type { NavigationService } from '../src/game/navigation'
 import { GameRoom } from '../src/game/room'
+import * as wildlifeSpawns from '../src/game/wildlifeSpawns'
 import * as worldSpawns from '../src/game/worldSpawns'
 
 /** Preserve the authored city and ordinary room loop for tests local to its streets. */
@@ -19,9 +20,14 @@ export function createCityTestRoom(
                 ? createEnemies(map, location, seed)
                 : []
         )
+    // Hares spawn separately from enemies and can trigger pond rolls on distant maps.
+    const wildlife = vi
+        .spyOn(wildlifeSpawns, 'createWildAnimal')
+        .mockReturnValue(undefined)
     try {
         return new GameRoom(navigation, options)
     } finally {
+        wildlife.mockRestore()
         spawn.mockRestore()
     }
 }
