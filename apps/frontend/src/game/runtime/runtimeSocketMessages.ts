@@ -10,9 +10,13 @@ import type {
 
 import { tGame, tLocalized } from '@/shared/lib/i18n'
 
+import type { RatataGameOptions } from './runtimeOptions'
 import type { SnapshotReference } from './runtimeSnapshotStream'
 
-export interface RuntimeSocketHandlers {
+export interface RuntimeSocketHandlers extends Pick<
+    RatataGameOptions,
+    'resumeIdentity' | 'onDisconnected'
+> {
     isStopped: () => boolean
     onError: (message: string, code?: string) => void
     onEvent: (event: GameEventPayload, serverTime: number) => void

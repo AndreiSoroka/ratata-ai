@@ -16,6 +16,7 @@ export interface RatataGameOptions {
     createOnly?: boolean
     requestResumeToken?: boolean
     resumeToken?: string
+    resumeIdentity?: { playerId: string; serverEpoch?: string | undefined }
     heroClass?: HeroClass
     archetype?: CharacterArchetype
     onCharacterClick?: (id: string) => void
@@ -26,6 +27,7 @@ export interface RatataGameOptions {
     onSpeechTranslation?: (translation: SpeechTranslationServerMessage) => void
     onChatState: (state: ChatInputState) => void
     onError: (message: string, code?: string) => void
+    onDisconnected?: () => void
     onResumeToken?: (nickname: string, token: string) => void
     onGraphicsRecovery?: (state: GraphicsRecoveryState | undefined) => void
     onMapError?: (message: string | null) => void

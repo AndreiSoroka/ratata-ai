@@ -27,21 +27,25 @@ interface AppSessionOptions {
     graphicsRecovery: Ref<GraphicsRecoveryState | undefined>
 }
 export function useAppSession(options: AppSessionOptions) {
-    function resetGameSession(): void {
+    function stopRuntime(): void {
+        const game = options.game.value
+        options.game.value = undefined
+        options.isJoining.value = false
+        game?.stop()
+    }
+    function resetGameSession(recovering = false): void {
         options.gameMenu.open.value = false
         if (options.characterOpen) options.characterOpen.value = false
         options.notices.reset()
-        options.game.value?.stop()
-        options.game.value = undefined
+        stopRuntime()
         options.snapshot.value = undefined
         options.localPlayerId.value = undefined
         options.graphicsRecovery.value = undefined
         options.inventoryOpen.value = false
         options.planting.value = false
         options.chatInput.value = { active: false, draft: '', maxLength: 100 }
-        options.isStarted.value = false
-        options.isJoining.value = false
-        options.status.value = 'Ready'
+        if (!recovering) options.isStarted.value = false
+        options.status.value = recovering ? 'Disconnected' : 'Ready'
     }
     function leaveSession(focusId: string): void {
         if (focusId === 'hero-class') options.hotbarSession.clear()
@@ -61,10 +65,15 @@ export function useAppSession(options: AppSessionOptions) {
     onBeforeUnmount(() => {
         options.notices.reset()
         options.testInterface?.dispose()
-        options.game.value?.stop()
+        stopRuntime()
     })
     return {
         leaveSession,
+        disconnect: () => {
+            options.testInterface?.api.stop()
+            resetGameSession(true)
+            options.errorMessage.value = ''
+        },
         cleanupFailedJoin: () =>
             recoverFailedJoin(options.isJoining, options.localPlayerId.value, resetGameSession),
     }

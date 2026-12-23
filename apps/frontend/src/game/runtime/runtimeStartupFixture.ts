@@ -173,24 +173,37 @@ beforeEach(() => {
     calls.start.mockResolvedValue()
 })
 
-export function setup() {
+export function setup(resumeIdentity?: RatataGameOptions['resumeIdentity']) {
     const container = document.createElement('div')
     const onError = vi.fn<(message: string) => void>()
     const onChatState = vi.fn<RatataGameOptions['onChatState']>()
     const onMapError = vi.fn<(message: string | null) => void>()
     const onGraphicsRecovery = vi.fn<NonNullable<RatataGameOptions['onGraphicsRecovery']>>()
+    const onDisconnected = vi.fn<() => void>()
+    const onStatus = vi.fn<RatataGameOptions['onStatus']>()
     const game = new RatataGame({
         container,
         nickname: 'Cancelled startup',
+        resumeIdentity,
+        onDisconnected,
         onError,
         onMapError,
         onGraphicsRecovery,
         onChatState,
         onInventoryToggle: vi.fn<RatataGameOptions['onInventoryToggle']>(),
         onSnapshot: vi.fn<RatataGameOptions['onSnapshot']>(),
-        onStatus: vi.fn<RatataGameOptions['onStatus']>(),
+        onStatus,
     })
-    return { game, container, onError, onMapError, onChatState, onGraphicsRecovery }
+    return {
+        game,
+        container,
+        onError,
+        onMapError,
+        onChatState,
+        onGraphicsRecovery,
+        onDisconnected,
+        onStatus,
+    }
 }
 export function initialize(epoch = 'a', locationId = 'map-2-2'): void {
     const map: MapSummary = {

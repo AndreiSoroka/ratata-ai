@@ -12,6 +12,7 @@ import { gameLocale, itemName, tGame } from '@/shared/lib/i18n'
 import type { ChatInputState } from '../../../game/runtime/chatInput'
 import { RatataGame } from '../../../game/runtime/ratataGame'
 import type { GraphicsRecoveryState } from '../../../game/runtime/runtimeGraphicsRecovery'
+import type { RatataGameOptions } from '../../../game/runtime/runtimeOptions'
 import type GameplayOverlay from '../ui/GameplayOverlay.vue'
 import { createOutcomeSounds } from './outcomeSounds'
 import type { createTransientNotices } from './transientNotices'
@@ -23,9 +24,12 @@ interface AppRuntimeOptions {
     createOnly?: boolean
     requestResumeToken: boolean
     resumeToken?: string | undefined
+    resumeIdentity?: RatataGameOptions['resumeIdentity']
     onResumeToken?: (nickname: string, token: string) => void
     onJoinRejected?: (code: string | undefined) => void
-    onJoinAccepted?: (character: CharacterSnapshot) => void
+    onJoinAccepted: (character: CharacterSnapshot, serverEpoch: string | undefined) => boolean
+    onDisconnected: () => void
+    onMapReady: () => void
     heroClass: HeroClass | undefined
     archetype: CharacterArchetype | undefined
     gameplay: () => InstanceType<typeof GameplayOverlay> | undefined
@@ -40,7 +44,7 @@ interface AppRuntimeOptions {
     notices: ReturnType<typeof createTransientNotices>
     confirmDeath: () => void
     hotbarSession?: { clear: () => void }
-    cleanupFailedJoin: () => void
+    cleanupFailedJoin: (code?: string) => void
     openNearbyMenu: (id?: string) => void
     openCartographyPoint: (key: string) => void
     characterApproach?: ReturnType<typeof import('./useCharacterApproach').useCharacterApproach>
@@ -54,6 +58,7 @@ export async function startAppRuntime(options: AppRuntimeOptions): Promise<void>
     options.isJoining.value = true
     options.isStarted.value = true
     await nextTick()
+    if (!options.isJoining.value) return
     const container = options.container()
     if (!container) {
         options.errorMessage.value = tGame('game.canvas.missingSurface')
@@ -62,12 +67,13 @@ export async function startAppRuntime(options: AppRuntimeOptions): Promise<void>
     }
     const runtime = createAppRuntime(options, container)
     options.game.value = runtime
-    await runtime.start().catch((error: unknown) => {
+    try {
+        await runtime.start()
+    } catch {
         if (toRaw(options.game.value) !== runtime) return
-        console.warn('Game startup failed', error)
         options.errorMessage.value = tGame('game.canvas.failedStart')
         options.cleanupFailedJoin()
-    })
+    }
 }
 
 const masteryStoneNoticeKeys = [
@@ -138,71 +144,87 @@ function createAppRuntime(options: AppRuntimeOptions, container: HTMLElement): R
     const observeNotices = createNoticeObserver(options)
     let accepted = false
 
-    return new RatataGame({
+    // Cancel callbacks from a previous connection before its teardown can affect the next one.
+    function current<T extends unknown[]>(callback: (...args: T) => void) {
+        return (...args: T) => {
+            if (toRaw(options.game.value) === runtime) callback(...args)
+        }
+    }
+
+    const runtime = new RatataGame({
         container,
-        nickname: options.nickname.trim(),
-        ...(options.createOnly === true ? { createOnly: true } : {}),
-        requestResumeToken: options.requestResumeToken,
-        ...(options.resumeToken === undefined ? {} : { resumeToken: options.resumeToken }),
-        ...(options.onResumeToken === undefined ? {} : { onResumeToken: options.onResumeToken }),
-        heroClass: options.heroClass,
-        archetype: options.archetype,
-        onGraphicsRecovery: (state) => {
+        ...joinOptions(options),
+        onResumeToken: current((name, token) => options.onResumeToken?.(name, token)),
+        onDisconnected: current(options.onDisconnected),
+        onGraphicsRecovery: current((state) => {
             options.graphicsRecovery.value = state
-        },
-        onDefeat: () => {
+        }),
+        onDefeat: current(() => {
             options.hotbarSession?.clear()
             options.confirmDeath()
-        },
-        onChatState: (state) => {
+        }),
+        onChatState: current((state) => {
             options.chatInput.value = state
-        },
-        onError: (message, code) => {
-            if (!accepted) options.onJoinRejected?.(code)
+        }),
+        onError: current((message, code) => {
             options.errorMessage.value = message
-            options.cleanupFailedJoin()
-        },
-        onMapError: (message) => {
+            if (accepted) return
+            options.onJoinRejected?.(code)
+            options.cleanupFailedJoin(code)
+        }),
+        onMapError: current((message) => {
             options.errorMessage.value = message ?? ''
-        },
-        onNotice: options.notices.show,
-        onContextAction: () => options.openNearbyMenu(options.gameplay()?.selectedId),
+        }),
+        onNotice: current(options.notices.show),
+        onContextAction: current(() => options.openNearbyMenu(options.gameplay()?.selectedId)),
         getChatTargetId: () => options.gameplay()?.selectedId,
         getChatFocusKey: () => options.gameplay()?.selectedKey,
-        onCharacterClick: (id) => {
+        onCharacterClick: current((id) => {
             const gameplay = options.gameplay()
             if (gameplay?.selectedId !== id) options.characterApproach?.stop()
             gameplay?.select(id)
-        },
-        onCharacterDoubleClick: (id) => void options.characterApproach?.begin(id),
-        onCartographyPointClick: options.openCartographyPoint,
-        onCommand: options.characterApproach?.command,
-        onEvent: (event) => {
+        }),
+        onCharacterDoubleClick: current((id) => void options.characterApproach?.begin(id)),
+        onCartographyPointClick: current(options.openCartographyPoint),
+        onCommand: current((message) => options.characterApproach?.command(message)),
+        onEvent: current((event) => {
             options.chatHistory?.event(event)
             options.gameplay()?.receive(event)
-        },
-        onSpeechTranslation: (translation) => {
+        }),
+        onSpeechTranslation: current((translation) => {
             options.chatHistory?.translate(translation)
             options.gameplay()?.translate(translation)
-        },
-        onInventoryToggle: options.toggleInventory,
-        onCharacterToggle: options.toggleCharacter,
-        onSnapshot: (snapshot, playerId) => {
+        }),
+        onInventoryToggle: current(options.toggleInventory),
+        onCharacterToggle: current(() => options.toggleCharacter?.()),
+        onSnapshot: current((snapshot, playerId) => {
             if (!accepted) {
                 const player = snapshot.characters.find((character) => character.id === playerId)
-                if (player) {
-                    accepted = true
-                    options.onJoinAccepted?.(player)
-                }
+                if (!player || !options.onJoinAccepted(player, snapshot.serverEpoch)) return
+                accepted = true
             }
             options.chatHistory?.observe(snapshot, playerId)
             observeNotices(snapshot, playerId)
             options.snapshot.value = snapshot
             options.localPlayerId.value = playerId
             options.isJoining.value = false
-        },
-        onStatus: (status) => {
+        }),
+        onStatus: current((status) => {
             options.status.value = status
-        },
+            if (status === 'Connected') options.onMapReady()
+        }),
     })
+    return runtime
+}
+
+function joinOptions(options: AppRuntimeOptions) {
+    return {
+        nickname: options.nickname.trim(),
+        ...(options.createOnly === true ? { createOnly: true } : {}),
+        requestResumeToken: options.requestResumeToken,
+        ...(options.resumeToken === undefined ? {} : { resumeToken: options.resumeToken }),
+        ...(options.resumeIdentity && { resumeIdentity: options.resumeIdentity }),
+        heroClass: options.heroClass,
+        archetype: options.archetype,
+    }
 }

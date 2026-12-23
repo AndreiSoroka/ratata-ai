@@ -48,7 +48,7 @@ it('replaces a lost canvas during startup without reconnecting or refetching the
 })
 
 it('keeps the character connected when graphics recovery fails and can be retried', async () => {
-    const { game, container, onGraphicsRecovery, onError, onMapError } = setup()
+    const { game, container, onGraphicsRecovery, onError, onMapError, onDisconnected } = setup()
     try {
         await startWorld(game)
         calls.start.mockRejectedValueOnce(new Error('Graphics context still unavailable'))
@@ -61,7 +61,68 @@ it('keeps the character connected when graphics recovery fails and can be retrie
         await vi.waitFor(() => expect(calls.music).toHaveBeenCalledTimes(2))
         expect(onGraphicsRecovery).toHaveBeenLastCalledWith(undefined)
         expect(calls.connect).toHaveBeenCalledOnce()
+        expect(onDisconnected).not.toHaveBeenCalled()
     } finally {
+        game.stop()
+    }
+})
+
+it('drops pre-join and pre-map inputs while a resumed map is retried on the same connection', async () => {
+    const identity = { playerId: 'hero', serverEpoch: 'a' }
+    const { game, onDisconnected, onStatus, onMapError } = setup(identity)
+    calls.loaderComplete = false
+    try {
+        await game.start()
+        expect(calls.socketHandlers?.resumeIdentity).toEqual(identity)
+        game.sendCommand({ type: 'chat', text: 'not joined' })
+        initialize('a', 'map-2-3')
+        game.sendCommand({ type: 'move_input', axis: { x: 1, y: 0 } })
+        await vi.waitFor(() =>
+            expect(onMapError).toHaveBeenCalledWith('Не удалось загрузить карту')
+        )
+        game.sendCommand({ type: 'pickup_item' })
+        calls.loaderComplete = true
+        game.retryMap()
+        await vi.waitFor(() => expect(onStatus).toHaveBeenLastCalledWith('Connected'))
+        expect(calls.present).toHaveBeenLastCalledWith('map-2-3')
+        expect(calls.connect).toHaveBeenCalledOnce()
+        expect(onDisconnected).not.toHaveBeenCalled()
+        expect(calls.send).not.toHaveBeenCalled()
+        game.sendCommand({ type: 'chat', text: 'fresh' })
+        expect(calls.send).toHaveBeenCalledExactlyOnceWith({ type: 'chat', text: 'fresh' })
+    } finally {
+        game.stop()
+    }
+})
+
+it('retires movement and an unfinished WebGL recovery when the current socket closes', async () => {
+    const loaded = new Future<void>()
+    const { game, container, onGraphicsRecovery, onDisconnected, onStatus } = setup()
+    try {
+        await startWorld(game)
+        const held = calls.handlers!
+        held.keyDown(new KeyboardEvent('keydown', { code: 'KeyD' }))
+        expect(calls.send).toHaveBeenCalledWith({ type: 'move_input', axis: { x: 1, y: 0 } })
+        calls.start.mockReturnValueOnce(loaded.promise)
+        container.querySelector('canvas')!.dispatchEvent(new Event('webglcontextlost'))
+        await vi.waitFor(() => expect(calls.start).toHaveBeenCalledTimes(2))
+        expect(onGraphicsRecovery).toHaveBeenLastCalledWith('recovering')
+        calls.send.mockClear()
+        calls.socketHandlers!.onStatus('Disconnected')
+        calls.socketHandlers!.onDisconnected?.()
+        expect(onDisconnected).toHaveBeenCalledOnce()
+        expect(onGraphicsRecovery).toHaveBeenLastCalledWith(undefined)
+        expect(calls.removeInputs).toHaveBeenCalledTimes(2)
+        expect(container.children).toHaveLength(0)
+        held.keyUp(new KeyboardEvent('keyup', { code: 'KeyD' }))
+        game.sendCommand({ type: 'pickup_item' })
+        loaded.resolve()
+        await vi.waitFor(() => expect(calls.engineDispose).toHaveBeenCalledTimes(2))
+        expect(calls.send).not.toHaveBeenCalled()
+        expect(calls.music).toHaveBeenCalledOnce()
+        expect(onStatus).toHaveBeenLastCalledWith('Disconnected')
+    } finally {
+        loaded.resolve()
         game.stop()
     }
 })

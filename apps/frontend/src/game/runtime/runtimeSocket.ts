@@ -5,7 +5,7 @@ import type {
     ServerMessage,
     SpeechTranslationServerMessage,
 } from '@my-game-ratata/contracts'
-import { CONTRACT_PROTOCOL_VERSION } from '@my-game-ratata/contracts'
+import { CONTRACT_PROTOCOL_VERSION, isPlayerResumeToken } from '@my-game-ratata/contracts'
 import { watch, type WatchHandle } from 'vue'
 
 import { resolveBackendHttpUrl, resolveBackendWebSocketUrl } from '@/shared/api'
@@ -60,6 +60,10 @@ export class RuntimeSocket {
     ): void {
         if (this.handlers.isStopped()) return
         this.close()
+        if (this.handlers.resumeIdentity && !isPlayerResumeToken(resumeToken)) {
+            this.handlers.onError(tGame('game.canvas.resumeInvalid'), 'resume_invalid')
+            return
+        }
         this.handlers.onStatus('Connecting')
         const socket = new WebSocket(resolveBackendWebSocketUrl())
         this.initialized = false
@@ -90,18 +94,16 @@ export class RuntimeSocket {
         socket.addEventListener('message', (event) => {
             if (this.socket === socket) this.handleSocketMessage(event)
         })
+        // A failed WebSocket emits close after error. Only close can end an active session.
         socket.addEventListener('close', () => {
             if (this.socket !== socket) return
             const waitingForJoin = !this.initialized
+            const interrupted = this.initialized && !this.retired
             this.disconnect()
             if (this.handlers.isStopped()) return
             this.handlers.onStatus('Disconnected')
             if (waitingForJoin) this.handlers.onError(tGame('game.canvas.connection'))
-        })
-        socket.addEventListener('error', () => {
-            if (!this.handlers.isStopped() && this.socket === socket) {
-                this.handlers.onError(tGame('game.canvas.connection'))
-            }
+            if (interrupted) this.handlers.onDisconnected?.()
         })
     }
 
@@ -133,6 +135,7 @@ export class RuntimeSocket {
 
     public send(message: ClientMessage): void {
         if (
+            (this.initialized || message.type === 'join') &&
             !this.retired &&
             !this.handlers.isStopped() &&
             this.socket?.readyState === WebSocket.OPEN
@@ -159,6 +162,7 @@ export class RuntimeSocket {
     private handleServerError(message: SocketErrorMessage): void {
         if (this.retired && message.code === 'not_joined') return
         if (message.code === 'resume_busy' && this.retryResumeJoin()) return
+        if (!this.initialized) this.close()
         this.handlers.onError(socketErrorText(message), message.code)
     }
 
@@ -249,20 +253,25 @@ export class RuntimeSocket {
         this.resyncTimer = undefined
     }
 
+    private incompatibleInit(): void {
+        this.close()
+        this.handlers.onStatus('Disconnected')
+        this.handlers.onError(tGame('game.canvas.protocol'), 'protocol')
+    }
+
     private initialize(message: Extract<ServerMessage, { type: 'world_init' }>): void {
-        if (message.protocolVersion !== CONTRACT_PROTOCOL_VERSION) {
-            this.close()
-            this.handlers.onError(tGame('game.canvas.protocol'))
-            this.handlers.onStatus('Disconnected')
-            return
-        }
+        if (this.initialized) return
+        if (message.protocolVersion !== CONTRACT_PROTOCOL_VERSION) return this.incompatibleInit()
         const receipt = this.snapshots.initialize(message)
-        if (receipt.kind !== 'applied') {
-            this.close()
-            this.handlers.onError(tGame('game.canvas.protocol'))
-            this.handlers.onStatus('Disconnected')
-            return
-        }
+        const expected = this.handlers.resumeIdentity
+        if (
+            receipt.kind !== 'applied' ||
+            !receipt.snapshot.characters.some((character) => character?.id === message.playerId) ||
+            (expected && expected.playerId !== message.playerId) ||
+            (expected?.serverEpoch !== undefined &&
+                expected.serverEpoch !== receipt.snapshot.serverEpoch)
+        )
+            return this.incompatibleInit()
         this.clearJoin()
         this.clearResync()
         this.motionProbes.stop()

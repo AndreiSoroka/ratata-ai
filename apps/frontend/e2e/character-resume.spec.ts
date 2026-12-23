@@ -1,8 +1,237 @@
-import { expect, type Page, test } from '@playwright/test'
+import type { ClientMessage, ServerMessage } from '@my-game-ratata/contracts'
+import { expect, type Locator, type Page, test } from '@playwright/test'
 
 import { joinSocial } from './social-helpers'
+import { expectWebGLFrame } from './webgl-frame'
 
 const resumeStoragePrefix = 'ratata:character-resume:'
+
+// A trace of routed WebSocket traffic could contain private join credentials.
+test.use({ trace: 'off' })
+
+for (const width of [390, 1280]) {
+    test.describe(`game connection at ${width}px`, () => {
+        const mobile = width === 390
+        const activate = (button: Locator) => (mobile ? button.tap() : button.press('Enter'))
+        test.use({ hasTouch: mobile, viewport: { width, height: 844 } })
+
+        test('recovers once in place, then requires a manual retry on another drop', async ({
+            page,
+        }) => {
+            test.setTimeout(60_000)
+            const wire = await interceptGame(page)
+            const { dialog, retry, cancel } = recoveryControls(page)
+            const menu = page.getByRole('dialog', { name: 'Игровое меню' })
+            const canvas = page.locator('canvas[data-game-canvas]')
+            await page.goto('/?test=1')
+            await page.addStyleTag({ content: '.test-panel { display: none !important }' })
+            await enterByName(page, `reconnect-${width}`)
+            await waitForWorld(page)
+            const original = await playerState(page)
+            expect(original.epoch).toBeTruthy()
+            const start = await page.evaluate(() => performance.timeOrigin)
+            await page.getByRole('button', { name: 'Игровое меню', exact: true }).click()
+            await expect(menu).toBeVisible()
+
+            wire.delayNextWorld()
+            await wire.drop()
+            await expect(dialog.getByRole('status')).toHaveText('Восстанавливаем соединение…')
+            await expect(cancel).toBeFocused()
+            await expect(retry).toBeDisabled()
+            await expect(menu).toHaveCount(0)
+            await expect(canvas).toHaveCount(0)
+            await page.keyboard.press('Escape')
+            await page.keyboard.press('KeyD')
+            await expect(dialog).toBeVisible()
+            await expect.poll(wire.worldPending).toBe(true)
+            expect(wire.joins).toHaveLength(2)
+            wire.release()
+            await waitForWorld(page)
+            await expect(dialog).toHaveCount(0)
+            await expect(menu).toHaveCount(0)
+            await expect(canvas).toBeFocused()
+            expect(await playerState(page)).toEqual(original)
+            await expectWebGLFrame(canvas)
+            await expectMovement(page)
+
+            await wire.drop()
+            await expect(dialog).toHaveAttribute('data-state', 'failed')
+            await expect(retry).toBeFocused()
+            expect(wire.joins).toHaveLength(2)
+            await activate(retry)
+            await waitForWorld(page)
+            await expect(dialog).toHaveCount(0)
+            expect(await playerState(page)).toEqual(original)
+            expect(wire.joins).toHaveLength(3)
+            expect(await page.evaluate(() => performance.timeOrigin)).toBe(start)
+            await expectWebGLFrame(canvas)
+        })
+
+        test('cancels a delayed automatic return and keeps manual entry after reload', async ({
+            page,
+        }) => {
+            test.setTimeout(60_000)
+            const wire = await interceptGame(page)
+            const { cancel } = recoveryControls(page)
+            const name = `cancel-${width}`
+            await joinSocial(page, name)
+            const original = await playerState(page)
+            wire.delayNextWorld()
+            await wire.drop()
+            await expect.poll(wire.worldPending).toBe(true)
+            await expect(cancel).toBeFocused()
+            await activate(cancel)
+            const input = page.getByRole('textbox', { name: 'Имя героя', exact: true })
+            await expect(input).toBeFocused()
+            wire.release()
+            await expect(input).toBeVisible()
+            await page.reload()
+            await expect(page.getByRole('button', { name: 'Войти', exact: true })).toBeEnabled()
+            expect(wire.joins).toHaveLength(2)
+            await enterByName(page, name)
+            await waitForWorld(page)
+            expect(await playerState(page)).toEqual(original)
+        })
+    })
+}
+
+test('keeps the hotbar and retries a failed map on the restored connection', async ({ page }) => {
+    test.setTimeout(60_000)
+    const wire = await interceptGame(page)
+    await page.goto('/?test=1')
+    await page.getByRole('radio', { name: 'Следопыт', exact: true }).check()
+    await enterByName(page, 'reconnect-map')
+    await waitForWorld(page)
+    const original = await playerState(page)
+    const hotbar = page.getByLabel('Быстрые действия')
+    const slot = hotbar.getByRole('button', { name: /^2:/u })
+    await hotbar.getByRole('button', { name: 'Очистить слот 2', exact: true }).click()
+    await expect(slot).toHaveAccessibleName(/^2: Пусто/u)
+    await page.route(
+        '**/world/maps/**',
+        (route) =>
+            route.fulfill({
+                status: 503,
+                headers: { 'Access-Control-Allow-Origin': '*' },
+                body: 'Temporary map outage',
+            }),
+        { times: 1 }
+    )
+    await wire.drop()
+    const retry = page.getByRole('button', { name: 'Повторить загрузку карты' })
+    await expect(retry).toBeFocused({ timeout: 15_000 })
+    await expect(recoveryControls(page).dialog).toHaveCount(0)
+    await page.keyboard.press('Enter')
+    await waitForWorld(page)
+    expect(await playerState(page)).toEqual(original)
+    await expect(slot).toHaveAccessibleName(/^2: Пусто/u)
+    expect(wire.joins).toHaveLength(2)
+})
+
+test('a busy return retries on one socket and leaves the other tab in control', async ({
+    page,
+    context,
+}) => {
+    test.setTimeout(60_000)
+    const wire = await interceptGame(page)
+    const { dialog, retry } = recoveryControls(page)
+    const name = 'busy-return'
+    await joinSocial(page, name)
+    const original = await playerState(page)
+    wire.delayNextWorld()
+    await wire.drop()
+    await expect.poll(wire.worldPending).toBe(true)
+    await wire.drop()
+    await expect(dialog).toHaveAttribute('data-state', 'failed')
+    wire.release()
+    const other = await context.newPage()
+    try {
+        await other.goto('/?test=1')
+        await enterByName(other, name)
+        await waitForWorld(other)
+        expect(await playerState(other)).toEqual(original)
+        await page.bringToFront()
+        await retry.click()
+        await expect(dialog).toHaveAttribute('data-state', 'busy', { timeout: 10_000 })
+        expect(wire.joins).toHaveLength(3)
+        expect(wire.joins.at(-1)).toBe(5)
+        await other.bringToFront()
+        await other.locator('canvas[data-game-canvas]').focus()
+        await expectMovement(other)
+    } finally {
+        await other.close()
+    }
+    await page.bringToFront()
+    await retry.click()
+    await waitForWorld(page)
+    expect(await playerState(page)).toEqual(original)
+    expect(wire.joins).toHaveLength(4)
+})
+
+function recoveryControls(page: Page) {
+    const dialog = page.getByRole('dialog', { name: 'Связь потеряна' })
+    return {
+        dialog,
+        retry: dialog.getByRole('button', { name: 'Переподключиться' }),
+        cancel: dialog.getByRole('button', { name: 'К экрану входа' }),
+    }
+}
+
+async function expectMovement(page: Page): Promise<void> {
+    const x = () => page.evaluate(() => window.__ratataTest!.getState().player!.position.x)
+    const before = await x()
+    await page.keyboard.down('KeyD')
+    try {
+        await expect.poll(x).toBeGreaterThan(before)
+    } finally {
+        await page.keyboard.up('KeyD')
+    }
+}
+
+/** Leave Vite and ordinary HTTP untouched. Delay a real world_init and its following frames in order. */
+async function interceptGame(page: Page) {
+    const joins: number[] = []
+    let drop: () => Promise<void>
+    let delayNext = false
+    const pending: (() => void)[] = []
+    await page.routeWebSocket(/\/ws$/, (client) => {
+        const server = client.connectToServer()
+        const index = joins.push(0) - 1
+        let delay = delayNext
+        delayNext = false
+        drop = async () => {
+            await Promise.all([client.close({ code: 4000 }), server.close({ code: 4000 })])
+        }
+        client.onMessage((raw) => {
+            const message = JSON.parse(raw.toString()) as ClientMessage
+            if (message.type === 'join') joins[index]!++
+            server.send(raw)
+        })
+        server.onMessage((raw) => {
+            if (
+                delay &&
+                (pending.length ||
+                    (JSON.parse(raw.toString()) as ServerMessage).type === 'world_init')
+            ) {
+                pending.push(() => {
+                    delay = false
+                    client.send(raw)
+                })
+            } else client.send(raw)
+        })
+    })
+    return {
+        joins,
+        drop: () => drop(),
+        delayNextWorld: () => {
+            delayNext = true
+        },
+        worldPending: () => pending.length > 0,
+        release: () => {
+            for (const send of pending.splice(0)) send()
+        },
+    }
+}
 
 test('reloads into the same character and keeps explicit leave as a manual exit', async ({
     page,
@@ -133,10 +362,11 @@ async function leaveWorld(page: Page): Promise<void> {
 
 async function playerState(page: Page) {
     return page.evaluate(() => {
-        const { player, location } = window.__ratataTest!.getState()
+        const { player, location, snapshot } = window.__ratataTest!.getState()
         if (!player) throw new Error('No local character')
         return {
             id: player.id,
+            epoch: snapshot?.serverEpoch,
             heroClass: player.heroClass,
             inventory: player.inventory,
             equipment: player.equipment,

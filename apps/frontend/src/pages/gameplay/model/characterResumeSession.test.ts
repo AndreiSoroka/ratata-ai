@@ -26,7 +26,7 @@ it('keeps browser credentials across tabs but only auto-enters the active tab', 
     expect(next.tokenFor('  МИЛАВА  ')).toBe(firstToken)
     expect(next.tokenFor('Ждан')).toBe(secondToken)
     expect(next.automatic()).toBeUndefined()
-    next.retire('Ждан')
+    next.forget('Ждан', secondToken)
     expect(next.tokenFor('Ждан')).toBeUndefined()
     expect(next.tokenFor('Милава')).toBe(firstToken)
 })

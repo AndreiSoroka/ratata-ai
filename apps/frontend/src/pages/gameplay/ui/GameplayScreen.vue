@@ -1,17 +1,18 @@
 <script setup lang="ts">
-import type { CharacterArchetype, ClientMessage, HeroClass } from '@my-game-ratata/contracts'
+import type { CharacterArchetype, HeroClass } from '@my-game-ratata/contracts'
 import { provide, ref } from 'vue'
 
 import { provideItemFreshnessClock } from '@/entities/items'
 import { PartyPanel } from '@/entities/parties'
 import { tGame } from '@/shared/lib/i18n'
 
-import { useCartographyShortcut } from '../model/cartographyView'
 import { marketWindowContext } from '../model/marketWindowContext'
 import { useGameplaySession } from '../model/useGameplaySession'
+import { useGameplaySurface } from '../model/useGameplaySurface'
 import AutomationPanels from './AutomationPanels.vue'
 import CartographyOverlay from './CartographyOverlay.vue'
 import ChestContainer from './ChestContainer.vue'
+import ConnectionRecovery from './ConnectionRecovery.vue'
 import FurnacePanel from './FurnacePanel.vue'
 import GameChat from './GameChat.vue'
 import GameNotice from './GameNotice.vue'
@@ -29,7 +30,6 @@ const props = defineProps<{
     canEnterWorld: () => Promise<boolean>
     debugCharacterSelection?: boolean
 }>()
-const nearbyTargetKey = ref<string>()
 provide(marketWindowContext, { shopOpen: ref(false), whisperPartnerId: ref<string>() })
 const isStarted = defineModel<boolean>('started', { default: false })
 defineSlots<{
@@ -48,12 +48,21 @@ defineSlots<{
     }): unknown
 }>()
 
+const session = useGameplaySession(
+    isStarted,
+    () => props.canEnterWorld(),
+    () => props.debugCharacterSelection === true
+)
+const { nearbyTargetKey, surfaceInert, interact } = useGameplaySurface(session)
 const {
     gameplay,
     interaction,
     gameWindows,
     errorMessage,
     graphicsRecovery,
+    connectionRecovery,
+    retryConnection,
+    cancelConnection,
     nickname,
     heroName,
     heroClass,
@@ -91,29 +100,8 @@ const {
     isPositionVisible,
     leaveSession,
     joinGame,
-} = useGameplaySession(
-    isStarted,
-    () => props.canEnterWorld(),
-    () => props.debugCharacterSelection === true
-)
+} = session
 provideItemFreshnessClock(() => snapshot.value?.realTime)
-
-useCartographyShortcut(windows.openMap, () =>
-    Boolean(localCharacter.value?.alive && !windows.characterOpen.value && !worldInputBlocked.value)
-)
-
-function interact(command: ClientMessage): void {
-    if (command.type === 'world_interact') {
-        const object = snapshot.value?.adventure?.worldObjects?.find(
-            ({ id }) => id === command.objectId
-        )
-        if (object?.kind === 'furnace' || object?.kind === 'oven') {
-            windows.openStation(object.id, object.kind)
-            return
-        }
-    }
-    gameWindows.value?.command(command)
-}
 </script>
 
 <template>
@@ -135,10 +123,7 @@ function interact(command: ClientMessage): void {
         />
 
         <section v-else class="game-screen" :aria-label="tGame('game.join.gameScreen')">
-            <div
-                :inert="gameMenu.open.value || windows.characterOpen.value || undefined"
-                style="display: contents"
-            >
+            <div :inert="surfaceInert || undefined" style="display: contents">
                 <InventoryHud
                     :snapshot="snapshot"
                     :player="localCharacter"
@@ -200,6 +185,7 @@ function interact(command: ClientMessage): void {
                     @plant="startPlanting"
                 />
                 <NearbyInteraction
+                    v-if="!connectionRecovery"
                     ref="interaction"
                     :selected-key="gameplay?.selectedKey"
                     :snapshot="snapshot"
@@ -259,13 +245,14 @@ function interact(command: ClientMessage): void {
                     @command="game?.sendCommand($event)"
                 />
                 <GameChat
+                    v-if="!connectionRecovery"
                     :state="chatInput"
                     :entries="chatHistory.entries.value"
                     @draft="game?.updateChatDraft($event)"
                     @suspend="game?.suspendChat()"
                 />
                 <MapLoadError
-                    v-if="!defeated"
+                    v-if="!defeated && !connectionRecovery"
                     :message="errorMessage"
                     :status="status"
                     :graphics="graphicsRecovery"
@@ -273,7 +260,14 @@ function interact(command: ClientMessage): void {
                     @retry-graphics="game?.retryGraphics()"
                 />
             </div>
+            <ConnectionRecovery
+                v-if="connectionRecovery"
+                :state="connectionRecovery"
+                @retry="retryConnection"
+                @cancel="cancelConnection"
+            />
             <GameWindows
+                v-else
                 ref="gameWindows"
                 :game="game"
                 :blocked="worldInputBlocked || planting"

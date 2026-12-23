@@ -103,6 +103,8 @@ export class RatataGame {
         })
         this.socket = new RuntimeSocket({
             isStopped: () => this.stopped,
+            resumeIdentity: options.resumeIdentity,
+            onDisconnected: options.onDisconnected,
             onError: options.onError,
             onEvent: (event, serverTime) => this.handleServerEvent(event, serverTime),
             onSpeechTranslation: options.onSpeechTranslation,
@@ -141,15 +143,7 @@ export class RatataGame {
 
     public start(): Promise<void> {
         this.stopped = false
-        const { nickname, heroClass, archetype, createOnly, resumeToken, requestResumeToken } =
-            this.options
-        this.socket.connect(nickname, {
-            heroClass,
-            archetype,
-            createOnly,
-            resumeToken,
-            requestResumeToken,
-        })
+        this.socket.connect(this.options.nickname, this.options)
         return Promise.resolve()
     }
 
@@ -244,6 +238,7 @@ export class RatataGame {
             : []
 
     public sendCommand(message: ClientMessage): void {
+        if (this.options.resumeIdentity && !this.isMapReady) return
         this.movement.sendCommand(message)
     }
 
@@ -314,6 +309,12 @@ export class RatataGame {
             message,
             this.isMapReady ? this.view?.sceneActors : undefined
         )
+        if (
+            !this.connected ||
+            this.stopped ||
+            (this.options.resumeIdentity && !this.world.hasPresentedMap)
+        )
+            return
         this.options.onCommand?.(command)
         this.socket.send(command)
     }

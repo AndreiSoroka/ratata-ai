@@ -139,7 +139,7 @@ defineExpose({
             @command="emit('command', $event)"
         />
         <DeathOverlay
-            v-if="defeated || (player && !player.alive)"
+            v-if="defeated || (connected && player && !player.alive)"
             :character="player"
             :defeated="defeated"
             :pending="abandoning"
