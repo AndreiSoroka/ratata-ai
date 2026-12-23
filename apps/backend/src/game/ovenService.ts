@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 
 import {
-    authoredMessage,
     type AuthoredTextKey,
+    COOKING_RECIPES,
     type CookingIngredients,
     type CookingRecipeId,
     isOvenQuantity,
@@ -11,6 +11,8 @@ import {
     type OvenClientMessage,
     type OvenQuantity,
     type OvenSnapshot,
+    workshopItemNotice,
+    workshopMaterialShortfall,
 } from '@my-game-ratata/contracts'
 
 import type { PlayerAdventure } from './adventureState'
@@ -21,7 +23,7 @@ import { cookingParameters, knowsCookingRecipe } from './cookingPractice'
 import { spoilExpiredItems, spoilInventoryInPlace } from './foodSpoilage'
 import { addInventoryItems, consumeInventoryItems } from './inventory'
 import type { NavigationService } from './navigation'
-import { setAuthoredNotice } from './notices'
+import { rejectAdventureAction as rejected, setAuthoredNotice } from './notices'
 import {
     canCollectBatch,
     canUseOven,
@@ -31,6 +33,7 @@ import {
     projectOvenBatch,
     type WorkingBatch,
 } from './ovenBatches'
+import { availableItemQuantity } from './rewardReservations'
 import { parkCart } from './worldCart'
 import type { WorldObjectDefinition } from './worldObjectData'
 import { workstationReachable } from './worldObjectReach'
@@ -180,19 +183,29 @@ export class OvenService {
             return rejected(state, 'oven.busy')
         }
         if (!knowsCookingRecipe(actor, recipeId)) {
-            return rejected(state, 'oven.recipeLocked')
+            return rejected(
+                state,
+                workshopItemNotice(
+                    'oven.recipeLocked',
+                    COOKING_RECIPES[recipeId].output
+                )
+            )
         }
         if (!isOvenQuantity(quantity)) {
             return rejected(state, 'oven.invalidQuantity')
         }
         spoilInventoryInPlace(actor.inventory, this.realNow())
-        if (
-            !consumeInventoryItems(
-                actor.inventory,
-                ovenBatchCosts(recipeId, quantity)
-            )
-        ) {
-            return rejected(state, 'oven.missingIngredients')
+        const costs = ovenBatchCosts(recipeId, quantity)
+        const shortage = workshopMaterialShortfall(
+            'oven.missingIngredients',
+            costs,
+            (itemId) => availableItemQuantity(actor.inventory, itemId)
+        )
+        if (shortage !== undefined) {
+            return rejected(state, shortage)
+        }
+        if (!consumeInventoryItems(actor.inventory, costs)) {
+            return rejected(state, 'workshop.inventoryUnavailable')
         }
         this.begin(actor, site, recipeId, quantity, now)
         return accepted(state, 'oven.started')
@@ -299,16 +312,4 @@ function accepted(
 ): AdventureActionResult {
     setAuthoredNotice(state, key)
     return { accepted: true, error: null, events: [] }
-}
-
-function rejected(
-    state: PlayerAdventure,
-    key: AuthoredTextKey
-): AdventureActionResult {
-    return {
-        accepted: false,
-        error: setAuthoredNotice(state, key),
-        errorMessage: authoredMessage(key),
-        events: [],
-    }
 }

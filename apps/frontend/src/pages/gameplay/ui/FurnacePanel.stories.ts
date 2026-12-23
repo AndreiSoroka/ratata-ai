@@ -33,6 +33,9 @@ export default meta
 type Story = StoryObj<Props>
 
 export const Default: Story = {}
+export const MissingFuel: Story = {
+    args: { inventory: inventory.slice(0, 5) },
+}
 export const Ready: Story = {
     args: { object: { ...object, furnace: { status: 'ready' } } },
 }

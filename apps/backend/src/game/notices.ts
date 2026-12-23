@@ -51,6 +51,20 @@ export function setAuthoredNotice(
     return setNotice(state, text, textMessage)
 }
 
+export function rejectAdventureAction(
+    state: NoticeState,
+    reason: AuthoredTextKey | AuthoredPhrase
+) {
+    const { text, textMessage } =
+        typeof reason === 'string' ? authoredPhrase(reason) : reason
+    return {
+        accepted: false,
+        error: setNotice(state, text, textMessage),
+        errorMessage: textMessage,
+        events: [],
+    }
+}
+
 export class NoticeStore {
     private readonly states = new Map<string, NoticeState>()
 

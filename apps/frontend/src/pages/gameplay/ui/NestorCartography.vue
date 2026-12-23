@@ -1,8 +1,12 @@
 <script setup lang="ts">
-import type { CartographyCommand, CartographySnapshot } from '@my-game-ratata/contracts'
+import type {
+    CartographyCommand,
+    CartographyOrderWait,
+    CartographySnapshot,
+} from '@my-game-ratata/contracts'
 import { computed, ref, watch } from 'vue'
 
-import { cartographyName, itemName, tGame } from '@/shared/lib/i18n'
+import { cartographyName, gameLocale, itemName, tGame } from '@/shared/lib/i18n'
 import { createRandomId } from '@/shared/lib/random-id'
 import { UiButton, UiSelect } from '@/shared/ui/common'
 
@@ -20,6 +24,12 @@ const quote = computed(() =>
     archive.value?.quote?.mapId === selectedMap.value ? archive.value.quote : undefined
 )
 const sheets = computed(() => props.view.maps.filter(({ coverage }) => coverage > 0))
+const supplyList = computed(() => new Intl.ListFormat(gameLocale.value))
+const missingSupplyLabel = {
+    map_paper: 'game.cartography.orderMissingPaper',
+    quill: 'game.cartography.orderMissingQuill',
+    map_ink: 'game.cartography.orderMissingInk',
+} as const
 watch(
     sheets,
     (maps) => {
@@ -30,6 +40,24 @@ watch(
 )
 function send(command: CartographyCommand): void {
     emit('command', command)
+}
+function waitingText(waiting: CartographyOrderWait | undefined): string {
+    switch (waiting?.reason) {
+        case 'artisan_unavailable':
+            return tGame('game.cartography.orderArtisanUnavailable')
+        case 'warehouse_unavailable':
+            return tGame('game.cartography.orderWarehouseUnavailable')
+        case 'missing_supplies':
+            return tGame('game.cartography.orderSuppliesMissing', {
+                supplies: supplyList.value.format(
+                    waiting.missing.map(({ itemId, quantity }) =>
+                        tGame(missingSupplyLabel[itemId], quantity)
+                    )
+                ),
+            })
+        default:
+            return tGame('game.cartography.orderQueued')
+    }
 }
 function sell(): void {
     if (!quote.value || quote.value.total <= 0) return
@@ -64,6 +92,50 @@ function sell(): void {
                 </UiButton>
                 <span>{{ tGame('game.character.gold') }} {{ gold }} ◈</span>
             </div>
+            <section v-if="archive.orders.length">
+                <h3>{{ tGame('game.cartography.orders') }}</h3>
+                <ul>
+                    <li v-for="order in archive.orders" :key="order.id">
+                        <span
+                            >{{
+                                cartographyName({
+                                    name: order.name,
+                                    key: archive.offerMaps.find(({ name }) => name === order.name)
+                                        ?.key,
+                                })
+                            }}
+                            ·
+                            {{ tGame('game.cartography.entries', { count: order.coverage }) }}</span
+                        >
+                        <span v-if="order.readyAt === undefined" role="status">{{
+                            waitingText(order.waiting)
+                        }}</span>
+                        <span v-else-if="order.readyAt > serverTime">
+                            {{
+                                tGame('game.cartography.preparing', {
+                                    seconds: Math.ceil((order.readyAt - serverTime) / 1000),
+                                })
+                            }}
+                        </span>
+                        <UiButton
+                            v-else
+                            size="small"
+                            :disabled="gold < order.remaining"
+                            @click="
+                                send({
+                                    type: 'cartography',
+                                    action: 'claim',
+                                    orderId: order.id,
+                                    expectedTotal: order.remaining,
+                                    requestId: createRandomId(),
+                                })
+                            "
+                        >
+                            {{ tGame('game.cartography.claim', { price: order.remaining }) }} ◈
+                        </UiButton>
+                    </li>
+                </ul>
+            </section>
             <section>
                 <h3>{{ tGame('game.cartography.supplies') }}</h3>
                 <ul>
@@ -161,50 +233,6 @@ function sell(): void {
                 <p v-if="archive.offerMaps.length <= 1">
                     {{ tGame('game.cartography.noDungeonMaps') }}
                 </p>
-            </section>
-            <section v-if="archive.orders.length">
-                <h3>{{ tGame('game.cartography.orders') }}</h3>
-                <ul>
-                    <li v-for="order in archive.orders" :key="order.id">
-                        <span
-                            >{{
-                                cartographyName({
-                                    name: order.name,
-                                    key: archive.offerMaps.find(({ name }) => name === order.name)
-                                        ?.key,
-                                })
-                            }}
-                            ·
-                            {{ tGame('game.cartography.entries', { count: order.coverage }) }}</span
-                        >
-                        <span v-if="order.readyAt === undefined">{{
-                            tGame('game.cartography.pending')
-                        }}</span>
-                        <span v-else-if="order.readyAt > serverTime">
-                            {{
-                                tGame('game.cartography.preparing', {
-                                    seconds: Math.ceil((order.readyAt - serverTime) / 1000),
-                                })
-                            }}
-                        </span>
-                        <UiButton
-                            v-else
-                            size="small"
-                            :disabled="gold < order.remaining"
-                            @click="
-                                send({
-                                    type: 'cartography',
-                                    action: 'claim',
-                                    orderId: order.id,
-                                    expectedTotal: order.remaining,
-                                    requestId: createRandomId(),
-                                })
-                            "
-                        >
-                            {{ tGame('game.cartography.claim', { price: order.remaining }) }} ◈
-                        </UiButton>
-                    </li>
-                </ul>
             </section>
         </div>
     </SocialWindow>

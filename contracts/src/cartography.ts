@@ -88,6 +88,13 @@ export interface CartographyMapSnapshot {
     observations: Record<string, number>
 }
 
+export type CartographyOrderWait =
+    | { reason: 'queued' | 'artisan_unavailable' | 'warehouse_unavailable' }
+    | {
+          reason: 'missing_supplies'
+          missing: Array<{ itemId: CartographySupplyId; quantity: number }>
+      }
+
 export interface CartographyNestorSnapshot {
     supplies: Array<{
         itemId: CartographySupplyId
@@ -106,6 +113,7 @@ export interface CartographyNestorSnapshot {
         coverage: number
         remaining: number
         readyAt?: number
+        waiting?: CartographyOrderWait
     }>
     quote?: {
         mapId: string

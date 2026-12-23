@@ -43,6 +43,11 @@ Use **Search body** or **Search [name]** on a corpse. You can take remaining ite
   again or use the confirmation prompt. Interact with a sapling to check its growth or choose
   **Chop without collecting**. [Tree planting](../../knowledge/forestry/planting.md)
 
+## Craft and smelt
+
+Open **P → Crafting** to see which materials each recipe still needs. At the **Furnace**, select
+the input and fuel to see the shortages for that combination.
+
 ## Plan and build a home
 
 1. Press **P** and open **Crafting → Blueprints**. Start with **Yard only** or **Cottage**, or use
@@ -52,7 +57,8 @@ Use **Search body** or **Search [name]** on a corpse. You can take remaining ite
    keep a backup and **Import JSON** to reopen it.
 3. Stand on the surface outside Novogorod. In **Client**, leave **For myself** selected or pick a
    nearby character, then select **Choose site**. Move the plan with the mouse or arrow keys, or
-   tap the ground. Keep roads, entrances and exits clear. Once the preview accepts the site,
+   tap the ground. The preview highlights blocked tiles and explains what is in the way.
+   Keep roads, entrances and exits clear. Once the preview accepts the site,
    press **F** or tap **F · Start construction** or **F · Offer blueprint**. The deed needs a free
    bag slot. A client must accept the offer to receive it.
 4. Approach the plot marker and open **P → Crafting → Manage site → Deliver materials**. Anyone can
@@ -86,8 +92,9 @@ start gathering apples. If anyone is critically hungry, they go as soon as the s
 They carry their harvest to the shop entrance for the city to distribute. Deliveries work while
 the merchant is away and while the Bell of Memory is silent.
 
-At Elisey’s bakery in Novogorod, open the **Baking oven**, choose a recipe and number of portions,
-and check the listed ingredients and fuel before choosing **Start baking**. Portions can burn.
+At Elisey’s bakery in Novogorod, open the **Baking oven** and choose the number of portions.
+Each recipe lists any fresh ingredients or fuel you still need before you can choose **Start baking**.
+Portions can burn.
 If the baked goods went into the oven because you were away or had no bag space, use **Collect**
 before the baker’s reservation runs out. After that, anyone nearby can take them.
 

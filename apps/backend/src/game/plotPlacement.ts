@@ -18,6 +18,15 @@ export type Outcome = Omit<PlotFeedback, 'requestId'>
 export const failed = (message: string): Outcome => ({ ok: false, message })
 export const accepted = (message: string): Outcome => ({ ok: true, message })
 
+const blockerMessages = {
+    road: 'Участок заходит на дорогу.',
+    plot: 'Участок пересекает соседний участок.',
+    marker: 'На этом месте стоит табличка соседнего участка.',
+    tree: 'Дерево занимает место запланированной детали.',
+    stump: 'Пень занимает место запланированной детали.',
+    obstacle: 'На участке есть препятствие.',
+} as const
+
 export class PlotPlacementRules {
     public constructor(
         private readonly world: WorldLocations,
@@ -59,10 +68,10 @@ export class PlotPlacementRules {
             others,
             editing,
         }
-        const { blocked, fixed, interactions } = blockedGround(ctx)
+        const { blocked, blocker, fixed, interactions } = blockedGround(ctx)
         if (blocked.length > 0) {
             return {
-                ...failed('Участок занят или требует расчистки.'),
+                ...failed(blockerMessages[blocker]),
                 blocked,
             }
         }

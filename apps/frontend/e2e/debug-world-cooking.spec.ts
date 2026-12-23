@@ -131,6 +131,25 @@ test('bakes two portions, collects the successful loaf, and eats it after an inj
     await expect(page.getByRole('button', { name: /^Сытость · (2:5\d|3:00)$/u })).toBeVisible()
 })
 
+test('shows how much grain and fuel each oven batch is missing', async ({ page }) => {
+    await joinSocial(page, 'Пекарь без припасов')
+    await walkTo(page, frontOfOven, 3)
+    await expect.poll(() => oven(page), { timeout: 60_000 }).toMatchObject({ status: 'idle' })
+    await openOvenWithKeyboard(page)
+    const panel = page.getByRole('dialog', { name: 'Пекарская печь' })
+    const portions = panel.getByRole('slider', { name: 'Порций за закладку' })
+    const reason = panel.getByText(/^Не хватает материалов для выпечки\./u).first()
+
+    await expect(portions).toHaveValue('3')
+    await expect(reason).toContainText('Зерно × 9')
+    await expect(reason).toContainText('Древесина × 2')
+    await expect(panel.getByRole('button', { name: 'Поставить в печь · Хлеб' })).toBeDisabled()
+    await portions.press('ArrowLeft')
+    await expect(portions).toHaveValue('2')
+    await expect(reason).toContainText('Зерно × 6')
+    await expect(reason).toContainText('Древесина × 2')
+})
+
 function oven(page: Page) {
     return page.evaluate(
         (id) =>

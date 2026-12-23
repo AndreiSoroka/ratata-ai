@@ -1,4 +1,4 @@
-import type { AdventureSnapshot, HeroClass } from '@my-game-ratata/contracts'
+import type { AdventureSnapshot, HeroClass, ItemInstanceSnapshot } from '@my-game-ratata/contracts'
 import type { Meta, StoryObj } from '@storybook/web-components-vite'
 
 import { parseStoryHeroClass } from '@/game/stories/storyHeroClass'
@@ -16,10 +16,15 @@ import CharacterWindow from './CharacterWindow.vue'
 function windowStory(
     tab: 'stats' | 'development' | 'crafting',
     heroClass: HeroClass,
-    { adventure, full = false }: { adventure?: AdventureSnapshot; full?: boolean } = {}
+    {
+        adventure,
+        full = false,
+        inventory,
+    }: { adventure?: AdventureSnapshot; full?: boolean; inventory?: ItemInstanceSnapshot[] } = {}
 ): HTMLElement {
     const player = developmentCharacterFixture(heroClass)
     if (full) player.progression!.constellations = constellationFixture(true, heroClass)
+    if (inventory) player.inventory = inventory
     const host = renderVueStory(
         CharacterWindow,
         {
@@ -112,7 +117,13 @@ export const Crafting = themedStory((heroClass) => {
     adventure.recipes = [
         { id: 'boots', itemId: 'boots', label: 'Сплести сапоги', cost: { fiber: 3 } },
     ]
-    return windowStory('crafting', heroClass, { adventure })
+    return windowStory('crafting', heroClass, {
+        adventure,
+        inventory: Array.from({ length: 3 }, (_, index) => ({
+            itemId: 'fiber',
+            instanceId: `fiber-${index}`,
+        })),
+    })
 })
 export const FullBladeDevelopment = themedStory(
     (heroClass) => windowStory('development', heroClass, { full: true }),

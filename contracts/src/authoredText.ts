@@ -20,6 +20,7 @@ import { partyNoticeLines } from './partyNoticeText'
 import { resourceNoticeLines } from './resourceNoticeText'
 import { scenarioNoticeLines } from './scenarioNoticeText'
 import { tradeNoticeLines } from './tradeNoticeText'
+import { workshopNoticeLines } from './workshopNoticeText'
 import { worldSignMessages } from './worldSignText'
 
 const lines = {
@@ -35,6 +36,7 @@ const lines = {
     ...partyNoticeLines,
     ...scenarioNoticeLines,
     ...tradeNoticeLines,
+    ...workshopNoticeLines,
     'cartography.noNewKnowledge': [
         'Нестор уже знает всё, что нанесено на этот лист.',
         'Nestor already knows everything on this sheet.',

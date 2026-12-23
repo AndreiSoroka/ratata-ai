@@ -49,6 +49,18 @@ const ore = { kind: 'ore' } as const
 const smithFuel = FURNACE_FUEL_OPTIONS.wood
 
 describe('shared furnace', () => {
+    it('names missing ore and each material in the selected fuel without starting a batch', () => {
+        const f = setup()
+        add(f.player.inventory, { wood: 4 })
+        const before = structuredClone(f.player.inventory)
+        expect(f.send(f.player, startCommand('missing'))).toMatchObject({
+            accepted: false,
+            error: 'Не хватает материалов для плавки. Железная руда × 1, Древесина × 1, Хворост × 1.',
+        })
+        expect(f.player.inventory).toEqual(before)
+        expect(f.state()).toEqual({ status: 'idle' })
+    })
+
     it('parses only bounded identifiers, a selected fuel and a usable input kind', () => {
         const start = startCommand('melt')
         expect(parseClientMessage(JSON.stringify(start))).toEqual({
@@ -136,7 +148,10 @@ describe('furnace equipment salvage', () => {
                 )
             )
         const before = structuredClone(f.player.inventory)
-        expect(melt(target, 'missing-fuel').accepted).toBe(false)
+        expect(melt(target, 'missing-fuel')).toMatchObject({
+            accepted: false,
+            error: 'Не хватает материалов для плавки. Хворост × 1.',
+        })
         expect(f.player.inventory).toEqual(before)
         add(f.player.inventory, { brushwood: 1 })
         const promises = new RewardReservations()
@@ -151,8 +166,15 @@ describe('furnace equipment salvage', () => {
                 [{ instanceId: target.instanceId, quantity: 1 }]
             )
         ).toBe(true)
-        for (const candidate of [target, equipped, stoneAxe, foreign]) {
-            expect(melt(candidate, candidate.instanceId).accepted).toBe(false)
+        expect(melt(target, 'reserved')).toMatchObject({
+            accepted: false,
+            errorMessage: { key: 'authored.furnace.itemReserved' },
+        })
+        for (const candidate of [equipped, stoneAxe, foreign]) {
+            expect(melt(candidate, candidate.instanceId)).toMatchObject({
+                accepted: false,
+                errorMessage: { key: 'authored.furnace.itemUnavailable' },
+            })
         }
         expect(f.stock(f.player.inventory, 'brushwood')).toEqual([30])
         promises.release('promise')

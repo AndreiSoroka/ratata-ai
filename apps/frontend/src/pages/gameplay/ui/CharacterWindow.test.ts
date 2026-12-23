@@ -115,6 +115,11 @@ it('keeps physical WASD in the character modal, including the quests tab', async
 
 it('keeps recipes and crafting commands in the modal character tab', async () => {
     const player = developmentCharacterFixture()
+    player.inventory = [
+        { itemId: 'fiber', instanceId: 'fiber-1', spendableQuantity: 0 },
+        { itemId: 'fiber', instanceId: 'fiber-2' },
+        { itemId: 'fiber', instanceId: 'fiber-3' },
+    ]
     const adventure = adventureFixture()
     adventure.materials.fiber = 3
     adventure.recipes = [
@@ -134,6 +139,18 @@ it('keeps recipes and crafting commands in the modal character tab', async () =>
         expect(view.get('[role="dialog"]').attributes('aria-modal')).toBe('true')
         const crafting = view.get('[aria-labelledby="character-crafting-tab"]')
         expect(crafting.text()).toContain('Волокно: 3')
+        expect(crafting.text()).toContain('Волокно × 1')
+        expect(crafting.get('article button').attributes('disabled')).toBeDefined()
+        await view.setProps({
+            player: {
+                ...player,
+                inventory: player.inventory.map(({ itemId, instanceId }) => ({
+                    itemId,
+                    instanceId,
+                })),
+            },
+        })
+        expect(crafting.text()).not.toContain('Волокно × 1')
         await crafting.get('article button').trigger('click')
         expect(view.emitted('command')).toEqual([[{ type: 'craft', recipeId: 'boots' }]])
     } finally {

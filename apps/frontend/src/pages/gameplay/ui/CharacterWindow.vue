@@ -104,6 +104,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', toggleKey, true))
                 <CharacterCrafting
                     :adventure="snapshot.adventure"
                     :alive="player.alive"
+                    :inventory="player.inventory"
                     @command="emit('command', $event)"
                 />
             </template>

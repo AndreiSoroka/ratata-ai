@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { createItemInstance } from '../src/game/inventory'
 import { parseClientMessage } from '../src/game/messages'
+import { RewardReservations } from '../src/game/rewardReservations'
 import { GameRoom } from '../src/game/room'
 import type { RoomSocket } from '../src/game/roomMessaging'
 import { snapshotStream } from '../src/game/snapshotStreamState'
@@ -29,6 +30,58 @@ function roomFixture() {
     room.start()
     return room
 }
+
+it('projects spendable units only in the owning player’s bag', () => {
+    const room = roomFixture()
+    const { actor: owner } = joinScenarioRoom(room, 'Stock owner')
+    const { actor: observer } = joinScenarioRoom(room, 'Stock observer')
+    observer.position = { ...owner.position }
+    const grain = createItemInstance('grain', 4)
+    const herb = createItemInstance('magical_herb')
+    owner.inventory.push(grain, herb)
+    const reservation = new RewardReservations()
+    expect(
+        reservation.reserve(
+            'promise',
+            {
+                inventory: owner.inventory,
+                wallet: room.adventureForWorkers().walletFor(owner.id),
+            },
+            0,
+            [
+                { instanceId: grain.instanceId, quantity: 2 },
+                { instanceId: herb.instanceId, quantity: 1 },
+            ]
+        )
+    ).toBe(true)
+    const seeOwner = (viewerId: string) =>
+        room
+            .snapshot(1000, owner.locationId, viewerId)
+            .characters.find(({ id }) => id === owner.id)?.inventory
+
+    expect(seeOwner(owner.id)).toEqual(
+        expect.arrayContaining([
+            {
+                itemId: 'grain',
+                instanceId: grain.instanceId,
+                quantity: 4,
+                spendableQuantity: 2,
+            },
+            {
+                itemId: 'unknown_herb',
+                instanceId: herb.instanceId,
+                spendableQuantity: 0,
+            },
+        ])
+    )
+    expect(seeOwner(observer.id)).toEqual([])
+    reservation.release('promise')
+    expect(seeOwner(owner.id)).toContainEqual({
+        itemId: 'grain',
+        instanceId: grain.instanceId,
+        quantity: 4,
+    })
+})
 
 it('strips fabricated resync ownership and requires a joined socket', () => {
     expect(

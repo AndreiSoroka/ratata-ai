@@ -194,7 +194,7 @@ it('awards completed work only once and keeps planner milestones separate from w
     expect(practiceFor(planner)).toMatchObject({ planning: 4, plannerLevel: 2 })
 })
 
-function terrain() {
+function terrain(treePhase: 'ready' | 'stump' = 'ready') {
     const world = new WorldLocations(chestNavigation('plot-checks'))
     const nav = world.get(field).navigation
     const actor = chestHero('planner', nav.tileToWorld({ x: 5, y: 5 }))
@@ -209,10 +209,10 @@ function terrain() {
                 id: 'oak',
                 kind: 'wood',
                 source: 'tree',
-                remaining: 2,
+                remaining: treePhase === 'stump' ? 0 : 2,
                 locationId: field,
                 position,
-                phase: 'ready',
+                phase: treePhase,
             },
         ],
     })
@@ -224,18 +224,45 @@ function terrain() {
 it('keeps untouched vegetation, rejects a footprint until cleared and protects roads across the yard', () => {
     const { nav, actor, check, rules } = terrain()
     expect(check().ok).toBe(true)
-    expect(check(design).blocked).toContainEqual({ x: 4, y: 2 })
+    expect(check(design)).toMatchObject({
+        message: 'Дерево занимает место запланированной детали.',
+        blocked: [{ x: 4, y: 2 }],
+    })
     expect(check({ ...yard, width: 7 }).ok).toBe(false)
     nav.grid.roads = new Set([10 * nav.grid.width + 10])
-    expect(check().blocked).toContainEqual({ x: 5, y: 4 })
+    expect(check(design)).toMatchObject({
+        message: 'Участок заходит на дорогу.',
+        blocked: [
+            { x: 4, y: 2 },
+            { x: 5, y: 4 },
+        ],
+    })
+    // Outside the map, a negative column can alias a road index on the previous row.
+    nav.grid.roads = new Set([placement.y * nav.grid.width - 6])
+    expect(rules.check(actor, { ...placement, x: -6 }, 0)).toMatchObject({
+        ok: false,
+        message: 'На участке есть препятствие.',
+    })
     nav.grid.roads = new Set()
-    expect(rules.check(actor, { ...placement, x: 2 }, 0).ok).toBe(false)
+    expect(rules.check(actor, { ...placement, x: 2 }, 0)).toMatchObject({
+        ok: false,
+        message: 'На участке есть препятствие.',
+    })
     actor.locationId = CENTER_LOCATION_ID
     expect(
         rules.check(actor, { ...placement, locationId: CENTER_LOCATION_ID }, 0)
             .ok
     ).toBe(false)
 })
+it('identifies a stump that needs clearing', () => {
+    const { check } = terrain('stump')
+    expect(check(design)).toMatchObject({
+        ok: false,
+        message: 'Пень занимает место запланированной детали.',
+        blocked: [{ x: 4, y: 2 }],
+    })
+})
+
 it('rejects fencing off an accessible tile even on an otherwise vacant yard', () => {
     const { check } = terrain()
     const pieces: PlotPiece[] = [

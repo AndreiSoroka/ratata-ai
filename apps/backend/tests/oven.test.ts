@@ -394,6 +394,7 @@ describe('oven recipes and cooking practice', () => {
             f.send(f.player, startCommand('expired', 'rusks'))
         ).toMatchObject({
             accepted: false,
+            error: 'Не хватает материалов для выпечки. Древесина × 2, Хлеб × 1.',
             errorMessage: { key: 'authored.oven.missingIngredients' },
         })
         expect(f.player.inventory).toEqual([

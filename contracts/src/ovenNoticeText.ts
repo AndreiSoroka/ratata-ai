@@ -16,12 +16,12 @@ export const ovenNoticeLines = {
         'The batch is still reserved for the baker.',
     ],
     'oven.recipeLocked': [
-        'Не достаточно знаний и умения',
-        'Not enough knowledge and skill',
+        'Рецепт «{item}» ещё не открыт.',
+        'The recipe for “{item}” is still locked.',
     ],
     'oven.missingIngredients': [
-        'Не хватает свежих ингредиентов или дров.',
-        'You need more fresh ingredients or firewood.',
+        'Не хватает материалов для выпечки. {items}.',
+        'Baking needs more materials. {items}.',
     ],
     'oven.invalidQuantity': [
         'Можно поставить от одной до трёх порций.',

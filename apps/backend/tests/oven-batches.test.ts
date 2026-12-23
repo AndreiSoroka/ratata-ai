@@ -8,6 +8,7 @@ import {
     countInventoryItem,
     createItemInstance,
 } from '../src/game/inventory'
+import { RewardReservations } from '../src/game/rewardReservations'
 import {
     character,
     collectCommand,
@@ -18,6 +19,34 @@ import {
 } from './ovenTestHelpers'
 
 describe('oven batch quantities and fuel', () => {
+    it('names the missing fixed fuel and scales the fresh unreserved ingredients by portions', () => {
+        const f = fixture()
+        const grain = createItemInstance('grain', 6)
+        f.player.inventory.push(grain, createItemInstance('wood'))
+        const reservation = new RewardReservations()
+        expect(
+            reservation.reserve(
+                'promise',
+                {
+                    inventory: f.player.inventory,
+                    wallet: f.service.walletFor(f.player.id),
+                },
+                0,
+                [{ instanceId: grain.instanceId, quantity: 2 }]
+            )
+        ).toBe(true)
+
+        const before = structuredClone(f.player.inventory)
+        expect(
+            f.send(f.player, { ...startCommand('partial'), quantity: 2 })
+        ).toMatchObject({
+            accepted: false,
+            error: 'Не хватает материалов для выпечки. Древесина × 1, Зерно × 2.',
+        })
+        expect(f.player.inventory).toEqual(before)
+        expect(f.snapshot(f.player).status).toBe('idle')
+    })
+
     it('debits all ingredients with one fuel cost and rolls each portion once', () => {
         const random = vi
             .fn<() => number>()

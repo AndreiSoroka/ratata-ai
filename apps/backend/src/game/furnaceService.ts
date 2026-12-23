@@ -19,7 +19,6 @@ import type { Batch, PublicIron, Receipt } from './furnaceBatches'
 import {
     acceptFurnaceCommand as accepted,
     consumePlayerFurnaceMaterials,
-    rejectFurnaceCommand as rejected,
 } from './furnacePlayerCommands'
 import {
     addInventoryItem,
@@ -27,7 +26,7 @@ import {
     createItemInstance,
 } from './inventory'
 import type { NavigationService } from './navigation'
-import { setAuthoredNotice } from './notices'
+import { rejectAdventureAction as rejected, setAuthoredNotice } from './notices'
 import { WAREHOUSE_FUEL_RESERVE } from './warehouseFuelReserve'
 import type { WorldObjectDefinition } from './worldObjectData'
 import { workstationReachable } from './worldObjectReach'
@@ -122,8 +121,9 @@ export class FurnaceService {
         if (this.batches.has(site.id)) {
             return rejected(state, 'furnace.busy')
         }
-        if (!consumePlayerFurnaceMaterials(actor, input, fuel)) {
-            return rejected(state, 'furnace.missingInput')
+        const failure = consumePlayerFurnaceMaterials(actor, input, fuel)
+        if (failure !== undefined) {
+            return rejected(state, failure)
         }
         this.begin(actor, site, false, now)
         return accepted(state, 'furnace.started')

@@ -1,21 +1,18 @@
 import {
-    type AdventureMaterial,
     type AdventureRecipeId,
     authoredPhrase,
     type GameEventPayload,
+    workshopMaterialShortfall,
 } from '@my-game-ratata/contracts'
 
 import { adventureRecipes } from './adventureResourceData'
 import type { PlayerAdventure } from './adventureState'
 import type { GameCharacter } from './character'
 import { knowsHerbalism } from './herbalism'
-import {
-    countInventoryItem,
-    craftInventoryItems,
-    createItemInstance,
-} from './inventory'
+import { craftInventoryItems, createItemInstance } from './inventory'
 import { resetMartyrStreak } from './martyr'
 import { setAuthoredNotice, setNotice } from './notices'
+import { availableItemQuantity } from './rewardReservations'
 import { canPerformSkillAction } from './skillProgression'
 import { parkCart } from './worldCart'
 
@@ -47,17 +44,13 @@ export function craftAdventureRecipe(
         return []
     }
 
-    const costs = Object.entries(recipe.cost) as Array<
-        [AdventureMaterial, number]
-    >
-
-    if (
-        costs.some(
-            ([kind, amount]) =>
-                countInventoryItem(actor.inventory, kind) < amount
-        )
-    ) {
-        setAuthoredNotice(state, 'notice.noMaterials')
+    const shortage = workshopMaterialShortfall(
+        'notice.noMaterials',
+        recipe.cost,
+        (itemId) => availableItemQuantity(actor.inventory, itemId)
+    )
+    if (shortage !== undefined) {
+        setNotice(state, shortage.text, shortage.textMessage)
         return []
     }
 
