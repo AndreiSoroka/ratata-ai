@@ -10,6 +10,7 @@ interface SnapshotNotice {
 }
 
 export interface TransientNotices {
+    session: (epoch: string | undefined, playerId: string | undefined) => void
     show: (text: string | (() => string)) => void
     observe: (source: string, value: SnapshotNotice | undefined) => void
     observeReceipt: (source: string, receipt: number | string, render: () => string) => void
@@ -22,6 +23,7 @@ export function createTransientNotices(
     durationMs = 5_000
 ): TransientNotices {
     const receipts = new Map<string, number | string>()
+    let sessionKey = ''
     let timer: ReturnType<typeof setTimeout> | undefined
     let stopRendering: WatchHandle | undefined
     const clear = () => {
@@ -45,7 +47,18 @@ export function createTransientNotices(
         receipts.set(source, receipt)
         show(render)
     }
+    function reset(): void {
+        sessionKey = ''
+        receipts.clear()
+        show('')
+    }
     return {
+        session(epoch, playerId): void {
+            const key = JSON.stringify([epoch, playerId])
+            if (sessionKey === key) return
+            reset()
+            sessionKey = key
+        },
         show,
         observeReceipt,
         observe(source, value): void {
@@ -56,9 +69,6 @@ export function createTransientNotices(
                 tLocalized(value.noticeMessage, value.notice ?? '')
             )
         },
-        reset(): void {
-            receipts.clear()
-            show('')
-        },
+        reset,
     }
 }

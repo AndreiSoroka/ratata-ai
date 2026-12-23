@@ -1,17 +1,20 @@
-import type {
-    ClientMessage,
-    GameLocale,
-    JoinClientMessage,
-    ServerMessage,
-    SpeechTranslationServerMessage,
+import {
+    type ClientMessage,
+    CONTRACT_PROTOCOL_VERSION,
+    type GameLocale,
+    isPlayerResumeToken,
+    type JoinClientMessage,
+    PLAYER_LOGOUT_CLOSE_CODE,
+    type ServerMessage,
+    type SpeechTranslationServerMessage,
 } from '@my-game-ratata/contracts'
-import { CONTRACT_PROTOCOL_VERSION } from '@my-game-ratata/contracts'
 import { watch, type WatchHandle } from 'vue'
 
 import { resolveBackendHttpUrl, resolveBackendWebSocketUrl } from '@/shared/api'
 import { tGame } from '@/shared/lib/i18n'
 
 import { BrowserNetworkMetrics } from './browserNetworkMetrics'
+import { ConnectionHeartbeat } from './connectionHeartbeat'
 import { MotionReceiptProbes } from './motionReceiptProbes'
 import { RuntimeSnapshotStream, type SnapshotReceipt } from './runtimeSnapshotStream'
 import {
@@ -21,7 +24,8 @@ import {
     socketErrorText,
 } from './runtimeSocketMessages'
 
-const resumeRetryDelays = [100, 250, 500, 1_000]
+// Leave time for the server to release an unresponsive socket after five seconds.
+const resumeRetryDelays = [100, 250, 500, 1_000, 1_500, 1_500, 1_500]
 
 export class RuntimeSocket {
     public readonly metrics = new BrowserNetworkMetrics()
@@ -37,6 +41,10 @@ export class RuntimeSocket {
     private readonly motionProbes = new MotionReceiptProbes(
         (message) => this.send(message),
         this.metrics
+    )
+    private readonly heartbeat = new ConnectionHeartbeat(
+        (id) => this.send({ type: 'connection_ping', id }),
+        () => this.connectionLost()
     )
     private resyncTimer: ReturnType<typeof setTimeout> | undefined
     private pendingJoin: JoinClientMessage | undefined
@@ -55,11 +63,16 @@ export class RuntimeSocket {
             archetype,
             createOnly,
             resumeToken,
+            connectionToken,
             requestResumeToken = true,
         }: Omit<JoinClientMessage, 'type' | 'nickname' | 'locale'> = {}
     ): void {
         if (this.handlers.isStopped()) return
         this.close()
+        if (this.handlers.resumeIdentity && !isPlayerResumeToken(resumeToken)) {
+            this.handlers.onError(tGame('game.canvas.resumeInvalid'), 'resume_invalid')
+            return
+        }
         this.handlers.onStatus('Connecting')
         const socket = new WebSocket(resolveBackendWebSocketUrl())
         this.initialized = false
@@ -84,31 +97,38 @@ export class RuntimeSocket {
                 ...(archetype === undefined ? {} : { archetype }),
                 ...(createOnly ? { createOnly: true } : {}),
                 ...(resumeToken === undefined ? {} : { resumeToken }),
+                ...(this.handlers.resumeIdentity && isPlayerResumeToken(connectionToken)
+                    ? { connectionToken }
+                    : {}),
             }
             this.send(this.pendingJoin)
         })
         socket.addEventListener('message', (event) => {
             if (this.socket === socket) this.handleSocketMessage(event)
         })
+        // A failed WebSocket emits close after error. The timeout uses the same teardown.
         socket.addEventListener('close', () => {
-            if (this.socket !== socket) return
-            const waitingForJoin = !this.initialized
-            this.disconnect()
-            if (this.handlers.isStopped()) return
-            this.handlers.onStatus('Disconnected')
-            if (waitingForJoin) this.handlers.onError(tGame('game.canvas.connection'))
-        })
-        socket.addEventListener('error', () => {
-            if (!this.handlers.isStopped() && this.socket === socket) {
-                this.handlers.onError(tGame('game.canvas.connection'))
-            }
+            if (this.socket === socket) this.connectionLost()
         })
     }
 
-    public close(): void {
+    private connectionLost(): void {
+        if (!this.socket) return
+        const waitingForJoin = !this.initialized
+        const interrupted = this.initialized && !this.retired
+        this.close()
+        if (this.handlers.isStopped()) return
+        this.handlers.onStatus('Disconnected')
+        if (waitingForJoin) this.handlers.onError(tGame('game.canvas.connection'))
+        if (interrupted) this.handlers.onDisconnected?.()
+    }
+
+    public close(reason?: 'logout'): void {
         const socket = this.socket
+        const logout = reason === 'logout' && this.initialized && !this.retired
         this.disconnect()
-        socket?.close()
+        if (logout && socket?.readyState === WebSocket.OPEN) socket.close(PLAYER_LOGOUT_CLOSE_CODE)
+        else socket?.close()
     }
 
     private disconnect(): void {
@@ -121,6 +141,7 @@ export class RuntimeSocket {
         this.clearResync()
         this.snapshots.clear()
         this.motionProbes.stop()
+        this.heartbeat.stop()
     }
 
     private updateLocale(): void {
@@ -133,6 +154,7 @@ export class RuntimeSocket {
 
     public send(message: ClientMessage): void {
         if (
+            (this.initialized || message.type === 'join') &&
             !this.retired &&
             !this.handlers.isStopped() &&
             this.socket?.readyState === WebSocket.OPEN
@@ -159,6 +181,7 @@ export class RuntimeSocket {
     private handleServerError(message: SocketErrorMessage): void {
         if (this.retired && message.code === 'not_joined') return
         if (message.code === 'resume_busy' && this.retryResumeJoin()) return
+        if (!this.initialized) this.close()
         this.handlers.onError(socketErrorText(message), message.code)
     }
 
@@ -202,12 +225,15 @@ export class RuntimeSocket {
                     this.clearJoin()
                     this.clearResync()
                     this.motionProbes.stop()
+                    this.heartbeat.stop()
                 }
                 return this.handlers.onEvent(message.event, message.serverTime)
             case 'speech_translation':
                 return this.deliverTranslation(message)
             case 'motion_pong':
                 return this.motionProbes.receive(message, performance.now())
+            case 'connection_pong':
+                return this.heartbeat.receive(message.id)
         }
     }
 
@@ -249,20 +275,25 @@ export class RuntimeSocket {
         this.resyncTimer = undefined
     }
 
+    private incompatibleInit(): void {
+        this.close()
+        this.handlers.onStatus('Disconnected')
+        this.handlers.onError(tGame('game.canvas.protocol'), 'protocol')
+    }
+
     private initialize(message: Extract<ServerMessage, { type: 'world_init' }>): void {
-        if (message.protocolVersion !== CONTRACT_PROTOCOL_VERSION) {
-            this.close()
-            this.handlers.onError(tGame('game.canvas.protocol'))
-            this.handlers.onStatus('Disconnected')
-            return
-        }
+        if (this.initialized) return
+        if (message.protocolVersion !== CONTRACT_PROTOCOL_VERSION) return this.incompatibleInit()
         const receipt = this.snapshots.initialize(message)
-        if (receipt.kind !== 'applied') {
-            this.close()
-            this.handlers.onError(tGame('game.canvas.protocol'))
-            this.handlers.onStatus('Disconnected')
-            return
-        }
+        const expected = this.handlers.resumeIdentity
+        if (
+            receipt.kind !== 'applied' ||
+            !receipt.snapshot.characters.some((character) => character?.id === message.playerId) ||
+            (expected && expected.playerId !== message.playerId) ||
+            (expected?.serverEpoch !== undefined &&
+                expected.serverEpoch !== receipt.snapshot.serverEpoch)
+        )
+            return this.incompatibleInit()
         this.clearJoin()
         this.clearResync()
         this.motionProbes.stop()
@@ -271,14 +302,8 @@ export class RuntimeSocket {
         this.initialized = true
         this.playerId = message.playerId
         this.updateLocale()
-        this.handlers.onWorldInit(
-            message.playerId,
-            receipt.snapshot,
-            message.map,
-            receipt.reference,
-            message.tickMs,
-            message.resumeToken
-        )
+        this.handlers.onWorldInit({ ...message, snapshot: receipt.snapshot }, receipt.reference)
+        if (this.initialized) this.heartbeat.start()
         this.startMotionProbes()
     }
 

@@ -281,6 +281,7 @@ export interface CancelEquipmentClientMessage {
 
 export type ClientMessage =
     | { type: 'snapshot_resync' }
+    | { type: 'connection_ping'; id: number }
     | import('./motionProbe').MotionPingClientMessage
     | import('./viewport').SetViewportClientMessage
     | import('./social').SpeechActivityCommand

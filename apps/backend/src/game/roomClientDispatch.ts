@@ -5,7 +5,7 @@ import type {
 
 import { connectionMetrics } from '../network/connectionMetrics'
 import type { GameCharacter } from './character'
-import { parseClientMessage, readSocketMessage } from './messages'
+import { parseClientMessage } from './messages'
 import { replyToMotionPing } from './motionProbe'
 import { plantingPreview } from './plantingPreview'
 import {
@@ -28,6 +28,24 @@ import {
     requestManualStop,
 } from './stopCorrection'
 
+function readSocketMessage(raw: unknown): string | undefined {
+    if (typeof raw === 'string') {
+        return raw
+    }
+
+    if (raw instanceof ArrayBuffer) {
+        return Buffer.from(raw).toString('utf-8')
+    }
+
+    if (ArrayBuffer.isView(raw)) {
+        return Buffer.from(raw.buffer, raw.byteOffset, raw.byteLength).toString(
+            'utf-8'
+        )
+    }
+
+    return undefined
+}
+
 interface DispatchContext extends ClientContext {
     join(ws: RoomSocket, message: JoinClientMessage): void
     abandon(actor: GameCharacter): void
@@ -37,18 +55,28 @@ export function createRoomMessageHandler(
     onDispatched: () => void
 ) {
     return (ws: RoomSocket, raw: unknown): void => {
+        const current = context()
+        // A replaced socket can still deliver queued frames, including a new join.
+        if (!current.connections.has(ws)) {
+            return
+        }
         const text = readSocketMessage(raw)
         if (text === undefined) {
             sendError(ws, 'invalid_message')
             return
         }
-        const current = context()
         const { message, invalidStopCorrectionId } = parseClientMessage(
             text,
             current.room.hasLocation
         )
         if (message === undefined) {
             sendError(ws, 'invalid_message')
+            return
+        }
+        if (message.type === 'connection_ping') {
+            if (current.connections.get(ws) !== undefined) {
+                send(ws, { type: 'connection_pong', id: message.id })
+            }
             return
         }
         const now = current.room.gameplayNow()
@@ -78,7 +106,10 @@ export function createRoomMessageHandler(
 function dispatchRoomClientMessage(
     context: DispatchContext,
     ws: RoomSocket,
-    message: Exclude<ClientMessage, { type: 'motion_ping' }>,
+    message: Exclude<
+        ClientMessage,
+        { type: 'motion_ping' | 'connection_ping' }
+    >,
     invalidStopCorrectionId: number | undefined,
     now: number
 ): void {

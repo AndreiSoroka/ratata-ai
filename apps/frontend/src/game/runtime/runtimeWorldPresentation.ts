@@ -37,6 +37,7 @@ interface WorldPresentationContext {
 /** Presentation can be replaced while the socket, authoritative snapshots and Vue stay alive. */
 export class RuntimeWorldPresentation {
     public view: RuntimePresentation | undefined
+    public hasPresentedMap = false
     public selectionTileSize = 16
     public readonly entrances = new BuildingEntrances()
     private mapId: string | undefined
@@ -75,6 +76,7 @@ export class RuntimeWorldPresentation {
     }
 
     public stop(): void {
+        this.hasPresentedMap = false
         this.maps.stop()
         this.graphics.clear()
         this.restoreFocus = false
@@ -153,6 +155,7 @@ export class RuntimeWorldPresentation {
         const view = this.view
         const { snapshot, playerId, reference, audioValid } = this.context.latest()
         if (!this.context.active() || !view || !snapshot) return
+        this.hasPresentedMap = true
         view.canvas.style.visibility = ''
         this.graphics.clear()
         if (this.restoreFocus) {

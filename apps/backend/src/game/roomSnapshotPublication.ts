@@ -2,6 +2,7 @@ import { CONTRACT_PROTOCOL_VERSION } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import { projectMovementPresentation } from './movementPresentation'
+import type { PlayerCredentials } from './playerResume'
 import type { NonOwnerSnapshots } from './queries'
 import type { JoinContext } from './roomIdentity'
 import { type RoomSocket, sendSnapshot, sendWorldInit } from './roomMessaging'
@@ -79,7 +80,7 @@ export function sendInitialRoomState(
     >,
     socket: RoomSocket,
     character: GameCharacter,
-    resumeToken?: string
+    credentials?: PlayerCredentials
 ): boolean {
     resetStopCorrectionStream(socket, character)
     return sendWorldInit(
@@ -87,7 +88,7 @@ export function sendInitialRoomState(
         {
             map: context.mapFor(character),
             playerId: character.id,
-            ...(resumeToken === undefined ? {} : { resumeToken }),
+            ...credentials,
             protocolVersion: CONTRACT_PROTOCOL_VERSION,
             snapshot: context.snapshotFor(character),
             tickMs: context.tickMs,

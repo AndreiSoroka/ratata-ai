@@ -14,7 +14,7 @@ import ActionHotbar from '../ui/ActionHotbar.vue'
 const runtime = vi.hoisted(() => ({
     options: undefined as RatataGameOptions | undefined,
     pendingStart: undefined as Promise<void> | undefined,
-    stop: vi.fn<() => void>(),
+    stop: vi.fn<(reason?: 'logout') => void>(),
     release: vi.fn<() => void>(),
     play: vi.fn<(id: UiSoundId) => void>(),
     send: vi.fn<(command: ClientMessage) => void>(),
@@ -51,9 +51,7 @@ vi.mock('../../../game/runtime/ratataGame', () => ({
         public playUiSound(id: UiSoundId): void {
             runtime.play(id)
         }
-        public stop(): void {
-            runtime.stop()
-        }
+        public stop = runtime.stop
         public setInteractionTarget(): void {
             /* Renderer is outside this App test. */
         }
@@ -231,7 +229,7 @@ it('can leave a pending startup through Escape or the visible menu button before
         expect(wrapper.find('.game-menu').exists()).toBe(true)
         await wrapper.get('[data-dialog-action="leave"]').trigger('click')
         await flushPromises()
-        expect(runtime.stop).toHaveBeenCalledOnce()
+        expect(runtime.stop).toHaveBeenCalledExactlyOnceWith()
         expect(runtime.send).not.toHaveBeenCalledWith({ type: 'abandon_life' })
         expect(wrapper.find('.game-screen').exists()).toBe(false)
         expect(document.activeElement).toBe(wrapper.get('#nickname').element)
@@ -297,7 +295,7 @@ it('opens a local menu, traps its confirmation and exits through cleanup without
         await flushPromises()
         await wrapper.get('[data-dialog-action="leave"]').trigger('click')
         await flushPromises()
-        expect(runtime.stop).toHaveBeenCalledOnce()
+        expect(runtime.stop).toHaveBeenCalledExactlyOnceWith('logout')
         expect(runtime.send).not.toHaveBeenCalledWith({ type: 'abandon_life' })
         expect(wrapper.find('.game-screen').exists()).toBe(false)
         expect(document.activeElement).toBe(wrapper.get('#nickname').element)
@@ -333,19 +331,23 @@ it('closes inventory and chat separately before a later Escape opens the game me
         wrapper.unmount()
     }
 })
-it('keeps exit available after disconnect and while a fallen character awaits rescue', async () => {
+it('replaces the open menu for a disconnected fallen hero and leaves without retiring', async () => {
     const wrapper = await joined()
     try {
         const fallen = characterFixture('self', { alive: false })
         runtime.options?.onSnapshot(worldFixture([fallen]), fallen.id)
-        runtime.options?.onStatus('Disconnected')
         await flushPromises()
         await pressEscape()
         expect(wrapper.find('.death-overlay').exists()).toBe(true)
         expect(wrapper.find('.game-menu').exists()).toBe(true)
-        await wrapper.get('[data-dialog-action="leave"]').trigger('click')
-        await flushPromises()
-        expect(runtime.stop).toHaveBeenCalledOnce()
+        runtime.options?.onStatus('Disconnected')
+        runtime.options?.onDisconnected?.()
+        await pressEscape()
+        expect(wrapper.find('.game-menu').exists()).toBe(false)
+        const cancel = wrapper.get('.connection-recovery [data-dialog-action="cancel"]')
+        expect(document.activeElement).toBe(cancel.element)
+        await pressKey('Enter')
+        expect(runtime.stop).toHaveBeenCalledExactlyOnceWith()
         expect(runtime.send).not.toHaveBeenCalledWith({ type: 'abandon_life' })
         expect(wrapper.find('#nickname').exists()).toBe(true)
     } finally {

@@ -1,5 +1,5 @@
 import type { CharacterArchetype, HeroClass, WorldSnapshot } from '@my-game-ratata/contracts'
-import { type Ref, ref } from 'vue'
+import { type Ref, ref, shallowRef } from 'vue'
 
 import { heroClassTheme } from '@/entities/character-window'
 import { provideDarkPanelTheme } from '@/shared/ui/theme'
@@ -12,6 +12,7 @@ import type GameplayOverlay from '../ui/GameplayOverlay.vue'
 import type GameWindows from '../ui/GameWindows.vue'
 import type NearbyInteraction from '../ui/NearbyInteraction.vue'
 import { startAppRuntime } from './appRuntime'
+import { useConnectionRecovery } from './connectionRecovery'
 import { provideHotbarSession } from './hotbarSession'
 import { createTransientNotices } from './transientNotices'
 import { useAppChat } from './useAppChat'
@@ -30,40 +31,105 @@ export function useGameplaySession(
     debugCharacterSelection: () => boolean
 ) {
     const state = useGameplayState(isStarted)
-    const { game, localCharacter, heroName, heroClass, archetype } = state
-    const { joinGame, pauseEntry, retireCharacter } = useCharacterEntry({
+    const { heroName, heroClass, archetype } = state
+    const entry = useCharacterEntry({
         heroName,
         canEnterWorld,
         selectedCharacter: () => ({ archetype: archetype.value, heroClass: heroClass.value }),
         debugCharacterSelection,
         started: () => isStarted.value,
-        activate: (entry) =>
+        activate: (request) =>
             startAppRuntime({
                 ...state,
-                ...entry,
-                onJoinAccepted: (player) => {
+                ...request,
+                onJoinAccepted: (player, epoch) => {
+                    if (!recovery.accept()) return false
                     archetype.value = player.archetype
-                    entry.onJoinAccepted()
+                    request.onJoinAccepted(player, epoch)
+                    return true
                 },
+                onDisconnected: recovery.disconnected,
+                onMapReady: recovery.ready,
                 container: () => state.gameHost.value,
                 gameplay: () => state.gameplay.value,
                 characterApproach,
                 confirmDeath: () => {
-                    retireLocalCharacter()
+                    entry.retireCharacter()
                     life.confirmDeath()
                 },
-                cleanupFailedJoin,
+                cleanupFailedJoin: request.resumeIdentity
+                    ? recovery.failed
+                    : session.cleanupFailedJoin,
                 ...windows,
             }),
     })
-    const { inventory, windows, characterApproach } = useGameplayWindows(state, () =>
-        leaveSession('nickname')
+    const recovery = useConnectionRecovery({
+        reconnect: entry.reconnect,
+        stop: () => {
+            characterApproach.stop()
+            session.disconnect()
+        },
+    })
+    const cancelConnection = () => leaveSession('nickname')
+    const { inventory, windows, characterApproach } = useGameplayWindows(
+        state,
+        () => leaveSession('nickname', 'logout'),
+        () => Boolean(recovery.state.value)
     )
+    const { life, test, session } = useSessionControls(
+        state,
+        inventory,
+        windows,
+        entry.joinGame,
+        () => leaveSession('hero-class')
+    )
+    function leaveSession(focusId: string, reason?: 'logout'): void {
+        if (focusId === 'hero-class') entry.retireCharacter()
+        recovery.cancel()
+        entry.pauseEntry()
+        session.leaveSession(focusId, reason)
+    }
+
+    return {
+        ...state,
+        ...inventory,
+        ...test,
+        ...life,
+        ...windowControls(windows),
+        leaveSession,
+        joinGame: entry.joinGame,
+        connectionRecovery: recovery.state,
+        retryConnection: recovery.retry,
+        cancelConnection,
+    }
+}
+
+function windowControls(windows: ReturnType<typeof useAppWindows>) {
+    const { canSelectTarget, isPositionVisible } = windows.dialogueSwitch
+    return {
+        windows,
+        gameMenu: windows.gameMenu,
+        automationPanels: windows.automationPanels,
+        worldInputBlocked: windows.worldInputBlocked,
+        prepareAutomationWindow: windows.prepareAutomationWindow,
+        canSelectTarget,
+        isPositionVisible,
+    }
+}
+
+function useSessionControls(
+    state: ReturnType<typeof useGameplayState>,
+    inventory: ReturnType<typeof useGameplayInventory>,
+    windows: ReturnType<typeof useAppWindows>,
+    joinGame: () => Promise<void>,
+    newLife: () => void
+) {
+    const { game, localCharacter, heroName } = state
     const life = useLifeChoice({
         character: () => localCharacter.value,
         connected: () => state.status.value === 'Connected',
         send: (command) => game.value?.sendCommand(command),
-        newLife: () => leaveSession('hero-class'),
+        newLife,
         defeated: state.defeated,
     })
     const test = useGameTestControls({
@@ -72,42 +138,20 @@ export function useGameplaySession(
         setNickname: heroName.setManually,
         joinGame,
     })
-    const { leaveSession: exitSession, cleanupFailedJoin } = useAppSession({
+    const session = useAppSession({
         ...state,
         ...inventory,
         ...windows,
         testInterface: test.testInterface,
     })
-    function retireLocalCharacter(): void {
-        const nickname = localCharacter.value?.nickname
-        if (nickname !== undefined) retireCharacter(nickname)
-    }
-
-    function leaveSession(focusId: string): void {
-        if (focusId === 'hero-class') retireLocalCharacter()
-        pauseEntry()
-        exitSession(focusId)
-    }
-
-    const { canSelectTarget, isPositionVisible } = windows.dialogueSwitch
-    return {
-        ...state,
-        ...inventory,
-        ...test,
-        ...life,
-        windows,
-        gameMenu: windows.gameMenu,
-        automationPanels: windows.automationPanels,
-        worldInputBlocked: windows.worldInputBlocked,
-        prepareAutomationWindow: windows.prepareAutomationWindow,
-        canSelectTarget,
-        isPositionVisible,
-        leaveSession,
-        joinGame,
-    }
+    return { life, test, session }
 }
 
-function useGameplayWindows(state: ReturnType<typeof useGameplayState>, leave: () => void) {
+function useGameplayWindows(
+    state: ReturnType<typeof useGameplayState>,
+    leave: () => void,
+    recovering: () => boolean
+) {
     const inventory = useGameplayInventory(state, () =>
         Boolean(windows.automationPanels.value?.hasOpenWindow)
     )
@@ -117,6 +161,7 @@ function useGameplayWindows(state: ReturnType<typeof useGameplayState>, leave: (
         characterId: () => state.localCharacter.value?.id,
         social: state.gameWindows,
         toggleInventory: inventory.toggleInventory,
+        recovering,
         leave,
     })
     const characterApproach = useCharacterApproach({
@@ -133,7 +178,7 @@ function useGameplayWindows(state: ReturnType<typeof useGameplayState>, leave: (
 }
 
 function useGameplayState(isStarted: Ref<boolean>) {
-    const game = ref<RatataGame>()
+    const game = shallowRef<RatataGame>()
     const snapshot = ref<WorldSnapshot>()
     const localPlayerId = ref<string>()
     const notice = ref('')
@@ -171,7 +216,7 @@ function useGameplayState(isStarted: Ref<boolean>) {
         gameWindows: ref<InstanceType<typeof GameWindows>>(),
         notices: createTransientNotices((text) => (notice.value = text)),
         hotbarSession: provideHotbarSession(() => snapshot.value?.serverEpoch),
-        ...useAppChat(snapshot, localPlayerId),
+        ...useAppChat(),
     }
 }
 

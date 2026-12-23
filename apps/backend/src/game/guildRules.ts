@@ -134,6 +134,7 @@ function canContribute(
 ): character is GameCharacter {
     return (
         character !== undefined &&
+        character.connected &&
         character.alive &&
         !character.tags.has('offline') &&
         !character.tags.has('state.retired')

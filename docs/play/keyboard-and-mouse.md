@@ -31,6 +31,7 @@ Click a hotbar slot to use its action, click an empty slot or right-click a slot
 
 ## Menus and inventory
 
+- After a [connection loss](../playable-world.md#if-the-connection-drops), the game tries to reconnect once. Use `Tab` or the arrow keys to select **Reconnect** or **Back to sign-in**, then press `Enter`. You can also click either button. `Esc` keeps the connection dialog open.
 - Use `↑`/`↓` or `W`/`S` to move through a menu. Confirm with `F`, `Enter` or `Space`. Press `Esc` to close it.
 - In **Inventory**, use the arrows to move between cells, then `F` or `Enter` for item actions. Press `Shift`+`1`–`4` on a focused food item to bind it to a hotbar slot.
 - Opening a chest focuses **Take all** when available. Release the opening key, then press `F`, `Enter` or `Space` to take what fits. If nothing fits, focus moves to the first available action.

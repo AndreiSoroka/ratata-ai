@@ -4,6 +4,22 @@ import { worldFixture } from '@/game/testing/characterFixture'
 
 import { createChatHistoryStore } from './chatHistoryStore'
 
+it.each([
+    ['new world', 'two', 'self'],
+    ['new player', 'one', 'other'],
+    ['unknown world', undefined, 'self'],
+])('discards suspended chat on a %s', (_, serverEpoch, playerId) => {
+    const history = createChatHistoryStore()
+    history.observe({ ...worldFixture([]), serverEpoch: 'one' }, 'self')
+    history.event({ kind: 'chat', actorId: 'speaker', speechId: 1, text: 'Наша история' })
+    history.suspend()
+    expect(history.entries.value).toEqual([])
+    history.observe({ ...worldFixture([]), serverEpoch }, playerId)
+    expect(history.entries.value).toEqual([])
+    history.observe({ ...worldFixture([]), serverEpoch: 'one' }, 'self')
+    expect(history.entries.value).toEqual([])
+})
+
 it('retains only delivered speech, deduplicates snapshots and isolates world/identity sessions', () => {
     const history = createChatHistoryStore()
     const world = {

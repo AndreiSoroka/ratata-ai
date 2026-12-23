@@ -13,6 +13,8 @@ export interface WorldInitServerMessage {
     map: MapSummary
     playerId: string
     resumeToken?: string
+    /** Single-use handover proof. Never persist or broadcast it. */
+    connectionToken?: string
     protocolVersion: ContractProtocolVersion
     snapshot: WorldSnapshot
     tickMs: number
@@ -57,6 +59,7 @@ export type ServerMessage =
     | PlantTreePreview
     | ErrorServerMessage
     | GameEventServerMessage
+    | { type: 'connection_pong'; id: number }
     | MotionPongServerMessage
     | SnapshotServerMessage
     | SnapshotDeltaServerMessage

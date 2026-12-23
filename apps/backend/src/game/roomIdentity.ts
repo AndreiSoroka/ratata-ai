@@ -19,8 +19,8 @@ import { cancelMagicChannel } from './magicState'
 import { cancelMovementMode } from './movementActions'
 import { prepareConstellationLayout } from './personalConstellationSky'
 import {
-    isPlayerConnected,
-    requestedResumeToken,
+    otherPlayerSocket,
+    type PlayerCredentials,
     resolveJoin,
 } from './playerResume'
 import { cancelPrayerCast } from './prayerCancellation'
@@ -48,7 +48,7 @@ export interface JoinContext {
     ) => GameCharacter
     mapFor: (character: GameCharacter) => MapSummary
     nicknames: Map<string, string>
-    resumeTokens?: WeakMap<GameCharacter, string>
+    credentials?: WeakMap<GameCharacter, PlayerCredentials>
     snapshotFor: (character: GameCharacter) => WorldSnapshot
     closeConversations?: (characterId: string) => void
     onJoined?: (socket: RoomSocket, locale: GameLocale) => void
@@ -63,13 +63,14 @@ export function joinRoom(
     context: JoinContext,
     ws: RoomSocket,
     message: JoinClientMessage
-): void {
+): string | undefined {
     const resolved = resolveJoin(context, ws, message)
     if ('code' in resolved) {
         sendError(ws, resolved.code)
         return
     }
-    const { nicknameKey, existingCharacter, savedToken } = resolved
+    const { nicknameKey, existingCharacter, credentials, replacedSocket } =
+        resolved
     const now = context.now ?? Date.now
     clearSocketViewport(ws)
     detachPreviousHero(context, ws, existingCharacter?.id, now())
@@ -81,18 +82,14 @@ export function joinRoom(
             message.archetype ?? 'human',
             message.heroClass
         )
-    const resumeToken = savedToken ?? requestedResumeToken(context, message)
-    prepareConstellationLayout(character)
-    character.tags.delete('offline')
-    character.connected = true
-    setCharacterControlSource(character, 'human')
-    stopAndPublish(character, context.connections.keys(), now())
-    context.controllers.set(character.id, new NetworkPlayerController())
-    context.connections.set(ws, character.id)
+    attachPlayer(context, ws, character, replacedSocket, now())
     context.onJoined?.(ws, message.locale ?? 'ru')
     context.onAttached?.()
-    if (!initializeJoinedPlayer(context, ws, character, now, resumeToken)) {
+    if (!initializeJoinedPlayer(context, ws, character, now, credentials)) {
         return
+    }
+    if (replacedSocket !== undefined) {
+        return character.id
     }
     broadcastEvent(
         context.connections.keys(),
@@ -102,6 +99,37 @@ export function joinRoom(
         },
         now()
     )
+    return character.id
+}
+
+function attachPlayer(
+    context: JoinContext,
+    ws: RoomSocket,
+    character: GameCharacter,
+    replacedSocket: RoomSocket | undefined,
+    now: number
+): void {
+    if (replacedSocket !== undefined) {
+        forgetSocket(context.connections, replacedSocket)
+        context.closeChestViews?.(character.id)
+        context.closeConversations?.(character.id)
+        parkCart(character)
+    }
+    prepareConstellationLayout(character)
+    character.tags.delete('offline')
+    character.connected = true
+    setCharacterControlSource(character, 'human')
+    stopAndPublish(character, context.connections.keys(), now)
+    context.controllers.set(character.id, new NetworkPlayerController())
+    context.connections.set(ws, character.id)
+    if (replacedSocket !== undefined) {
+        // A synchronous close now sees only the new owner, never an empty room.
+        try {
+            replacedSocket.close(1000, 'Connection replaced')
+        } catch {
+            // The old transport may already be closed.
+        }
+    }
 }
 
 function detachPreviousHero(
@@ -113,7 +141,7 @@ function detachPreviousHero(
     const existingId = context.connections.get(ws)
     if (
         existingId !== undefined &&
-        !isPlayerConnected(context.connections, existingId, ws)
+        otherPlayerSocket(context.connections, existingId, ws) === undefined
     ) {
         context.closeChestViews?.(existingId)
         context.closeConversations?.(existingId)
@@ -146,6 +174,15 @@ export function stopCharacterMovement(
     ]
 }
 
+function forgetSocket(
+    connections: Map<RoomSocket, string | undefined>,
+    socket: RoomSocket
+): void {
+    connections.delete(socket)
+    clearSocketViewport(socket)
+    clearSnapshotStream(socket)
+}
+
 export function leaveRoom(
     connections: Map<RoomSocket, string | undefined>,
     characters: ReadonlyMap<string, GameCharacter>,
@@ -155,13 +192,11 @@ export function leaveRoom(
     now = Date.now(),
     onDetached?: JoinContext['onDetached']
 ): void {
-    clearSocketViewport(socket)
-    clearSnapshotStream(socket)
     const playerId = connections.get(socket)
-    connections.delete(socket)
+    forgetSocket(connections, socket)
     if (
         playerId === undefined ||
-        isPlayerConnected(connections, playerId, socket)
+        otherPlayerSocket(connections, playerId, socket) !== undefined
     ) {
         return
     }
@@ -205,17 +240,17 @@ function initializeJoinedPlayer(
     ws: RoomSocket,
     character: GameCharacter,
     now: () => number,
-    resumeToken: string | undefined
+    credentials: PlayerCredentials | undefined
 ): boolean {
     const initialized = sendInitialRoomState(
         context,
         ws,
         character,
-        resumeToken
+        credentials
     )
     if (initialized) {
-        if (resumeToken !== undefined) {
-            context.resumeTokens?.set(character, resumeToken)
+        if (credentials !== undefined) {
+            context.credentials?.set(character, credentials)
         }
         return true
     }

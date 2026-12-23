@@ -55,6 +55,26 @@ export const canvasMessages = {
         'Incompatible server version. Restart the server and refresh the page.',
     ],
     connection: ['Не удалось подключиться', 'Connection failed'],
+    connectionLost: ['Связь потеряна', 'Connection lost'],
+    reconnecting: ['Восстанавливаем соединение…', 'Reconnecting…'],
+    reconnectFailed: [
+        'Не удалось восстановить соединение. Попробуйте ещё раз.',
+        'Could not reconnect. Please try again.',
+    ],
+    resumeUnavailable: [
+        'Нет ключа для возврата к этому герою. Вернитесь на экран входа.',
+        'No key is available to resume this character. Return to the sign-in screen.',
+    ],
+    resumeRejected: [
+        'Сервер отклонил ключ этого героя. Вернитесь на экран входа.',
+        'The server rejected this character’s key. Return to the sign-in screen.',
+    ],
+    resumeIncompatible: [
+        'Не удалось подтвердить версию игры, мир или героя. Вернитесь на экран входа.',
+        'Could not verify the game version, world or character. Return to the sign-in screen.',
+    ],
+    reconnect: ['Переподключиться', 'Reconnect'],
+    backToSignIn: ['К экрану входа', 'Back to sign-in'],
     nameTaken: [
         'Это имя уже занято. Сгенерируйте другое или введите своё',
         'That name is taken. Generate another one or enter your own',

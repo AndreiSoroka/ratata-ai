@@ -10,15 +10,21 @@ afterEach(() => {
     vi.unstubAllGlobals()
 })
 
-it.each(['sneaking', 'dash'] as const)(
-    'cancels latched movement and %s on reconnect without refunding dash cost or cooldown',
-    (intent) => {
+it.each([
+    ['sneaking', 'close'],
+    ['dash', 'close'],
+    ['sneaking', 'replace'],
+    ['dash', 'replace'],
+] as const)(
+    'cancels latched movement and %s after %s without refunding dash cost or cooldown',
+    (intent, recovery) => {
         vi.stubGlobal('Bun', { env: {} })
         vi.useFakeTimers()
         vi.setSystemTime(1_000)
         const room = new GameRoom()
         const messages: ServerMessage[] = []
         const first = {
+            close: vi.fn(),
             send: (raw: string) =>
                 messages.push(JSON.parse(raw) as ServerMessage),
         } as unknown as RoomSocket
@@ -29,7 +35,11 @@ it.each(['sneaking', 'dash'] as const)(
         room.handleOpen(first)
         room.handleMessage(
             first,
-            JSON.stringify({ type: 'join', nickname: 'Reconnect' })
+            JSON.stringify({
+                type: 'join',
+                nickname: 'Reconnect',
+                requestResumeToken: recovery === 'replace',
+            })
         )
         const init = messages.find((message) => message.type === 'world_init')
         if (init === undefined) {
@@ -67,14 +77,24 @@ it.each(['sneaking', 'dash'] as const)(
         )
         const cooldown = actor.movement.dashAvailableAt
         const energy = actor.energy
-        room.handleClose(first)
-        expect(actor.movement.mode).toBe('walking')
-        expect(actor.movement.dashUntil).toBe(0)
+        if (recovery === 'close') {
+            room.handleClose(first)
+            expect(actor.movement.mode).toBe('walking')
+            expect(actor.movement.dashUntil).toBe(0)
+        }
         room.handleOpen(second)
         room.handleMessage(
             second,
-            JSON.stringify({ type: 'join', nickname: 'Reconnect' })
+            JSON.stringify({
+                type: 'join',
+                nickname: 'Reconnect',
+                resumeToken: init.resumeToken,
+                connectionToken: init.connectionToken,
+            })
         )
+        expect(actor.movement.mode).toBe('walking')
+        expect(actor.movement.dashUntil).toBe(0)
+        expect(actor.connected).toBe(true)
         expect(readCachedConstellationLayout(actor)).toBe(personalSky)
         expect(actor.movement.dashAvailableAt).toBe(cooldown)
         expect(actor.energy).toBe(energy)

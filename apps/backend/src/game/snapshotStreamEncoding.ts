@@ -60,6 +60,9 @@ export function encodeWorldInit(
         ...(message.resumeToken === undefined
             ? {}
             : { resumeToken: message.resumeToken }),
+        ...(message.connectionToken === undefined
+            ? {}
+            : { connectionToken: message.connectionToken }),
         tickMs: message.tickMs,
         streamId,
         seq: 0,
