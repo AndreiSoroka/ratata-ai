@@ -1,8 +1,9 @@
 # Network synchronization
 
-Client and server use protocol **0.26.0** and must be updated together. Reload old
-clients after restarting the server. The transport remains WebSocket over HTTP
-or HTTPS, with negotiated per-message compression; HTTP/3 is not required.
+Protocol **0.27.0** adds wolves, hares, the wildlife faction and wolf fangs to
+snapshots. Update the client and server together and reload open tabs after
+restarting the server. The transport remains WebSocket over HTTP or HTTPS with
+negotiated per-message compression. HTTP/3 is optional.
 
 ## State frames
 

@@ -99,8 +99,8 @@ it('bounds retries with the same authenticated join when the previous socket is 
     expect(onError).toHaveBeenCalledExactlyOnceWith(expect.any(String), 'resume_busy')
     runtime.close()
 })
-it.each(['0.1.0', '0.2.0', '0.15.0'])(
-    'rejects protocol %s before delivering legacy resource snapshots to presentation',
+it.each(['0.1.0', '0.2.0', '0.15.0', '0.26.0'])(
+    'rejects protocol %s before delivering snapshots to presentation',
     (protocolVersion) => {
         const sockets: EventTarget[] = []
         const close = vi.fn<() => void>()
@@ -129,7 +129,10 @@ it.each(['0.1.0', '0.2.0', '0.15.0'])(
                 data: JSON.stringify({
                     type: 'world_init',
                     protocolVersion,
-                    snapshot: { characters: [] },
+                    streamId: 1,
+                    seq: 0,
+                    playerId: 'old',
+                    snapshot: worldFixture([]),
                 }),
             })
         )
