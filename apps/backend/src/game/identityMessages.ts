@@ -83,10 +83,13 @@ function parseJoinOptions(
     }
 }
 
-function parseResumeOptions(
-    record: Record<string, unknown>
-):
-    | { options: Pick<JoinClientMessage, 'requestResumeToken' | 'resumeToken'> }
+function parseResumeOptions(record: Record<string, unknown>):
+    | {
+          options: Pick<
+              JoinClientMessage,
+              'requestResumeToken' | 'resumeToken' | 'connectionToken'
+          >
+      }
     | { error: string } {
     const requestResumeToken = record['requestResumeToken']
     if (
@@ -99,8 +102,18 @@ function parseResumeOptions(
     if (resumeToken !== undefined && !isPlayerResumeToken(resumeToken)) {
         return { error: 'Invalid player resume token format' }
     }
+    const connectionToken = record['connectionToken']
+    if (
+        connectionToken !== undefined &&
+        (!isPlayerResumeToken(connectionToken) ||
+            resumeToken === undefined ||
+            record['createOnly'] === true)
+    ) {
+        return { error: 'Invalid connection token' }
+    }
     return {
         options: {
+            ...(connectionToken === undefined ? {} : { connectionToken }),
             ...(requestResumeToken === undefined ? {} : { requestResumeToken }),
             ...(resumeToken === undefined ? {} : { resumeToken }),
         },

@@ -9,6 +9,11 @@ import { handleAgentRequest } from './agentBridge'
 import type { GameRoom } from './game/room'
 import type { RoomSocketData } from './game/roomMessaging'
 import type { NetworkDiagnostics } from './network/networkDiagnostics'
+import {
+    confirmHeartbeat,
+    finishHeartbeat,
+    startHeartbeat,
+} from './network/socketHeartbeat'
 import type { WorldAdmin } from './worldAdmin'
 import { worldMapResponse } from './worldMapResponse'
 
@@ -121,15 +126,21 @@ export function createWebSocketHandlers(
 ): Bun.WebSocketHandler<RoomSocketData> {
     return {
         perMessageDeflate: true,
+        pong(ws, data) {
+            confirmHeartbeat(ws, data, performance.now())
+        },
         close(ws, code) {
             network?.close(ws, code)
-            activeRoom(ref)?.handleClose(ws)
+            if (finishHeartbeat(ws)) {
+                activeRoom(ref)?.handleClose(ws)
+            }
         },
         data: {} as RoomSocketData,
         message(ws, message) {
             activeRoom(ref)?.handleMessage(ws, message)
         },
         open(ws) {
+            startHeartbeat(ws, performance.now())
             network?.open(ws)
             activeRoom(ref)?.handleOpen(ws)
         },

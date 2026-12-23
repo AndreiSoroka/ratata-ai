@@ -11,7 +11,7 @@ import { parseContainerBoundary } from './chestCommands'
 import { parseCombatReference } from './combatTargetParsing'
 import { parseExtraCommand } from './extraCommands'
 import { parseAbandonLife, parseJoin, parseLocale } from './identityMessages'
-import { parseMotionPing } from './motionProbe'
+import { parseProbe } from './motionProbe'
 import { parseStopCorrection } from './movementInputCommand'
 import { parsePlotBoundary } from './plotCommands'
 import { parsePortalBoundary } from './portalCommand'
@@ -27,24 +27,6 @@ export interface ParseResult {
     error?: string
     message?: ClientMessage
     invalidStopCorrectionId?: number
-}
-
-export function readSocketMessage(raw: unknown): string | undefined {
-    if (typeof raw === 'string') {
-        return raw
-    }
-
-    if (raw instanceof ArrayBuffer) {
-        return Buffer.from(raw).toString('utf-8')
-    }
-
-    if (ArrayBuffer.isView(raw)) {
-        return Buffer.from(raw.buffer, raw.byteOffset, raw.byteLength).toString(
-            'utf-8'
-        )
-    }
-
-    return undefined
 }
 
 export function parseClientMessage(
@@ -113,8 +95,9 @@ function parseLocationBoundary(
             return parseViewportCommand(record, hasLocation)
         case 'snapshot_resync':
             return { message: { type: 'snapshot_resync' } }
+        case 'connection_ping':
         case 'motion_ping':
-            return parseMotionPing(record['id'], record['diagnostics'])
+            return parseProbe(record['type'], record)
         default:
             return parsePlotBoundary(record)
     }

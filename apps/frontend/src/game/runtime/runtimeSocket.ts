@@ -12,6 +12,7 @@ import { resolveBackendHttpUrl, resolveBackendWebSocketUrl } from '@/shared/api'
 import { tGame } from '@/shared/lib/i18n'
 
 import { BrowserNetworkMetrics } from './browserNetworkMetrics'
+import { ConnectionHeartbeat } from './connectionHeartbeat'
 import { MotionReceiptProbes } from './motionReceiptProbes'
 import { RuntimeSnapshotStream, type SnapshotReceipt } from './runtimeSnapshotStream'
 import {
@@ -21,7 +22,8 @@ import {
     socketErrorText,
 } from './runtimeSocketMessages'
 
-const resumeRetryDelays = [100, 250, 500, 1_000]
+// Leave time for the server to release an unresponsive socket after five seconds.
+const resumeRetryDelays = [100, 250, 500, 1_000, 1_500, 1_500, 1_500]
 
 export class RuntimeSocket {
     public readonly metrics = new BrowserNetworkMetrics()
@@ -37,6 +39,10 @@ export class RuntimeSocket {
     private readonly motionProbes = new MotionReceiptProbes(
         (message) => this.send(message),
         this.metrics
+    )
+    private readonly heartbeat = new ConnectionHeartbeat(
+        (id) => this.send({ type: 'connection_ping', id }),
+        () => this.connectionLost()
     )
     private resyncTimer: ReturnType<typeof setTimeout> | undefined
     private pendingJoin: JoinClientMessage | undefined
@@ -55,6 +61,7 @@ export class RuntimeSocket {
             archetype,
             createOnly,
             resumeToken,
+            connectionToken,
             requestResumeToken = true,
         }: Omit<JoinClientMessage, 'type' | 'nickname' | 'locale'> = {}
     ): void {
@@ -88,23 +95,30 @@ export class RuntimeSocket {
                 ...(archetype === undefined ? {} : { archetype }),
                 ...(createOnly ? { createOnly: true } : {}),
                 ...(resumeToken === undefined ? {} : { resumeToken }),
+                ...(this.handlers.resumeIdentity && isPlayerResumeToken(connectionToken)
+                    ? { connectionToken }
+                    : {}),
             }
             this.send(this.pendingJoin)
         })
         socket.addEventListener('message', (event) => {
             if (this.socket === socket) this.handleSocketMessage(event)
         })
-        // A failed WebSocket emits close after error. Only close can end an active session.
+        // A failed WebSocket emits close after error. The timeout uses the same teardown.
         socket.addEventListener('close', () => {
-            if (this.socket !== socket) return
-            const waitingForJoin = !this.initialized
-            const interrupted = this.initialized && !this.retired
-            this.disconnect()
-            if (this.handlers.isStopped()) return
-            this.handlers.onStatus('Disconnected')
-            if (waitingForJoin) this.handlers.onError(tGame('game.canvas.connection'))
-            if (interrupted) this.handlers.onDisconnected?.()
+            if (this.socket === socket) this.connectionLost()
         })
+    }
+
+    private connectionLost(): void {
+        if (!this.socket) return
+        const waitingForJoin = !this.initialized
+        const interrupted = this.initialized && !this.retired
+        this.close()
+        if (this.handlers.isStopped()) return
+        this.handlers.onStatus('Disconnected')
+        if (waitingForJoin) this.handlers.onError(tGame('game.canvas.connection'))
+        if (interrupted) this.handlers.onDisconnected?.()
     }
 
     public close(): void {
@@ -123,6 +137,7 @@ export class RuntimeSocket {
         this.clearResync()
         this.snapshots.clear()
         this.motionProbes.stop()
+        this.heartbeat.stop()
     }
 
     private updateLocale(): void {
@@ -206,12 +221,15 @@ export class RuntimeSocket {
                     this.clearJoin()
                     this.clearResync()
                     this.motionProbes.stop()
+                    this.heartbeat.stop()
                 }
                 return this.handlers.onEvent(message.event, message.serverTime)
             case 'speech_translation':
                 return this.deliverTranslation(message)
             case 'motion_pong':
                 return this.motionProbes.receive(message, performance.now())
+            case 'connection_pong':
+                return this.heartbeat.receive(message.id)
         }
     }
 
@@ -280,14 +298,8 @@ export class RuntimeSocket {
         this.initialized = true
         this.playerId = message.playerId
         this.updateLocale()
-        this.handlers.onWorldInit(
-            message.playerId,
-            receipt.snapshot,
-            message.map,
-            receipt.reference,
-            message.tickMs,
-            message.resumeToken
-        )
+        this.handlers.onWorldInit({ ...message, snapshot: receipt.snapshot }, receipt.reference)
+        if (this.initialized) this.heartbeat.start()
         this.startMotionProbes()
     }
 

@@ -1,7 +1,6 @@
 import type {
     GameEventPayload,
     GameLocale,
-    MapSummary,
     PlantTreePreview,
     ServerMessage,
     SpeechTranslationServerMessage,
@@ -28,12 +27,8 @@ export interface RuntimeSocketHandlers extends Pick<
     onPlantingPreview?: (preview: PlantTreePreview) => void
     onStatus: (message: string) => void
     onWorldInit: (
-        playerId: string,
-        snapshot: WorldSnapshot,
-        map: MapSummary,
-        reference: SnapshotReference,
-        tickMs: number,
-        resumeToken?: string
+        message: Extract<ServerMessage, { type: 'world_init' }>,
+        reference: SnapshotReference
     ) => void
 }
 

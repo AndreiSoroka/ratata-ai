@@ -35,7 +35,7 @@ export function createRoomPlayerConnections(context: PlayerConnections) {
     }
     const identity: JoinContext = {
         ...context,
-        resumeTokens: new WeakMap(),
+        credentials: new WeakMap(),
         createPlayer: createRoomPlayerFactory(
             characters,
             nicknames,

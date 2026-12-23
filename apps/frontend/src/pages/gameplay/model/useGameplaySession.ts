@@ -216,7 +216,7 @@ function useGameplayState(isStarted: Ref<boolean>) {
         gameWindows: ref<InstanceType<typeof GameWindows>>(),
         notices: createTransientNotices((text) => (notice.value = text)),
         hotbarSession: provideHotbarSession(() => snapshot.value?.serverEpoch),
-        ...useAppChat(snapshot, localPlayerId),
+        ...useAppChat(),
     }
 }
 

@@ -127,6 +127,26 @@ it('retires movement and an unfinished WebGL recovery when the current socket cl
     }
 })
 
+it('allows window commands through later map and graphics loads after the first resumed map', async () => {
+    const { game, container } = setup({ playerId: 'hero', serverEpoch: 'a' })
+    await startWorld(game)
+    try {
+        initialize('a', 'map-2-3')
+        game.sendCommand({ type: 'chat', text: 'during travel' })
+        expect(calls.send).toHaveBeenLastCalledWith({ type: 'chat', text: 'during travel' })
+        await vi.waitFor(() => expect(calls.audioResumed).toHaveBeenCalledTimes(2))
+        container.querySelector('canvas')!.dispatchEvent(new Event('webglcontextlost'))
+        game.sendCommand({ type: 'chat', text: 'during graphics recovery' })
+        expect(calls.send).toHaveBeenLastCalledWith({
+            type: 'chat',
+            text: 'during graphics recovery',
+        })
+        expect(calls.connect).toHaveBeenCalledOnce()
+    } finally {
+        game.stop()
+    }
+})
+
 it('sends fresh movement when the same direction is pressed after a UI input release', async () => {
     const { game } = setup()
     await startWorld(game)

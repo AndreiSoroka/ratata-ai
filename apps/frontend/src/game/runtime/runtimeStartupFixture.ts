@@ -1,8 +1,9 @@
-import type {
-    ClientMessage,
-    GameEventPayload,
-    MapSummary,
-    WorldSnapshot,
+import {
+    type ClientMessage,
+    CONTRACT_PROTOCOL_VERSION,
+    type GameEventPayload,
+    type MapSummary,
+    type WorldSnapshot,
 } from '@my-game-ratata/contracts'
 import { type Engine, type PointerEvent } from 'excalibur'
 import { beforeEach, expect, vi } from 'vitest'
@@ -222,7 +223,19 @@ export function initialize(epoch = 'a', locationId = 'map-2-2'): void {
         characters: [],
         location: { id: map.id, map },
     } as unknown as WorldSnapshot
-    calls.socketHandlers?.onWorldInit('hero', snapshot, map, { streamId: 1, seq: 0 }, 50)
+    const reference = { streamId: 1, seq: 0 }
+    calls.socketHandlers?.onWorldInit(
+        {
+            type: 'world_init',
+            protocolVersion: CONTRACT_PROTOCOL_VERSION,
+            playerId: 'hero',
+            snapshot,
+            map,
+            ...reference,
+            tickMs: 50,
+        },
+        reference
+    )
 }
 export async function startWorld(game: RatataGame): Promise<void> {
     await game.start()

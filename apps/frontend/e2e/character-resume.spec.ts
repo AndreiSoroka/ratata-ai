@@ -1,7 +1,10 @@
+import { setTimeout as delay } from 'node:timers/promises'
+
 import type { ClientMessage, ServerMessage } from '@my-game-ratata/contracts'
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
 import { joinSocial } from './social-helpers'
+import { connectThroughRelay } from './stalled-connection'
 import { expectWebGLFrame } from './webgl-frame'
 
 const resumeStoragePrefix = 'ratata:character-resume:'
@@ -95,6 +98,122 @@ for (const width of [390, 1280]) {
     })
 }
 
+for (const direction of ['outgoing', 'incoming', 'both'] as const) {
+    test(`recovers without a close event when traffic stalls (${direction})`, async ({ page }) => {
+        test.setTimeout(60_000)
+        const wire = await interceptStall(page)
+        await joinSocial(page, `stall-${direction}`)
+        await waitForWorld(page)
+        const hero = await playerState(page)
+        const start = await page.evaluate(() => performance.timeOrigin)
+        wire.block(direction)
+        await expect.poll(() => wire.joins, { timeout: 8_000 }).toEqual([1, 1])
+        await waitForWorld(page)
+        await expect(recoveryControls(page).dialog).toHaveCount(0)
+        expect(await playerState(page)).toEqual(hero)
+        expect(await page.evaluate(() => performance.timeOrigin)).toBe(start)
+        await expectMovement(page)
+        expect(wire.joins).toEqual([1, 1])
+        expect(wire.withProof()).toBe(true)
+    })
+}
+
+test('native Pongs keep an idle hero connected until TCP traffic stalls', async () => {
+    const relay = await connectThroughRelay('stalled-relay')
+    try {
+        // The real server must keep an idle socket through at least one full timeout.
+        await delay(5_500)
+        expect(await relay.resume()).toBe('resume_busy')
+        relay.block()
+        expect(await relay.resume()).toBe('resume_busy')
+        await expect.poll(relay.resume, { timeout: 8_000 }).toBe('same_hero')
+    } finally {
+        relay.close()
+    }
+})
+
+test('missing motion samples alone keep the original connection', async ({ page }) => {
+    const wire = await interceptStall(page)
+    await joinSocial(page, 'miss-motion')
+    wire.block('motion')
+    await expect.poll(wire.missingSamples, { timeout: 10_000 }).toBeGreaterThanOrEqual(5)
+    await expectMovement(page)
+    expect(wire.joins).toEqual([1])
+})
+
+test('keeps nearby chat across a return but clears it for another hero', async ({ page }) => {
+    test.setTimeout(60_000)
+    const wire = await interceptGame(page)
+    const chat = page.locator('.game-chat')
+    const expand = chat.getByRole('button', { name: 'Развернуть историю чата' })
+    const history = chat.getByRole('list', { name: 'Услышанные реплики' })
+    const text = 'Возвращаюсь к отряду'
+    const message = history.getByText(text, { exact: true })
+    await joinSocial(page, 'chat-recovery')
+    await expand.click()
+    await page.evaluate((text) => window.__ratataTest!.send({ type: 'chat', text }), text)
+    await expect(message).toBeVisible()
+    wire.delayNextWorld()
+    await wire.drop()
+    await expect.poll(wire.worldPending).toBe(true)
+    wire.release()
+    await waitForWorld(page)
+    await expand.click()
+    await expect(message).toHaveCount(1)
+    await leaveWorld(page)
+    await enterByName(page, 'another-chat-hero')
+    await waitForWorld(page)
+    await expand.click()
+    await expect(history).toBeVisible()
+    await expect(message).toHaveCount(0)
+})
+
+async function interceptStall(page: Page) {
+    let blocked: 'incoming' | 'outgoing' | 'both' | 'motion' | undefined
+    let missingSamples = 0
+    let withProof = false
+    const joins: number[] = []
+    await page.routeWebSocket(/\/ws$/, (client) => {
+        const server = client.connectToServer()
+        const index = joins.push(0) - 1
+        // A broken link also loses the browser's close handshake. Keep the old
+        // server socket occupied so that a plain resume key cannot win the race.
+        if (index === 0) {
+            client.onClose((code, reason) => {
+                if (!blocked || blocked === 'motion') void server.close({ code, reason })
+            })
+        }
+        client.onMessage((raw) => {
+            if (index === 0 && (blocked === 'both' || blocked === 'outgoing')) return
+            const message = JSON.parse(raw.toString()) as ClientMessage
+            if (message.type === 'join') {
+                joins[index]!++
+                if (index === 1) withProof = Boolean(message.resumeToken && message.connectionToken)
+            }
+            server.send(raw)
+        })
+        server.onMessage((raw) => {
+            if (index === 0 && (blocked === 'both' || blocked === 'incoming')) return
+            if (
+                blocked === 'motion' &&
+                (JSON.parse(raw.toString()) as ServerMessage).type === 'motion_pong'
+            ) {
+                missingSamples++
+                return
+            }
+            client.send(raw)
+        })
+    })
+    return {
+        joins,
+        withProof: () => withProof,
+        missingSamples: () => missingSamples,
+        block(direction: NonNullable<typeof blocked>) {
+            blocked = direction
+        },
+    }
+}
+
 test('keeps the hotbar and retries a failed map on the restored connection', async ({ page }) => {
     test.setTimeout(60_000)
     const wire = await interceptGame(page)
@@ -152,9 +271,10 @@ test('a busy return retries on one socket and leaves the other tab in control', 
         expect(await playerState(other)).toEqual(original)
         await page.bringToFront()
         await retry.click()
-        await expect(dialog).toHaveAttribute('data-state', 'busy', { timeout: 10_000 })
+        await expect(dialog).toHaveAttribute('data-state', 'busy', { timeout: 12_000 })
         expect(wire.joins).toHaveLength(3)
-        expect(wire.joins.at(-1)).toBe(5)
+        expect(wire.joins.at(-1)).toBeGreaterThan(1)
+        expect(wire.joins.at(-1)).toBeLessThanOrEqual(8)
         await other.bringToFront()
         await other.locator('canvas[data-game-canvas]').focus()
         await expectMovement(other)

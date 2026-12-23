@@ -24,8 +24,9 @@ interface AppRuntimeOptions {
     createOnly?: boolean
     requestResumeToken: boolean
     resumeToken?: string | undefined
+    connectionToken?: string | undefined
     resumeIdentity?: RatataGameOptions['resumeIdentity']
-    onResumeToken?: (nickname: string, token: string) => void
+    onResumeToken?: RatataGameOptions['onResumeToken']
     onJoinRejected?: (code: string | undefined) => void
     onJoinAccepted: (character: CharacterSnapshot, serverEpoch: string | undefined) => boolean
     onDisconnected: () => void
@@ -84,14 +85,9 @@ const masteryStoneNoticeKeys = [
 
 function createNoticeObserver(options: Pick<AppRuntimeOptions, 'game' | 'notices'>) {
     const outcomes = createOutcomeSounds()
-    let noticeSession = ''
 
     return (snapshot: WorldSnapshot, playerId: string | undefined) => {
-        const session = JSON.stringify([snapshot.serverEpoch ?? '', playerId])
-        if (session !== noticeSession) {
-            noticeSession = session
-            options.notices.reset()
-        }
+        options.notices.session(snapshot.serverEpoch, playerId)
         const adventure = snapshot.adventure
         const masteryStoneUsed = masteryStoneNoticeKeys.some(
             (key) => key === adventure?.noticeMessage?.key
@@ -154,7 +150,7 @@ function createAppRuntime(options: AppRuntimeOptions, container: HTMLElement): R
     const runtime = new RatataGame({
         container,
         ...joinOptions(options),
-        onResumeToken: current((name, token) => options.onResumeToken?.(name, token)),
+        onResumeToken: current((...credentials) => options.onResumeToken?.(...credentials)),
         onDisconnected: current(options.onDisconnected),
         onGraphicsRecovery: current((state) => {
             options.graphicsRecovery.value = state
@@ -223,6 +219,7 @@ function joinOptions(options: AppRuntimeOptions) {
         ...(options.createOnly === true ? { createOnly: true } : {}),
         requestResumeToken: options.requestResumeToken,
         ...(options.resumeToken === undefined ? {} : { resumeToken: options.resumeToken }),
+        ...(options.connectionToken && { connectionToken: options.connectionToken }),
         ...(options.resumeIdentity && { resumeIdentity: options.resumeIdentity }),
         heroClass: options.heroClass,
         archetype: options.archetype,

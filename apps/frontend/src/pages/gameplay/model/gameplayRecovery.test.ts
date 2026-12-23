@@ -11,7 +11,11 @@ import { h, nextTick, ref } from 'vue'
 import App from '@/app/App.vue'
 
 import type { RatataGameOptions } from '../../../game/runtime/runtimeOptions'
-import { characterFixture, worldFixture } from '../../../game/testing/characterFixture'
+import {
+    adventureFixture,
+    characterFixture,
+    worldFixture,
+} from '../../../game/testing/characterFixture'
 import { stubReadyGameServer } from '../../../game/testing/stubReadyGameServer'
 import { createCharacterResumeSession } from './characterResumeSession'
 import { useGameplaySession } from './useGameplaySession'
@@ -69,7 +73,11 @@ afterEach(() => {
     runtime.attempts.length = 0
 })
 
-async function join({ generated = false, credential = true } = {}) {
+async function join({
+    generated = false,
+    credential = true,
+    connectionToken = 'C'.repeat(43),
+} = {}) {
     let session!: ReturnType<typeof useGameplaySession>
     const ready = vi.fn<() => Promise<boolean>>(async () => true)
     const wrapper = mount({
@@ -81,12 +89,73 @@ async function join({ generated = false, credential = true } = {}) {
     unmount = () => wrapper.unmount()
     if (!generated) session.heroName.setManually(' Север ')
     await session.joinGame()
-    if (credential) current().onResumeToken?.(player.nickname, key)
+    if (credential) current().onResumeToken?.(player.nickname, key, connectionToken)
     accept()
     current().onStatus('Connected')
     await nextTick()
     return { session, ready }
 }
+
+it('keeps the replacement key only in the open page and rotates it on accepted returns', async () => {
+    const first = 'C'.repeat(43)
+    const second = 'D'.repeat(43)
+    const { session } = await join({ connectionToken: first })
+    expect(current().connectionToken).toBeUndefined()
+    await disconnect()
+    expect(current().connectionToken === first).toBe(true)
+    current().onResumeToken?.(player.nickname, key, second)
+    accept()
+    current().onStatus('Connected')
+    for (const storage of [localStorage, sessionStorage]) {
+        expect(JSON.stringify(storage).includes(first)).toBe(false)
+        expect(JSON.stringify(storage).includes(second)).toBe(false)
+    }
+    await disconnect()
+    session.retryConnection()
+    await nextTick()
+    expect(current().connectionToken === second).toBe(true)
+    current().onResumeToken?.(player.nickname, key, 'bad')
+    accept()
+    await disconnect()
+    session.retryConnection()
+    await nextTick()
+    expect(current().connectionToken).toBeUndefined()
+    expect(current().resumeToken === key).toBe(true)
+    session.cancelConnection()
+    await session.joinGame()
+    expect(current().connectionToken).toBeUndefined()
+    expect(current().resumeToken === key).toBe(true)
+})
+
+it('keeps chat and notice receipts private during recovery and forgets them on exit', async () => {
+    const { session } = await join()
+    const notice = 'Собрано +1'
+    const received = (noticeId: number) => ({
+        ...world(),
+        adventure: { ...adventureFixture(), notice, noticeId },
+    })
+    current().onSnapshot(received(1), player.id)
+    current().onEvent?.({ kind: 'chat', actorId: 'other', speechId: 1, text: 'Привет' })
+    expect(session.notice.value).toBe(notice)
+    await disconnect()
+    expect(session.notice.value).toBe('')
+    expect(session.chatHistory.entries.value).toEqual([])
+    current().onError('failed')
+    session.retryConnection()
+    await nextTick()
+    expect(session.chatHistory.entries.value).toEqual([])
+    accept(current(), received(1))
+    expect(session.chatHistory.entries.value.map((entry) => entry.text)).toEqual(['Привет'])
+    expect(session.notice.value).toBe('')
+    current().onSnapshot(received(2), player.id)
+    expect(session.notice.value).toBe(notice)
+    await disconnect()
+    session.cancelConnection()
+    await session.joinGame()
+    accept(current(), received(2))
+    expect(session.chatHistory.entries.value).toEqual([])
+    expect(session.notice.value).toBe(notice)
+})
 
 it.each([true, false])(
     'returns using only the accepted life (generated name %s)',

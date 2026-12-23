@@ -6,11 +6,13 @@ import type { RatataGame } from '../../../game/runtime/ratataGame'
 import type { GraphicsRecoveryState } from '../../../game/runtime/runtimeGraphicsRecovery'
 import { recoverFailedJoin } from './failedJoin'
 import type { TransientNotices } from './transientNotices'
+import type { useAppChat } from './useAppChat'
 
 interface AppSessionOptions {
     gameMenu: { open: Ref<boolean> }
     characterOpen?: Ref<boolean>
     notices: TransientNotices
+    chatHistory: ReturnType<typeof useAppChat>['chatHistory']
     hotbarSession: { clear: () => void }
     testInterface: { api: { stop: () => void }; dispose: () => void } | undefined
     defeated: Ref<boolean>
@@ -33,10 +35,17 @@ export function useAppSession(options: AppSessionOptions) {
         options.isJoining.value = false
         game?.stop()
     }
+    function clearHistory(): void {
+        options.notices.reset()
+        options.chatHistory.session(undefined, undefined)
+    }
     function resetGameSession(recovering = false): void {
         options.gameMenu.open.value = false
         if (options.characterOpen) options.characterOpen.value = false
-        options.notices.reset()
+        if (recovering) {
+            options.notices.show('')
+            options.chatHistory.suspend()
+        } else clearHistory()
         stopRuntime()
         options.snapshot.value = undefined
         options.localPlayerId.value = undefined
@@ -63,7 +72,7 @@ export function useAppSession(options: AppSessionOptions) {
         })
     }
     onBeforeUnmount(() => {
-        options.notices.reset()
+        clearHistory()
         options.testInterface?.dispose()
         stopRuntime()
     })

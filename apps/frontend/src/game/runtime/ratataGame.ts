@@ -129,12 +129,15 @@ export class RatataGame {
                 }
                 options.onStatus(status)
             },
-            onWorldInit: (playerId, snapshot, map, reference, tickMs, resumeToken) => {
+            onWorldInit: (message, reference) => {
+                const { playerId, snapshot, map, tickMs, connectionToken } = message
+                const resumeToken = message.resumeToken ?? options.resumeToken
                 this.initialMap = map
                 this.connected = true
                 this.localPlayerId = playerId
                 const owner = snapshot.characters.find((character) => character.id === playerId)
-                if (owner && resumeToken) options.onResumeToken?.(owner.nickname, resumeToken)
+                if (owner && resumeToken)
+                    options.onResumeToken?.(owner.nickname, resumeToken, connectionToken)
                 this.motionTiming = applyMotionTiming(this.view, tickMs, this.movement, this.socket)
                 this.applySnapshot(snapshot, reference)
             },
@@ -238,7 +241,7 @@ export class RatataGame {
             : []
 
     public sendCommand(message: ClientMessage): void {
-        if (this.options.resumeIdentity && !this.isMapReady) return
+        if (this.options.resumeIdentity && !this.world.hasPresentedMap) return
         this.movement.sendCommand(message)
     }
 

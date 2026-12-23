@@ -7,6 +7,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import { characterFixture, worldFixture } from '../testing/characterFixture'
 import { resolveWorldMapUrl, RuntimeSocket } from './runtimeSocket'
+import { identity, initial, socketFixture } from './runtimeSocketFixture'
 import type { RuntimeSocketHandlers } from './runtimeSocketMessages'
 
 afterEach(() => {
@@ -14,45 +15,6 @@ afterEach(() => {
     vi.unstubAllEnvs()
     vi.useRealTimers()
 })
-function socketFixture(resumeIdentity?: RuntimeSocketHandlers['resumeIdentity']) {
-    const sockets: TestSocket[] = []
-    class TestSocket extends EventTarget {
-        public static readonly OPEN = 1
-        public readonly readyState = TestSocket.OPEN
-        public readonly send = vi.fn<(data: string) => void>()
-        public readonly close = vi.fn<() => void>()
-        public constructor() {
-            super()
-            sockets.push(this)
-        }
-        public receive(message: unknown): void {
-            this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(message) }))
-        }
-    }
-    vi.stubGlobal('WebSocket', TestSocket)
-    const handlers = {
-        isStopped: () => false,
-        resumeIdentity,
-        onError: vi.fn<RuntimeSocketHandlers['onError']>(),
-        onDisconnected: vi.fn<() => void>(),
-        onEvent: vi.fn<() => void>(),
-        onSnapshot: vi.fn<() => void>(),
-        onStatus: vi.fn<RuntimeSocketHandlers['onStatus']>(),
-        onWorldInit: vi.fn<RuntimeSocketHandlers['onWorldInit']>(),
-    }
-    return { runtime: new RuntimeSocket(handlers), sockets, ...handlers }
-}
-
-const identity = { playerId: 'hero', serverEpoch: 'world-a' }
-const initial = {
-    type: 'world_init',
-    protocolVersion: CONTRACT_PROTOCOL_VERSION,
-    streamId: 1,
-    seq: 0,
-    playerId: identity.playerId,
-    snapshot: { ...worldFixture([characterFixture('hero')]), serverEpoch: identity.serverEpoch },
-}
-
 const joinSelections: Pick<JoinClientMessage, 'heroClass' | 'archetype' | 'createOnly'>[] = [
     { heroClass: 'ranger' },
     { heroClass: 'ranger', createOnly: false },
@@ -80,12 +42,13 @@ it.each(joinSelections)(
 it('bounds retries with the same authenticated join when the previous socket is still attached', () => {
     vi.useFakeTimers()
     const { runtime, sockets, onError, onDisconnected } = socketFixture(identity)
-    runtime.connect('Hero', { resumeToken: 'A'.repeat(43) })
+    const connectionToken = 'B'.repeat(43)
+    runtime.connect('Hero', { resumeToken: 'A'.repeat(43), connectionToken })
     const socket = sockets[0]!
     const { send } = socket
     socket.dispatchEvent(new Event('open'))
     const busy = () => socket.receive({ type: 'error', code: 'resume_busy' })
-    for (const delay of [100, 250, 500, 1_000]) {
+    for (const delay of [100, 250, 500, 1_000, 1_500, 1_500, 1_500]) {
         busy()
         vi.advanceTimersByTime(delay)
     }
@@ -93,7 +56,8 @@ it('bounds retries with the same authenticated join when the previous socket is 
     socket.dispatchEvent(new Event('close'))
     expect(sockets).toHaveLength(1)
     expect(onDisconnected).not.toHaveBeenCalled()
-    expect(send).toHaveBeenCalledTimes(5)
+    expect(send).toHaveBeenCalledTimes(8)
+    expect(JSON.parse(send.mock.calls[0]![0]).connectionToken === connectionToken).toBe(true)
     expect(send.mock.calls.every(([payload]) => payload === send.mock.calls[0]?.[0])).toBe(true)
     expect(onError).toHaveBeenCalledExactlyOnceWith(expect.any(String), 'resume_busy')
     runtime.close()
@@ -429,7 +393,7 @@ it('does not deliver snapshots or animation events before the authoritative worl
     vi.stubGlobal('WebSocket', TestSocket)
     const onSnapshot = vi.fn<(...args: unknown[]) => void>(),
         onEvent = vi.fn<(...args: unknown[]) => void>(),
-        onWorldInit = vi.fn<(...args: unknown[]) => void>()
+        onWorldInit = vi.fn<RuntimeSocketHandlers['onWorldInit']>()
     const runtime = new RuntimeSocket({
         isStopped: () => false,
         onSnapshot,
@@ -448,6 +412,7 @@ it('does not deliver snapshots or animation events before the authoritative worl
     const map = { id: 'map-2-2', asset: { url: '/world/maps/world/map-2-2.json', revision: 'a' } }
     const snapshot = worldFixture([characterFixture('hero')])
     const resumeToken = 'A'.repeat(43)
+    const connectionToken = 'B'.repeat(43)
     receive({
         type: 'world_init',
         streamId: 1,
@@ -458,15 +423,17 @@ it('does not deliver snapshots or animation events before the authoritative worl
         map,
         tickMs: 50,
         resumeToken,
+        connectionToken,
     })
-    expect(onWorldInit).toHaveBeenCalledExactlyOnceWith(
-        'hero',
-        snapshot,
-        map,
-        { streamId: 1, seq: 0 },
-        50,
-        resumeToken
-    )
+    expect(onWorldInit).toHaveBeenCalledOnce()
+    const [delivered, reference] = onWorldInit.mock.calls[0]!
+    expect(delivered.playerId).toBe('hero')
+    expect(delivered.snapshot).toEqual(snapshot)
+    expect(delivered.map).toEqual(map)
+    expect(delivered.tickMs).toBe(50)
+    expect(delivered.resumeToken === resumeToken).toBe(true)
+    expect(delivered.connectionToken === connectionToken).toBe(true)
+    expect(reference).toEqual({ streamId: 1, seq: 0 })
     receive({ type: 'snapshot', streamId: 1, seq: 1, snapshot })
     expect(onSnapshot).toHaveBeenCalledOnce()
     runtime.close()
