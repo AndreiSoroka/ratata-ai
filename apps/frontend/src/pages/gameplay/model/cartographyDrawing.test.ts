@@ -51,6 +51,61 @@ it('keeps a landmark at its actual position when clear and off the road at a jun
     }
 })
 
+const width = 96
+function rectangle(x: number, y: number, w: number, h: number) {
+    return Array.from({ length: w * h }, (_, i) => (y + Math.floor(i / w)) * width + x + (i % w))
+}
+
+// Narrow clearings like river-summer's map-1-4 and map-3-4. There is ample
+// space for a full-size symbol on the opposite side of the road.
+it.each([
+    { kind: 'ruins', x: 65.5, y: 20.5, bank: 15, road: 25 },
+    { kind: 'dungeon', x: 81.5, y: 30.5, bank: 19, road: 31 },
+] as const)(
+    'shrinks the $kind marker instead of moving it across the road',
+    ({ kind, x, y, bank, road }) => {
+        const marker = overviewMarker({
+            width,
+            height: 80,
+            symbols: [{ kind, x, y }],
+            trees: [],
+            water: rectangle(40, bank - 6, 56, 6),
+            road: rectangle(40, road, 56, 3),
+        })!
+        expect(marker.size).toBeLessThan(16)
+        expect(Math.hypot(marker.x - x, marker.y - y)).toBeLessThanOrEqual(8)
+        expect(marker.y - marker.size / 2).toBeGreaterThanOrEqual(bank)
+        expect(marker.y + marker.size / 2).toBeLessThanOrEqual(road)
+    }
+)
+
+it('keeps a corner landmark within the sheet and within one original radius', () => {
+    const mine = { kind: 'mine' as const, x: 95.5, y: 0.5 }
+    const marker = overviewMarker({
+        width,
+        height: 80,
+        symbols: [mine],
+        trees: [],
+        road: [],
+        water: [],
+    })!
+    expect(Math.hypot(marker.x - mine.x, marker.y - mine.y)).toBeLessThanOrEqual(8)
+    expect(marker.x + marker.size / 2).toBeLessThanOrEqual(width)
+    expect(marker.y - marker.size / 2).toBeGreaterThanOrEqual(0)
+})
+
+it('uses the exact fractional location when clear or when no nearby opening exists', () => {
+    const mine = { kind: 'mine' as const, x: 35.5, y: 32 }
+    const drawing = { width, height: 80, symbols: [mine], trees: [], road: [], water: [] }
+    expect(overviewMarker(drawing)).toEqual({ name: 'mine', x: 35.5, y: 32, size: 16 })
+    expect(overviewMarker({ ...drawing, road: rectangle(25, 22, 21, 21) })).toEqual({
+        name: 'mine',
+        x: 35.5,
+        y: 32,
+        size: 8,
+    })
+})
+
 it('locates the forest sign in the densest grove and keeps the city in the center', () => {
     const grove = Array.from({ length: 36 }, (_, i) => (5 + Math.floor(i / 6)) * 40 + 4 + (i % 6))
     expect(overviewMarker({ ...crossing, trees: [25, 29, ...grove] })).toMatchObject({

@@ -130,13 +130,53 @@ function drawBridges(
     }
 }
 
-function clearMarkerPosition(drawing: Area['drawing'], size: number, landmark?: Vector2) {
+function landmarkMarker(drawing: Area['drawing'], landmark: Vector2, size: number) {
+    const { width, height, road, water } = drawing
+    const blocked = new Set([...road, ...water])
+    const reach = size / 2
+    function atLandmark(radius: number) {
+        return {
+            x: Math.max(radius, Math.min(landmark.x, width - radius)),
+            y: Math.max(radius, Math.min(landmark.y, height - radius)),
+            size: radius * 2,
+        }
+    }
+
+    for (const radius of [reach, reach * 0.75, reach / 2]) {
+        let nearest: ReturnType<typeof atLandmark> | undefined
+        let distance = Infinity
+        function consider(x: number, y: number) {
+            const shift = Math.hypot(x - landmark.x, y - landmark.y)
+            if (shift > reach || shift >= distance) return
+            for (let row = Math.floor(y - radius); row < y + radius; row++)
+                for (let col = Math.floor(x - radius); col < x + radius; col++)
+                    if (blocked.has(row * width + col)) return
+            nearest = { x, y, size: radius * 2 }
+            distance = shift
+        }
+
+        // The real centre can be fractional. Try it before aligning the box to tile edges.
+        const anchor = atLandmark(radius)
+        consider(anchor.x, anchor.y)
+        if (nearest) return nearest
+        const left = Math.max(0, Math.ceil(landmark.x - reach - radius))
+        const top = Math.max(0, Math.ceil(landmark.y - reach - radius))
+        const right = Math.min(width - 2 * radius, landmark.x + reach - radius)
+        const bottom = Math.min(height - 2 * radius, landmark.y + reach - radius)
+        for (let row = top; row <= bottom; row++)
+            for (let col = left; col <= right; col++) consider(col + radius, row + radius)
+        if (nearest) return nearest
+    }
+
+    // Keep an identifiable landmark even when every nearby tile is occupied.
+    return atLandmark(reach / 2)
+}
+
+function terrainMarkerPosition(drawing: Area['drawing'], size: number) {
     const { width, height, road, trees, water } = drawing
     const terrain = new Int8Array(width * height)
-    if (!landmark) {
-        for (const cell of trees.length ? trees : water) terrain[cell] = 1
-    }
-    if (landmark || trees.length) {
+    for (const cell of trees.length ? trees : water) terrain[cell] = 1
+    if (trees.length) {
         for (const cell of water) terrain[cell] = -1
     }
     for (const cell of road) terrain[cell] = -1
@@ -153,8 +193,6 @@ function clearMarkerPosition(drawing: Area['drawing'], size: number, landmark?: 
                 coverage += cell
             }
         }
-        // Prefer the nearest clear spot for landmarks and the densest patch for terrain.
-        if (landmark) return -Math.hypot(x - landmark.x, y - landmark.y)
         return coverage - Math.hypot(x - width / 2, y - height / 2) / (width + height)
     }
 
@@ -190,7 +228,8 @@ export function overviewMarker(
         return { name, x: width / 2, y: height / 2, size: (span * 2.6) / pixelsPerTile }
     }
     const size = span * 0.2
-    const point = clearMarkerPosition(drawing, size, landmark)
+    if (landmark) return { name, ...landmarkMarker(drawing, landmark, size) }
+    const point = terrainMarkerPosition(drawing, size)
     if (point) return { name, ...point, size }
 }
 
@@ -205,14 +244,15 @@ export function drawSurface(
     drawCells(context, trees, width, scale, color('forest'))
     drawCells(context, water, width, scale, color('water'))
     drawCells(context, road, width, scale, color('road'))
-    drawBridges(context, drawing, mode !== 'detail')
     if (mode === 'overview') {
         const marker = overviewMarker(drawing)
         if (marker) {
             mapSymbol(context, marker.name, marker.x * scale, marker.y * scale, marker.size * scale)
         }
-        return
     }
+    // Keep the crossing visible even if a crowded landmark has to overlap it.
+    drawBridges(context, drawing, mode !== 'detail')
+    if (mode === 'overview') return
     for (const { kind, x, y } of drawing.symbols) {
         const name = symbols[kind] ?? 'house'
         const size = name === 'house' ? 23 : 31
