@@ -3,6 +3,7 @@ import {
     type CharacterRelationship,
     type CharacterSnapshot,
     HERBALIST_MERCHANT_ID,
+    type ItemInstanceSnapshot,
     type PrayerAuraEffectId,
 } from '@my-game-ratata/contracts'
 
@@ -20,6 +21,7 @@ import { observeHerbItem } from './herbObservation'
 import { recruitableNpc } from './npcRoster'
 import { hasDeclaredHostility } from './personalHostility'
 import { prayerAuraEffects } from './prayerAuras'
+import { reservedInventoryQuantity } from './rewardReservations'
 import { hasRoadPrayerRecovery } from './roadPrayerRecovery'
 import { hasRoadSatiety } from './roadPrayerSatiety'
 import { playerSlimeMealCapability } from './roomSlimeFeeding'
@@ -70,15 +72,33 @@ export function projectRoomCharacter(
                 : { mode: 'none', targetId: null },
         inventory:
             character.id === playerId
-                ? character.inventory.map((item) =>
-                      observeHerbItem(
-                          item,
-                          actor !== undefined && knowsHerbalism(actor)
-                      )
-                  )
+                ? projectOwnInventory(character.inventory, actor)
                 : [],
         theft: context.theft.snapshot(character.id, playerId, view.now, actor),
     }
+}
+
+function projectOwnInventory(
+    items: ItemInstanceSnapshot[],
+    actor?: GameCharacter
+) {
+    const identified = actor !== undefined && knowsHerbalism(actor)
+    return items.map((item) => {
+        const observed = observeHerbItem(item, identified)
+        const reserved =
+            actor === undefined
+                ? 0
+                : reservedInventoryQuantity(actor.inventory, item.instanceId)
+        return reserved === 0
+            ? observed
+            : {
+                  ...observed,
+                  spendableQuantity: Math.max(
+                      0,
+                      (item.quantity ?? 1) - reserved
+                  ),
+              }
+    })
 }
 
 function observedAshEffects(

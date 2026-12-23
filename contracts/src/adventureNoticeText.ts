@@ -86,8 +86,8 @@ export const adventureNoticeLines = {
         'There is no iron ready in the furnace yet.',
     ],
     'furnace.missingInput': [
-        'Нужна руда или выбранный предмет в рюкзаке и достаточно топлива.',
-        'You need ore or the selected item in your bag, plus enough fuel.',
+        'Не хватает материалов для плавки. {items}.',
+        'Smelting needs more materials. {items}.',
     ],
     'furnace.ready': [
         'Железо готово и осталось в печи.',
@@ -190,8 +190,8 @@ export const adventureNoticeLines = {
     ],
     'notice.outOfStock': ['Товар закончился.', 'This item is out of stock.'],
     'notice.noMaterials': [
-        'Не хватает материалов. Собери ресурсы в мире.',
-        'You need more materials. Gather resources in the world.',
+        'Не хватает материалов для ремесла. {items}.',
+        'Crafting needs more materials. {items}.',
     ],
     'notice.noCraftingSpace': [
         'В рюкзаке нет места для созданного предмета.',

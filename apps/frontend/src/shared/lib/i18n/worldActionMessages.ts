@@ -40,10 +40,6 @@ export const worldActionMessages = {
     ],
     ovenPortions: ['Порций за закладку', 'Portions per batch'],
     ovenFuel: ['Топливо: {item} × {quantity}', 'Fuel: {item} × {quantity}'],
-    ovenMissingIngredients: [
-        'Не хватает свежих ингредиентов или дров',
-        'Not enough fresh ingredients or firewood',
-    ],
     ovenStart: ['Поставить в печь', 'Start baking'],
     ovenReady: ['Готово: {item} × {quantity}', 'Ready: {item} × {quantity}'],
     ovenReserved: [

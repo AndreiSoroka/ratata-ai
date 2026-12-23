@@ -21,10 +21,11 @@ if (seed !== 'dungeon-106') {
     test('learns cartography from Nestor and surveys a region with surface flags', async ({
         page,
     }, info) => {
-        test.setTimeout(180_000)
-        await learnCartography(page, `Картограф ${info.project.name}`, 2)
+        test.setTimeout(240_000)
+        await learnCartography(page, `Картограф ${info.project.name}`, 2, true)
         await surveyCity(page)
         await expect.poll(() => sheetSurveyCount(page)).toBe(3)
+        await collectArchiveCopy(page)
     })
 } else {
     test('sketches a dungeon room from its own flag', async ({ page }) => {
@@ -135,7 +136,7 @@ async function surveyCity(page: Page) {
     await expect(atlas(page)).toBeHidden()
 }
 
-async function learnCartography(page: Page, nickname: string, paper: number) {
+async function learnCartography(page: Page, nickname: string, paper: number, orderCopy = false) {
     const initial = captureInitialSnapshot(page)
     await joinSocial(page, nickname, 'ranger')
     const resources = initial()?.adventure?.resourceNodes
@@ -148,31 +149,12 @@ async function learnCartography(page: Page, nickname: string, paper: number) {
     await expect(atlas(page)).toBeHidden()
 
     await gatherStarterMaterial(page, resources, 'fiber', 8)
+    if (orderCopy) await gatherStarterMaterial(page, resources, 'brushwood', 5)
     await approachForestMarket(page)
     await tradeStarterItem(page, 'fiber', 'sell')
+    if (orderCopy) await tradeStarterItem(page, 'brushwood', 'sell')
 
-    const navigation = maps.navigation(CENTER_LOCATION_ID)
-    const nestor = navigation.grid.cityAnchors?.['service.cartographer']
-    assert(nestor !== undefined)
-    const house = navigation.grid.buildings?.find(
-        ({ interior }) => interior.x === nestor.x && interior.y === nestor.y
-    )
-    assert(house !== undefined)
-    await navigateTo(page, { x: house.entry.x, y: house.entry.y + 32 })
-    await navigateTo(page, nestor, 16)
-    await expect
-        .poll(() =>
-            page.evaluate(
-                (id) =>
-                    window
-                        .__ratataTest!.getState()
-                        .snapshot?.characters.some((actor) => actor.id === id),
-                CARTOGRAPHER_ID
-            )
-        )
-        .toBe(true)
-    await page.evaluate(() => window.__ratataTest!.send({ type: 'cartography', action: 'open' }))
-    const archive = page.getByRole('dialog', { name: 'Картография у Нестора' })
+    const archive = await openNestor(page)
     await archive.getByRole('button', { name: 'Изучить картографию' }).click()
     await expect.poll(() => learnedCartography(page)).toBe(true)
     for (const [price, itemId, count] of [
@@ -198,6 +180,50 @@ async function learnCartography(page: Page, nickname: string, paper: number) {
     }
     await page.keyboard.press('Escape')
     await expect(archive).toBeHidden()
+}
+
+async function openNestor(page: Page) {
+    const navigation = maps.navigation(CENTER_LOCATION_ID)
+    const nestor = navigation.grid.cityAnchors?.['service.cartographer']
+    assert(nestor !== undefined)
+    const house = navigation.grid.buildings?.find(
+        ({ interior }) => interior.x === nestor.x && interior.y === nestor.y
+    )
+    assert(house !== undefined)
+    await navigateTo(page, { x: house.entry.x, y: house.entry.y + 32 })
+    await navigateTo(page, nestor, 16)
+    await expect
+        .poll(() =>
+            page.evaluate(
+                (id) =>
+                    window
+                        .__ratataTest!.getState()
+                        .snapshot?.characters.some((actor) => actor.id === id),
+                CARTOGRAPHER_ID
+            )
+        )
+        .toBe(true)
+    await page.evaluate(() => window.__ratataTest!.send({ type: 'cartography', action: 'open' }))
+    const archive = page.getByRole('dialog', { name: 'Картография у Нестора' })
+    await expect(archive).toBeVisible()
+    return archive
+}
+
+async function collectArchiveCopy(page: Page) {
+    const archive = await openNestor(page)
+    await archive.getByRole('button', { name: /Заказать за 8/u }).click()
+    await expect(archive.getByText(/^Готовится · \d+ с$/u)).toBeVisible()
+    await archive.getByRole('button', { name: /Забрать за 4/u }).click()
+    await expect(archive.getByRole('heading', { name: 'Ваши заказы' })).toHaveCount(0)
+    await expect
+        .poll(() =>
+            page.evaluate(() =>
+                window
+                    .__ratataTest!.getState()
+                    .snapshot?.cartography?.maps.map(({ coverage }) => coverage)
+            )
+        )
+        .toEqual([1, 3])
 }
 
 async function approachFlag(

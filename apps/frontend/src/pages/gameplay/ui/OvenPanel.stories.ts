@@ -44,6 +44,14 @@ export default meta
 type Story = StoryObj<Props>
 
 export const Default: Story = {}
+export const MissingIngredients: Story = {
+    args: {
+        inventory: [
+            { itemId: 'grain', instanceId: 'grain', quantity: 4 },
+            { itemId: 'wood', instanceId: 'log-1' },
+        ],
+    },
+}
 export const Ready: Story = {
     args: {
         oven: {

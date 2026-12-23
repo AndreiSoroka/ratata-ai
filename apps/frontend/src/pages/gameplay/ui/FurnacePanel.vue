@@ -2,6 +2,7 @@
 import './automationControls.css'
 
 import {
+    authoredMessage,
     canAcceptInventoryItem,
     FURNACE_FUEL_OPTIONS,
     FURNACE_ITEM_IDS,
@@ -9,11 +10,15 @@ import {
     type FurnaceFuel,
     type ItemId,
     type ItemInstanceSnapshot,
+    spendableItemCounts,
+    spendableItemQuantity,
+    workshopItemNotice,
+    workshopMaterialShortfall,
     type WorldObjectSnapshot,
 } from '@my-game-ratata/contracts'
 import { computed, ref } from 'vue'
 
-import { itemName, tGame } from '@/shared/lib/i18n'
+import { itemName, tGame, tLocalized } from '@/shared/lib/i18n'
 import { createRandomId } from '@/shared/lib/random-id'
 import { UiButton, UiSelect } from '@/shared/ui/common'
 
@@ -28,22 +33,29 @@ const ore = 'iron_ore'
 const salvage = computed(() =>
     props.inventory.filter(({ itemId }) => FURNACE_ITEM_IDS.some((id) => id === itemId))
 )
-const counts = computed(() => {
-    const totals = new Map<ItemId, number>()
-    for (const { itemId, quantity } of props.inventory)
-        totals.set(itemId, (totals.get(itemId) ?? 0) + (quantity ?? 1))
-    return totals
-})
-const hasOre = computed(() => (counts.value.get(ore) ?? 0) > 0)
-const input = ref(hasOre.value ? ore : (salvage.value[0]?.instanceId ?? ore))
-const fuel = ref<FurnaceFuel>(hasFuel('wood') || !hasFuel('brushwood') ? 'wood' : 'brushwood')
-const canStart = computed(
-    () =>
-        hasFuel(fuel.value) &&
-        (input.value === ore
-            ? hasOre.value
-            : salvage.value.some(({ instanceId }) => instanceId === input.value))
+const counts = computed(() => spendableItemCounts(props.inventory))
+const defaultSalvage = salvage.value.find((item) => spendableItemQuantity(item) > 0)
+const input = ref(
+    (counts.value.get(ore) ?? 0) > 0
+        ? ore
+        : ((defaultSalvage ?? salvage.value[0])?.instanceId ?? ore)
 )
+const fuel = ref<FurnaceFuel>(hasFuel('wood') || !hasFuel('brushwood') ? 'wood' : 'brushwood')
+const startBlock = computed(() => {
+    if (input.value !== ore) {
+        const item = salvage.value.find(({ instanceId }) => instanceId === input.value)
+        if (item === undefined) return authoredMessage('furnace.itemUnavailable')
+        if (spendableItemQuantity(item) === 0)
+            return workshopItemNotice('furnace.itemReserved', item.itemId).textMessage
+    }
+    const fuelCosts = FURNACE_FUEL_OPTIONS[fuel.value]
+    const costs = input.value === ore ? { iron_ore: 1, ...fuelCosts } : fuelCosts
+    return workshopMaterialShortfall(
+        'furnace.missingInput',
+        costs,
+        (id) => counts.value.get(id) ?? 0
+    )?.textMessage
+})
 const canCollect = computed(() =>
     canAcceptInventoryItem(props.inventory, { itemId: 'scrap', instanceId: '' })
 )
@@ -56,7 +68,7 @@ function hasFuel(option: FurnaceFuel): boolean {
 }
 
 function start(): void {
-    if (!canStart.value || props.object.furnace?.status !== 'idle') return
+    if (startBlock.value || props.object.furnace?.status !== 'idle') return
     emit('command', {
         type: 'furnace_start',
         furnaceId: props.object.id,
@@ -93,7 +105,7 @@ function collect(): void {
             <label>
                 {{ tGame('game.world.furnaceInput') }}
                 <UiSelect v-model="input" :border-width="4">
-                    <option :value="ore" :disabled="!hasOre">{{ itemName(ore) }}</option>
+                    <option :value="ore">{{ itemName(ore) }}</option>
                     <option v-for="item in salvage" :key="item.instanceId" :value="item.instanceId">
                         {{
                             item.durability === 0
@@ -113,7 +125,10 @@ function collect(): void {
                 </UiSelect>
             </label>
             <p class="automation-muted">{{ tGame('game.world.furnaceYield') }}</p>
-            <UiButton type="submit" variant="primary" :disabled="!canStart">
+            <p v-if="startBlock" class="automation-error" role="status">
+                {{ tLocalized(startBlock) }}
+            </p>
+            <UiButton type="submit" variant="primary" :disabled="startBlock !== undefined">
                 {{ tGame('game.world.furnaceStart') }}
             </UiButton>
         </form>

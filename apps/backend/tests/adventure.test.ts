@@ -2,15 +2,24 @@ import type {
     AdventureResourceNode,
     GameEventPayload,
 } from '@my-game-ratata/contracts'
-import { CENTER_LOCATION_ID } from '@my-game-ratata/contracts'
+import {
+    CENTER_LOCATION_ID,
+    INVENTORY_CAPACITY,
+} from '@my-game-ratata/contracts'
 import { describe, expect, it } from 'vitest'
 
 import { AdventureService } from '../src/game/adventure'
 import { GameCharacter } from '../src/game/character'
 import { retireCharacter } from '../src/game/characterLife'
-import { createItemInstance, inventoryCapacity } from '../src/game/inventory'
+import {
+    addInventoryItems,
+    createItemInstance,
+    inventoryCapacity,
+} from '../src/game/inventory'
 import { NavigationService } from '../src/game/navigation'
+import { RewardReservations } from '../src/game/rewardReservations'
 import { WorldInventory } from '../src/game/worldInventory'
+import { required } from './containerTestHelpers'
 import { enableHerbalism } from './herbalismTestFixture'
 
 describe('adventure quest and dialogue', () => {
@@ -201,6 +210,69 @@ describe('adventure trade and identity', () => {
         })
         expect(service.snapshot(nextHero.id).gold).toBe(0)
     })
+})
+
+it('reports all crafting shortfalls using spendable materials and keeps promised items', () => {
+    const service = new AdventureService()
+    const player = character('hero')
+    expect(
+        addInventoryItems(player.inventory, [
+            createItemInstance('scrap', 3),
+            createItemInstance('wood'),
+        ])
+    ).toBe(true)
+    const iron = required(
+        player.inventory.find(({ itemId }) => itemId === 'scrap')
+    )
+    const reservation = new RewardReservations()
+    expect(
+        reservation.reserve(
+            'promise',
+            {
+                inventory: player.inventory,
+                wallet: service.walletFor(player.id),
+            },
+            0,
+            [{ instanceId: iron.instanceId, quantity: 1 }]
+        )
+    ).toBe(true)
+
+    const before = structuredClone(player.inventory)
+    service.handle(player, { type: 'craft', recipeId: 'axe' }, [])
+    expect(service.snapshot(player.id, player.locationId, player).notice).toBe(
+        'Не хватает материалов для ремесла. Железо × 1, Древесина × 1.'
+    )
+    expect(player.inventory).toEqual(before)
+})
+
+it('checks crafting space after using materials and preserves materials on failure', () => {
+    const service = new AdventureService()
+    const player = character('hero')
+    enableHerbalism(player)
+    const herbs = createItemInstance('herbs', 4)
+    expect(
+        addInventoryItems(player.inventory, [
+            herbs,
+            createItemInstance('wood', INVENTORY_CAPACITY - 1),
+        ])
+    ).toBe(true)
+
+    const command = { type: 'craft', recipeId: 'food' } as const
+    const before = structuredClone(player.inventory)
+    expect(service.handle(player, command, [])).toEqual([])
+    expect(
+        service.snapshot(player.id, player.locationId, player).noticeMessage
+            ?.key
+    ).toBe('authored.notice.noCraftingSpace')
+    expect(player.inventory).toEqual(before)
+
+    herbs.quantity = 3
+    expect(service.handle(player, command, [])).toContainEqual({
+        kind: 'item_pickup',
+        actorId: player.id,
+        itemId: 'food',
+    })
+    expect(player.inventory).toHaveLength(INVENTORY_CAPACITY)
 })
 
 describe('adventure gathering and crafting', () => {

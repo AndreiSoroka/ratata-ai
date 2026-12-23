@@ -1,13 +1,14 @@
 import {
     CARTOGRAPHY_SUPPLY_IDS,
+    type CartographyOrderWait,
     type ItemId,
     type MarketItemId,
 } from '@my-game-ratata/contracts'
 
 import {
     type CartographySupplyCost,
+    evaluateCartographySupplies,
     isNewCartographySupply,
-    planCartographySupplies,
 } from './cartographySupplies'
 import {
     CITY_COMMODITIES,
@@ -108,14 +109,22 @@ function consumeCartographyMaterials(
     city: CityState | undefined,
     costs: CartographySupplyCost,
     now: number
-): boolean {
+): { consumed: true } | { waiting: CartographyOrderWait } {
     if (city === undefined) {
-        return false
+        return { waiting: { reason: 'warehouse_unavailable' } }
     }
-    const plan = planCartographySupplies(city.inventory, costs)
-    if (plan === undefined) {
-        return false
+    const result = evaluateCartographySupplies(city.inventory, costs)
+    if (result === undefined) {
+        return { waiting: { reason: 'warehouse_unavailable' } }
     }
+    if ('missing' in result) {
+        const missing = CARTOGRAPHY_SUPPLY_IDS.flatMap((itemId) => {
+            const quantity = result.missing.get(itemId) ?? 0
+            return quantity > 0 ? [{ itemId, quantity }] : []
+        })
+        return { waiting: { reason: 'missing_supplies', missing } }
+    }
+    const plan = result.inventory
     const before = city.inventory.filter(isNewCartographySupply)
     const after = plan.filter(isNewCartographySupply)
     city.inventory.splice(0, city.inventory.length, ...plan)
@@ -133,7 +142,7 @@ function consumeCartographyMaterials(
             })
         }
     }
-    return true
+    return { consumed: true }
 }
 
 export function warehouseHasMaterials(

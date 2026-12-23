@@ -55,6 +55,7 @@ export { HERB_ITEM_IDS, HERB_KINDS, type HerbKind, isHerbItemId } from './herbs'
 export * from './inventory'
 export { canAcceptInventoryItem } from './inventoryCapacity'
 export * from './portableLights'
+export * from './workshopMaterials'
 import type {
     EquipmentActionKind,
     EquipmentSlotId,

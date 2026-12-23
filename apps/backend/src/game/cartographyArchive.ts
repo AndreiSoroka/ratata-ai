@@ -209,8 +209,8 @@ export class CartographyArchive {
                 name: copy.name,
                 coverage: copy.coverage,
                 durationMs: 3_000 + copy.coverage * 300,
-                produce: (startedAt) =>
-                    this.economy.consumeCartographyMaterials(
+                produce: (startedAt) => {
+                    const result = this.economy.consumeCartographyMaterials(
                         nestor.locationId,
                         {
                             paper: 1,
@@ -219,8 +219,10 @@ export class CartographyArchive {
                         },
                         startedAt
                     )
-                        ? createCartographyItem(copy)
-                        : undefined,
+                    return 'waiting' in result
+                        ? result
+                        : { output: createCartographyItem(copy) }
+                },
             }
         )
     }

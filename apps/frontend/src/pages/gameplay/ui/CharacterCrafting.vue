@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import type {
-    AdventureMaterial,
-    AdventureRecipe,
-    AdventureSnapshot,
-    ClientMessage,
+import {
+    type AdventureMaterial,
+    type AdventureRecipe,
+    type AdventureSnapshot,
+    type ClientMessage,
+    type ItemInstanceSnapshot,
+    spendableItemCounts,
+    workshopMaterialShortfall,
 } from '@my-game-ratata/contracts'
 import { computed } from 'vue'
 
@@ -11,7 +14,11 @@ import { craftOrderPaymentText, craftOrderStatusLabels } from '@/entities/shops'
 import { itemName, tGame, tLocalized } from '@/shared/lib/i18n'
 import { UiButton } from '@/shared/ui/common'
 
-const props = defineProps<{ adventure: AdventureSnapshot; alive: boolean }>()
+const props = defineProps<{
+    adventure: AdventureSnapshot
+    alive: boolean
+    inventory: readonly ItemInstanceSnapshot[]
+}>()
 defineEmits<{ command: [message: ClientMessage] }>()
 const materials: { id: AdventureMaterial; label: string }[] = [
     {
@@ -52,20 +59,25 @@ const visibleMaterials = computed(() =>
 )
 
 function costLabel(recipe: AdventureRecipe): string {
-    return materials
-        .filter((material) => (recipe.cost[material.id] ?? 0) > 0)
-        .map((material) => `${material.label}: ${String(recipe.cost[material.id])}`)
+    return (Object.entries(recipe.cost) as [AdventureMaterial, number][])
+        .map(
+            ([id, quantity]) =>
+                `${materials.find((material) => material.id === id)?.label ?? itemName(id)}: ${String(quantity)}`
+        )
         .join(' · ')
 }
 
-function canCraft(recipe: AdventureRecipe): boolean {
-    return (
-        props.alive &&
-        materials.every(
-            (material) => props.adventure.materials[material.id] >= (recipe.cost[material.id] ?? 0)
-        )
-    )
-}
+const recipes = computed(() => {
+    const counts = spendableItemCounts(props.inventory)
+    return props.adventure.recipes.map((recipe) => ({
+        ...recipe,
+        shortage: workshopMaterialShortfall(
+            'notice.noMaterials',
+            recipe.cost,
+            (id) => counts.get(id) ?? 0
+        ),
+    }))
+})
 </script>
 
 <template>
@@ -79,14 +91,15 @@ function canCraft(recipe: AdventureRecipe): boolean {
         <p class="crafting-hint">
             {{ tGame('game.character.lookForResourcesInWorld') }}
         </p>
-        <article v-for="recipe in adventure.recipes" :key="recipe.id" class="crafting-recipe">
+        <article v-for="recipe in recipes" :key="recipe.id" class="crafting-recipe">
             <div>
                 <strong>{{ tLocalized(recipe.labelMessage, recipe.label) }}</strong>
                 <p>{{ costLabel(recipe) }}</p>
+                <p v-if="recipe.shortage">{{ tLocalized(recipe.shortage.textMessage) }}</p>
             </div>
             <UiButton
                 size="small"
-                :disabled="!canCraft(recipe)"
+                :disabled="!alive || recipe.shortage !== undefined"
                 @click="$emit('command', { recipeId: recipe.id, type: 'craft' })"
             >
                 {{ tGame('game.character.craft') }}

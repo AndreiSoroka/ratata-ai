@@ -6,6 +6,8 @@ export interface ItemInstanceSnapshot {
     plotId?: string
     cartography?: CartographyItemSummary
     quantity?: number
+    /** Spendable units in the viewer's own bag. Omitted when all units are spendable. */
+    spendableQuantity?: number
     durability?: number
     expiresAt?: number
     instanceId: string

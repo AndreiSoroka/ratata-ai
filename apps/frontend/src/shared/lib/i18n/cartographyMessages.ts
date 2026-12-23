@@ -51,7 +51,25 @@ export const cartographyMessages = {
     order: ['Заказать за {price}', 'Order for {price}'],
     deposit: ['Предоплата {gold} ◈', 'Deposit {gold} ◈'],
     claim: ['Забрать за {price}', 'Collect for {price}'],
-    pending: ['Готовится', 'In progress'],
+    orderQueued: ['В очереди', 'In the queue'],
+    orderArtisanUnavailable: [
+        'Нестор пока недоступен для работы.',
+        'Nestor is unavailable to work.',
+    ],
+    orderWarehouseUnavailable: [
+        'Городской склад недоступен.',
+        'The city warehouse is unavailable.',
+    ],
+    orderSuppliesMissing: [
+        'На городском складе не хватает {supplies}.',
+        'The city warehouse is short of {supplies}.',
+    ],
+    orderMissingPaper: [
+        'бумаги ({count} лист) | бумаги ({count} листа) | бумаги ({count} листов)',
+        'paper ({count} sheet) | paper ({count} sheets)',
+    ],
+    orderMissingQuill: ['прочности пера ({count} ед.)', 'quill durability ({count})'],
+    orderMissingInk: ['чернил ({count} ед.)', 'ink ({count})'],
     preparing: ['Готовится · {seconds} с', 'In progress · {seconds}s'],
     orders: ['Ваши заказы', 'Your orders'],
     noDungeonMaps: ['В архиве пока нет карт подземелий.', 'The archive has no dungeon maps yet.'],

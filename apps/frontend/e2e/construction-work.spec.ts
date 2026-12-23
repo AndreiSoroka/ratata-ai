@@ -164,6 +164,11 @@ async function placeYard(page: Page) {
     await editor.getByRole('button', { name: 'Выбрать место' }).click()
     const placement = page.getByRole('dialog', { name: 'Выбрать место' })
     await expect(placement.getByRole('status')).toContainText('Место подходит')
+    for (let tile = 0; tile < 4; tile++) await page.keyboard.press('ArrowLeft')
+    await expect(placement.getByRole('status')).toContainText(/дорог/iu)
+    await placement.getByRole('button', { name: 'К чертежу' }).click()
+    await editor.getByRole('button', { name: 'Выбрать место' }).click()
+    await expect(placement.getByRole('status')).toContainText('Место подходит')
     await page.keyboard.press('KeyF')
     await expect(placement).toHaveCount(0)
 }

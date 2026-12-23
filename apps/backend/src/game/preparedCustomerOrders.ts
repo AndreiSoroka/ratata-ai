@@ -1,5 +1,6 @@
 import type {
     CartographyNestorSnapshot,
+    CartographyOrderWait,
     ItemId,
 } from '@my-game-ratata/contracts'
 
@@ -20,12 +21,15 @@ interface Preparation {
     name: string
     coverage: number
     durationMs: number
-    produce: (now: number) => InventoryItemInstance | undefined
+    produce: (
+        now: number
+    ) => { output: InventoryItemInstance } | { waiting: CartographyOrderWait }
 }
 
 interface PreparedOrder extends CustomerOrder {
     preparation: Preparation
     readyAt?: number
+    waiting?: CartographyOrderWait
 }
 
 /** Workshop orders with their own inputs and a bounded preparation time. */
@@ -41,12 +45,13 @@ export class PreparedCustomerOrders {
             .filter(
                 (order) => order.ownerId === ownerId && order.npcId === npcId
             )
-            .map(({ id, remaining, preparation, readyAt }) => ({
+            .map(({ id, remaining, preparation, readyAt, waiting }) => ({
                 id,
                 name: preparation.name,
                 coverage: preparation.coverage,
                 remaining,
                 ...(readyAt === undefined ? {} : { readyAt }),
+                ...(waiting === undefined ? {} : { waiting }),
             }))
     }
 
@@ -94,7 +99,9 @@ export class PreparedCustomerOrders {
                 if (order.readyAt <= now) {
                     order.status = 'ready'
                 }
-            } else if (!busy.has(order.npcId) && this.prepare(order, now)) {
+            } else if (busy.has(order.npcId)) {
+                order.waiting = { reason: 'queued' }
+            } else if (this.prepare(order, now)) {
                 busy.add(order.npcId)
             }
         }
@@ -102,13 +109,16 @@ export class PreparedCustomerOrders {
 
     private prepare(order: PreparedOrder, now: number): boolean {
         if (!order.artisan.alive || order.artisan.locationId !== order.cityId) {
+            order.waiting = { reason: 'artisan_unavailable' }
             return false
         }
-        const output = order.preparation.produce(now)
-        if (output === undefined) {
+        const result = order.preparation.produce(now)
+        if ('waiting' in result) {
+            order.waiting = result.waiting
             return false
         }
-        order.output = output
+        delete order.waiting
+        order.output = result.output
         order.readyAt = now + order.preparation.durationMs
         order.status = 'queued'
         return true

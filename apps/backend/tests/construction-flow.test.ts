@@ -320,11 +320,28 @@ it('releases a waiting fixture when the same planner earns a milestone at a diff
     expect(plot().stock).toEqual({})
 })
 
+it('explains why land that passed preview can no longer be marked', () => {
+    const { planner, place, send, view, navigation } = fixture()
+    send(planner, { ...place, type: 'plot_preview', requestId: 'preview' })
+    navigation.grid.roads = new Set([place.y * navigation.grid.width + place.x])
+
+    send(planner, place, false)
+    expect(view().construction.feedback).toMatchObject({
+        message: 'Участок заходит на дорогу.',
+        blocked: [{ x: 0, y: 0 }],
+    })
+    expect(view().plots).toEqual([])
+    expect(countInventoryItem(planner.inventory, 'plot_deed')).toBe(0)
+})
+
 it('rejects stale geography, lost life and work beyond reach before a single material is charged', () => {
     const f = fixture()
     const { planner, owner, place, send, site, plot, view } = f
     send(planner, place)
     send(planner, { ...place, requestId: 'overlap' }, false)
+    expect(view().construction.feedback?.message).toBe(
+        'Участок пересекает соседний участок.'
+    )
     expect(view().plots).toHaveLength(1)
     f.deliver(owner)
     const work = { ...site(), type: 'plot_work' } as const

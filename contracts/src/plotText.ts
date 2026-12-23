@@ -29,8 +29,16 @@ const translations: Record<string, string> = {
     'Здесь нельзя строить.': 'Construction is not allowed here.',
     'Нужен более высокий уровень планировщика.':
         'A higher planner level is required.',
-    'Участок занят или требует расчистки.':
-        'This plot is occupied or needs clearing.',
+    'Участок заходит на дорогу.': 'The plot extends onto a road.',
+    'Участок пересекает соседний участок.':
+        'The plot overlaps a neighboring plot.',
+    'На этом месте стоит табличка соседнего участка.':
+        'A neighboring plot marker is in the way.',
+    'Дерево занимает место запланированной детали.':
+        'A tree is in the way of a planned piece.',
+    'Пень занимает место запланированной детали.':
+        'A stump is in the way of a planned piece.',
+    'На участке есть препятствие.': 'There is an obstacle on the plot.',
     'Оставьте свободные проходы.': 'Keep access routes clear.',
     'Подойдите к границе участка.': 'Move closer to the edge of the plot.',
     'Место подходит.': 'This site is suitable.',

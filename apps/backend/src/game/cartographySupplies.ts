@@ -51,22 +51,12 @@ type SupplyPlan =
     | { inventory: InventoryItemInstance[] }
     | { missing: ReadonlyMap<ItemId, number> }
 
-export function planCartographySupplies(
-    inventory: readonly InventoryItemInstance[],
-    cost: CartographySupplyCost
-): InventoryItemInstance[] | undefined {
-    const result = evaluateSupplies(inventory, cost)
-    return result !== undefined && 'inventory' in result
-        ? result.inventory
-        : undefined
-}
-
 export function prepareCartographyPayment(
     actor: GameCharacter,
     cost: CartographySupplyCost,
     notice: CartographyNotice
 ): InventoryItemInstance[] | undefined {
-    const result = evaluateSupplies(actor.inventory, cost)
+    const result = evaluateCartographySupplies(actor.inventory, cost)
     if (result === undefined) {
         return undefined
     }
@@ -78,7 +68,7 @@ export function prepareCartographyPayment(
 }
 
 /** Create a bag plan without changing the supplies or any reserved item. */
-function evaluateSupplies(
+export function evaluateCartographySupplies(
     inventory: readonly InventoryItemInstance[],
     cost: CartographySupplyCost
 ): SupplyPlan | undefined {

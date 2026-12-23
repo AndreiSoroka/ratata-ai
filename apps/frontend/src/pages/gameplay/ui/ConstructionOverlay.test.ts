@@ -8,12 +8,14 @@ import {
 } from '@my-game-ratata/contracts'
 import { mount } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
 import { atlasFixture } from '@/game/testing/cartographyFixtures'
 import { characterFixture, worldFixture } from '@/game/testing/characterFixture'
 import { nearbyInteractionTarget } from '@/game/ui/nearbyInteractionActions'
 import { doorActions, markerPlot, withDoorReceipt } from '@/game/ui/plotActions'
 import { selectableWorldTargets } from '@/game/ui/worldTargetSelection'
+import { gameLocale, setGameLocale } from '@/shared/lib/i18n'
 
 import { decodePlan, hut, loadLibrary, paint, savePlan } from '../model/plotEditor'
 import ConstructionOverlay from './ConstructionOverlay.vue'
@@ -113,6 +115,8 @@ it('edits the actual 6×6 plan, gates oversized plans and retains unsaved edits 
 
 it('ignores stale checks and held F, highlights blocked cells, and sends one validated placement', async () => {
     vi.useFakeTimers()
+    const previousLocale = gameLocale.value
+    setGameLocale('ru')
     const { game, location, player } = setup()
     const commands: PlotPlacement[] = []
     const view = mount(PlotPlacementView, {
@@ -141,10 +145,15 @@ it('ignores stale checks and held F, highlights blocked cells, and sends one val
             feedback: {
                 requestId: commands[1]!.requestId,
                 ok: false,
-                message: 'Busy',
+                message: 'Участок заходит на дорогу.',
                 blocked: [{ x: 1, y: 1 }],
             },
         })
+        expect(view.get('[role="status"]').text()).toBe('Участок заходит на дорогу.')
+        setGameLocale('en')
+        await nextTick()
+        expect(view.get('[role="status"]').text()).toBe('The plot extends onto a road.')
+        setGameLocale('ru')
         expect(game.planting.previewPlot).toHaveBeenLastCalledWith(
             expect.objectContaining({ valid: false, blocked: [{ x: 6, y: 2 }] })
         )
@@ -165,6 +174,7 @@ it('ignores stale checks and held F, highlights blocked cells, and sends one val
         })
         expect(view.emitted('close')).toHaveLength(1)
     } finally {
+        setGameLocale(previousLocale)
         view.unmount()
     }
     expect(game.planting.set).toHaveBeenLastCalledWith()

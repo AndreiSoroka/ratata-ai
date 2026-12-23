@@ -70,5 +70,6 @@ their work or walk. They visit one at a time. You can still drink while a reside
   Paper is needed for a new sheet. The game lists each supply you are short of when you try to draw,
   copy or merge a map.
 - At Nestor use **Appraise and sell a map** to sell him your sheet if it contains new entries for
-  his archive. To buy his survey data, choose **Order an archive copy**. Pay a deposit and return
+  his archive. To buy his survey data, choose **Order an archive copy** and pay the deposit.
+  **Your orders** shows why a copy is waiting and counts down once Nestor starts work. Return
   with the remaining gold and a free bag slot. [Nestor and cartography](../../knowledge/settlements/novogorod/nestor.md)

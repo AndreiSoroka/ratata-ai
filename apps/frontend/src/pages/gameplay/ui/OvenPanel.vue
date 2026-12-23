@@ -2,7 +2,6 @@
 import './automationControls.css'
 
 import {
-    authoredMessage,
     canAcceptInventoryItem,
     COOKING_RECIPES,
     type CookingRecipeId,
@@ -13,6 +12,9 @@ import {
     type OvenClientMessage,
     type OvenQuantity,
     type OvenSnapshot,
+    spendableItemCounts,
+    workshopItemNotice,
+    workshopMaterialShortfall,
 } from '@my-game-ratata/contracts'
 import { computed, ref } from 'vue'
 
@@ -35,18 +37,14 @@ const emit = defineEmits<{ close: []; command: [command: OvenClientMessage] }>()
 const panel = ref<InstanceType<typeof AutomationWindow>>()
 const portions = ref<OvenQuantity>(OVEN_QUANTITIES[2])
 
-const ingredients = computed(() => {
-    const counts = new Map<ItemId, number>()
-    for (const item of props.inventory) {
-        if (itemIsFresh(item, props.realTime))
-            counts.set(item.itemId, (counts.get(item.itemId) ?? 0) + (item.quantity ?? 1))
-    }
-    return counts
-})
+const ingredients = computed(() =>
+    spendableItemCounts(props.inventory.filter((item) => itemIsFresh(item, props.realTime)))
+)
 const recipes = computed(() =>
     props.oven.cooking.recipes.map(({ recipeId, missingStars }) => {
         const { output } = COOKING_RECIPES[recipeId]
-        const { wood, ...ingredientsCost } = ovenBatchCosts(recipeId, portions.value)
+        const costs = ovenBatchCosts(recipeId, portions.value)
+        const { wood, ...ingredientsCost } = costs
         const entries = Object.entries(ingredientsCost) as [ItemId, number][]
         const ingredientLabel = entries
             .map(([id, quantity]) => `${itemName(id)} × ${quantity}`)
@@ -60,11 +58,12 @@ const recipes = computed(() =>
                 quantity: wood,
             })}`,
             reason: missingStars.length
-                ? tLocalized(authoredMessage('oven.recipeLocked'))
-                : (ingredients.value.get('wood') ?? 0) < wood ||
-                    entries.some(([id, quantity]) => (ingredients.value.get(id) ?? 0) < quantity)
-                  ? tGame('game.world.ovenMissingIngredients')
-                  : undefined,
+                ? workshopItemNotice('oven.recipeLocked', output)
+                : workshopMaterialShortfall(
+                      'oven.missingIngredients',
+                      costs,
+                      (itemId) => ingredients.value.get(itemId) ?? 0
+                  ),
         }
     })
 )
@@ -184,7 +183,7 @@ function collect(): void {
                         <strong>{{ itemName(recipe.output) }}</strong>
                         <small class="automation-muted">{{ recipe.cost }}</small>
                         <small v-if="recipe.reason" class="automation-muted">{{
-                            recipe.reason
+                            tLocalized(recipe.reason.textMessage)
                         }}</small>
                     </div>
                     <UiButton

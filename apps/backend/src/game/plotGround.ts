@@ -6,6 +6,7 @@ import {
     type WorldObjectBounds,
 } from '@my-game-ratata/contracts'
 
+import { tileInBounds } from '../../../../contracts/src/mapTilePlacement'
 import type { AdventureService } from './adventure'
 import type { Site } from './constructionSite'
 import type { NavigationService } from './navigation'
@@ -118,16 +119,21 @@ function addMovable(
 function resources(ctx: GroundCheck, interactions: number[][]) {
     const nav = ctx.location.navigation
     const cells = new Set<number>()
+    const vegetation = new Map<number, VegetationBlocker>()
     for (const node of ctx.adventure.resourceSnapshot(ctx.area.locationId)) {
         if (node.phase === 'removed') {
             continue
         }
         const bounds = node.matureBounds ?? node.bounds ?? node.collisionBounds
-        if (bounds !== undefined) {
-            addBounds(cells, nav, bounds)
-        }
         const point = cellKey(nav, node.position)
-        cells.add(point)
+        const occupied = bounds === undefined ? [] : nav.cellsInBounds(bounds)
+        occupied.push(point)
+        for (const cell of occupied) {
+            cells.add(cell)
+            if (node.source === 'tree') {
+                vegetation.set(cell, node.phase === 'stump' ? 'stump' : 'tree')
+            }
+        }
         const footprint = node.collisionBounds ?? node.bounds
         interactions.push(
             footprint === undefined ? [point] : nav.cellsInBounds(footprint)
@@ -136,8 +142,32 @@ function resources(ctx: GroundCheck, interactions: number[][]) {
     for (const item of ctx.location.inventory.snapshotItems()) {
         cells.add(cellKey(nav, item.position))
     }
-    return cells
+    return { cells, vegetation }
 }
+
+type VegetationBlocker = 'tree' | 'stump'
+const blockerPriority = ['road', 'plot', 'marker', 'tree', 'stump'] as const
+type GroundBlocker = (typeof blockerPriority)[number] | 'obstacle'
+
+function groundBlocker(
+    roads: ReadonlySet<number> | undefined,
+    markers: ReadonlySet<number>,
+    cell: number,
+    overlapsPlot: boolean,
+    vegetation: VegetationBlocker | undefined
+): GroundBlocker {
+    if (roads?.has(cell) === true) {
+        return 'road'
+    }
+    if (overlapsPlot) {
+        return 'plot'
+    }
+    if (markers.has(cell)) {
+        return 'marker'
+    }
+    return vegetation ?? 'obstacle'
+}
+
 export interface GroundCheck {
     location: LocationState
     area: Area
@@ -156,43 +186,65 @@ export function blockedGround(ctx: GroundCheck) {
     const fixed = protectedCells(nav)
     const interactions: number[][] = []
     addMovable(fixed, ctx, interactions)
-    const natural = resources(ctx, interactions)
+    const { cells: natural, vegetation } = resources(ctx, interactions)
     const required = plannedCells(nav, area)
     const blocked: Vector2[] = []
-    for (const { plot } of others) {
-        fixed.add(cellKey(nav, plot.marker))
+    const blockers = new Set<GroundBlocker>()
+    const markers = new Set(others.map(({ plot }) => cellKey(nav, plot.marker)))
+    for (const marker of markers) {
+        fixed.add(marker)
     }
     for (let y = 0; y < area.blueprint.height; y++) {
         for (let x = 0; x < area.blueprint.width; x++) {
             const tile = { x: x + area.x, y: y + area.y }
             const key = tile.y * grid.width + tile.x
+            const overlapsPlot = others.some((s) =>
+                inside(s.plot, tile.x, tile.y)
+            )
+            const overlapsResource = required.has(key) && natural.has(key)
             if (
-                fixed.has(key) ||
-                grid.baseSolid?.[key] === true ||
-                others.some((s) => inside(s.plot, tile.x, tile.y)) ||
-                (required.has(key) && natural.has(key)) ||
-                passageOrEdge(nav, tile) ||
-                immovable(ctx, tile, natural, key)
+                overlapsPlot ||
+                overlapsResource ||
+                plotGroundBlocks(ctx, tile, key, fixed, natural)
             ) {
                 blocked.push({ x, y })
+                if (tileInBounds(grid, tile)) {
+                    blockers.add(
+                        groundBlocker(
+                            grid.roads,
+                            markers,
+                            key,
+                            overlapsPlot,
+                            overlapsResource ? vegetation.get(key) : undefined
+                        )
+                    )
+                }
             }
         }
     }
-    return { blocked, fixed, interactions }
+    const blocker: GroundBlocker =
+        blockerPriority.find((reason) => blockers.has(reason)) ?? 'obstacle'
+    return { blocked, blocker, fixed, interactions }
 }
 
-function immovable(
+function plotGroundBlocks(
     ctx: GroundCheck,
     tile: Vector2,
-    natural: Set<number>,
-    key: number
-) {
+    key: number,
+    fixed: ReadonlySet<number>,
+    natural: ReadonlySet<number>
+): boolean {
+    const { navigation } = ctx.location
     return (
-        ctx.editing === undefined &&
-        ctx.location.navigation.isSolidTile(tile) &&
-        !natural.has(key)
+        fixed.has(key) ||
+        navigation.grid.baseSolid?.[key] === true ||
+        passageOrEdge(navigation, tile) ||
+        (ctx.editing === undefined &&
+            navigation.isSolidTile(tile) &&
+            !natural.has(key))
     )
 }
+
 function passageOrEdge(nav: NavigationService, tile: Vector2) {
     const { grid } = nav
     return (

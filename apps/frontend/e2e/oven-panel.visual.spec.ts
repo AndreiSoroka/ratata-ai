@@ -3,7 +3,8 @@ import { expect, test } from '@playwright/test'
 import { expectUiFits, readyUiStory, uiStoryUrl } from './ui-story-ready'
 
 for (const [story, expected] of [
-    ['default', 'Не достаточно знаний и умения'],
+    ['default', 'ещё не открыт'],
+    ['missing-ingredients', 'Не хватает материалов для выпечки.'],
     ['ready', 'Готово: Хлеб × 2'],
     ['reserved', 'Повар может забрать выпечку первым ещё 30 с'],
     ['burnt', 'Партия сгорела'],
