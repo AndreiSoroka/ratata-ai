@@ -212,15 +212,15 @@ export class WorldLocations {
                     : 'world.cityEntryDenied'
             )
         }
-        if (!this.canTravel(character, next.description.id, now)) {
-            return undefined
-        }
         const position = surfaceArrival(
             character.position,
             direction,
+            current.navigation,
             next.navigation
         )
         if (
+            position === undefined ||
+            !this.canTravel(character, next.description.id, now) ||
             !transferSurfaceCart(character, current, next, direction, position)
         ) {
             return undefined

@@ -132,6 +132,7 @@ describe('semantic grave sources and natural-water habitats', () => {
                 const waterGid = terrain[tile.y * map.width + tile.x]
                 expect(waterGid).toBeGreaterThanOrEqual(110)
                 expect(waterGid).toBeLessThan(134)
+                expect(navigation.isSolidTile(tile)).toBe(true)
                 expect(navigation.isSolidTile({ x, y })).toBe(false)
                 expect(
                     navigation

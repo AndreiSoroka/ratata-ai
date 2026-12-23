@@ -2,14 +2,15 @@ import {
     type AuthoredPhrase,
     type MapSummary,
     type Vector2,
+    WORLD_DIRECTIONS,
     WORLD_LOCATION_DEFINITIONS,
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import { findActorPath } from './doorNavigation'
 import { distance } from './math'
-import { isRoad, type NavigationService } from './navigation'
-import { regionalExit } from './regionalNavigation'
+import type { NavigationService } from './navigation'
+import { regionalCartExit, regionalExit } from './regionalNavigation'
 import type { GameRoom } from './room'
 import { scenarioReason } from './scenarioFeedback'
 import type { ScenarioStepState } from './scenarioState'
@@ -151,6 +152,9 @@ function travelToward(
             reason: scenarioReason('scenario.unknownLocation'),
         }
     }
+    if (actor.cart !== undefined) {
+        return travelCartToward(actor, run, room, locationId, now)
+    }
     const neighbors = WORLD_LOCATION_DEFINITIONS.filter(
         (entry) =>
             Math.abs(entry.column - current.column) +
@@ -174,9 +178,6 @@ function travelToward(
         y: next.row - current.row,
     }
     const navigation = room.navigationFor(actor)
-    if (actor.cart !== undefined) {
-        return travelCartToward(actor, run, navigation, next.id, direction, now)
-    }
     const edge = crossingEdge(actor.position, direction, navigation.summary)
     const remaining = distance(actor.position, edge)
     const progressed = madeProgress(actor, run, remaining)
@@ -214,36 +215,31 @@ function travelToward(
 function travelCartToward(
     actor: GameCharacter,
     run: ScenarioRoute,
-    navigation: NavigationService,
-    nextLocationId: string,
-    direction: Vector2,
+    room: GameRoom,
+    targetId: string,
     now: number
 ): ScenarioOutcome {
     const step = run.step
     if (
         step.cartExit?.locationId !== actor.locationId ||
+        step.cartExit.targetId !== targetId ||
         now - step.lastPlanAt >= 1000
     ) {
-        const exit = regionalExit(
-            actor.position,
-            actor.locationId,
-            nextLocationId,
-            navigation,
-            undefined,
-            (point) => findActorPath(navigation, actor, point),
-            (point) => isRoad(navigation, point)
-        )
+        const exit = regionalCartExit(actor, targetId, room)
         step.lastPlanAt = now
         step.cartExit = {
             locationId: actor.locationId,
-            ...(exit === undefined ? {} : { point: exit.point }),
+            targetId,
+            ...(exit === undefined ? {} : { exit }),
         }
         if (exit !== undefined) {
-            actor.setPath(findActorPath(navigation, actor, exit.point))
+            actor.setPath(
+                findActorPath(room.navigationFor(actor), actor, exit.point)
+            )
         }
     }
-    const edge = step.cartExit.point
-    if (edge === undefined) {
+    const { exit } = step.cartExit
+    if (exit === undefined) {
         actor.clearPath()
         actor.setMoveInput({ x: 0, y: 0 })
         return {
@@ -251,11 +247,11 @@ function travelCartToward(
             reason: scenarioReason('scenario.noCartRoad'),
         }
     }
-    const remaining = distance(actor.position, edge)
+    const remaining = distance(actor.position, exit.point)
     const progressed = madeProgress(actor, run, remaining)
     if (remaining <= 1) {
         actor.clearPath()
-        actor.setMoveInput(direction)
+        actor.setMoveInput(WORLD_DIRECTIONS[exit.direction])
     }
     return {
         state: progressed ? 'progress' : 'blocked',

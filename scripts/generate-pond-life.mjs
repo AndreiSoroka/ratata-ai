@@ -44,6 +44,7 @@ export function placePondPlants(ctx, selectPonds) {
             return (
                 x > 0 &&
                 x < width - 1 &&
+                !ctx.roads?.[cell] &&
                 !structures[cell] &&
                 !objects[cell] &&
                 [

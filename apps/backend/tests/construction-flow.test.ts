@@ -11,11 +11,15 @@ import {
     countInventoryItem,
     createItemInstance,
 } from '../src/game/inventory'
-import { constructionFixture as fixture, house } from './constructionFixture'
+import {
+    constructionFixture as fixture,
+    house,
+    yard,
+} from './constructionFixture'
 import { required } from './containerTestHelpers'
 
 it('finishes a commissioned locked house on a standard generated map by walking through its entrance', () => {
-    const f = fixture(true)
+    const f = fixture({ standard: true })
     const { planner, owner, view, plot, send, site } = f
     send(planner, { ...f.place, type: 'plot_preview', requestId: 'preview' })
     expect(view().plots).toEqual([])
@@ -100,13 +104,10 @@ it('reserves separate jobs for two workers and accounts for every delivered item
 })
 
 it('reports occupied space, blocked access and a claimed piece separately', () => {
-    const f = fixture()
+    const piece = required(yard.pieces[0])
+    const f = fixture({ blueprint: { ...yard, pieces: [piece] } })
     const { planner, owner, place, send, site, plot, view, navigation } = f
-    const piece = required(place.blueprint.pieces[0])
-    send(planner, {
-        ...place,
-        blueprint: { ...place.blueprint, pieces: [piece] },
-    })
+    send(planner, place)
     f.deliver(planner)
     const work = { ...site(), type: 'plot_work' } as const
     const x = plot().x + piece.x
@@ -262,7 +263,12 @@ it('returns actual unspent stock to the bearer once, invalidates stale work and 
 })
 
 it('releases a waiting fixture when the same planner earns a milestone at a different site', () => {
-    const f = fixture()
+    const f = fixture({
+        blueprint: {
+            ...yard,
+            pieces: [{ id: 'kiln', kind: 'oven', x: 1, y: 1 }],
+        },
+    })
     const { planner, owner, place, send, view, site, plot } = f
     // Two previous commissions leave the planner one milestone short of ovens.
     for (const id of ['one', 'two']) {
@@ -273,13 +279,7 @@ it('releases a waiting fixture when the same planner earns a milestone at a diff
             y: 0,
         })
     }
-    send(planner, {
-        ...place,
-        blueprint: {
-            ...place.blueprint,
-            pieces: [{ id: 'kiln', kind: 'oven', x: 1, y: 1 }],
-        },
-    })
+    send(planner, place)
     f.deliver(owner)
     expect(plot()).toMatchObject({ canWork: false, complete: false, level: 1 })
     send(owner, { ...site(), type: 'plot_work', requestId: 'locked' }, false)
@@ -289,16 +289,14 @@ it('releases a waiting fixture when the same planner earns a milestone at a diff
         requiredLevel: 2,
     })
     send(planner, {
-        ...place,
-        x: 9,
-        y: 10,
-        requestId: 'next',
-        blueprint: {
-            ...place.blueprint,
+        type: 'plot_place',
+        ...f.nearbySite({
+            ...yard,
             width: 3,
             height: 3,
             pieces: [{ id: 'chest', kind: 'chest', x: 1, y: 1 }],
-        },
+        }),
+        requestId: 'next',
     })
     const next = required(view().plots[1])
     const ref = { revision: next.revision, plotId: next.id }

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite'
 import { fn } from 'storybook/test'
 
-import { atlasFixture } from '@/game/testing/cartographyFixtures'
+import { atlasFixture, forgottenBarrows } from '@/game/testing/cartographyFixtures'
 import { renderVueStory } from '@/shared/lib/storybook'
 
 import CartographyMinimap from './CartographyMinimap.vue'
@@ -24,5 +24,9 @@ export const Default: Story = {
 }
 export const WithoutPosition: Story = {
     args: { snapshot: atlasFixture(false).snapshot },
+    render: Default.render,
+}
+export const RiverBridge: Story = {
+    args: { snapshot: atlasFixture(true, forgottenBarrows).snapshot },
     render: Default.render,
 }

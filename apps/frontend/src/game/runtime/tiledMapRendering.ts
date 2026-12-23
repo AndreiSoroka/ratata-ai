@@ -4,7 +4,7 @@ import { readMapBuildings } from './mapBuildings'
 import { readDepthProps } from './mapDepthProps'
 import type { TiledLandmark } from './mapLandmarks'
 import { readWaterRocks } from './mapWaterRocks'
-import { drawConnectedTerrain } from './terrainAutotile'
+import { drawConnectedTerrain, terrainAtlasStart } from './terrainAutotile'
 import { findTileset, type LoadedTileset, type TiledTilesetRef } from './tiledMapAssets'
 
 interface MapTileLayer {
@@ -66,13 +66,27 @@ export function renderMap(
     for (const layer of map.layers) {
         if ((layer.name === 'Building covers') !== onlyCovers || !isVisibleTileLayer(layer))
             continue
-        const area = layer.name === 'Paths and ponds' ? layer.data : undefined
+        const area =
+            layer.name === 'Paths and ponds' ? terrainForTile(map, layer.data, tilesets) : undefined
         context.globalAlpha = layer.opacity ?? 1
-        layer.data.forEach((gid, index) => drawTile(context, map, gid, index, tilesets, area))
+        layer.data.forEach((gid, index) =>
+            drawTile(context, map, gid, index, tilesets, area?.(gid))
+        )
     }
     if (!onlyCovers) paintMasonryCaps(context, map, tilesets)
     context.globalAlpha = 1
     return canvas
+}
+
+// A bridge continues the road at each bank while the river still flows beneath it.
+function terrainForTile(map: MapTiles, ground: number[], tilesets: readonly LoadedTileset[]) {
+    const deck = map.layers.find(
+        (layer) => layer.name === 'Bridges' && isVisibleTileLayer(layer) && (layer.opacity ?? 1) > 0
+    )?.data
+    const path = tilesets.find(({ tileset }) => tileset.name === 'plains')?.firstgid
+    if (!deck || path === undefined) return () => ground
+    const connected = ground.map((gid, index) => (deck[index] ? path : gid))
+    return (gid: number) => (terrainAtlasStart(gid) === path ? connected : ground)
 }
 
 /** Clear the baked wall pixels and draw all visible layers again at the affected coordinates. */

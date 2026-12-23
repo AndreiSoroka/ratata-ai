@@ -9,35 +9,32 @@ import {
 
 import type { DungeonDefinition } from '../../../../scripts/generate-dungeons.mjs'
 import {
+    type CityLayoutStyle,
     generateCity,
     generateWorldMap,
 } from '../../../../scripts/generate-map.mjs'
-import type { WorldMapOptions } from './worldMaps'
 
 export function surfaceMap(
     definition: WorldLocationDefinition,
-    options: WorldMapOptions,
+    cityStyle: CityLayoutStyle | undefined,
     seed: string,
-    mapRoot: string,
+    mapRoot: string | undefined,
     dungeonEntrance: DungeonDefinition | undefined,
     ironMine: boolean
 ): unknown {
     const { id } = definition
     if (id === CENTER_LOCATION_ID) {
-        return generateCity(seed, options.cityStyle, dungeonEntrance)
+        return generateCity(seed, cityStyle, dungeonEntrance)
     }
-    if (
-        ironMine ||
-        dungeonEntrance !== undefined ||
-        (id === WESTERN_RUINS_LOCATION_ID && options.mapRoot === undefined)
-    ) {
-        return generateWorldMap(definition, {
-            ...(id === WESTERN_RUINS_LOCATION_ID
-                ? { ashRefugeSeed: seed }
-                : {}),
-            ...(dungeonEntrance === undefined ? {} : { dungeonEntrance }),
-            ironMine,
-        })
+    if (mapRoot !== undefined) {
+        return JSON.parse(
+            fs.readFileSync(path.join(mapRoot, `${id}.json`), 'utf8')
+        )
     }
-    return JSON.parse(fs.readFileSync(path.join(mapRoot, `${id}.json`), 'utf8'))
+    return generateWorldMap(definition, {
+        roadSeed: seed,
+        ...(id === WESTERN_RUINS_LOCATION_ID ? { ashRefugeSeed: seed } : {}),
+        ...(dungeonEntrance === undefined ? {} : { dungeonEntrance }),
+        ironMine,
+    })
 }

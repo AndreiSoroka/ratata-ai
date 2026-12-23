@@ -42,6 +42,32 @@ export function terrainAtlasStart(gid: number): number | undefined {
     return undefined
 }
 
+// Regional roads and lakes repeat their outline for four rows on both sides.
+// The fourth tile may already show a turn in the next row.
+function terrainBeyondEdge(
+    data: readonly number[],
+    width: number,
+    height: number,
+    atlas: number,
+    px: number,
+    py: number
+): boolean {
+    // Clamp the sampled neighbour, preserving the transverse offset of a diagonal.
+    const x = Math.max(0, Math.min(width - 1, px))
+    const y = Math.max(0, Math.min(height - 1, py))
+    const index = y * width + x
+    const gid = data[index] ?? 0
+    const tile = gid - atlas
+    const repeats = (step: number) =>
+        data[index + step] === gid &&
+        data[index + 2 * step] === gid &&
+        terrainAtlasStart(data[index + 3 * step] ?? 0) === atlas
+    if (x !== px && (width < 4 || ![2, 8, 14].includes(tile) || !repeats(x - px))) return false
+    if (y !== py && (height < 4 || ![7, 8, 9].includes(tile) || !repeats((y - py) * width)))
+        return false
+    return true
+}
+
 /** NW, NE, SW, SE quadrants; diagonals matter at junctions and concave shores. */
 export function terrainQuadrants(
     data: readonly number[],
@@ -53,12 +79,14 @@ export function terrainQuadrants(
     if (atlas === undefined) return undefined
     const x = index % width,
         y = Math.floor(index / width)
-    const has = (dx: number, dy: number): boolean =>
-        x + dx >= 0 &&
-        y + dy >= 0 &&
-        x + dx < width &&
-        y + dy < height &&
-        terrainAtlasStart(data[(y + dy) * width + x + dx] ?? 0) === atlas
+    const has = (dx: number, dy: number): boolean => {
+        const px = x + dx
+        const py = y + dy
+        if (px < 0 || py < 0 || px >= width || py >= height) {
+            return terrainBeyondEdge(data, width, height, atlas, px, py)
+        }
+        return terrainAtlasStart(data[py * width + px] ?? 0) === atlas
+    }
     const corner = (
         dx: number,
         dy: number,

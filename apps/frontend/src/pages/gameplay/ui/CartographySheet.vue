@@ -4,11 +4,10 @@ import type {
     CartographySnapshot,
     WorldSnapshot,
 } from '@my-game-ratata/contracts'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 
 import { cartographyName, locationName, tGame } from '@/shared/lib/i18n'
 import { UiButton, UiSelect } from '@/shared/ui/common'
-import { KenneyParchment } from '@/shared/ui/external'
 
 import {
     areaForLocation,
@@ -17,6 +16,7 @@ import {
     positionForMap,
 } from '../model/cartographyView'
 import CartographyDrawing from './CartographyDrawing.vue'
+import CartographyRegion from './CartographyRegion.vue'
 
 const props = defineProps<{
     view: CartographySnapshot
@@ -25,15 +25,13 @@ const props = defineProps<{
 }>()
 const detailsId = ref<string>()
 const drawingSize = ref(1)
-const cells = computed(() => {
-    const { columns, rows } = props.view
-    const areas = new Map(props.sheet.areas.map((area) => [area.row * columns + area.column, area]))
-    return Array.from({ length: columns * rows }, (_, index) => {
-        const column = index % columns
-        const row = Math.floor(index / columns)
-        return { column, row, area: areas.get(index) }
-    })
-})
+const region = useTemplateRef<InstanceType<typeof CartographyRegion>>('region')
+const navigation = useTemplateRef<HTMLDivElement>('navigation')
+const currentId = computed(() =>
+    props.location?.biome !== 'dungeon' && positionForMap(props.view, props.location?.id)
+        ? props.location?.id
+        : undefined
+)
 const selectedArea = computed(() => areaForLocation(props.sheet, detailsId.value))
 const selectedFloor = computed(() => floorForLocation(props.sheet, detailsId.value))
 const markers = computed(() =>
@@ -61,6 +59,14 @@ function pickDetails(id?: string): void {
     detailsId.value = id
     drawingSize.value = 1
 }
+
+async function selectArea(id?: string): Promise<void> {
+    const previousId = detailsId.value
+    pickDetails(id)
+    await nextTick()
+    if (id) navigation.value?.querySelector('button')?.focus()
+    else if (previousId) region.value?.focusArea(previousId)
+}
 </script>
 
 <template>
@@ -78,8 +84,8 @@ function pickDetails(id?: string): void {
             </span>
             <span v-else>{{ tGame('game.cartography.entries', { count: sheet.coverage }) }}</span>
         </div>
-        <div v-if="selectedFloor || selectedArea" class="map-navigation">
-            <UiButton v-if="selectedArea" size="small" @click="pickDetails()">
+        <div v-if="selectedFloor || selectedArea" ref="navigation" class="map-navigation">
+            <UiButton v-if="selectedArea" size="small" @click="selectArea()">
                 {{ tGame('game.cartography.overview') }}
             </UiButton>
             <span v-if="selectedArea">{{ locationName(selectedArea.id, selectedArea.name) }}</span>
@@ -126,44 +132,15 @@ function pickDetails(id?: string): void {
                 :markers="markers"
             />
         </div>
-        <KenneyParchment
+        <CartographyRegion
             v-else-if="sheet.kind === 'surface'"
-            class="map-region"
-            :style="{ gridTemplateColumns: 'repeat(' + view.columns + ', minmax(0, 1fr))' }"
-        >
-            <div v-for="cell in cells" :key="cell.column + ':' + cell.row" class="map-square">
-                <UiButton
-                    v-if="cell.area"
-                    class="map-square-button"
-                    :aria-label="locationName(cell.area.id, cell.area.name)"
-                    :title="locationName(cell.area.id, cell.area.name)"
-                    @click="pickDetails(cell.area.id)"
-                >
-                    <CartographyDrawing miniature overview :area="cell.area" />
-                </UiButton>
-                <span
-                    v-else
-                    class="map-square-blank"
-                    :title="
-                        tGame('game.cartography.unknownArea', {
-                            column: cell.column + 1,
-                            row: cell.row + 1,
-                        })
-                    "
-                />
-                <span
-                    v-if="
-                        view.learned &&
-                        view.pose &&
-                        location?.biome !== 'dungeon' &&
-                        location?.column === cell.column &&
-                        location?.row === cell.row
-                    "
-                    class="map-region-position"
-                    :title="tGame('game.cartography.heroHere')"
-                />
-            </div>
-        </KenneyParchment>
+            ref="region"
+            :sheet="sheet"
+            :columns="view.columns"
+            :rows="view.rows"
+            :current-id="currentId"
+            @select="selectArea"
+        />
         <p v-else>{{ tGame('game.cartography.unknown') }}</p>
     </div>
 </template>
@@ -183,49 +160,6 @@ function pickDetails(id?: string): void {
 }
 .map-sheet-title {
     justify-content: space-between;
-}
-.map-region {
-    display: grid;
-    width: min(100%, 500px);
-    margin-inline: auto;
-    border: 1px solid var(--ui-cartography-faint-ink);
-}
-.map-square {
-    position: relative;
-    min-width: 0;
-    aspect-ratio: 1.2;
-    border: 1px solid var(--ui-cartography-faint-ink);
-}
-.map-square-button {
-    display: block;
-    width: 100%;
-    height: 100%;
-    min-width: 0;
-    min-height: 0;
-    padding: 0;
-}
-.map-square-blank {
-    display: block;
-    width: 100%;
-    height: 100%;
-    opacity: 0.55;
-    background: repeating-linear-gradient(
-        45deg,
-        transparent 0 7px,
-        var(--ui-cartography-edge) 8px 9px
-    );
-}
-.map-region-position {
-    position: absolute;
-    pointer-events: none;
-    left: 50%;
-    top: 50%;
-    width: 9px;
-    height: 9px;
-    transform: translate(-50%, -50%);
-    border: 1px solid var(--ui-cartography-pose-edge);
-    border-radius: 50%;
-    background: var(--ui-cartography-pose);
 }
 .map-detail-scroll {
     max-height: 55dvh;
