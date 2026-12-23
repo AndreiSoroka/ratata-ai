@@ -203,6 +203,24 @@ describe('adventure trade and identity', () => {
     })
 })
 
+it('keeps resource nodes and their positions detached between observers', () => {
+    const node = resourceNode('wood', 2)
+    const service = new AdventureService({ resourceNodes: [node] })
+    const view = (id: string) =>
+        service.snapshot(id, node.locationId, character(id)).resourceNodes[0]
+    const originalX = node.position.x
+    const first = view('first')
+    if (first === undefined) {
+        throw new Error('Missing wood resource')
+    }
+    first.remaining = 0
+    first.position.x += 50
+    expect(view('second')).toMatchObject({
+        remaining: 2,
+        position: { x: originalX },
+    })
+})
+
 describe('adventure gathering and crafting', () => {
     it('enforces shared depletion, cooldown, location, and proximity', () => {
         let now = 1_000

@@ -1,4 +1,4 @@
-import type { GameEventPayload, WorldSnapshot } from '@my-game-ratata/contracts'
+import type { GameEventPayload } from '@my-game-ratata/contracts'
 
 import { expireAshExhaustion } from './ashExhaustion'
 import type { GameCharacter } from './character'
@@ -63,11 +63,7 @@ export interface SimulationContext {
     parties: PartyService
     theft: TheftService
     room: GameRoom
-    snapshot: (
-        now: number,
-        locationId: string | undefined,
-        playerId: string | undefined
-    ) => WorldSnapshot
+    snapshot: GameRoom['snapshot']
     world: WorldLocations
 }
 

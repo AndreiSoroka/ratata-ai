@@ -2,6 +2,7 @@ import { CONTRACT_PROTOCOL_VERSION } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import { projectMovementPresentation } from './movementPresentation'
+import type { NonOwnerSnapshots } from './queries'
 import type { JoinContext } from './roomIdentity'
 import { type RoomSocket, sendSnapshot, sendWorldInit } from './roomMessaging'
 import type { SimulationContext } from './roomSimulation'
@@ -17,6 +18,9 @@ export function publishRoomSnapshots(
     context: SimulationContext,
     motionDeadlines: ReadonlyMap<string, number>
 ): void {
+    // Only reuse raw non-owner data during this synchronous broadcast.
+    const nonOwnerSnapshots: NonOwnerSnapshots | undefined =
+        context.connections.size > 1 ? new Map() : undefined
     for (const [ws, id] of context.connections) {
         if (id === undefined) {
             continue
@@ -29,7 +33,12 @@ export function publishRoomSnapshots(
             () => {
                 const snapshot = projectMovementPresentation(
                     projectViewport(
-                        context.snapshot(context.now, locationId, id),
+                        context.snapshot(
+                            context.now,
+                            locationId,
+                            id,
+                            nonOwnerSnapshots
+                        ),
                         viewport,
                         id
                     ),
