@@ -1,8 +1,29 @@
 # Network synchronization
 
-Client and server use protocol **0.26.0** and must be updated together. Reload old
+Client and server use protocol **0.27.0** and must be updated together. Reload old
 clients after restarting the server. The transport remains WebSocket over HTTP
 or HTTPS, with negotiated per-message compression; HTTP/3 is not required.
+
+## Connection recovery
+
+A visible page sends a numbered `connection_ping` once a second after
+`world_init`. Three seconds without a matching `connection_pong` start one
+recovery attempt. A socket close triggers it immediately. Visibility changes
+reset the measurement. Motion sampling, rendering and map loading are independent.
+A stream of snapshots alone cannot prove that outgoing commands reach the server.
+
+The server sends WebSocket Ping frames and expires silent sockets after five
+seconds without a fresh matching Pong, even when gameplay time is paused.
+The browser handles these control frames while a tab is hidden. Losing a
+connection leaves its hero vulnerable.
+
+With a valid `resumeToken`, the current page can include its single-use
+`connectionToken` in `join` to replace its own live socket. Only the joining
+client receives the new proof through `world_init`. Keep it in page memory
+and omit both tokens from diagnostics and traces. Late commands from the old
+socket are ignored. A client with the life token alone must wait for the old
+connection to end. On `resume_busy`, the client retries the request on the
+same socket within the ten-second join deadline.
 
 ## State frames
 

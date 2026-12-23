@@ -1,28 +1,43 @@
-import type { CharacterArchetype, HeroClass } from '@my-game-ratata/contracts'
+import {
+    type CharacterArchetype,
+    type CharacterSnapshot,
+    type HeroClass,
+    isPlayerResumeToken,
+} from '@my-game-ratata/contracts'
 import { onBeforeUnmount, onMounted } from 'vue'
 
 import type { useHeroName } from '../../../game/names/useHeroName'
+import type { RatataGameOptions } from '../../../game/runtime/runtimeOptions'
 import { createCharacterResumeSession } from './characterResumeSession'
 
 type HeroName = ReturnType<typeof useHeroName>
-type EntryRequest = ReturnType<HeroName['attempt']> & {
+type ResumeIdentity = NonNullable<RatataGameOptions['resumeIdentity']>
+interface EntryRequest {
+    nickname: string
+    createOnly?: boolean
     archetype: CharacterArchetype | undefined
     heroClass: HeroClass | undefined
     requestResumeToken: boolean
     resumeToken?: string | undefined
-    onResumeToken: (nickname: string, token: string) => void
+    connectionToken?: string | undefined
+    resumeIdentity?: ResumeIdentity
+    onResumeToken: NonNullable<RatataGameOptions['onResumeToken']>
     onJoinRejected: (code: string | undefined) => void
+    onJoinAccepted: (player: CharacterSnapshot, serverEpoch: string | undefined) => void
 }
 
-export function useCharacterEntry(options: {
+interface CharacterEntryOptions {
     heroName: Pick<HeroName, 'attempt' | 'setManually'>
     selectedCharacter: () => { archetype: CharacterArchetype; heroClass: HeroClass }
     debugCharacterSelection: () => boolean
     canEnterWorld: () => Promise<boolean>
     started: () => boolean
     activate: (request: EntryRequest) => Promise<void>
-}) {
+}
+
+export function useCharacterEntry(options: CharacterEntryOptions) {
     const resume = createCharacterResumeSession()
+    const life = createLifeCredentials(resume)
     let entering = false
     let disposed = false
 
@@ -55,19 +70,29 @@ export function useCharacterEntry(options: {
             )
                 return
             const token = attempt.createOnly ? undefined : resume.tokenFor(attempt.nickname)
+            life.clear()
             await options.activate({
                 ...attempt,
                 ...joinSelection(attempt, automatic),
-                requestResumeToken: resume.canPersist,
-                resumeToken: token,
-                onResumeToken: resume.remember,
-                onJoinRejected: (code) => {
-                    if (code === 'resume_invalid' && token) resume.forget(attempt.nickname, token)
-                },
+                ...life.credentials(attempt.nickname, token, attempt.onJoinAccepted),
             })
         } finally {
             entering = false
         }
+    }
+
+    function reconnect(): boolean {
+        const active = life.current()
+        if (disposed || !active || !resume.sameBackend()) return false
+        void options.activate({
+            nickname: active.nickname,
+            resumeIdentity: active.identity,
+            connectionToken: active.connectionToken,
+            archetype: undefined,
+            heroClass: undefined,
+            ...life.credentials(active.nickname, active.token),
+        })
+        return true
     }
 
     onMounted(() => {
@@ -82,7 +107,66 @@ export function useCharacterEntry(options: {
 
     return {
         joinGame: () => enter(false),
-        pauseEntry: resume.pause,
-        retireCharacter: resume.retire,
+        reconnect,
+        pauseEntry: () => {
+            life.clear()
+            resume.pause()
+        },
+        retireCharacter: life.retire,
+    }
+}
+
+interface IssuedCredentials {
+    nickname: string
+    token: string
+    connectionToken?: string
+}
+
+function createLifeCredentials(resume: ReturnType<typeof createCharacterResumeSession>) {
+    let active: (IssuedCredentials & { identity: ResumeIdentity }) | undefined
+    function credentials(name: string, token?: string, accepted?: () => void) {
+        let issued: IssuedCredentials | undefined
+        return {
+            requestResumeToken: resume.canPersist,
+            resumeToken: token,
+            onResumeToken: (nickname: string, value: string, connectionToken?: string) => {
+                if (!isPlayerResumeToken(value)) return
+                issued = { nickname, token: value }
+                if (isPlayerResumeToken(connectionToken)) issued.connectionToken = connectionToken
+            },
+            onJoinAccepted: (player: CharacterSnapshot, serverEpoch: string | undefined) => {
+                accepted?.()
+                const nickname = player.nickname
+                const current = issued?.nickname === nickname ? issued : undefined
+                const key = current?.token ?? token
+                if (!key) return
+                // Only this page can replace its current connection. Persist the life key alone.
+                active = {
+                    ...current,
+                    nickname,
+                    token: key,
+                    identity: { playerId: player.id, serverEpoch },
+                }
+                resume.remember(nickname, key)
+            },
+            onJoinRejected: (code: string | undefined) => {
+                if (code === 'resume_invalid' && token) {
+                    active = undefined
+                    resume.forget(name, token)
+                }
+            },
+        }
+    }
+
+    return {
+        credentials,
+        current: () => active,
+        retire: () => {
+            if (active) resume.forget(active.nickname, active.token)
+            active = undefined
+        },
+        clear: () => {
+            active = undefined
+        },
     }
 }

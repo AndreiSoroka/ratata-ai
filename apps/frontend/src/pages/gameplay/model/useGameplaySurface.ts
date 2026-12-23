@@ -1,0 +1,57 @@
+import type { ClientMessage } from '@my-game-ratata/contracts'
+import { computed, ref, watch } from 'vue'
+
+import { focusWorldInput } from '@/game/ui/keyboardOwnership'
+
+import { useCartographyShortcut } from './cartographyView'
+import type { useGameplaySession } from './useGameplaySession'
+
+export function useGameplaySurface(session: ReturnType<typeof useGameplaySession>) {
+    const { connectionRecovery, gameMenu, gameWindows, isStarted, snapshot, status, windows } =
+        session
+    const nearbyTargetKey = ref<string>()
+    const surfaceInert = computed(() =>
+        Boolean(connectionRecovery.value || gameMenu.open.value || windows.characterOpen.value)
+    )
+
+    // The connection dialog closes on world_init. The new canvas may arrive later.
+    let restoreWorldFocus = false
+    watch(
+        [connectionRecovery, status, isStarted],
+        ([recovery, currentStatus, started]) => {
+            if (recovery || !started) {
+                nearbyTargetKey.value = undefined
+                restoreWorldFocus = Boolean(recovery)
+            } else if (restoreWorldFocus && currentStatus === 'Map loading failed') {
+                if (document.activeElement === document.body)
+                    document.querySelector<HTMLButtonElement>('.game-error button')?.focus()
+            } else if (restoreWorldFocus && currentStatus === 'Connected') {
+                restoreWorldFocus = false
+                if (document.activeElement === document.body) focusWorldInput()
+            }
+        },
+        { flush: 'post' }
+    )
+    useCartographyShortcut(windows.openMap, () =>
+        Boolean(
+            session.localCharacter.value?.alive &&
+            !windows.characterOpen.value &&
+            !session.worldInputBlocked.value
+        )
+    )
+
+    function interact(command: ClientMessage): void {
+        if (command.type === 'world_interact') {
+            const object = snapshot.value?.adventure?.worldObjects?.find(
+                ({ id }) => id === command.objectId
+            )
+            if (object?.kind === 'furnace' || object?.kind === 'oven') {
+                windows.openStation(object.id, object.kind)
+                return
+            }
+        }
+        gameWindows.value?.command(command)
+    }
+
+    return { nearbyTargetKey, surfaceInert, interact }
+}

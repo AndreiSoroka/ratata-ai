@@ -1,5 +1,6 @@
 import type { NpcAiCoordinator } from '../ai/coordinator'
 import type { NetworkDiagnostics } from '../network/networkDiagnostics'
+import { checkHeartbeats } from '../network/socketHeartbeat'
 import { spoilFoodAfterPause } from './foodSpoilage'
 import { advanceRoomSimulation, type SimulationContext } from './roomSimulation'
 import { forgetWellVisits } from './roomWellVisits'
@@ -58,6 +59,9 @@ export class RoomLoop {
 
     private advance(): void {
         const context = this.context()
+        checkHeartbeats(context.connections.keys(), performance.now(), (ws) =>
+            context.room.handleClose(ws)
+        )
         context.room.social.society.background(
             this.clock.realNow(),
             this.clock.now()

@@ -241,7 +241,10 @@ async function speechFixture(
         socket.onMessage((raw) => {
             if (typeof raw === 'string') {
                 const command = JSON.parse(raw) as ClientMessage
-                if (command.type === 'join') delete command.resumeToken
+                if (command.type === 'join') {
+                    delete command.resumeToken
+                    delete command.connectionToken
+                }
                 commands.push(command)
             }
             server.send(raw)

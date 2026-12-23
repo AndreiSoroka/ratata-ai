@@ -12,6 +12,7 @@ import { useGameMenu } from './useGameMenu'
 import { useStationWindow } from './useStationWindow'
 
 interface AppWindowsOptions {
+    recovering: () => boolean
     characterId?: () => string | undefined
     game: Ref<RatataGame | undefined>
     isStarted: Ref<boolean>
@@ -49,7 +50,7 @@ export function useAppWindows(options: AppWindowsOptions) {
         else next()
     }
     const gameMenu = useGameMenu({
-        available: () => options.isStarted.value,
+        available: () => options.isStarted.value && !options.recovering(),
         game: () => options.game.value,
         chatting: () => options.chatInput.value.active,
         leave: () => afterAutomation(options.leave),

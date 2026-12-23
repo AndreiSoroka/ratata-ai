@@ -1,13 +1,14 @@
-import { resolveBackendWebSocketUrl } from '@/shared/api'
+import { isPlayerResumeToken } from '@my-game-ratata/contracts'
 
-const resumeTokenPattern = /^[A-Za-z0-9_-]{43}$/u
+import { resolveBackendWebSocketUrl } from '@/shared/api'
 
 function nicknameKey(nickname: string): string {
     return nickname.trim().normalize('NFC').slice(0, 24).toLocaleLowerCase('en-US').normalize('NFC')
 }
 
 export function createCharacterResumeSession() {
-    const scope = `ratata:character-resume:${encodeURIComponent(resolveBackendWebSocketUrl())}`
+    const backend = resolveBackendWebSocketUrl()
+    const scope = `ratata:character-resume:${encodeURIComponent(backend)}`
     const automaticKey = `${scope}:automatic`
     const browserStorage = getStorage('localStorage')
     const tabStorage = getStorage('sessionStorage')
@@ -21,12 +22,12 @@ export function createCharacterResumeSession() {
     function tokenFor(nickname: string): string | undefined {
         const key = tokenKey(nickname)
         for (const token of [memory.get(key), read(browserStorage, key), read(tabStorage, key)]) {
-            if (token !== undefined && resumeTokenPattern.test(token)) return token
+            if (isPlayerResumeToken(token)) return token
         }
     }
 
     function remember(nickname: string, token: string): void {
-        if (!resumeTokenPattern.test(token)) return
+        if (!isPlayerResumeToken(token)) return
         const key = tokenKey(nickname)
         memory.set(key, token)
         if (write(browserStorage, key, token)) write(tabStorage, key, undefined)
@@ -49,22 +50,17 @@ export function createCharacterResumeSession() {
         write(tabStorage, automaticKey, undefined)
     }
 
-    function retire(nickname: string): void {
-        const token = tokenFor(nickname)
-        if (token) forget(nickname, token)
-    }
-
     return {
         automatic: () => {
             const nickname = read(tabStorage, automaticKey)
             return nickname && tokenFor(nickname) ? nickname : undefined
         },
         canPersist,
+        sameBackend: () => resolveBackendWebSocketUrl() === backend,
         tokenFor,
         remember,
         forget,
         pause,
-        retire,
     }
 }
 

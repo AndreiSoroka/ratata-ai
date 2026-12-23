@@ -70,3 +70,39 @@ test('explains graphics loss and shows a recovery action on a narrow screen', as
     expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(320)
     await failure.screenshot({ path: info.outputPath('graphics-retry-320.png') })
 })
+
+for (const width of [320, 1280]) {
+    test(`keeps connection recovery readable and keyboard accessible at ${width}px`, async ({
+        page,
+    }, info) => {
+        await page.setViewportSize({ width, height: 480 })
+        const dialog = page.getByRole('dialog', { name: 'Связь потеряна' })
+        const cancel = 'К экрану входа'
+        const retry = 'Переподключиться'
+        const actions = dialog.locator('button:enabled')
+        for (const [story, message, enabled, total] of [
+            ['default', 'Восстанавливаем соединение…', [cancel], 2],
+            ['failed', 'Не удалось восстановить соединение', [retry, cancel], 2],
+            ['busy', 'Персонаж уже подключён', [retry, cancel], 2],
+            ['unavailable', 'Нет ключа', [cancel], 1],
+            ['invalid', 'Сервер отклонил ключ', [cancel], 1],
+            ['incompatible', 'Не удалось подтвердить', [cancel], 1],
+        ] as const) {
+            await page.goto(
+                `/iframe.html?id=pages-gameplay-connectionrecovery--${story}&viewMode=story`
+            )
+            await expect(dialog.getByRole('status')).toContainText(message)
+            await expect(dialog).toBeInViewport({ ratio: 1 })
+            await expect(dialog.getByRole('button')).toHaveCount(total)
+            await expect(actions).toHaveText([...enabled])
+            await expect(actions.first()).toBeInViewport({ ratio: 1 })
+            await expect(actions.last()).toBeInViewport({ ratio: 1 })
+            await expect(actions.first()).toBeFocused()
+            await page.keyboard.press('Tab')
+            await expect(dialog.getByRole('button', { name: cancel })).toBeFocused()
+            await page.keyboard.press('Escape')
+            await expect(actions.first()).toBeFocused()
+            await page.screenshot({ path: info.outputPath(`recovery-${story}-${width}.png`) })
+        }
+    })
+}

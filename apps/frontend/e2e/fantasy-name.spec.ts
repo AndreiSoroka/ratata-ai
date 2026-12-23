@@ -161,6 +161,7 @@ function captureJoins(page: Page): JoinCommand[] {
             const message = JSON.parse(frame.payload) as ClientMessage
             if (message.type === 'join') {
                 delete message.resumeToken
+                delete message.connectionToken
                 joins.push(message)
             }
         })
