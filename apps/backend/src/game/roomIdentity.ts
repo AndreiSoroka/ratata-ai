@@ -63,7 +63,7 @@ export function joinRoom(
     context: JoinContext,
     ws: RoomSocket,
     message: JoinClientMessage
-): void {
+): string | undefined {
     const resolved = resolveJoin(context, ws, message)
     if ('code' in resolved) {
         sendError(ws, resolved.code)
@@ -85,11 +85,11 @@ export function joinRoom(
     attachPlayer(context, ws, character, replacedSocket, now())
     context.onJoined?.(ws, message.locale ?? 'ru')
     context.onAttached?.()
-    if (
-        !initializeJoinedPlayer(context, ws, character, now, credentials) ||
-        replacedSocket !== undefined
-    ) {
+    if (!initializeJoinedPlayer(context, ws, character, now, credentials)) {
         return
+    }
+    if (replacedSocket !== undefined) {
+        return character.id
     }
     broadcastEvent(
         context.connections.keys(),
@@ -99,6 +99,7 @@ export function joinRoom(
         },
         now()
     )
+    return character.id
 }
 
 function attachPlayer(

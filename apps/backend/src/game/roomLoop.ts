@@ -62,6 +62,11 @@ export class RoomLoop {
         checkHeartbeats(context.connections.keys(), performance.now(), (ws) =>
             context.room.handleClose(ws)
         )
+        // A party reservation expires even when the last player paused the world.
+        context.parties.expireDisconnected(
+            this.clock.realNow(),
+            this.clock.now()
+        )
         context.room.social.society.background(
             this.clock.realNow(),
             this.clock.now()

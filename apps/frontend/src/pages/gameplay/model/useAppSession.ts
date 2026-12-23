@@ -29,24 +29,27 @@ interface AppSessionOptions {
     graphicsRecovery: Ref<GraphicsRecoveryState | undefined>
 }
 export function useAppSession(options: AppSessionOptions) {
-    function stopRuntime(): void {
+    function stopRuntime(reason?: 'logout' | 'recovery'): void {
         const game = options.game.value
         options.game.value = undefined
         options.isJoining.value = false
-        game?.stop()
+        if (reason === 'logout' && options.localPlayerId.value && !options.defeated.value)
+            game?.stop('logout')
+        else game?.stop()
     }
     function clearHistory(): void {
         options.notices.reset()
         options.chatHistory.session(undefined, undefined)
     }
-    function resetGameSession(recovering = false): void {
+    function resetGameSession(reason?: 'logout' | 'recovery'): void {
+        const recovering = reason === 'recovery'
         options.gameMenu.open.value = false
         if (options.characterOpen) options.characterOpen.value = false
         if (recovering) {
             options.notices.show('')
             options.chatHistory.suspend()
         } else clearHistory()
-        stopRuntime()
+        stopRuntime(reason)
         options.snapshot.value = undefined
         options.localPlayerId.value = undefined
         options.graphicsRecovery.value = undefined
@@ -56,10 +59,10 @@ export function useAppSession(options: AppSessionOptions) {
         if (!recovering) options.isStarted.value = false
         options.status.value = recovering ? 'Disconnected' : 'Ready'
     }
-    function leaveSession(focusId: string): void {
+    function leaveSession(focusId: string, reason?: 'logout'): void {
         if (focusId === 'hero-class') options.hotbarSession.clear()
         options.testInterface?.api.stop()
-        resetGameSession()
+        resetGameSession(reason)
         options.defeated.value = false
         options.errorMessage.value = ''
         void nextTick(() => {
@@ -80,7 +83,7 @@ export function useAppSession(options: AppSessionOptions) {
         leaveSession,
         disconnect: () => {
             options.testInterface?.api.stop()
-            resetGameSession(true)
+            resetGameSession('recovery')
             options.errorMessage.value = ''
         },
         cleanupFailedJoin: () =>

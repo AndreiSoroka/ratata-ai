@@ -8,6 +8,8 @@ import {
 import { createAdventureWalletActions } from '../src/game/adventureWallet'
 import { createItemInstance } from '../src/game/inventory'
 import { planQuestReward } from '../src/game/questRewards'
+import { giveHearts } from './cityBellFixture'
+import { npcQuestFixture } from './npcQuestFixture'
 
 const request: QuestRewardRequest = {
     receiptId: 'contract:one',
@@ -16,6 +18,58 @@ const request: QuestRewardRequest = {
     submitterId: 'z-submitter',
     memberIds: ['b', 'a', 'z-submitter', 'a'],
 }
+
+it('keeps a disconnected member’s seat without a gold share or a second payout after return', () => {
+    const { parties, player, friend, characters, adventure } = npcQuestFixture()
+    parties.handle(
+        player,
+        { type: 'party_invite', targetId: friend.id },
+        characters.values(),
+        1
+    )
+    const invitationId = parties.snapshot(friend.id).invitations[0]?.id
+    if (invitationId === undefined) {
+        throw new Error('Missing invitation')
+    }
+    parties.handle(
+        friend,
+        { type: 'party_answer', invitationId, accept: true },
+        characters.values(),
+        2
+    )
+    giveHearts(player)
+    parties.handle(
+        player,
+        {
+            type: 'guild_accept',
+            questId: 'slime_hunt',
+            rewardMode: 'party_equal',
+        },
+        characters.values(),
+        3
+    )
+    const job = parties.snapshot(player.id).activeJobs[0]
+    if (job === undefined) {
+        throw new Error('Missing guild delivery')
+    }
+    const submit = {
+        type: 'guild_turn_in',
+        instanceId: job.instanceId,
+    } as const
+    friend.connected = false
+    parties.disconnect(friend.id, 1000)
+    parties.handle(player, submit, characters.values(), 4)
+    expect(parties.sameParty(player.id, friend.id)).toBe(true)
+    expect(parties.rewardMembers(player.id)).toEqual([player.id])
+    expect(adventure.walletFor(player.id).gold).toBe(job.rewardGold)
+    expect(adventure.walletFor(friend.id).gold).toBe(0)
+    friend.connected = true
+    parties.reconnected(friend.id)
+    expect(parties.rewardMembers(player.id)).toEqual([player.id, friend.id])
+    parties.handle(player, submit, characters.values(), 5)
+    expect(adventure.walletFor(player.id).gold).toBe(job.rewardGold)
+    expect(adventure.walletFor(friend.id).gold).toBe(0)
+})
 
 describe('one fixed quest budget', () => {
     it('gives the first remainder coin to the submitter and the rest to stable IDs', () => {

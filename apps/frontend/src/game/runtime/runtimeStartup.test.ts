@@ -17,6 +17,14 @@ it('starts the current scene, controls, audio and socket once', async () => {
     expect(container.children).toHaveLength(0)
 })
 
+it('forwards a menu logout once even when teardown follows immediately', async () => {
+    const { game } = setup()
+    await startWorld(game)
+    game.stop('logout')
+    game.stop()
+    expect(calls.close).toHaveBeenCalledExactlyOnceWith('logout')
+})
+
 it('replaces a lost canvas during startup without reconnecting or refetching the map', async () => {
     const oldLoader = new Future<void>()
     calls.start.mockReturnValueOnce(oldLoader.promise)

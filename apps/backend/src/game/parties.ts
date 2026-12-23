@@ -3,7 +3,6 @@ import {
     authoredPhrase,
     type GameEventPayload,
     type PartyClientMessage,
-    type PartyInvitationSnapshot,
     type PartySnapshot,
 } from '@my-game-ratata/contracts'
 
@@ -27,28 +26,23 @@ import {
     partyContractGroup,
     partyContractRoster,
     partyLeaderId,
-    removePartyMember,
+    PartyRoster,
     resolvePartyGroup,
     rewardPartyMembers,
     samePartyMembers,
     transferPartyLeadership,
 } from './partyMembership'
-import {
-    available,
-    createPartySnapshot,
-    guildContact,
-    type PartyRecord,
-    shouldRemoveMember,
-    staleInvitation,
-} from './partyRules'
+import { available, createPartySnapshot, guildContact } from './partyRules'
 import type { QuestGoldAwarder } from './questRewards'
 import { parkCart } from './worldCart'
 
 export class PartyService {
     public readonly contractSlots = new ContractSlots()
-    private readonly parties = new Map<string, PartyRecord>()
-    private readonly membership = new Map<string, string>()
-    private readonly invitations = new Map<string, PartyInvitationSnapshot>()
+    private readonly roster = new PartyRoster(() => this.guild)
+    public readonly disconnect = this.roster.disconnect
+    public readonly reconnected = this.roster.reconnected
+    public readonly expireDisconnected = this.roster.expireDisconnected
+    public readonly leave = this.roster.leave
     private readonly notices = new NoticeStore()
     private characters = new Map<string, GameCharacter>()
     private readonly guild: GuildService
@@ -70,7 +64,7 @@ export class PartyService {
     ) {
         this.guild = new GuildService(
             (key) => {
-                const id = partyLeaderId(key, this.parties)
+                const id = partyLeaderId(key, this.roster.parties)
                 return id === undefined ? undefined : this.characters.get(id)
             },
             options.workers,
@@ -97,11 +91,19 @@ export class PartyService {
         this.guild.snapshots(this.groupFor(actorId).key)
 
     public contractGroup(actorId: string) {
-        return partyContractGroup(actorId, this.parties, this.membership)
+        return partyContractGroup(
+            actorId,
+            this.roster.parties,
+            this.roster.membership
+        )
     }
 
     public contractRoster(instanceId: string) {
-        return partyContractRoster(instanceId, this.parties, this.contractSlots)
+        return partyContractRoster(
+            instanceId,
+            this.roster.parties,
+            this.contractSlots
+        )
     }
 
     public rewardMembers(actorId: string): string[] {
@@ -110,15 +112,15 @@ export class PartyService {
     }
 
     public sameParty(firstId: string, secondId: string): boolean {
-        return samePartyMembers(firstId, secondId, this.membership)
+        return samePartyMembers(firstId, secondId, this.roster.membership)
     }
 
     public snapshot(playerId: string): PartySnapshot {
         const actor = this.characters.get(playerId)
         return createPartySnapshot(playerId, {
-            parties: this.parties,
-            membership: this.membership,
-            invitations: this.invitations,
+            parties: this.roster.parties,
+            membership: this.roster.membership,
+            invitations: this.roster.invitations,
             notices: this.notices,
             characters: this.characters,
             guild: this.guild,
@@ -152,25 +154,25 @@ export class PartyService {
             case 'party_transfer_leadership':
                 return transferPartyLeadership(
                     actor.id,
-                    this.parties.get(message.partyId),
+                    this.roster.parties.get(message.partyId),
                     this.characters.get(message.targetId),
-                    this.invitations,
+                    this.roster.invitations,
                     this.notices
                 )
             case 'party_cancel':
                 return this.tell(
                     actor.id,
                     cancelPartyInvitation(
-                        this.invitations,
+                        this.roster.invitations,
                         message.invitationId,
                         actor.id
                     )
                 )
             case 'party_leave':
-                if (this.membership.has(actor.id)) {
+                if (this.roster.membership.has(actor.id)) {
                     parkCart(actor)
                 }
-                this.remove(actor.id)
+                this.leave(actor.id, now)
                 return this.tell(actor.id, authoredPhrase('party.left'))
             case 'guild_accept':
             case 'guild_turn_in':
@@ -188,18 +190,8 @@ export class PartyService {
         this.characters = new Map(
             [...characters].map((character) => [character.id, character])
         )
-        for (const playerId of this.membership.keys()) {
-            const character = this.characters.get(playerId)
-            if (shouldRemoveMember(character)) {
-                this.remove(playerId)
-            }
-        }
-        for (const [id, invitation] of this.invitations) {
-            if (staleInvitation(invitation, this.characters, now)) {
-                this.invitations.delete(id)
-            }
-        }
-        for (const party of this.parties.values()) {
+        this.roster.update(this.characters, now)
+        for (const party of this.roster.parties.values()) {
             this.guild.update(
                 party.id,
                 party.members,
@@ -210,7 +202,7 @@ export class PartyService {
         for (const character of this.characters.values()) {
             if (
                 character.controllerKind === 'network_player' &&
-                !this.membership.has(character.id)
+                !this.roster.membership.has(character.id)
             ) {
                 this.guild.update(
                     `solo:${character.id}`,
@@ -226,7 +218,7 @@ export class PartyService {
     public onPermanentDeaths(events: readonly GameEventPayload[]): void {
         for (const { kind, actorId } of events) {
             if (kind === 'permadeath' && actorId !== undefined) {
-                this.remove(actorId)
+                this.leave(actorId, this.currentNow)
                 this.guild.release(`solo:${actorId}`, this.currentNow)
                 this.notices.delete(actorId)
             }
@@ -245,9 +237,9 @@ export class PartyService {
             now,
             {
                 characters: this.characters,
-                membership: this.membership,
-                parties: this.parties,
-                invitations: this.invitations,
+                membership: this.roster.membership,
+                parties: this.roster.parties,
+                invitations: this.roster.invitations,
                 guild: this.guild,
                 newPartyId: () => `party_${String(this.nextParty++)}`,
                 newInvitationId: () =>
@@ -267,10 +259,10 @@ export class PartyService {
         return this.tell(
             actor.id,
             answerPartyInvitation(actor, invitationId, accept, now, {
-                invitations: this.invitations,
+                invitations: this.roster.invitations,
                 characters: this.characters,
-                parties: this.parties,
-                membership: this.membership,
+                parties: this.roster.parties,
+                membership: this.roster.membership,
                 guild: this.guild,
                 notices: this.notices,
             })
@@ -282,7 +274,7 @@ export class PartyService {
         group: (id: string) => this.groupFor(id),
         characters: () => this.characters,
         award: () => this.awardGold,
-        leader: (key: string) => this.parties.get(key)?.leaderId,
+        leader: (key: string) => this.roster.parties.get(key)?.leaderId,
         canContact: (actor: GameCharacter, issuer: GameCharacter) =>
             (this.options.canContact ?? guildContact)(actor, issuer),
         notices: this.notices,
@@ -294,17 +286,10 @@ export class PartyService {
     )
 
     private groupFor(playerId: string): { key: string; members: Set<string> } {
-        return resolvePartyGroup(playerId, this.parties, this.membership)
-    }
-
-    private remove(playerId: string): void {
-        removePartyMember(
+        return resolvePartyGroup(
             playerId,
-            this.parties,
-            this.membership,
-            this.guild,
-            this.invitations,
-            this.currentNow
+            this.roster.parties,
+            this.roster.membership
         )
     }
 
