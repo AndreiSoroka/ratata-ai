@@ -25,6 +25,7 @@ const props = defineProps<{
     characters: CharacterSnapshot[]
     snapshot: WorldSnapshot | undefined
     connected: boolean
+    mapPending?: boolean
     defeated: boolean
     abandoning: boolean
 }>()
@@ -139,7 +140,7 @@ defineExpose({
             @command="emit('command', $event)"
         />
         <DeathOverlay
-            v-if="defeated || (connected && player && !player.alive)"
+            v-if="defeated || (!mapPending && player && !player.alive)"
             :character="player"
             :defeated="defeated"
             :pending="abandoning"

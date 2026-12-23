@@ -278,6 +278,11 @@ provideItemFreshnessClock(() => snapshot.value?.realTime)
                 :characters="visibleCharacters"
                 :snapshot="snapshot"
                 :connected="status === 'Connected'"
+                :map-pending="
+                    status === 'Loading map' ||
+                    status === 'Map loading failed' ||
+                    Boolean(graphicsRecovery)
+                "
                 :defeated="defeated"
                 :abandoning="abandoning"
                 @open="prepareAutomationWindow"
