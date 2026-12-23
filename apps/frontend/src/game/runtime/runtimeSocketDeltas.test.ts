@@ -23,7 +23,15 @@ function setup() {
     class TestSocket extends EventTarget {
         public static readonly OPEN = 1
         public readonly readyState = 1
-        public readonly send = vi.fn<(data: string) => void>()
+        public readonly send = vi.fn<(data: string) => void>((data) => {
+            const message = JSON.parse(data)
+            if (message.type === 'connection_ping')
+                this.dispatchEvent(
+                    new MessageEvent('message', {
+                        data: JSON.stringify({ type: 'connection_pong', id: message.id }),
+                    })
+                )
+        })
         public readonly close = vi.fn<() => void>()
         public constructor() {
             super()

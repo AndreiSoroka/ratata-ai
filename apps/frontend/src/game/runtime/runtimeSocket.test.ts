@@ -5,8 +5,10 @@ import {
 } from '@my-game-ratata/contracts'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { worldFixture } from '../testing/characterFixture'
+import { characterFixture, worldFixture } from '../testing/characterFixture'
 import { resolveWorldMapUrl, RuntimeSocket } from './runtimeSocket'
+import { identity, initial, socketFixture } from './runtimeSocketFixture'
+import type { RuntimeSocketHandlers } from './runtimeSocketMessages'
 
 afterEach(() => {
     vi.unstubAllGlobals()
@@ -22,29 +24,10 @@ const joinSelections: Pick<JoinClientMessage, 'heroClass' | 'archetype' | 'creat
 it.each(joinSelections)(
     'sends the selected options and only sets createOnly for a generated proposal (%j)',
     ({ createOnly, ...selection }) => {
-        const sockets: EventTarget[] = []
-        const send = vi.fn<(data: string) => void>()
-        class TestSocket extends EventTarget {
-            public static readonly OPEN = 1
-            public readonly readyState = 1
-            public send = send
-            public close(): void {}
-            public constructor() {
-                super()
-                sockets.push(this)
-            }
-        }
-        vi.stubGlobal('WebSocket', TestSocket)
-        const runtime = new RuntimeSocket({
-            isStopped: () => false,
-            onError: vi.fn<() => void>(),
-            onEvent: vi.fn<() => void>(),
-            onSnapshot: vi.fn<() => void>(),
-            onStatus: vi.fn<() => void>(),
-            onWorldInit: vi.fn<() => void>(),
-        })
+        const { runtime, sockets } = socketFixture()
         runtime.connect('Hero', { ...selection, createOnly })
         sockets[0]!.dispatchEvent(new Event('open'))
+        const { send } = sockets[0]!
         expect(send).toHaveBeenCalledOnce()
         expect(JSON.parse(send.mock.calls[0]![0])).toEqual({
             type: 'join',
@@ -58,47 +41,143 @@ it.each(joinSelections)(
 
 it('bounds retries with the same authenticated join when the previous socket is still attached', () => {
     vi.useFakeTimers()
-    const sockets: EventTarget[] = []
-    const send = vi.fn<(data: string) => void>()
-    class TestSocket extends EventTarget {
-        public static readonly OPEN = 1
-        public readonly readyState = 1
-        public send = send
-        public close(): void {}
-        public constructor() {
-            super()
-            sockets.push(this)
-        }
-    }
-    vi.stubGlobal('WebSocket', TestSocket)
-    const onError = vi.fn<(message: string, code?: string) => void>()
-    const runtime = new RuntimeSocket({
-        isStopped: () => false,
-        onError,
-        onEvent: vi.fn<() => void>(),
-        onSnapshot: vi.fn<() => void>(),
-        onStatus: vi.fn<() => void>(),
-        onWorldInit: vi.fn<() => void>(),
-    })
-    runtime.connect('Hero', { heroClass: 'ranger', resumeToken: 'A'.repeat(43) })
+    const { runtime, sockets, onError, onDisconnected } = socketFixture(identity)
+    const connectionToken = 'B'.repeat(43)
+    runtime.connect('Hero', { resumeToken: 'A'.repeat(43), connectionToken })
     const socket = sockets[0]!
+    const { send } = socket
     socket.dispatchEvent(new Event('open'))
-    const busy = () =>
-        socket.dispatchEvent(
-            new MessageEvent('message', {
-                data: JSON.stringify({ type: 'error', code: 'resume_busy' }),
-            })
-        )
-    for (const delay of [100, 250, 500, 1_000]) {
+    const busy = () => socket.receive({ type: 'error', code: 'resume_busy' })
+    for (const delay of [100, 250, 500, 1_000, 1_500, 1_500, 1_500]) {
         busy()
         vi.advanceTimersByTime(delay)
     }
     busy()
-    expect(send).toHaveBeenCalledTimes(5)
+    socket.dispatchEvent(new Event('close'))
+    expect(sockets).toHaveLength(1)
+    expect(onDisconnected).not.toHaveBeenCalled()
+    expect(send).toHaveBeenCalledTimes(8)
+    expect(JSON.parse(send.mock.calls[0]![0]).connectionToken === connectionToken).toBe(true)
     expect(send.mock.calls.every(([payload]) => payload === send.mock.calls[0]?.[0])).toBe(true)
     expect(onError).toHaveBeenCalledExactlyOnceWith(expect.any(String), 'resume_busy')
     runtime.close()
 })
+
+it.each([false, true])(
+    'reports an interrupted session once on close (preceded by error: %s)',
+    (error) => {
+        const f = socketFixture()
+        f.runtime.connect('Hero')
+        const socket = f.sockets[0]!
+        socket.receive(initial)
+        if (error) socket.dispatchEvent(new Event('error'))
+        expect(f.onDisconnected).not.toHaveBeenCalled()
+        socket.dispatchEvent(new Event('close'))
+        socket.dispatchEvent(new Event('close'))
+        expect(f.onStatus).toHaveBeenLastCalledWith('Disconnected')
+        expect(f.onDisconnected).toHaveBeenCalledOnce()
+        expect(f.onError).not.toHaveBeenCalled()
+    }
+)
+
+it('treats a failed initial connection as one join error without initiating recovery', () => {
+    const f = socketFixture()
+    f.runtime.connect('Hero')
+    const socket = f.sockets[0]!
+    socket.dispatchEvent(new Event('error'))
+    socket.dispatchEvent(new Event('close'))
+    expect(f.onError).toHaveBeenCalledOnce()
+    expect(f.onDisconnected).not.toHaveBeenCalled()
+})
+
+it.each(['exit', 'permadeath', 'replaced'])('ignores a close after %s', (reason) => {
+    const f = socketFixture()
+    f.runtime.connect('Hero')
+    const socket = f.sockets[0]!
+    socket.receive(initial)
+    if (reason === 'exit') f.runtime.close()
+    if (reason === 'permadeath')
+        socket.receive({ type: 'event', event: { kind: 'permadeath', actorId: 'hero' } })
+    if (reason === 'replaced') {
+        f.runtime.connect('New hero')
+        f.sockets[1]!.receive(initial)
+    }
+    socket.dispatchEvent(new Event('error'))
+    socket.dispatchEvent(new Event('close'))
+    expect(f.onError).not.toHaveBeenCalled()
+    expect(f.onDisconnected).not.toHaveBeenCalled()
+    f.runtime.close()
+})
+
+it('never falls back to joining by name when a reconnect lacks a valid credential', () => {
+    const f = socketFixture(identity)
+    f.runtime.connect('Hero')
+    expect(f.sockets).toHaveLength(0)
+    expect(f.onError).toHaveBeenCalledExactlyOnceWith(expect.any(String), 'resume_invalid')
+})
+
+it.each([
+    ['protocol', { protocolVersion: 'unknown' }],
+    ['stream', { streamId: 0 }],
+    ['sequence', { seq: 1 }],
+    ['missing snapshot', { snapshot: undefined }],
+    [
+        'missing owner',
+        { snapshot: { ...initial.snapshot, characters: [characterFixture('other')] } },
+    ],
+    [
+        'foreign owner',
+        {
+            playerId: 'other',
+            snapshot: { ...initial.snapshot, characters: [characterFixture('other')] },
+        },
+    ],
+    ['missing epoch', { snapshot: { ...initial.snapshot, serverEpoch: undefined } }],
+    ['changed epoch', { snapshot: { ...initial.snapshot, serverEpoch: 'world-b' } }],
+] as const)(
+    'rejects a reconnect with invalid %s before publishing a snapshot or credential',
+    (_, overrides) => {
+        const f = socketFixture(identity)
+        f.runtime.connect('Hero', { resumeToken: 'A'.repeat(43) })
+        const socket = f.sockets[0]!
+        socket.receive({ ...initial, ...overrides, resumeToken: 'B'.repeat(43) })
+        socket.receive(initial)
+        socket.dispatchEvent(new Event('close'))
+        expect(socket.close).toHaveBeenCalledOnce()
+        expect(f.onError).toHaveBeenCalledExactlyOnceWith(expect.any(String), 'protocol')
+        expect(f.onDisconnected).not.toHaveBeenCalled()
+        expect(f.onWorldInit).not.toHaveBeenCalled()
+        expect(f.onSnapshot).not.toHaveBeenCalled()
+    }
+)
+
+it('cancels a busy retry and rejects stale or duplicate replies after another attempt succeeds', () => {
+    vi.useFakeTimers()
+    const f = socketFixture(identity)
+    const join = () => f.runtime.connect('Hero', { resumeToken: 'A'.repeat(43) })
+    join()
+    const old = f.sockets[0]!
+    old.dispatchEvent(new Event('open'))
+    f.runtime.send({ type: 'chat', text: 'blocked' })
+    old.receive({ type: 'error', code: 'resume_busy' })
+    join()
+    const current = f.sockets[1]!
+    current.dispatchEvent(new Event('open'))
+    current.receive(initial)
+    current.receive({ ...initial, playerId: 'other' })
+    old.receive(initial)
+    old.receive({ type: 'error', code: 'resume_invalid' })
+    old.dispatchEvent(new Event('close'))
+    vi.advanceTimersByTime(200)
+    expect(old.send).toHaveBeenCalledOnce()
+    const joins = current.send.mock.calls.filter(([data]) => JSON.parse(data).type === 'join')
+    expect(joins.length).toBe(1)
+    expect(f.onWorldInit).toHaveBeenCalledOnce()
+    expect(f.onError).not.toHaveBeenCalled()
+    expect(f.onDisconnected).not.toHaveBeenCalled()
+    f.runtime.close()
+})
+
 it.each(['0.1.0', '0.2.0', '0.15.0'])(
     'rejects protocol %s before delivering legacy resource snapshots to presentation',
     (protocolVersion) => {
@@ -139,7 +218,10 @@ it.each(['0.1.0', '0.2.0', '0.15.0'])(
             })
         )
         expect(close).toHaveBeenCalledOnce()
-        expect(onError).toHaveBeenCalledWith(expect.stringContaining('Перезапустите сервер'))
+        expect(onError).toHaveBeenCalledWith(
+            expect.stringContaining('Перезапустите сервер'),
+            'protocol'
+        )
         expect(onSnapshot).not.toHaveBeenCalled()
         expect(onWorldInit).not.toHaveBeenCalled()
     }
@@ -180,7 +262,7 @@ it('ignores late messages from a retired client runtime after starting another l
         seq: 0,
         protocolVersion: CONTRACT_PROTOCOL_VERSION,
         playerId: 'old',
-        snapshot: worldFixture([]),
+        snapshot: worldFixture([characterFixture('old')]),
     })
     onWorldInit.mockClear()
     const event = { kind: 'notice', actorId: 'old', text: 'Before retirement' }
@@ -233,7 +315,7 @@ it('retires only the local socket before defeat handlers can send commands', () 
         seq: 0,
         protocolVersion: CONTRACT_PROTOCOL_VERSION,
         playerId: 'old',
-        snapshot: worldFixture([]),
+        snapshot: worldFixture([characterFixture('old')]),
     })
     send.mockClear()
     receive(old, { type: 'event', event: { kind: 'permadeath', actorId: 'someone-else' } })
@@ -311,7 +393,7 @@ it('does not deliver snapshots or animation events before the authoritative worl
     vi.stubGlobal('WebSocket', TestSocket)
     const onSnapshot = vi.fn<(...args: unknown[]) => void>(),
         onEvent = vi.fn<(...args: unknown[]) => void>(),
-        onWorldInit = vi.fn<(...args: unknown[]) => void>()
+        onWorldInit = vi.fn<RuntimeSocketHandlers['onWorldInit']>()
     const runtime = new RuntimeSocket({
         isStopped: () => false,
         onSnapshot,
@@ -328,8 +410,9 @@ it('does not deliver snapshots or animation events before the authoritative worl
     expect(onSnapshot).not.toHaveBeenCalled()
     expect(onEvent).not.toHaveBeenCalled()
     const map = { id: 'map-2-2', asset: { url: '/world/maps/world/map-2-2.json', revision: 'a' } }
-    const snapshot = worldFixture([])
+    const snapshot = worldFixture([characterFixture('hero')])
     const resumeToken = 'A'.repeat(43)
+    const connectionToken = 'B'.repeat(43)
     receive({
         type: 'world_init',
         streamId: 1,
@@ -340,15 +423,17 @@ it('does not deliver snapshots or animation events before the authoritative worl
         map,
         tickMs: 50,
         resumeToken,
+        connectionToken,
     })
-    expect(onWorldInit).toHaveBeenCalledExactlyOnceWith(
-        'hero',
-        snapshot,
-        map,
-        { streamId: 1, seq: 0 },
-        50,
-        resumeToken
-    )
+    expect(onWorldInit).toHaveBeenCalledOnce()
+    const [delivered, reference] = onWorldInit.mock.calls[0]!
+    expect(delivered.playerId).toBe('hero')
+    expect(delivered.snapshot).toEqual(snapshot)
+    expect(delivered.map).toEqual(map)
+    expect(delivered.tickMs).toBe(50)
+    expect(delivered.resumeToken === resumeToken).toBe(true)
+    expect(delivered.connectionToken === connectionToken).toBe(true)
+    expect(reference).toEqual({ streamId: 1, seq: 0 })
     receive({ type: 'snapshot', streamId: 1, seq: 1, snapshot })
     expect(onSnapshot).toHaveBeenCalledOnce()
     runtime.close()

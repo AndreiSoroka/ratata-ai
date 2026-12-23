@@ -6,11 +6,20 @@ import { type RoomSocket, send } from './roomMessaging'
 const minReplyIntervalMs = 500
 const lastReplyTimes = new WeakMap<RoomSocket, number>()
 
-export function parseMotionPing(id: unknown, report?: unknown): ParseResult {
+export function parseProbe(
+    type: 'connection_ping' | 'motion_ping',
+    record: Record<string, unknown>
+): ParseResult {
+    const id = record['id']
+    if (type === 'connection_ping') {
+        return typeof id === 'number' && Number.isSafeInteger(id) && id >= 0
+            ? { message: { type, id } }
+            : { error: 'Invalid connection probe id' }
+    }
     if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) {
         return { error: 'Invalid motion probe id' }
     }
-    const diagnostics = parseReport(report)
+    const diagnostics = parseReport(record['diagnostics'])
     return {
         message: {
             type: 'motion_ping',

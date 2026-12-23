@@ -1,8 +1,9 @@
-import type {
-    ClientMessage,
-    GameEventPayload,
-    MapSummary,
-    WorldSnapshot,
+import {
+    type ClientMessage,
+    CONTRACT_PROTOCOL_VERSION,
+    type GameEventPayload,
+    type MapSummary,
+    type WorldSnapshot,
 } from '@my-game-ratata/contracts'
 import { type Engine, type PointerEvent } from 'excalibur'
 import { beforeEach, expect, vi } from 'vitest'
@@ -173,24 +174,37 @@ beforeEach(() => {
     calls.start.mockResolvedValue()
 })
 
-export function setup() {
+export function setup(resumeIdentity?: RatataGameOptions['resumeIdentity']) {
     const container = document.createElement('div')
     const onError = vi.fn<(message: string) => void>()
     const onChatState = vi.fn<RatataGameOptions['onChatState']>()
     const onMapError = vi.fn<(message: string | null) => void>()
     const onGraphicsRecovery = vi.fn<NonNullable<RatataGameOptions['onGraphicsRecovery']>>()
+    const onDisconnected = vi.fn<() => void>()
+    const onStatus = vi.fn<RatataGameOptions['onStatus']>()
     const game = new RatataGame({
         container,
         nickname: 'Cancelled startup',
+        resumeIdentity,
+        onDisconnected,
         onError,
         onMapError,
         onGraphicsRecovery,
         onChatState,
         onInventoryToggle: vi.fn<RatataGameOptions['onInventoryToggle']>(),
         onSnapshot: vi.fn<RatataGameOptions['onSnapshot']>(),
-        onStatus: vi.fn<RatataGameOptions['onStatus']>(),
+        onStatus,
     })
-    return { game, container, onError, onMapError, onChatState, onGraphicsRecovery }
+    return {
+        game,
+        container,
+        onError,
+        onMapError,
+        onChatState,
+        onGraphicsRecovery,
+        onDisconnected,
+        onStatus,
+    }
 }
 export function initialize(epoch = 'a', locationId = 'map-2-2'): void {
     const map: MapSummary = {
@@ -209,7 +223,19 @@ export function initialize(epoch = 'a', locationId = 'map-2-2'): void {
         characters: [],
         location: { id: map.id, map },
     } as unknown as WorldSnapshot
-    calls.socketHandlers?.onWorldInit('hero', snapshot, map, { streamId: 1, seq: 0 }, 50)
+    const reference = { streamId: 1, seq: 0 }
+    calls.socketHandlers?.onWorldInit(
+        {
+            type: 'world_init',
+            protocolVersion: CONTRACT_PROTOCOL_VERSION,
+            playerId: 'hero',
+            snapshot,
+            map,
+            ...reference,
+            tickMs: 50,
+        },
+        reference
+    )
 }
 export async function startWorld(game: RatataGame): Promise<void> {
     await game.start()

@@ -10,9 +10,15 @@ import { normalizeNickname } from './identity'
 import type { JoinContext } from './roomIdentity'
 import type { RoomSocket } from './roomMessaging'
 
+export interface PlayerCredentials {
+    resumeToken: string
+    connectionToken: string
+}
+
 interface ResolvedJoin {
     nicknameKey: string
-    savedToken: string | undefined
+    credentials: PlayerCredentials | undefined
+    replacedSocket: RoomSocket | undefined
     existingCharacter: GameCharacter | undefined
 }
 
@@ -31,25 +37,32 @@ export function resolveJoin(
         existingId === undefined
             ? undefined
             : context.characters.get(existingId)
-    const savedToken =
+    const saved =
         existingCharacter === undefined
             ? undefined
-            : context.resumeTokens?.get(existingCharacter)
-    const occupied =
-        existingId !== undefined &&
-        isPlayerConnected(context.connections, existingId, ws)
+            : context.credentials?.get(existingCharacter)
+    const replacedSocket =
+        existingId === undefined
+            ? undefined
+            : otherPlayerSocket(context.connections, existingId, ws)
     const rejectedResume = checkResume(
-        message.resumeToken,
-        savedToken,
-        occupied,
+        message,
+        saved,
+        replacedSocket,
         existingCharacter
     )
     if (rejectedResume !== undefined) {
         return rejectedResume
     }
+    // A duplicate handover on the winning socket must not rotate its proof again.
     if (
-        occupied ||
-        (message.resumeToken === undefined && savedToken !== undefined) ||
+        message.connectionToken !== undefined &&
+        existingId !== undefined &&
+        context.connections.get(ws) === existingId
+    ) {
+        return { code: 'resume_busy' }
+    }
+    if (
         createOnlyNameTaken(context.characters, nicknameKey, message.createOnly)
     ) {
         return { code: 'name_taken' }
@@ -57,7 +70,12 @@ export function resolveJoin(
     if (changesArchetype(message.archetype, existingCharacter)) {
         return { code: 'archetype_mismatch' }
     }
-    return { nicknameKey, savedToken, existingCharacter }
+    return {
+        nicknameKey,
+        existingCharacter,
+        replacedSocket,
+        credentials: issueCredentials(context, message, saved),
+    }
 }
 
 function changesArchetype(
@@ -72,36 +90,59 @@ function changesArchetype(
 }
 
 function checkResume(
-    supplied: string | undefined,
-    saved: string | undefined,
-    occupied: boolean,
+    message: JoinClientMessage,
+    saved: PlayerCredentials | undefined,
+    replacedSocket: RoomSocket | undefined,
     actor: GameCharacter | undefined
 ): RejectedJoin | undefined {
-    if (supplied === undefined) {
-        return undefined
+    if (message.resumeToken === undefined) {
+        if (message.connectionToken !== undefined) {
+            return { code: 'resume_invalid' }
+        }
+        return saved !== undefined || replacedSocket !== undefined
+            ? { code: 'name_taken' }
+            : undefined
     }
     if (
         saved === undefined ||
-        !isPlayerResumeToken(supplied) ||
         actor?.tags.has('state.retired') === true ||
-        !timingSafeEqual(Buffer.from(saved), Buffer.from(supplied))
+        !matchesToken(saved.resumeToken, message.resumeToken)
     ) {
         return { code: 'resume_invalid' }
     }
-    if (occupied) {
+    // A close can arrive before the retry. Only a live owner needs replacing.
+    if (
+        replacedSocket !== undefined &&
+        !matchesToken(saved.connectionToken, message.connectionToken)
+    ) {
         return { code: 'resume_busy' }
     }
     return undefined
 }
 
-export function requestedResumeToken(
+function matchesToken(saved: string, supplied: string | undefined): boolean {
+    return (
+        isPlayerResumeToken(supplied) &&
+        timingSafeEqual(Buffer.from(saved), Buffer.from(supplied))
+    )
+}
+
+function issueCredentials(
     context: JoinContext,
-    message: JoinClientMessage
-): string | undefined {
-    return context.resumeTokens !== undefined &&
-        message.requestResumeToken === true
-        ? randomBytes(32).toString('base64url')
-        : undefined
+    message: JoinClientMessage,
+    saved: PlayerCredentials | undefined
+): PlayerCredentials | undefined {
+    if (
+        context.credentials === undefined ||
+        (saved === undefined && message.requestResumeToken !== true)
+    ) {
+        return undefined
+    }
+    return {
+        resumeToken:
+            saved?.resumeToken ?? randomBytes(32).toString('base64url'),
+        connectionToken: randomBytes(32).toString('base64url'),
+    }
 }
 
 function createOnlyNameTaken(
@@ -117,15 +158,15 @@ function createOnlyNameTaken(
     )
 }
 
-export function isPlayerConnected(
+export function otherPlayerSocket(
     connections: Map<RoomSocket, string | undefined>,
     playerId: string,
     exceptWs: RoomSocket
-): boolean {
+): RoomSocket | undefined {
     for (const [connection, connectedPlayerId] of connections) {
         if (connection !== exceptWs && connectedPlayerId === playerId) {
-            return true
+            return connection
         }
     }
-    return false
+    return undefined
 }

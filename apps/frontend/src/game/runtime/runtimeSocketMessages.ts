@@ -1,7 +1,6 @@
 import type {
     GameEventPayload,
     GameLocale,
-    MapSummary,
     PlantTreePreview,
     ServerMessage,
     SpeechTranslationServerMessage,
@@ -10,9 +9,13 @@ import type {
 
 import { tGame, tLocalized } from '@/shared/lib/i18n'
 
+import type { RatataGameOptions } from './runtimeOptions'
 import type { SnapshotReference } from './runtimeSnapshotStream'
 
-export interface RuntimeSocketHandlers {
+export interface RuntimeSocketHandlers extends Pick<
+    RatataGameOptions,
+    'resumeIdentity' | 'onDisconnected'
+> {
     isStopped: () => boolean
     onError: (message: string, code?: string) => void
     onEvent: (event: GameEventPayload, serverTime: number) => void
@@ -24,12 +27,8 @@ export interface RuntimeSocketHandlers {
     onPlantingPreview?: (preview: PlantTreePreview) => void
     onStatus: (message: string) => void
     onWorldInit: (
-        playerId: string,
-        snapshot: WorldSnapshot,
-        map: MapSummary,
-        reference: SnapshotReference,
-        tickMs: number,
-        resumeToken?: string
+        message: Extract<ServerMessage, { type: 'world_init' }>,
+        reference: SnapshotReference
     ) => void
 }
 

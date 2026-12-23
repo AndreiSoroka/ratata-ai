@@ -37,6 +37,7 @@ function requestText(value: NpcRequestStatus, labelKey: GameMessageKey): string 
 /** Only delivered observer projections enter this buffer; history never replays world effects. */
 class ChatHistory {
     public readonly entries = ref<ChatHistoryEntry[]>([])
+    private suspended: ChatHistoryEntry[] | undefined
     private sessionKey = ''
     private playerId: string | undefined
     private snapshot: WorldSnapshot | undefined
@@ -71,6 +72,15 @@ class ChatHistory {
     public translate({ actorId, speechId, locale, text }: SpeechTranslationServerMessage): void {
         this.patchTranslation(`speech:${actorId}:${speechId}`, { locale, text })
     }
+    /** Keep the buffer private until the same world and player have been confirmed. */
+    public suspend(): void {
+        if (this.suspended) return
+        if (!this.snapshot?.serverEpoch || !this.playerId) return this.session(undefined, undefined)
+        this.suspended = this.entries.value
+        this.entries.value = []
+        this.snapshot = undefined
+        this.playerId = undefined
+    }
     public session(epoch: string | undefined, id: string | undefined): void {
         const key = JSON.stringify([epoch ?? '', id ?? ''])
         if (key !== this.sessionKey) {
@@ -78,7 +88,8 @@ class ChatHistory {
             this.entries.value = []
             this.seen.clear()
             this.snapshot = undefined
-        }
+        } else if (this.suspended) this.entries.value = this.suspended
+        this.suspended = undefined
         this.playerId = id
     }
     private status(value: NpcRequestStatus, name?: string): void {

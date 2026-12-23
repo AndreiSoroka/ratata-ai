@@ -11,6 +11,8 @@ export interface JoinClientMessage {
     nickname: string
     requestResumeToken?: boolean
     resumeToken?: string
+    /** Single-use handover proof. Never persist or broadcast it. */
+    connectionToken?: string
     type: 'join'
 }
 
