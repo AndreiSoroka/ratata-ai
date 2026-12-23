@@ -423,3 +423,47 @@ it.each(['downed', 'disconnected', 'left', 'leader downed'])(
         )
     }
 )
+
+it.each(['expiry', 'party_leave'])(
+    'promotes a connected third member on %s and keeps the second seat reserved',
+    (reason) => {
+        const { player, friend, outsider, parties, command, transfer } = setup()
+        command(player, { type: 'party_invite', targetId: outsider.id })
+        command(outsider, {
+            type: 'party_answer',
+            invitationId:
+                parties.snapshot(outsider.id).invitations[0]?.id ?? '',
+            accept: true,
+        })
+        expect(parties.snapshot(outsider.id).members).toHaveLength(3)
+        if (reason === 'expiry') {
+            player.connected = false
+            parties.disconnect(player.id, 1000)
+        }
+        friend.connected = false
+        parties.disconnect(friend.id, 6000)
+        if (reason === 'expiry') {
+            parties.expireDisconnected(11_000, 30)
+        } else {
+            command(player, { type: 'party_leave' }, 30)
+        }
+
+        expect(parties.snapshot(outsider.id)).toMatchObject({
+            partyId: transfer.partyId,
+            leaderId: outsider.id,
+        })
+        friend.connected = true
+        parties.reconnected(friend.id)
+        parties.expireDisconnected(16_000, 40)
+        expect(parties.snapshot(friend.id).leaderId).toBe(outsider.id)
+        expect(parties.snapshot(friend.id).members).toHaveLength(2)
+    }
+)
+
+it('keeps a successor when every remaining member is temporarily disconnected', () => {
+    const { player, friend, parties, command } = setup()
+    friend.connected = false
+    parties.disconnect(friend.id, 1000)
+    command(player, { type: 'party_leave' })
+    expect(parties.snapshot(friend.id).leaderId).toBe(friend.id)
+})

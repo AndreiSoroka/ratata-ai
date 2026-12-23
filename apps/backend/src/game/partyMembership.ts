@@ -68,7 +68,11 @@ export class PartyRoster {
                 guild.release(party.id, gameplayNow)
                 this.parties.delete(party.id)
             } else if (party.leaderId === playerId) {
-                party.leaderId = [...party.members][0] ?? ''
+                const members = [...party.members]
+                party.leaderId =
+                    members.find((id) => !this.disconnected.has(id)) ??
+                    members[0] ??
+                    ''
             }
         }
         this.membership.delete(playerId)
