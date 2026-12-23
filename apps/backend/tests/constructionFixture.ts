@@ -10,6 +10,10 @@ import { afterEach, expect } from 'vitest'
 import { GameCharacter } from '../src/game/character'
 import { addInventoryItems, createItemInstance } from '../src/game/inventory'
 import { advanceCharacter } from '../src/game/movement'
+import type { NavigationService } from '../src/game/navigation'
+import { inReach } from '../src/game/plotAccess'
+import type { Area } from '../src/game/plotGround'
+import type { PlotPlacementRules } from '../src/game/plotPlacement'
 import { snapshotProfessionAction } from '../src/game/professionAction'
 import { GameRoom } from '../src/game/room'
 import { WorldMaps } from '../src/game/worldMaps'
@@ -38,7 +42,7 @@ export const house: PlotBlueprint = {
         { id: 'lock', kind: 'lock', x: 2, y: 3 },
     ],
 }
-const yard: PlotBlueprint = {
+export const yard: PlotBlueprint = {
     version: 1,
     name: 'Склад',
     width: 4,
@@ -68,7 +72,77 @@ function setup(standard: boolean, clock: () => number) {
     })
 }
 
-export function constructionFixture(standard = false) {
+function* candidates(navigation: NavigationService, blueprint: PlotBlueprint) {
+    const { width, height } = navigation.grid
+    // PlotPlacementRules reserves the outer four rows for travel.
+    const margin = 4
+    for (let y = margin; y + blueprint.height <= height - margin; y++) {
+        for (let x = margin; x + blueprint.width <= width - margin; x++) {
+            yield { x, y, locationId, blueprint }
+        }
+    }
+}
+
+function builder(
+    navigation: NavigationService,
+    area: Area,
+    id: string,
+    dx: number
+) {
+    const tile = { x: area.x + dx, y: area.y + area.blueprint.height }
+    if (navigation.isSolidTile(tile)) {
+        return undefined
+    }
+    return new GameCharacter({
+        id,
+        nickname: id,
+        archetype: 'human',
+        controllerKind: 'network_player',
+        spawnPosition: navigation.tileToWorld(tile),
+        locationId,
+    })
+}
+
+function findSite(
+    navigation: NavigationService,
+    rules: PlotPlacementRules,
+    now: number,
+    blueprint: PlotBlueprint,
+    revisions: PlotBlueprint[]
+) {
+    for (const area of candidates(navigation, blueprint)) {
+        const planner = builder(navigation, area, 'planner', 2)
+        if (planner === undefined) {
+            continue
+        }
+        const preview = rules.check(planner, area, now)
+        if (!preview.ok || preview.marker === undefined) {
+            continue
+        }
+        const owner = builder(navigation, area, 'owner', 1)
+        if (
+            owner !== undefined &&
+            inReach(navigation, owner, preview.marker) &&
+            revisions.every(
+                (plan) =>
+                    rules.check(planner, { ...area, blueprint: plan }, now).ok
+            )
+        ) {
+            return { area, planner, owner }
+        }
+    }
+    throw new Error(`No accessible site for ${blueprint.name} in ${locationId}`)
+}
+
+export function constructionFixture({
+    standard = false,
+    blueprint = standard ? house : yard,
+    revisions = [],
+}: {
+    standard?: boolean
+    blueprint?: PlotBlueprint
+    revisions?: PlotBlueprint[]
+} = {}) {
     let now = 10_000
     const game = setup(standard, () => now)
     room = game
@@ -76,31 +150,26 @@ export function constructionFixture(standard = false) {
     const { characters, world, theft } = game['simulationFrame']()
     const { navigation, inventory } = world.get(locationId)
     const { construction } = game
-    const area = {
-        x: standard ? 22 : 5,
-        y: 7,
-        locationId,
-        blueprint: standard ? house : yard,
-    }
+    // eslint-disable-next-line @typescript-eslint/dot-notation -- Use the live preview rules and existing claims without consuming player requests.
+    const rules = construction['rules']
+    const { area, planner, owner } = findSite(
+        navigation,
+        rules,
+        now,
+        blueprint,
+        revisions
+    )
+    characters.set(planner.id, planner)
+    characters.set(owner.id, owner)
     const place = { ...area, type: 'plot_place', requestId: 'place' } as const
-    function spawn(id: string, dx: number) {
-        const spawnPosition = navigation.tileToWorld({
-            x: area.x + dx,
-            y: area.y + area.blueprint.height,
-        })
-        const actor = new GameCharacter({
-            id,
-            nickname: id,
-            archetype: 'human',
-            controllerKind: 'network_player',
-            spawnPosition,
-            locationId,
-        })
-        characters.set(id, actor)
-        return actor
+    function nearbySite(next: PlotBlueprint) {
+        for (const candidate of candidates(navigation, next)) {
+            if (rules.check(planner, candidate, now).ok) {
+                return candidate
+            }
+        }
+        throw new Error(`No second site in reach for ${next.name}`)
     }
-    const planner = spawn('planner', 2)
-    const owner = spawn('owner', 1)
     function tick(ms = 50) {
         now += ms
         for (const character of [planner, owner]) {
@@ -167,6 +236,7 @@ export function constructionFixture(standard = false) {
         planner,
         owner,
         place,
+        nearbySite,
         view,
         plot,
         send,
