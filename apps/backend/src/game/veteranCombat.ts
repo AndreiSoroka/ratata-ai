@@ -10,7 +10,11 @@ import type { CompanionWorld } from './agentDecisions'
 import { availableAmmunition } from './ammunition'
 import { basicEquipmentReady, usableBow } from './attackEquipment'
 import type { GameCharacter } from './character'
-import { insideTravelEdges, sideStepDestination } from './characterSpacing'
+import {
+    insideTravelEdges,
+    sideStepDestination,
+    stepAsideDistance,
+} from './characterSpacing'
 import { availableToAttack } from './combat'
 import { inAttackReach, reachedAbilityLane } from './combatGeometry'
 import { sightForCompanion } from './companionAbilities'
@@ -123,22 +127,17 @@ function prepareMelee(
     if (basicEquipmentReady(character)) {
         return undefined
     }
+    const retry = state.meleeTargetId === target.id
     if (threat !== undefined && state.order !== 'guard') {
-        const retreat = retreatFrom(
-            character,
-            threat,
-            world,
-            now,
-            state.meleeTargetId === target.id
-        )
+        const retreat = retreatFrom(character, threat, world, now, retry)
         if (retreat !== undefined) {
+            state.meleeTargetId = target.id
             return retreat
         }
     }
-    // If the sword swap was interrupted, stowing just the bow frees the knife sooner.
+    // Under pressure, stowing just the bow frees the knife sooner.
     const change =
-        (threat !== undefined || state.meleeTargetId === target.id) &&
-        canStowWeapon(character)
+        (threat !== undefined || retry) && canStowWeapon(character)
             ? stowWeapon(character, world, now)
             : switchVeteranWeapon(character, world, now, false)
     // Regeneration during the swap must not trigger an immediate swap back.
@@ -179,7 +178,8 @@ function retreatFrom(
             return handleMovementCommand(actor, { type: 'dash' }, now)
         }
     }
-    const step = stepAway()
+    // Look past a corner before trying the short step used in narrow spaces.
+    const step = stepAway(2 * stepAsideDistance) ?? stepAway()
     if (step === undefined) {
         return undefined
     }

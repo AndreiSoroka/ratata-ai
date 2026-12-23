@@ -412,7 +412,7 @@ it.each([18, 80])(
 
 it('keeps fighting when Bran runs out of energy while holding a bow under attack', async () => {
     vi.mocked(Math.random).mockReturnValue(0.6)
-    const { npc, room, target } = branDuel('skeleton', 12)
+    const { npc, room, target } = branDuel('skeleton', 18)
     target.equipment.weapon = createItemInstance('simple_sword')
     drawBow(npc)
     npc.energy = 10
@@ -424,6 +424,7 @@ it('keeps fighting when Bran runs out of energy while holding a bow under attack
     await vi.advanceTimersByTimeAsync(1800)
     expect(npc.position).not.toEqual(start)
     await waitForNpcAi(() => npc.combat.sequence > 1, 5_000)
+    expect(npc.equipment.weapon).toBeUndefined()
     expect(npc.locationId).toBe(target.locationId)
 })
 
