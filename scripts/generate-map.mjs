@@ -6,10 +6,14 @@ import {
     CENTER_LOCATION_ID,
     GRID_SIZE,
     REGION_NAME,
-    worldLocationNeighbor,
     WESTERN_RUINS_LOCATION_ID,
     WORLD_LOCATION_DEFINITIONS,
 } from '../contracts/src/world.ts'
+import { defaultRoadSeed, planRegion } from './regional-landscape.mjs'
+import { regionalWater } from './regional-water.mjs'
+import { bridgeTiles, bridgeTileset } from './generate-bridges.mjs'
+import { riverChannel } from './regional-rivers.mjs'
+import { regionalRoads, roadApproaches } from './regional-roads.mjs'
 import { addNovogorod } from './generate-city.mjs'
 import { addHamlets } from './generate-hamlets.mjs'
 import { doorInteraction } from './generate-interiors.mjs'
@@ -199,120 +203,35 @@ export function generateWorldMap(definition, options = {}) {
         [74, 60],
     ]
     const at = (x, y) => y * width + x
-    const inside = (x, y) => x >= 0 && y >= 0 && x < width && y < height
-    const reserve = (x, y) => {
-        if (inside(x, y)) reserved[at(x, y)] = true
-    }
     for (let y = 0; y < height; y++) {
         for (let x = 0; x < width; x++) {
             if (x < 4 || y < 4 || x >= width - 4 || y >= height - 4)
-                reserve(x, y)
-            if (keyPoints.some(([px, py]) => Math.hypot(x - px, y - py) <= 6))
-                reserve(x, y)
+                reserved[at(x, y)] = true
         }
     }
-    function road(points, radius = 1) {
-        for (let segment = 1; segment < points.length; segment++) {
-            const [ax, ay] = points[segment - 1]
-            const [bx, by] = points[segment]
-            const steps = Math.max(Math.abs(bx - ax), Math.abs(by - ay))
-            for (let t = 0; t <= steps; t++) {
-                const x = Math.round(ax + ((bx - ax) * t) / Math.max(1, steps))
-                const y = Math.round(ay + ((by - ay) * t) / Math.max(1, steps))
-                for (let dy = -radius - 1; dy <= radius + 1; dy++) {
-                    for (let dx = -radius - 1; dx <= radius + 1; dx++) {
-                        reserve(x + dx, y + dy)
-                        if (
-                            inside(x + dx, y + dy) &&
-                            Math.abs(dx) <= radius &&
-                            Math.abs(dy) <= radius
-                        )
-                            roads[at(x + dx, y + dy)] = true
-                    }
-                }
-            }
-        }
-    }
-    // The road's one-tile radius leaves four tiles before an unlinked edge.
-    const roadEndInset = (direction) =>
-        worldLocationNeighbor(definition.id, direction) === undefined ? 5 : 0
-    road([
-        [roadEndInset('west'), 40],
-        [width - 1 - roadEndInset('east'), 40],
-    ])
-    road([
-        [48, roadEndInset('north')],
-        [48, height - 1 - roadEndInset('south')],
-    ])
-    road([
-        [48, 40],
-        [32, 40],
-        [32, 28],
-        [20, 28],
-        [20, 20],
-    ])
-    road([
-        [48, 40],
-        [62, 40],
-        [62, 24],
-        [74, 24],
-        [74, 20],
-    ])
-    road([
-        [48, 40],
-        [34, 40],
-        [34, 55],
-        [20, 55],
-        [20, 60],
-    ])
-    road([
-        [48, 40],
-        [62, 40],
-        [62, 56],
-        [74, 56],
-        [74, 60],
-    ])
-    road(
-        [
-            [48, 43],
-            [42, 45],
-        ],
-        1
-    )
-    for (const [x, y] of [
-        [60, 36],
-        [55, 50],
-        [70, 48],
-        [28, 28],
-        [28, 60],
-    ])
-        road([
-            [48, 40],
-            [x, 40],
-            [x, y],
-        ])
-    // A small campsite plaza is kept clear for simultaneous joins and combat.
+    for (const [px, py] of keyPoints)
+        for (let dy = -6; dy <= 6; dy++)
+            for (let dx = -6; dx <= 6; dx++)
+                if (dx * dx + dy * dy <= 36)
+                    reserved[at(px + dx, py + dy)] = true
+    // Keep the campsite open even when the main road skirts it.
     for (let y = 37; y <= 45; y++)
-        for (let x = 43; x <= 56; x++) roads[at(x, y)] = true
-    for (const [cx, cy, stretch] of [
-        [24, 43, 1.4],
-        [73, 11, 1],
-        [14, 68, 0.8],
-    ]) {
-        for (let y = 4; y < height - 4; y++) {
-            for (let x = 4; x < width - 4; x++) {
-                if (
-                    !reserved[at(x, y)] &&
-                    ((x - cx) / (lakeRadius * stretch)) ** 2 +
-                        ((y - cy) / lakeRadius) ** 2 <
-                        1
-                ) {
-                    water[at(x, y)] = true
-                    solid[at(x, y)] = 1
-                }
-            }
-        }
-    }
+        for (let x = 43; x <= 56; x++) reserved[at(x, y)] = true
+    const roadSeed = options.roadSeed ?? options.seed ?? defaultRoadSeed
+    const plan = planRegion(roadSeed)
+    const landscape = { width, height, at, roads, water, reserved, solid }
+    const arms = roadApproaches(landscape, definition.id, roadSeed, plan)
+    const spans = riverChannel(
+        landscape,
+        definition.id,
+        roadSeed,
+        plan.rivers.get(definition.id),
+        arms
+    )
+    const bridges = spans.length ? bridgeTiles(landscape, spans) : []
+    regionalWater(landscape, definition, roadSeed, plan, lakeRadius)
+    const roadSigns = regionalRoads(landscape, definition.id, roadSeed, arms)
+    for (let i = 0; i < bridges.length; i++) if (bridges[i]) solid[i] = 0
     for (let y = 0; y < height; y++)
         for (let x = 0; x < width; x++) {
             if (roads[at(x, y)])
@@ -322,7 +241,8 @@ export function generateWorldMap(definition, options = {}) {
                     height,
                     x,
                     y,
-                    gid.plains
+                    gid.plains,
+                    true
                 )
             if (water[at(x, y)])
                 terrain[at(x, y)] = terrainEdgeTile(
@@ -331,7 +251,8 @@ export function generateWorldMap(definition, options = {}) {
                     height,
                     x,
                     y,
-                    gid.water
+                    gid.water,
+                    true
                 )
         }
     function sprite(x, y, sx, sy, w, h, blocks = true, kind) {
@@ -466,16 +387,6 @@ export function generateWorldMap(definition, options = {}) {
             }
         }
     if (westernRuins) ruin(20, 20, false)
-    // Signposts orient explorers at the main junction and the four approaches.
-    for (const [x, y] of [
-        [45, 36],
-        [5, 37],
-        [90, 37],
-        [45, 5],
-        [45, 74],
-    ]) {
-        objects[at(x, y)] = gid.objects
-    }
     // Existing room layout remains a useful destination in the starting camp.
     objects[at(40, 43)] = gid.objects + 16 + 3
     objects[at(41, 43)] = gid.objects + 16 + 4
@@ -485,6 +396,7 @@ export function generateWorldMap(definition, options = {}) {
     objects[at(55, 35)] = gid.objects + 6
     const settlementContext = {
         settings: WORLD_GENERATION_SETTINGS,
+        roadSigns,
         generationSeed,
         cityStyle: options.style,
         forceCityFallback: options.forceCityFallback,
@@ -521,12 +433,12 @@ export function generateWorldMap(definition, options = {}) {
         fortifications = [],
         interactions: settlementInteractions = [],
     } = settlement
-    // The transition system permits travel anywhere along an edge, not only at gates.
+    // The transition system allows walking through any dry border cell.
     for (let y = 0; y < height; y++)
         for (let x = 0; x < width; x++) {
             if (x < 4 || y < 4 || x >= width - 4 || y >= height - 4) {
                 const i = at(x, y)
-                solid[i] = 0
+                solid[i] = water[i] ? 1 : 0
                 objects[i] = 0
                 structures[i] = 0
             }
@@ -600,6 +512,7 @@ export function generateWorldMap(definition, options = {}) {
         layers: [
             layer(1, 'Grass', grass),
             layer(2, 'Paths and ponds', terrain),
+            ...(spans.length ? [layer(23, 'Bridges', bridges)] : []),
             layer(3, 'Flowers and rubble', plants),
             layer(4, 'Ruins', structures),
             layer(5, 'Trees and landmarks', objects),
@@ -680,6 +593,7 @@ export function generateWorldMap(definition, options = {}) {
                     height,
                     grass,
                     terrain,
+                    bridges,
                     buildings,
                 }),
                 id: 11,
@@ -725,13 +639,15 @@ export function generateWorldMap(definition, options = {}) {
                       },
                   ]),
         ],
-        nextlayerid: dungeonPassages
-            ? 23
-            : anchors.length || ashRefuge
-              ? 22
-              : training.length
-                ? 20
-                : 19,
+        nextlayerid: spans.length
+            ? 24
+            : dungeonPassages
+              ? 23
+              : anchors.length || ashRefuge
+                ? 22
+                : training.length
+                  ? 20
+                  : 19,
         nextobjectid: dungeonPassages
             ? 70001
             : anchors.length || ashRefuge
@@ -754,8 +670,7 @@ export function generateWorldMap(definition, options = {}) {
             {
                 name: 'generationVersion',
                 type: 'int',
-                value:
-                    definition.biome === 'city' ? 9 : training.length ? 8 : 7,
+                value: definition.biome === 'city' ? 9 : 13,
             },
             ...(settlement.generationProperties ?? []).filter(
                 (property) => property.name !== 'generationVersion'
@@ -801,6 +716,7 @@ export function generateWorldMap(definition, options = {}) {
             { firstgid: doorwayGid, source: 'tilesets/Novogorod/doorway.json' },
             ...(dungeonPassages === undefined ? [] : [towerTileset]),
             ...(options.ironMine ? [ironMineTileset] : []),
+            ...(spans.length ? [bridgeTileset] : []),
         ],
         tilewidth: 16,
         type: 'map',

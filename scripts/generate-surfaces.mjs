@@ -7,11 +7,12 @@ export function createSurfaceLayer({
     grass,
     terrain,
     buildings = [],
+    bridges = [],
 }) {
     const data = grass.map((_, index) => {
         const gid = terrain[index] ?? 0
         if (gid === 94 || gid === 1024) return surfaceGids.stone
-        if (gid === 1025) return surfaceGids.wood
+        if (bridges[index] || gid === 1025) return surfaceGids.wood
         if (gid === 0 || gid === 512 || gid === 513) return surfaceGids.grass
         return surfaceGids.dirt
     })

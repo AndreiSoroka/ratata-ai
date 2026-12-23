@@ -4,6 +4,52 @@ import { drawConnectedTerrain, terrainQuadrants, terrainRegions } from './terrai
 
 const tile = 110 + 8
 const grid = (cells: number[]) => cells.map((value) => (value ? tile : 0))
+
+describe('terrain continuing into an adjacent map', () => {
+    it.each([38, 110])('extends atlas %s through all four edges with its side borders', (atlas) => {
+        const horizontal = [0, 2, 8, 14, 0].flatMap((id) => Array<number>(5).fill(id && atlas + id))
+        const vertical = Array.from({ length: 5 }, () => [
+            0,
+            atlas + 7,
+            atlas + 8,
+            atlas + 9,
+            0,
+        ]).flat()
+        for (const edge of [0, 4]) {
+            expect(terrainQuadrants(horizontal, 5, 5, 10 + edge)).toEqual([8, 8, 8, 8])
+            expect(terrainQuadrants(horizontal, 5, 5, 5 + edge)).toEqual([2, 2, 8, 8])
+            expect(terrainQuadrants(horizontal, 5, 5, 15 + edge)).toEqual([8, 8, 14, 14])
+            expect(terrainQuadrants(vertical, 5, 5, edge * 5 + 2)).toEqual([8, 8, 8, 8])
+            expect(terrainQuadrants(vertical, 5, 5, edge * 5 + 1)).toEqual([7, 8, 7, 8])
+            expect(terrainQuadrants(vertical, 5, 5, edge * 5 + 3)).toEqual([8, 9, 8, 9])
+        }
+    })
+
+    it('keeps a four-map lake open at the corner even when the shore turns after four rows', () => {
+        const water = Array<number>(25).fill(tile)
+        water[3] = 110 + 9
+        water[15] = 110 + 14
+        expect(terrainQuadrants(water, 5, 5, 0)).toEqual([8, 8, 8, 8])
+        expect(terrainRegions(water, 5, 5, 0, 16, 16)?.map((region) => region.tile)).toEqual([
+            8, 8, 8, 8,
+        ])
+    })
+
+    it('samples the adjacent column for a diagonal rather than opening a capped bank', () => {
+        const water = Array<number>(16).fill(tile)
+        water[1] = 110 + 2
+        expect(terrainQuadrants(water, 4, 4, 1)).toEqual([2, 2, 8, 8])
+        expect(terrainQuadrants(water, 4, 4, 2)).toEqual([11, 8, 8, 8])
+    })
+
+    it('preserves ordinary ends on small maps and interrupted runs', () => {
+        expect(terrainQuadrants(Array<number>(9).fill(tile), 3, 3, 0)).toEqual([1, 2, 7, 8])
+        const water = Array<number>(16).fill(tile)
+        water[7] = 38 + 8
+        expect(terrainQuadrants(water, 4, 4, 4)).toEqual([7, 8, 7, 8])
+    })
+})
+
 describe('connected terrain atlas quadrants', () => {
     it('fills continuous water and paths without a repeated shoreline', () => {
         expect(terrainQuadrants(grid([1, 1, 1, 1, 1, 1, 1, 1, 1]), 3, 3, 4)).toEqual([8, 8, 8, 8])

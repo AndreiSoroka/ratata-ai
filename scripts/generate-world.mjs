@@ -123,14 +123,16 @@ fs.writeFileSync(
 
 writeGroundTilesets(mapRoot)
 
+const worldSeed = process.env.GAME_WORLD_SEED
 for (const definition of WORLD_LOCATION_DEFINITIONS) {
     const { id } = definition
     if (selectedLocation && id !== selectedLocation) continue
-    const worldSeed = process.env.GAME_WORLD_SEED
     const options = {}
-    if (worldSeed && id === CENTER_LOCATION_ID) options.seed = worldSeed
-    if (worldSeed && id === WESTERN_RUINS_LOCATION_ID)
-        options.ashRefugeSeed = worldSeed
+    if (worldSeed) {
+        if (id === CENTER_LOCATION_ID) options.seed = worldSeed
+        else options.roadSeed = worldSeed
+        if (id === WESTERN_RUINS_LOCATION_ID) options.ashRefugeSeed = worldSeed
+    }
     const map = generateWorldMap(definition, options)
     const data = JSON.stringify(map) + '\n'
     fs.writeFileSync(path.join(mapRoot, `${id}.json`), data)

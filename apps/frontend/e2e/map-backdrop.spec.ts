@@ -1,5 +1,10 @@
+import assert from 'node:assert/strict'
+
 import type { Vector2 } from '@my-game-ratata/contracts'
 import { expect, type Page, test } from '@playwright/test'
+
+import { readRoadCells } from '../../backend/src/game/navigationRoads'
+import { currentMap, type DungeonMap, mapObjects, property } from './dungeon-navigation'
 
 test('scrolls the stars along the western map edge and restores them after travel', async ({
     page,
@@ -52,7 +57,49 @@ test('scrolls the stars along the western map edge and restores them after trave
     expect((await captureSettledStars(page, 'east')).stars.length).toBeGreaterThan(0)
 })
 
-test('reads the neighboring territory and the dragon warning at the end of the road', async ({
+test('walks from the fields to the hills even when the direct road is missing', async ({
+    page,
+}) => {
+    test.setTimeout(120_000)
+    await page.goto('/?test=1')
+    await page.waitForFunction(() => Boolean(window.__ratataTest))
+    await page.evaluate(
+        (name) => window.__ratataTest!.join(name, 'vanguard'),
+        `dry-${Date.now().toString(36)}`
+    )
+    const cross = (side: 'west' | 'south') =>
+        page.evaluate(
+            (direction) => window.__ratataTest!.travel(direction, { timeoutMs: 35_000 }),
+            side
+        )
+    expect(await cross('west')).toMatchObject({ status: 'arrived', locationId: 'map-1-2' })
+    const north = await currentMap(page)
+    const exits = edgeRoad(north, 'south')
+    // The default world has no direct road here. Other seeds may have one.
+    const sign = mapObjects(north, 'World interactions').find(
+        (entry) => property(entry, 'nameMessageKey') === 'authored.sign.map-1-2-south-road.name'
+    )
+    expect(Boolean(sign)).toBe(exits.length > 0)
+    expect(await cross('south')).toMatchObject({ status: 'arrived', locationId: 'map-1-3' })
+    expect(edgeRoad(await currentMap(page), 'north')).toEqual(exits)
+})
+
+function edgeRoad(map: DungeonMap, side: 'east' | 'south' | 'north') {
+    const { width, height } = map
+    const roads = readRoadCells(
+        map.properties?.find(({ name }) => name === 'roadCells')?.value,
+        width * height
+    )
+    return [...roads]
+        .filter((i) =>
+            side === 'east'
+                ? i % width === width - 1
+                : Math.floor(i / width) === (side === 'north' ? 0 : height - 1)
+        )
+        .map((i) => (side === 'east' ? Math.floor(i / width) : i % width))
+}
+
+test('crosses the eastern bridge to read the dragon warning at the end of the road', async ({
     page,
 }) => {
     test.setTimeout(120_000)
@@ -63,13 +110,13 @@ test('reads the neighboring territory and the dragon warning at the end of the r
         `roads-${Date.now().toString(36)}`
     )
 
-    await readRoadSign(page, 'map-2-2', 'Западные поля', 'Переход — Западные поля.')
+    await readRoadSign(page, 'map-2-2', 'Восточные сады', 'Переход — Восточные сады.')
     for (const [locationId, title, text] of [
-        ['map-1-2', 'Западные руины', 'Переход — Западные руины.'],
-        ['map-0-2', 'Конец дороги', 'Дальше живут драконы.'],
+        ['map-3-2', 'Восточный тракт', 'Переход — Восточный тракт.'],
+        ['map-4-2', 'Конец дороги', 'Дальше живут драконы.'],
     ] as const) {
         const travel = await page.evaluate(() =>
-            window.__ratataTest!.travel('west', { timeoutMs: 35_000 })
+            window.__ratataTest!.travel('east', { timeoutMs: 35_000 })
         )
         expect(travel, travel.reason).toMatchObject({ status: 'arrived', locationId })
         await readRoadSign(page, locationId, title, text)
@@ -77,23 +124,49 @@ test('reads the neighboring territory and the dragon warning at the end of the r
 })
 
 async function readRoadSign(page: Page, locationId: string, title: string, text: string) {
-    const approach = await page.evaluate(() => {
-        const { tileWidth, tileHeight } = window.__ratataTest!.getState().location!.map
-        return { x: 5.5 * tileWidth, y: 37.5 * tileHeight }
-    })
-    await walk(page, approach, locationId)
+    const map = await currentMap(page)
+    const key = `authored.sign.${locationId}-east-road.name`
+    const marker = mapObjects(map, 'World interactions').find(
+        (object) => object.type === 'sign' && property(object, 'nameMessageKey') === key
+    )
+    // Another world seed may leave the approach to the eastern tract unpaved.
+    if (locationId === 'map-3-2' && edgeRoad(map, 'east').length === 0) {
+        expect(marker).toBeUndefined()
+        return
+    }
+    if (locationId === 'map-4-2') {
+        if (
+            (process.env['GAME_WORLD_SEED'] ?? 'fortifications-browser-2026') ===
+            'fortifications-browser-2026'
+        ) {
+            expect(map.layers.find((layer) => layer.name === 'Bridges')?.data?.some(Boolean)).toBe(
+                true
+            )
+        } else if (!marker) {
+            expect(edgeRoad(map, 'east')).toEqual([])
+            return
+        }
+    }
+    assert(marker, `Missing road sign: ${key}`)
+    const id = property(marker, 'interactionId')
+    assert(typeof id === 'string')
+    await walk(
+        page,
+        { x: marker.x + map.tilewidth / 2, y: marker.y + map.tileheight / 2 },
+        locationId
+    )
 
-    const read = await page.evaluate((name) => {
+    const read = await page.evaluate((signId) => {
         const game = window.__ratataTest!
         const sign = game
             .observe()
-            .targets.find((target) => target.details.kind === 'sign' && target.name === name)
-        if (!sign) throw new Error(`Missing visible sign: ${name}`)
+            .targets.find((target) => target.details.kind === 'sign' && target.id === signId)
+        if (!sign) throw new Error(`Missing visible sign: ${signId}`)
         return game.act(
             { type: 'world_interact', objectId: sign.id },
             { until: { type: 'dialogue', npcId: `object:${sign.id}` } }
         )
-    }, title)
+    }, id)
     expect(read, read.reason).toMatchObject({ status: 'condition_met' })
     const sign = page.getByRole('dialog', { name: `Табличка: ${title}` })
     await expect(sign.getByText(text, { exact: true })).toBeVisible()
