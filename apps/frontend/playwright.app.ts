@@ -19,9 +19,7 @@ export function createAppPlaywrightConfig(
     const baseURL = `http://127.0.0.1:${String(frontendPort)}`
     const settingsApi = `http://127.0.0.1:${String(settingsPort)}/`
     const settingsUrl = `http://127.0.0.1:${String(adminUiPort)}/`
-    const phase = graveOnly
-        ? `graves${options.graveViewport === undefined ? '' : `-${options.graveViewport}`}`
-        : appPhase()
+    const phase = appPhase(graveOnly, options.graveViewport)
     const projects = browserProjects()
     return defineConfig({
         testDir: './e2e',
@@ -78,8 +76,12 @@ export function createAppPlaywrightConfig(
                 reuseExistingServer: false,
             },
             {
-                command: `VITE_GAME_AUDIO_MUTED=1 VITE_BACKEND_WS_URL=ws://127.0.0.1:${String(backendPort)}/ws bun run dev -- --port ${String(frontendPort)}`,
-                env: { VITE_NPC_AI_SETTINGS_URL: settingsUrl },
+                command: `bun run dev -- --port ${String(frontendPort)}`,
+                env: {
+                    VITE_GAME_AUDIO_MUTED: '1',
+                    VITE_BACKEND_WS_URL: `ws://127.0.0.1:${String(backendPort)}/ws`,
+                    VITE_NPC_AI_SETTINGS_URL: settingsUrl,
+                },
                 port: frontendPort,
                 reuseExistingServer: false,
             },
@@ -107,7 +109,8 @@ function readPortEnv(name: string, fallback: number, offset: number): number {
 }
 
 /** Sequential browser runs each own a fresh finite world and keep separate evidence. */
-function appPhase(): string {
+function appPhase(graveOnly: boolean, viewport?: string): string {
+    if (graveOnly) return viewport === undefined ? 'graves' : `graves-${viewport}`
     const browser = process.env['E2E_BROWSER']
     if (browser === undefined || browser.length === 0) return 'app'
     if (!['chromium', 'firefox', 'webkit'].includes(browser)) {

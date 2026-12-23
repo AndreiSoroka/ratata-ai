@@ -1,5 +1,6 @@
 import {
     type CancelEquipmentClientMessage,
+    containerBounds,
     type EquipmentActionClientMessage,
     type GameEventPayload,
     type InventoryActionClientMessage,
@@ -72,6 +73,10 @@ export class WorldInventory {
                 dungeon,
                 realNow()
             )
+        const fixed = [...this.chests.values()]
+            .filter(isFixedLootContainer)
+            .map((chest) => chest.bounds ?? containerBounds(chest.position))
+        navigation.terrain.replace('chests', ...fixed)
         this.deathLoot = new WorldDeathLoot(locationId, this.chests, wallet)
         this.containers = new ChestContainers(
             this.chests,

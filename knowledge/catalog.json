@@ -140,6 +140,8 @@
                 "Нестор",
                 "картограф",
                 "научиться картографии",
+                "флажки картографа",
+                "точки обзора",
                 "бумага и чернила",
                 "продать карту",
                 "заказать карту",
@@ -147,10 +149,16 @@
             ],
             "sources": [
                 "apps/backend/src/game/cartographyArchive.ts",
+                "apps/backend/src/game/cartographyViewpoints.ts",
+                "apps/backend/src/game/cartographyGround.ts",
                 "apps/backend/src/game/cartographySupplies.ts",
                 "contracts/src/cartography.ts"
             ],
-            "checks": ["apps/backend/tests/cartography-archive.test.ts"],
+            "checks": [
+                "apps/backend/tests/cartography-archive.test.ts",
+                "apps/backend/tests/cartography-field.test.ts",
+                "apps/backend/tests/cartography-viewpoints.test.ts"
+            ],
             "facts": {}
         },
         {

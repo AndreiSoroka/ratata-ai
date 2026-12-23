@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 
 import {
+    type AdventureResourceNode,
     CENTER_LOCATION_ID,
     type DungeonSize,
     GRID_SIZE,
@@ -98,15 +99,18 @@ export class WorldMaps {
     public readonly dungeonEncounters: DungeonEncounterLookup
     private readonly entries = new Map<string, Entry>()
     private readonly secrets = new Map<string, DungeonSecretDefinition[]>()
+    private plants?: AdventureResourceNode[]
     private readonly cartography = createCartographyWorld(
         (id) => this.entries.get(id)?.source,
         (id) => this.navigation(id, { fresh: true }),
         (id) => this.surfaceLocations.find((surface) => surface.id === id),
         (id) => this.secrets.get(id) ?? [],
-        () => this.seed
+        () => this.seed,
+        () => this.groundPlants()
     )
 
     public readonly cartographySurface = this.cartography.surface
+    public readonly cartographyViewpoints = this.cartography.viewpoints
     public readonly cartographyRooms = this.cartography.rooms
 
     public constructor(options: WorldMapOptions = {}) {
@@ -273,20 +277,24 @@ export class WorldMaps {
             : { body: entry.body, revision: entry.revision }
     }
 
-    public adventureData(): Pick<
-        AdventureServiceOptions,
-        'resourceNodes' | 'worldObjects'
-    > {
-        const generic =
+    private groundPlants(): AdventureResourceNode[] {
+        this.plants ??=
             this.profile === 'debug'
                 ? debugHerbNodes(this.navigation(CENTER_LOCATION_ID))
                 : createAdventureResourceNodes(
                       (id) => this.navigation(id),
                       this.seed
                   )
+        return this.plants
+    }
+
+    public adventureData(): Pick<
+        AdventureServiceOptions,
+        'resourceNodes' | 'worldObjects'
+    > {
         return {
             resourceNodes: [
-                ...generic,
+                ...structuredClone(this.groundPlants()),
                 ...[...this.entries].flatMap(([id, entry]) =>
                     readHarvestSources(entry.source, id)
                 ),

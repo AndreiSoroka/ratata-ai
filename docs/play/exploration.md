@@ -86,6 +86,14 @@ their work or walk. They visit one at a time. You can still drink while a reside
   record a viewpoint outdoors or sketch the room underground. Progress belongs to the individual sheet.
   Paper is needed for a new sheet. The game lists each supply you are short of when you try to draw,
   copy or merge a map.
+- Outdoors, look for your own four flags, usually one in each quarter of the area. Each stands on
+  clear ground with all eight neighboring tiles free. You keep your flags when you return, reconnect
+  or come back to life. A new character gets a fresh set.
+- If a tree or building blocks a flag or the path to it, that flag moves or disappears until
+  there is room. You keep any survey already recorded there. Moving the flag gives you no extra
+  survey on that sheet. If it moves while you draw, you keep your supplies.
+- You can finish another cartographer’s sheet at your own flags, even in a quarter they already
+  visited. Their surveys count toward completing the sheet. Only your own work earns you practice.
 - At Nestor use **Appraise and sell a map** to sell him your sheet if it contains new entries for
   his archive. To buy his survey data, choose **Order an archive copy** and pay the deposit.
   **Your orders** shows why a copy is waiting and counts down once Nestor starts work. Return

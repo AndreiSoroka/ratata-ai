@@ -106,6 +106,12 @@ export class PlotTerrain {
 
     public reserve(plot: PlotSnapshot): void {
         const { plantable, tileWidth, tileHeight } = this.navigation.grid
+        this.navigation.terrain.replace(plot.id, {
+            x: plot.marker.x - tileWidth / 2,
+            y: plot.marker.y - tileHeight,
+            width: tileWidth,
+            height: tileHeight * 1.25,
+        })
         if (plantable === undefined || this.reservations.has(plot.id)) {
             return
         }
@@ -124,6 +130,7 @@ export class PlotTerrain {
     }
 
     public release(plot: PlotSnapshot): void {
+        this.navigation.terrain.replace(plot.id)
         const { plantable } = this.navigation.grid
         if (plantable !== undefined) {
             for (const index of this.reservations.get(plot.id) ?? []) {
@@ -140,14 +147,19 @@ export class PlotTerrain {
     ): void {
         const bounds = plotBounds(this.navigation, plot, piece)
         const cells = this.navigation.cellsInBounds(bounds)
+        const key = plot.id + ':' + piece.id
+        if (install) {
+            const footprint =
+                piece.kind === 'foundation' || piece.kind === 'roof'
+                    ? plotBuilding(this.navigation, plot).bounds
+                    : bounds
+            this.navigation.terrain.replace(key, footprint)
+        } else {
+            this.navigation.terrain.replace(key)
+        }
         const surface = soundSurface(plot, piece)
         if (surface !== undefined) {
-            this.changeSurface(
-                plot.id + ':' + piece.id,
-                cells,
-                surface,
-                install
-            )
+            this.changeSurface(key, cells, surface, install)
         }
         if (plotCatalog[piece.kind].solid) {
             const furniture = [

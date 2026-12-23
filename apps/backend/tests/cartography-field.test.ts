@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict'
+
 import {
     CARTOGRAPHY_STARS,
     CENTER_LOCATION_ID,
@@ -58,12 +60,29 @@ function equipSupplies(actor: GameCharacter) {
     )
 }
 
-function firstCityPoint() {
-    const point = maps.cartographySurface(CENTER_LOCATION_ID)?.points[0]
-    if (point === undefined) {
-        throw new Error('Expected a viewpoint')
-    }
-    return point
+function viewpoints(actor: GameCharacter) {
+    return maps.cartographyViewpoints(
+        actor.locationId,
+        actor,
+        world.get(actor.locationId).navigation
+    )
+}
+
+function citySurveyor(id = 'cartographer') {
+    const actor = actorAt(CENTER_LOCATION_ID, { x: 0, y: 0 }, id)
+    const [point, second, third] = viewpoints(actor)
+    assert(point !== undefined && second !== undefined && third !== undefined)
+    actor.position = { ...point.position }
+    return { actor, point, second, third }
+}
+
+function surveyCommand(pointId: string, mapId?: string) {
+    return {
+        type: 'cartography',
+        action: 'survey',
+        pointId,
+        ...(mapId === undefined ? {} : { mapId }),
+    } as const
 }
 
 function survey(
@@ -74,16 +93,7 @@ function survey(
     at: number
 ) {
     actor.position = { ...point.position }
-    service.start(
-        actor,
-        {
-            type: 'cartography',
-            action: 'survey',
-            pointId: point.id,
-            ...(mapId === undefined ? {} : { mapId }),
-        },
-        at
-    )
+    service.start(actor, surveyCommand(point.id, mapId), at)
     service.advance(at + 3_000)
     return actor.inventory.find(({ itemId }) => itemId === 'cartographic_map')
         ?.instanceId
@@ -97,7 +107,7 @@ function completeArea(
     at: number
 ) {
     actor.locationId = locationId
-    const points = maps.cartographySurface(locationId)?.points.slice(0, 3) ?? []
+    const points = viewpoints(actor).slice(0, 3)
     let target = mapId
     for (const [index, point] of points.entries()) {
         target = survey(service, actor, point, target, at + index * 3_100)
@@ -107,12 +117,7 @@ function completeArea(
 
 it('records distinct surveys, uses physical supplies and gives the sheet to its new owner', () => {
     const service = field()
-    const points = maps.cartographySurface(CENTER_LOCATION_ID)?.points ?? []
-    const [first, second, third] = points
-    if (first === undefined || second === undefined || third === undefined) {
-        throw new Error('Expected three accessible viewpoints')
-    }
-    const actor = actorAt(CENTER_LOCATION_ID, first.position)
+    const { actor, point: first, second, third } = citySurveyor()
     equipSupplies(actor)
     expect(service.view(actor)).toMatchObject({
         learned: false,
@@ -123,17 +128,16 @@ it('records distinct surveys, uses physical supplies and gives the sheet to its 
     expect(survey(service, actor, first, undefined, 0)).toBeUndefined()
     service.learn(actor)
     const sheet = survey(service, actor, first, undefined, 4000)
-    if (sheet === undefined) {
-        throw new Error('Expected blank sheet to be converted')
-    }
+    assert(sheet !== undefined)
     expect(service.view(actor).maps[0]).toMatchObject({
         coverage: 0,
         observations: { [CENTER_LOCATION_ID]: 1 },
     })
-    expect(
-        service.view(actor).surveys.find(({ id }) => id === first.id)
-            ?.recordedOn
-    ).toEqual([sheet])
+    expect(service.view(actor).surveys).toContainEqual({
+        id: first.id,
+        position: first.position,
+        recordedOn: [sheet],
+    })
 
     const bag = structuredClone(actor.inventory)
     survey(service, actor, first, sheet, 8000)
@@ -160,6 +164,85 @@ it('records distinct surveys, uses physical supplies and gives the sheet to its 
         coverage: 1,
     })
     expect(service.view(reader).pose).toBeUndefined()
+})
+
+it('allows a personal flag in the same quarter on a shared sheet without inheriting practice', () => {
+    const service = field()
+    const author = citySurveyor('author')
+    const { actor, point, second } = citySurveyor('recipient')
+    for (const hero of [author.actor, actor]) {
+        service.learn(hero)
+        equipSupplies(hero)
+    }
+    const bag = structuredClone(actor.inventory)
+    survey(service, actor, author.point, undefined, 0)
+    expect(actor.inventory).toEqual(bag)
+    expect(service.view(actor).surveys.map(({ id }) => id)).not.toContain(
+        author.point.id
+    )
+
+    const sheet = survey(service, author.actor, author.point, undefined, 0)
+    assert(sheet !== undefined)
+    transferInventoryItem(author.actor.inventory, actor.inventory, sheet)
+    actor.position = { ...point.position }
+    expect(service.view(actor).surveys).toContainEqual({
+        id: point.id,
+        position: point.position,
+        recordedOn: [],
+    })
+    survey(service, actor, point, sheet, 4_000)
+    survey(service, actor, second, sheet, 8_000)
+    expect(service.view(actor).maps[0]).toMatchObject({
+        coverage: 1,
+        observations: { [CENTER_LOCATION_ID]: 3 },
+    })
+    completeArea(service, actor, 'map-2-1', sheet, 12_000)
+    expect(service.view(actor).maps[0]?.coverage).toBe(2)
+    expect(
+        actor.progression.constellations.opened.has(CARTOGRAPHY_STARS.fast)
+    ).toBe(false)
+})
+
+it('retains a recorded flag and cancels an active survey when both flags move', () => {
+    const service = field()
+    const { actor, point, second } = citySurveyor('builder')
+    service.learn(actor)
+    equipSupplies(actor)
+    const sheet = survey(service, actor, point, undefined, 0)
+    assert(sheet !== undefined)
+    const bag = structuredClone(actor.inventory)
+    actor.position = { ...second.position }
+    service.start(actor, surveyCommand(second.id, sheet), 4_000)
+    expect(snapshotProfessionAction(actor, 4_001)?.kind).toBe('cartography')
+    const navigation = world.get(actor.locationId).navigation
+    const blocked = [point, second].map(({ position }) => {
+        const { x, y } = navigation.worldToTile(position)
+        return (y + 1) * navigation.grid.width + x + 1
+    })
+    try {
+        for (const cell of blocked) {
+            navigation.setPlotObstacle(cell, true)
+        }
+        service.advance(7_000)
+        expect(actor.inventory).toEqual(bag)
+        const current = viewpoints(actor)
+        expect(current.map(({ id }) => id)).not.toContain(second.id)
+        const moved = current.find(
+            ({ recordId }) => recordId === point.recordId
+        )
+        assert(moved !== undefined && moved.id !== point.id)
+        survey(service, actor, moved, sheet, 8_000)
+        expect(actor.inventory).toEqual(bag)
+        expect(service.view(actor).surveys).toContainEqual({
+            id: moved.id,
+            position: moved.position,
+            recordedOn: [sheet],
+        })
+    } finally {
+        for (const cell of blocked) {
+            navigation.setPlotObstacle(cell, false)
+        }
+    }
 })
 
 it.each([
@@ -190,8 +273,7 @@ it.each([
     ({ paper, nibs, ink, ru, en }) => {
         const notice = vi.fn<CartographyNotice>()
         const service = field(notice)
-        const point = firstCityPoint()
-        const actor = actorAt(CENTER_LOCATION_ID, point.position)
+        const { actor, point } = citySurveyor()
         service.learn(actor)
         if (paper) {
             actor.inventory.push(createItemInstance('map_paper'))
@@ -214,8 +296,7 @@ it.each([
 it('reports a supply that became insufficient while preparing a drawing', () => {
     const notice = vi.fn<CartographyNotice>()
     const service = field(notice)
-    const point = firstCityPoint()
-    const actor = actorAt(CENTER_LOCATION_ID, point.position)
+    const { actor, point } = citySurveyor()
     service.learn(actor)
     const ink = { ...createItemInstance('map_ink'), durability: 2 }
     actor.inventory.push(
@@ -223,11 +304,7 @@ it('reports a supply that became insufficient while preparing a drawing', () => 
         createItemInstance('map_paper'),
         createItemInstance('quill')
     )
-    service.start(
-        actor,
-        { type: 'cartography', action: 'survey', pointId: point.id },
-        1000
-    )
+    service.start(actor, surveyCommand(point.id), 1000)
     expect(snapshotProfessionAction(actor, 1001)?.kind).toBe('cartography')
     ink.durability = 1
     const bag = structuredClone(actor.inventory)
@@ -242,16 +319,11 @@ it('reports a supply that became insufficient while preparing a drawing', () => 
 
 it('interrupts active work on movement, damage and departure without charging', () => {
     const service = field()
-    const point = firstCityPoint()
-    const actor = actorAt(CENTER_LOCATION_ID, point.position)
+    const { actor, point } = citySurveyor()
     service.learn(actor)
     equipSupplies(actor)
     const bag = structuredClone(actor.inventory)
-    const command = {
-        type: 'cartography',
-        action: 'survey',
-        pointId: point.id,
-    } as const
+    const command = surveyCommand(point.id)
     service.start(actor, command, 1000)
     expect(snapshotProfessionAction(actor, 1001)?.kind).toBe('cartography')
     service.interrupt(actor)
@@ -268,17 +340,12 @@ it('interrupts active work on movement, damage and departure without charging', 
 
 it('keeps a survey when inputs release or update their movement mode', () => {
     const service = field()
-    const point = firstCityPoint()
-    const actor = actorAt(CENTER_LOCATION_ID, point.position)
+    const { actor, point } = citySurveyor()
     const room = { cartography: { field: service } } as GameRoom
     const scenarios = new ScenarioService({} as ScenarioAccess)
     equipSupplies(actor)
     service.learn(actor)
-    service.start(
-        actor,
-        { type: 'cartography', action: 'survey', pointId: point.id },
-        1000
-    )
+    service.start(actor, surveyCommand(point.id), 1000)
     handleRoomControl(
         actor,
         { type: 'movement_mode', mode: 'sneaking' },
