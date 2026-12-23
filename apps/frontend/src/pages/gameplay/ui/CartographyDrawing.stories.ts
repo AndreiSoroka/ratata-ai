@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite'
 
-import { sampleCity, sampleDungeon } from '@/game/testing/cartographyFixtures'
+import { forgottenBarrows, sampleCity, sampleDungeon } from '@/game/testing/cartographyFixtures'
 import { renderVueStory } from '@/shared/lib/storybook'
 
 import CartographyDrawing from './CartographyDrawing.vue'
@@ -31,6 +31,10 @@ export const Default: Story = {
 }
 export const Dungeon: Story = {
     args: { area: undefined, floor: sampleDungeon, position: { x: 21, y: 13 } },
+    render: Default.render,
+}
+export const RiverBridge: Story = {
+    args: { area: forgottenBarrows, position: undefined },
     render: Default.render,
 }
 export const WithoutPosition: Story = {

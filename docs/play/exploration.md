@@ -4,9 +4,23 @@
 
 ## Travel between locations
 
-Follow roads to the edge of a location to cross into the next one. Face a road sign and press
-**F** or tap the nearby action prompt to read it. At the outer border of the region, roads
-end before the edge. Inside a settlement, walk through a building’s doorway to enter.
+On foot, you can cross into a neighboring location on dry ground, even without a road.
+The middle of each shared edge has a dry crossing.
+
+Each river starts in a lake and flows through at least three locations before it reaches
+another lake or leaves the region. If a river blocks your route, look for a wooden bridge
+where a road crosses the water. You can cross the bridge on foot or with a cart.
+
+Keep both yourself and the cart on the road when crossing a boundary. Some neighboring
+locations have no direct road between them. You can still reach every location by road
+from Novogorod, though you may need to take a detour through other lands. A road can
+bend around a camp or meet another at two successive T-junctions. Even when it reaches
+the edge off center, it continues at the same spot on the other side.
+
+Face a road sign and press **F** or tap the nearby action prompt to read the destination.
+Only a few roads lead toward the outer edge of the region. They end at warning signs.
+You cannot leave the region, even where a river continues beyond the edge.
+Inside a settlement, walk through a building’s doorway to enter.
 
 Danger increases farther from Novogorod. Some enemies can follow you across a boundary.
 [Travel](../../knowledge/world/travel.md) · [Dangers](../../knowledge/world/danger.md)
@@ -14,9 +28,9 @@ Danger increases farther from Novogorod. Some enemies can follow you across a bo
 ## Drink water
 
 Use **Drink** at a well, a spring, or a reachable pond shore to recover energy and a little
-satiety. Pond water can poison you, especially if the pond has plants. A third drink within
-one minute causes **Overfull** for 30 seconds. You move 20% slower and can drink again when the
-effect ends. The timer appears in the effect strip.
+satiety. Rivers and large lakes offer no drinking water. Pond water can poison you, especially
+if the pond has plants. A third drink within one minute causes **Overfull** for 30 seconds.
+You move 20% slower and can drink again when the effect ends. The timer appears in the effect strip.
 
 On the surface, a wild slime can appear when anyone, including a worker, comes within 48 pixels
 of a drinking pond (10% chance) or takes a successful drink there (35% chance per sip).
@@ -64,6 +78,9 @@ their work or walk. They visit one at a time. You can still drink while a reside
 
 - Carry a map in your bag and press **M** or use **Open map** to read it. The minimap shows the
   mapped parts of your current location. Learning cartography adds your position on surveyed ground.
+- Trace roads, rivers and lake shores across the thin grid lines on the regional map. Look for
+  bridges to plan your crossings. The drawing ends where the survey ends. Select a mapped
+  location for a closer look.
 - Visit Nestor in Novogorod and choose **Learn cartography**. Bring **Map paper**, a **Quill** and
   **Map ink**. Approach a flag and click it or select it and press **F**. Choose a sheet to
   record a viewpoint outdoors or sketch the room underground. Progress belongs to the individual sheet.

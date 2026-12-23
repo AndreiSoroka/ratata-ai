@@ -15,9 +15,11 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createAdventureResourceNodes } from '../src/game/adventureResources'
+import { createCartographySurface } from '../src/game/cartographySurface'
 import { CompanionService } from '../src/game/companions'
 import { containsBuildingPoint } from '../src/game/mapBuildings'
 import { loadNavigationService } from '../src/game/navigation'
+import { readTiledMap } from '../src/game/navigationGrid'
 import { findPath } from '../src/game/pathfinding'
 import { createFriendlyGirl, playerSpawn } from '../src/game/spawns'
 import { createSupportNpcs } from '../src/game/supportNpcs'
@@ -25,6 +27,10 @@ import { WorldInventory } from '../src/game/worldInventory'
 import { createLocationEnemies } from '../src/game/worldSpawns'
 
 const mapIds = WORLD_LOCATION_DEFINITIONS.map((location) => location.id)
+const root = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    '../../frontend/public/game/map'
+)
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -103,23 +109,35 @@ describe('explorable world maps', () => {
                     target
                 )
             }
-            // Every point on an outer edge supports coordinate-preserving transitions.
+            const map = readTiledMap(
+                JSON.parse(
+                    fs.readFileSync(path.join(root, `${id}.json`), 'utf8')
+                )
+            )
+            const { drawing } = createCartographySurface(
+                definition,
+                map,
+                navigation,
+                'edge-test'
+            )
+            const water = new Set(drawing.water)
+            const checkEdge = (x: number, y: number) => {
+                expect(navigation.isSolidTile({ x, y })).toBe(
+                    water.has(y * map.width + x)
+                )
+            }
             for (let x = 0; x < 96; x += 1) {
-                expect(navigation.isSolidTile({ x, y: 0 })).toBe(false)
-                expect(navigation.isSolidTile({ x, y: 79 })).toBe(false)
+                checkEdge(x, 0)
+                checkEdge(x, 79)
             }
             for (let y = 0; y < 80; y += 1) {
-                expect(navigation.isSolidTile({ x: 0, y })).toBe(false)
-                expect(navigation.isSolidTile({ x: 95, y })).toBe(false)
+                checkEdge(0, y)
+                checkEdge(95, y)
             }
         }
     )
 
     it('keeps all region terrain layouts distinct and the legacy map centered', () => {
-        const root = path.resolve(
-            path.dirname(fileURLToPath(import.meta.url)),
-            '../../frontend/public/game/map'
-        )
         const maps = mapIds.map((id) =>
             fs.readFileSync(path.join(root, `${id}.json`), 'utf8')
         )

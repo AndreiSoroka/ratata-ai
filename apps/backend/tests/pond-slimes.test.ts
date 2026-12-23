@@ -22,7 +22,7 @@ import { joinScenarioRoom } from './scenarioRoomHelpers'
 const id = 'map-3-2'
 const first = 'map-3-2:water:pond:71:8'
 const second = 'map-3-2:water:pond:19:43'
-const near = (x: number) => ({ x, y: 152 })
+const near = (x: number) => ({ x, y: 184 })
 let room: GameRoom | undefined
 
 beforeEach(() => {
@@ -61,15 +61,16 @@ function setup() {
     return { game, player, random, slimes, step, drink, clock }
 }
 
-it('links every one of the 65 drinkable ponds to free authored ground beside its own water', () => {
+it('gives every country map drinking water and each pond a free shore for slimes', () => {
     const world = new WorldLocations(loadNavigationService(CENTER_LOCATION_ID))
     const objects = new WorldObjects()
-    let count = 0
     for (const location of world.locations.values()) {
         const { description, navigation } = location
         const ponds = objects.ponds(description.id)
+        if (description.id !== CENTER_LOCATION_ID) {
+            expect(ponds.length, description.id).toBeGreaterThan(0)
+        }
         for (const pond of ponds) {
-            count++
             const shores = pondShores(location, pond)
             expect(shores.length, pond.id).toBeGreaterThan(0)
             for (const shore of shores) {
@@ -121,7 +122,6 @@ it('links every one of the 65 drinkable ponds to free authored ground beside its
             )
         }
     }
-    expect(count).toBe(65)
 })
 
 it('gives Kaplya and human-controlled slimes the same increased base attack', () => {

@@ -15,6 +15,8 @@ import {
 } from '@my-game-ratata/contracts'
 import { describe, expect, it } from 'vitest'
 
+import { loadNavigationService } from '../src/game/navigation'
+
 interface AuthoredSign {
     name: string
     type: string
@@ -46,11 +48,62 @@ function body(sign: AuthoredSign | undefined): string {
     return value(sign, 'text')
 }
 
+function signedRoads(id: string) {
+    const { width, height, roads } = loadNavigationService(id).grid
+    return (side: WorldDirection, inset: number) => {
+        const { x: dx, y: dy } = WORLD_DIRECTIONS[side]
+        const center = Math.floor((dx === 0 ? width : height) / 2)
+        // The middle of a three-tile road can shift by up to six tiles.
+        for (let offset = center - 6; offset <= center + 6; offset++) {
+            const x = dx === 0 ? offset : dx < 0 ? inset : width - 1 - inset
+            const y = dy === 0 ? offset : dy < 0 ? inset : height - 1 - inset
+            const middle = y * width + x
+            const step = dx === 0 ? 1 : width
+            if (
+                roads?.has(middle - step) === true &&
+                roads.has(middle) &&
+                roads.has(middle + step)
+            ) {
+                return true
+            }
+        }
+        return false
+    }
+}
+
+function expectRoadSign(
+    sign: AuthoredSign | undefined,
+    neighbor: ReturnType<typeof worldLocationNeighbor>
+) {
+    const english =
+        neighbor === undefined
+            ? 'End of the Road'
+            : worldLocationEnglishName(neighbor.id)
+    expect(sign?.name).toBe(neighbor?.name ?? 'Конец дороги')
+    expect(body(sign)).toBe(
+        neighbor === undefined
+            ? 'Дальше живут драконы.'
+            : `Переход — ${neighbor.name}.`
+    )
+    expect(worldSignMessages[value(sign, 'nameMessageKey')]?.[1]).toBe(english)
+    expect(worldSignMessages[value(sign, 'textMessageKey')]?.[1]).toBe(
+        neighbor === undefined
+            ? 'Dragons live beyond this point.'
+            : `Next area — ${english}.`
+    )
+}
+
 describe('authored sign readings', () => {
     it('keeps every reading concise without repeating its title or generic region advice', () => {
         for (const location of WORLD_LOCATION_DEFINITIONS) {
             const readings = signs(location.id)
-            expect(readings.length).toBeGreaterThanOrEqual(5)
+            expect(
+                readings.filter(
+                    (sign) =>
+                        value(sign, 'nameMessageKey') ===
+                        `authored.sign.${location.id}.name`
+                )
+            ).toHaveLength(1)
             for (const sign of readings) {
                 const text = body(sign)
                 const key = value(sign, 'textMessageKey')
@@ -69,38 +122,42 @@ describe('authored sign readings', () => {
             }
         }
     })
-    it('names the destination on each transition and marks road ends with a dragon warning', () => {
+    it('marks actual road crossings and outer road ends, leaving roadless borders unsigned', () => {
         const directions = Object.keys(WORLD_DIRECTIONS) as WorldDirection[]
+        let roadlessBorders = 0
+        let outerEnds = 0
+        let outerGaps = 0
         for (const location of WORLD_LOCATION_DEFINITIONS) {
             const readings = signs(location.id)
+            const hasRoad = signedRoads(location.id)
             for (const direction of directions) {
                 const id = `authored.sign.${location.id}-${direction}-road`
-                const sign = readings.find(
+                const matches = readings.filter(
                     (item) => value(item, 'nameMessageKey') === `${id}.name`
                 )
                 const neighbor = worldLocationNeighbor(location.id, direction)
-                const english =
-                    neighbor === undefined
-                        ? 'End of the Road'
-                        : worldLocationEnglishName(neighbor.id)
-                expect(sign?.name).toBe(neighbor?.name ?? 'Конец дороги')
-                expect(body(sign)).toBe(
-                    neighbor === undefined
-                        ? 'Дальше живут драконы.'
-                        : `Переход — ${neighbor.name}.`
-                )
-                expect(
-                    worldSignMessages[value(sign, 'nameMessageKey')]?.[1]
-                ).toBe(english)
-                expect(
-                    worldSignMessages[value(sign, 'textMessageKey')]?.[1]
-                ).toBe(
-                    neighbor === undefined
-                        ? 'Dragons live beyond this point.'
-                        : `Next area — ${english}.`
-                )
+                const outer = neighbor === undefined
+                // Outer roads stop four tiles short of the region boundary.
+                if (!hasRoad(direction, outer ? 4 : 0)) {
+                    expect(matches, id).toHaveLength(0)
+                    if (outer) {
+                        outerGaps++
+                    } else {
+                        roadlessBorders++
+                    }
+                    continue
+                }
+                if (outer) {
+                    outerEnds++
+                }
+                expect(matches, id).toHaveLength(1)
+                expectRoadSign(matches[0], neighbor)
             }
         }
+        expect(roadlessBorders).toBeGreaterThan(0)
+        expect(outerEnds).toBeGreaterThanOrEqual(3)
+        expect(outerEnds).toBeLessThanOrEqual(5)
+        expect(outerGaps).toBeGreaterThan(outerEnds)
     })
     it('resolves previous unkeyed road sign readings to the destination or warning', () => {
         expect(

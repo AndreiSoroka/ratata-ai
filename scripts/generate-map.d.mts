@@ -19,6 +19,7 @@ export function generateWorldMap(
     definition: GeneratedLocationDefinition,
     options?: {
         seed?: string | number
+        roadSeed?: string
         ashRefugeSeed?: string | number
         style?: CityLayoutStyle
         forceCityFallback?: boolean

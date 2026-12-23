@@ -1,6 +1,6 @@
 import type { Vector2 } from '@my-game-ratata/contracts'
 
-import { cartCanCross, cartRoadArrival } from './cartMovement'
+import { cartCanCross, cartFits, cartRoadArrival } from './cartMovement'
 import type { GameCharacter } from './character'
 import { isRoad } from './navigation'
 import type { LocationState } from './worldLocationState'
@@ -19,7 +19,8 @@ export function transferSurfaceCart(
     if (
         !cartCanCross(character) ||
         !isRoad(current.navigation, character.position) ||
-        !isRoad(current.navigation, cart.position)
+        !isRoad(current.navigation, cart.position) ||
+        !cartFits(current.navigation, cart.position, cart.facing)
     ) {
         return false
     }

@@ -9,15 +9,46 @@ import {
 } from '@my-game-ratata/contracts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { readTiledMap } from '../src/game/navigationGrid'
+import { readRoadCells } from '../src/game/navigationRoads'
 import { GameRoom } from '../src/game/room'
 import { resolveWorldSeed, WorldMaps } from '../src/game/worldMaps'
+import { readWorldObjects } from '../src/game/worldObjectData'
 import { createFetchHandler } from '../src/server'
 
 const mapRoot = fileURLToPath(
     new URL('../../frontend/public/game/map', import.meta.url)
 )
-beforeEach(() => vi.stubGlobal('Bun', { env: {} }))
-afterEach(() => vi.unstubAllGlobals())
+beforeEach(() => {
+    vi.stubGlobal('Bun', { env: {} })
+    vi.stubEnv('GAME_MAP_ROOT', undefined)
+})
+afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+})
+
+function publishedLandscape(maps: WorldMaps, id: string) {
+    const asset = maps.asset(maps.epoch, id)
+    assert(asset !== undefined)
+    expect(asset.body).not.toContain(maps.seed)
+    const map = readTiledMap(JSON.parse(asset.body))
+    const encoded = map.properties?.find(({ name }) => name === 'roadCells')
+    assert(typeof encoded?.value === 'string' && encoded.value.length > 0, id)
+    assert.deepEqual(
+        readRoadCells(encoded.value, map.width * map.height),
+        maps.navigation(id).grid.roads,
+        id
+    )
+    const ponds = readWorldObjects(map, id)
+        .filter(({ waterSource }) => waterSource === 'pond')
+        .map((pond) => pond.id)
+        .sort()
+    if (id !== CENTER_LOCATION_ID) {
+        expect(ponds.length, id).toBeGreaterThan(0)
+    }
+    return { roads: encoded.value, ponds }
+}
 
 function fixture(seed = 'map-http', epoch = 'epoch-A') {
     const maps = new WorldMaps({ seed, epoch, mapRoot })
@@ -37,16 +68,34 @@ function fixture(seed = 'map-http', epoch = 'epoch-A') {
 }
 
 describe('one in-memory map source for the whole region', () => {
-    it('reproduces the city independently of its epoch while keeping all other maps unchanged', () => {
+    it('reproduces the landscape across epochs and moves roads and ponds for another seed', () => {
+        const first = new WorldMaps({ seed: 'road-network-spring', epoch: 'a' })
+        const repeat = new WorldMaps({ seed: first.seed, epoch: 'b' })
+        const other = new WorldMaps({ seed: 'road-network-autumn', epoch: 'c' })
+        for (const { id } of first.surfaceLocations) {
+            const landscape = publishedLandscape(first, id)
+            expect(publishedLandscape(repeat, id), id).toEqual(landscape)
+            expect(repeat.navigation(id).summary.asset.revision, id).toBe(
+                first.navigation(id).summary.asset.revision
+            )
+            if (id !== CENTER_LOCATION_ID) {
+                const changed = publishedLandscape(other, id)
+                expect(changed.roads, id).not.toBe(landscape.roads)
+                expect(changed.ponds, id).not.toEqual(landscape.ponds)
+            }
+        }
+    })
+
+    it('uses the same country fixtures from mapRoot and GAME_MAP_ROOT outside the seeded city', () => {
         const first = new WorldMaps({
             seed: 'reproducible-city',
             epoch: 'first',
             mapRoot,
         })
+        vi.stubEnv('GAME_MAP_ROOT', mapRoot)
         const second = new WorldMaps({
             seed: 'reproducible-city',
             epoch: 'second',
-            mapRoot,
         })
         expect(first.asset('first', CENTER_LOCATION_ID)?.body).toBe(
             second.asset('second', CENTER_LOCATION_ID)?.body
@@ -63,6 +112,7 @@ describe('one in-memory map source for the whole region', () => {
             }
             const asset = first.asset('first', id)
             assert(asset !== undefined)
+            expect(second.asset('second', id)?.body).toBe(asset.body)
             expect(JSON.parse(asset.body)).toEqual(
                 JSON.parse(
                     fs.readFileSync(path.join(mapRoot, `${id}.json`), 'utf8')

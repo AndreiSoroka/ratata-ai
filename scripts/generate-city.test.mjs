@@ -22,6 +22,9 @@ import {
     worldLocationNeighbor,
 } from '../contracts/src/world.ts'
 import { worldSignMessages } from '../contracts/src/worldSignText.ts'
+import { readRoadCells } from '../apps/backend/src/game/navigationRoads.ts'
+import { endKey, planRegion } from './regional-landscape.mjs'
+import { roadStyle } from './regional-roads.mjs'
 import { planFortifications } from './city-fortifications.mjs'
 import { CITY_BUILDINGS } from './city-layout.mjs'
 import { generateCity, generateWorldMap } from './generate-map.mjs'
@@ -696,17 +699,13 @@ test('all shipped non-city region maps match their generated definitions', () =>
     }
 })
 
-test('surface roads reach neighboring maps and leave a grass margin at the region boundary', () => {
+test('only connected borders have a road, and outer dead ends leave four rows of grass', () => {
+    const { ends } = planRegion()
     for (const definition of WORLD_LOCATION_DEFINITIONS) {
         const map = generateWorldMap(definition)
         const { width, height } = map
         const terrain = layer(map, 'Paths and ponds').data
-        const roads = new Set()
-        for (const run of value(map, 'roadCells').split(',')) {
-            const [start, length] = run.split(':').map(Number)
-            for (let cell = start; cell < start + length; cell++)
-                roads.add(cell)
-        }
+        const roads = readRoadCells(value(map, 'roadCells'), width * height)
         const edges = [
             ['north', width, (offset, inset) => inset * width + offset],
             [
@@ -723,25 +722,197 @@ test('surface roads reach neighboring maps and leave a grass margin at the regio
         ]
         for (const [direction, length, cellAt] of edges) {
             const label = `${definition.id}/${direction}`
-            const center = Math.floor(length / 2)
-            assert.ok(roads.has(cellAt(center, 4)), label)
-            if (worldLocationNeighbor(definition.id, direction) !== undefined) {
+            const offsets = Array.from({ length }, (_, i) => i)
+            const strip = (inset) =>
+                offsets.filter((n) => roads.has(cellAt(n, inset)))
+            const neighbor = worldLocationNeighbor(definition.id, direction)
+            const linked = strip(0).length > 0
+            if (!linked && !ends.has(endKey(definition.id, direction))) {
+                assert.ok(
+                    !layer(map, 'World interactions').objects.some(
+                        (o) =>
+                            value(o, 'nameMessageKey') ===
+                            `authored.sign.${definition.id}-${direction}-road.name`
+                    ),
+                    label
+                )
+                for (let inset = 0; inset < 4; inset++)
+                    assert.deepEqual(strip(inset), [], label)
+                continue
+            }
+            assert.equal(linked, !!neighbor, label)
+            const middle = Math.floor(length / 2)
+            const centre = linked
+                ? strip(0)[1]
+                : strip(4).find((n) => Math.abs(n - middle) <= 6)
+            assert.ok(Math.abs(centre - middle) <= 6, label)
+            if (linked) {
                 for (let inset = 0; inset < 4; inset++) {
-                    const cell = cellAt(center, inset)
-                    assert.ok(roads.has(cell) && terrain[cell] > 0, label)
+                    assert.deepEqual(
+                        strip(inset),
+                        [centre - 1, centre, centre + 1],
+                        label
+                    )
+                    for (const n of strip(inset)) {
+                        const cell = cellAt(n, inset)
+                        assert.equal(
+                            layer(map, 'Collision').data[cell],
+                            0,
+                            label
+                        )
+                        assert.ok(terrain[cell] > 0, label)
+                        // No end cap on a road that continues across the seam.
+                        assert.equal(
+                            terrain[cell],
+                            terrain[cellAt(n, 1)],
+                            label
+                        )
+                    }
                 }
             } else {
                 for (let offset = 0; offset < length; offset++) {
                     for (let inset = 0; inset < 4; inset++) {
                         const cell = cellAt(offset, inset)
                         assert.ok(
-                            !roads.has(cell) && terrain[cell] === 0,
+                            !roads.has(cell) &&
+                                (terrain[cell] === 0 ||
+                                    (Math.abs(offset - centre) > 1 &&
+                                        terrain[cell] >= 110 &&
+                                        terrain[cell] < 134)),
                             label
                         )
                     }
                 }
             }
         }
+    }
+})
+
+test('seeded countryside roads cross water only on bridges and avoid fields and obstacles', () => {
+    const countryside = WORLD_LOCATION_DEFINITIONS.filter(
+        ({ id }) => id !== CENTER_LOCATION_ID
+    )
+    for (const roadSeed of ['test', 'survey-sunset', 'road-network-autumn']) {
+        const interiors = new Set()
+        const styles = new Set()
+        const ponds = new Set()
+        const { ends } = planRegion(roadSeed)
+        for (const definition of countryside) {
+            const { id } = definition
+            const map = generateWorldMap(definition, { roadSeed })
+            const { width, height } = map
+            const roads = readRoadCells(value(map, 'roadCells'), width * height)
+            const terrain = layer(map, 'Paths and ponds').data
+            const water = terrain.flatMap((gid, i) =>
+                gid >= 110 && gid < 134 ? [i] : []
+            )
+            assert.ok(water.length > 0)
+            ponds.add(water.join(','))
+            const reachable = reached(map, [48, 40])
+            for (const x of [20, 74])
+                for (const y of [20, 60])
+                    assert.ok(reachable.has(y * width + x), id)
+            const collision = layer(map, 'Collision').data
+            const planting = layer(map, 'Plantable ground').data
+            const bridges = layer(map, 'Bridges')?.data ?? []
+            for (const cell of water) {
+                assert.equal(!!bridges[cell], roads.has(cell), id)
+                assert.equal(!!collision[cell], !bridges[cell], id)
+                assert.ok(!planting[cell], id)
+            }
+            for (const [cell, gid] of bridges.entries()) {
+                if (gid)
+                    assert.ok(
+                        roads.has(cell) &&
+                            terrain[cell] >= 110 &&
+                            terrain[cell] < 134,
+                        id
+                    )
+            }
+            const connected = new Set([40 * width + 48])
+            for (const cell of connected) {
+                assert.ok(roads.has(cell), id)
+                assert.ok(!collision[cell] && !planting[cell], id)
+                const tile = terrain[cell]
+                assert.ok(
+                    bridges[cell] ||
+                        (tile >= 38 && tile < 110) ||
+                        tile === 512 + 25,
+                    id
+                )
+                for (const next of [
+                    cell - 1,
+                    cell + 1,
+                    cell - width,
+                    cell + width,
+                ])
+                    if (
+                        roads.has(next) &&
+                        Math.abs((next % width) - (cell % width)) <= 1
+                    )
+                        connected.add(next)
+            }
+            assert.equal(connected.size, roads.size, id)
+            const interior = [...roads].filter(
+                (i) =>
+                    i % width >= 12 &&
+                    i % width < width - 12 &&
+                    i >= 12 * width &&
+                    i < (height - 12) * width
+            )
+            interiors.add(interior.join(','))
+            styles.add(roadStyle(id, roadSeed))
+            for (const [direction, { x, y }] of Object.entries(
+                WORLD_DIRECTIONS
+            )) {
+                const key = `authored.sign.${id}-${direction}-road.name`
+                const sign = layer(map, 'World interactions').objects.find(
+                    (o) => value(o, 'nameMessageKey') === key
+                )
+                if (worldLocationNeighbor(id, direction)) {
+                    const edge = [...roads].some((i) =>
+                        x
+                            ? i % width === (x < 0 ? 0 : width - 1)
+                            : Math.floor(i / width) === (y < 0 ? 0 : height - 1)
+                    )
+                    assert.equal(!!sign, edge, key)
+                    if (!edge) continue
+                } else {
+                    assert.equal(!!sign, ends.has(endKey(id, direction)), key)
+                    if (!sign) continue
+                    assert.equal(sign.name, 'Конец дороги')
+                }
+                const cell =
+                    (sign.y / map.tileheight) * width + sign.x / map.tilewidth
+                assert.ok(!roads.has(cell) && !collision[cell], key)
+                assert.ok(
+                    roads.has(cell + 3 * (Math.abs(x) * width + Math.abs(y))),
+                    key
+                )
+            }
+        }
+        assert.equal(interiors.size, countryside.length)
+        assert.ok(ponds.size >= countryside.length - 2)
+        assert.deepEqual(styles, new Set(['crossroads', 'junctions', 'bypass']))
+    }
+})
+
+test('a bend along the outer shore still has a path to camp', () => {
+    for (const [id, roadSeed] of [
+        ['map-4-2', 'seed-50'],
+        ['map-2-0', 'seed-166'],
+    ]) {
+        const map = generateWorldMap(
+            WORLD_LOCATION_DEFINITIONS.find((d) => d.id === id),
+            { roadSeed }
+        )
+        const paths = readRoadCells(
+            value(map, 'roadCells'),
+            map.width * map.height
+        )
+        const walkable = reached(map, [48, 40])
+        assert.ok(paths.has(40 * map.width + 48))
+        for (const cell of paths) assert.ok(walkable.has(cell), id)
     }
 })
 

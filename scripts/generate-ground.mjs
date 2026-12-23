@@ -1,12 +1,15 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
+import { writeBridgeTileset } from './generate-bridges.mjs'
+
 export const pavingGid = 1024
 export const woodenFloorGid = 1025
 export const soilGid = 1026
 export const doorwayGid = 1029
 
 export function writeGroundTilesets(mapRoot) {
+    writeBridgeTileset(mapRoot)
     const target = path.join(mapRoot, 'assets/Novogorod')
     fs.mkdirSync(target, { recursive: true })
     // Flat, low-contrast top-down slabs; no wall stones, highlights or raised edges.

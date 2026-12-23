@@ -26,6 +26,9 @@ const props = defineProps<{
     overview?: boolean
 }>()
 const canvas = useTemplateRef<HTMLCanvasElement>('map')
+const mode = computed(() =>
+    props.overview ? 'overview' : props.miniature ? 'miniature' : 'detail'
+)
 const width = computed(
     () => (props.area?.drawing.width ?? props.floor?.width ?? 96) * pixelsPerTile
 )
@@ -37,7 +40,7 @@ function draw(): void {
     const context = canvas.value?.getContext('2d')
     if (!context) return
     context.clearRect(0, 0, width.value, height.value)
-    if (props.area) drawSurface(context, props.area.drawing, props.overview === true)
+    if (props.area) drawSurface(context, props.area.drawing, mode.value)
     else if (props.floor) drawFloor(context, props.floor, props.stairs ?? [])
     if (props.position) {
         drawMapPosition(

@@ -12,6 +12,7 @@ import {
 import type { FarmSowReceipt } from './adventureFarming'
 import type { GameCharacter } from './character'
 import { cancelCharacterControl, snapshotControl } from './characterControl'
+import type { RegionalExit } from './regionalNavigation'
 import { projectScenarioReason } from './scenarioFeedback'
 import { ScenarioLedger } from './scenarioLedger'
 
@@ -19,7 +20,7 @@ const stepFailureMs = 10_000
 
 export interface ScenarioStepState {
     farmSowing?: FarmSowReceipt
-    cartExit?: { locationId: string; point?: Vector2 }
+    cartExit?: { locationId: string; targetId: string; exit?: RegionalExit }
     targetId?: string
     targetLocationId?: string
     progress: number
