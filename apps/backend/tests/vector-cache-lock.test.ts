@@ -76,14 +76,49 @@ it('reclaims only a dead owner marker and recovers the empty directory', async (
 })
 
 it('recognizes a live owner from its filename before JSON initialization completes', async () => {
-    const { file, lock, run } = await setup()
+    const rmdir = vi.fn(fs.rmdir)
+    const { file, lock, run } = await setup({ rmdir })
     const owner = marker(process.pid)
     await fs.mkdir(lock)
     await fs.writeFile(join(lock, owner), '')
     const work = vi.fn(() => Promise.resolve())
     await expect(run(file, work, options)).rejects.toThrow('lock is busy')
     expect(work).not.toHaveBeenCalled()
+    expect(rmdir).not.toHaveBeenCalled()
     expect(await fs.readdir(lock)).toEqual([owner])
+})
+
+it.each(['EPERM', 'EBUSY'])(
+    'retries a pending lock directory deletion only on Windows (%s)',
+    async (code) => {
+        const io = { ...fs }
+        const denied = Object.assign(new Error('lock unavailable'), { code })
+        vi.spyOn(io, 'mkdir')
+            .mockResolvedValueOnce(undefined) // The parent directory already exists.
+            .mockRejectedValueOnce(denied)
+        const { file, run } = await setup({ mkdir: io.mkdir })
+        const work = vi.fn(() => Promise.resolve('done'))
+        const result = run(file, work, options)
+        if (process.platform === 'win32') {
+            await expect(result).resolves.toBe('done')
+            expect(work).toHaveBeenCalledTimes(1)
+        } else {
+            await expect(result).rejects.toBe(denied)
+            expect(work).not.toHaveBeenCalled()
+        }
+    }
+)
+
+it('preserves a persistent directory access error without entering work', async () => {
+    const io = { ...fs }
+    const denied = Object.assign(new Error('lock denied'), { code: 'EPERM' })
+    vi.spyOn(io, 'mkdir')
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValue(denied)
+    const { file, run } = await setup({ mkdir: io.mkdir })
+    const work = vi.fn(() => Promise.resolve())
+    await expect(run(file, work, options)).rejects.toBe(denied)
+    expect(work).not.toHaveBeenCalled()
 })
 
 it('never deletes an unknown marker even in an old lock directory', async () => {
