@@ -213,7 +213,7 @@ function checkMapKeys(file: string): void {
 const fixture =
     /(?:\.(?:test|stories)\.ts$|(?:Fixture|Story|TestControlPanel)\.vue$|\/(?:stories|testing)\/)/u
 for (const file of files('apps/frontend/src', /\.(?:ts|vue)$/u)) {
-    if (fixture.test(file)) continue
+    if (fixture.test(file.replaceAll('\\', '/'))) continue
     if (file.endsWith('.vue')) checkVue(file)
     else checkTypeScript(file)
 }

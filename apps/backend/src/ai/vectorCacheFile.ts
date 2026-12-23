@@ -10,6 +10,7 @@ import {
     writeFile,
 } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 
 export interface CacheLockOptions {
     attempts?: number
@@ -30,10 +31,29 @@ async function removeMarker(path: string): Promise<void> {
     }
 }
 
+// A directory pending deletion on Windows can briefly reject concurrent access.
+// Retry only individual directory operations, never the protected writer.
+async function lockDirectoryOp<T>(operation: () => Promise<T>): Promise<T> {
+    for (let attempt = 0; ; attempt++) {
+        try {
+            return await operation()
+        } catch (error) {
+            const reason = code(error)
+            const busy =
+                reason === 'EBUSY' ||
+                (process.platform === 'win32' && reason === 'EPERM')
+            if (!busy || attempt >= 4) {
+                throw error
+            }
+            await delay(5 * 2 ** attempt)
+        }
+    }
+}
+
 /** The kernel refuses to remove a replacement directory containing a live owner. */
 async function removeEmptyLock(path: string): Promise<void> {
     try {
-        await rmdir(path)
+        await lockDirectoryOp(() => rmdir(path))
     } catch (error) {
         if (
             !['ENOENT', 'ENOTEMPTY', 'EEXIST', 'ENOTDIR'].includes(
@@ -62,19 +82,26 @@ function ownerIsDead(name: string): boolean {
 /** Never unlink the shared pathname: stale cleanup only removes dead unique markers. */
 async function reclaimStaleDirectory(path: string): Promise<void> {
     try {
-        const entries = await readdir(path, { withFileTypes: true })
+        const entries = await lockDirectoryOp(() =>
+            readdir(path, { withFileTypes: true })
+        )
         if (entries.length === 0) {
-            if (Date.now() - (await stat(path)).mtimeMs > 60_000) {
+            const info = await lockDirectoryOp(() => stat(path))
+            if (Date.now() - info.mtimeMs > 60_000) {
                 await removeEmptyLock(path)
             }
             return
         }
+        let removed = false
         for (const entry of entries) {
             if (entry.isFile() && ownerIsDead(entry.name)) {
                 await removeMarker(join(path, entry.name))
+                removed = true
             }
         }
-        await removeEmptyLock(path)
+        if (removed) {
+            await removeEmptyLock(path)
+        }
     } catch (error) {
         if (code(error) !== 'ENOENT') {
             throw error
@@ -108,7 +135,7 @@ export async function withVectorCacheLock<T>(
         (() => new Promise<void>((resolve) => setTimeout(resolve, 20)))
     for (let attempt = 0; attempt < (options.attempts ?? 50); attempt++) {
         try {
-            await mkdir(lock, { mode: 0o700 })
+            await lockDirectoryOp(() => mkdir(lock, { mode: 0o700 }))
         } catch (error) {
             if (code(error) !== 'EEXIST') {
                 throw error

@@ -1,5 +1,5 @@
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 import { setImmediate } from 'node:timers'
 
 import { afterEach, expect, it, vi } from 'vitest'
@@ -121,6 +121,23 @@ it.each([false, true])(
     }
 )
 
+it('retries a busy directory removal without running the writer twice', async () => {
+    let attempts = 0
+    const { file, lock, run } = await setup({
+        rmdir: async (...args) => {
+            if (++attempts === 1) {
+                throw Object.assign(new Error('busy'), { code: 'EBUSY' })
+            }
+            return fs.rmdir(...args)
+        },
+    })
+    const work = vi.fn(() => Promise.resolve('done'))
+    await expect(run(file, work, options)).resolves.toBe('done')
+    expect(work).toHaveBeenCalledTimes(1)
+    expect(attempts).toBe(2)
+    await expect(fs.stat(lock)).rejects.toMatchObject({ code: 'ENOENT' })
+})
+
 it('keeps a replacement live directory when it appears after stale-marker removal before rmdir', async () => {
     let target = '',
         replaced = false
@@ -152,7 +169,7 @@ it('retries acquisition if stale cleanup removes its empty directory before mark
         removed = false
     const { file, lock, run } = await setup({
         open: async (...args) => {
-            if (String(args[0]).startsWith(`${target}/`) && !removed) {
+            if (String(args[0]).startsWith(`${target}${sep}`) && !removed) {
                 removed = true
                 await fs.rmdir(target)
             }
@@ -172,7 +189,7 @@ it('does not enter work when initialization adds its marker to a replacement own
     const live = marker(process.pid, 3)
     const { file, lock, run } = await setup({
         open: async (...args) => {
-            if (String(args[0]).startsWith(`${target}/`) && !replaced) {
+            if (String(args[0]).startsWith(`${target}${sep}`) && !replaced) {
                 replaced = true
                 await fs.rmdir(target)
                 await fs.mkdir(target)

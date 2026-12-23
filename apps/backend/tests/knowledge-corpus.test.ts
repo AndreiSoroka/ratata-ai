@@ -234,6 +234,22 @@ it('loads author-selected order, validates a parent chain and ignores READMEs', 
     expect(Object.isFrozen(articles[0]?.audiences[0])).toBe(true)
 })
 
+function linkOutside(target: string, link: string): void {
+    try {
+        symlinkSync(target, link, 'file')
+    } catch (error) {
+        if (
+            process.platform !== 'win32' ||
+            (error as NodeJS.ErrnoException).code !== 'EPERM'
+        ) {
+            throw error
+        }
+        // Without Developer Mode, Windows still permits directory junctions.
+        // The real path must be rejected before the file type is checked.
+        symlinkSync(dirname(target), link, 'junction')
+    }
+}
+
 it('rejects symlink escapes, including a catalog outside the corpus root', () => {
     const outside = directory({
         'article.md': prose,
@@ -243,23 +259,26 @@ it('rejects symlink escapes, including a catalog outside the corpus root', () =>
         }),
     })
     const root = source([metadata({ file: 'linked.md' })], {})
-    symlinkSync(join(outside, 'article.md'), join(root, 'linked.md'))
+    linkOutside(join(outside, 'article.md'), join(root, 'linked.md'))
     expect(() => loadKnowledgeCorpus(root)).toThrow(/escapes/u)
     rmSync(join(root, 'catalog.json'))
-    symlinkSync(join(outside, 'catalog.json'), join(root, 'catalog.json'))
+    linkOutside(join(outside, 'catalog.json'), join(root, 'catalog.json'))
     expect(() => loadKnowledgeCorpus(root)).toThrow(/escapes/u)
 })
 
 it('rejects directory symlink escapes and multiple names for the same body', () => {
     const outside = directory({ 'article.md': prose })
     const root = source([metadata({ file: 'nested/article.md' })], {})
-    symlinkSync(outside, join(root, 'nested'))
+    symlinkSync(outside, join(root, 'nested'), 'junction')
     expect(() => loadKnowledgeCorpus(root)).toThrow(/escapes/u)
-    const repeated = source([
-        metadata(),
-        metadata({ id: 'other.article', file: 'alias.md' }),
-    ])
-    symlinkSync(join(repeated, 'example.md'), join(repeated, 'alias.md'))
+    const repeated = source(
+        [
+            metadata({ file: 'data/example.md' }),
+            metadata({ id: 'other.article', file: 'alias/example.md' }),
+        ],
+        { 'data/example.md': prose }
+    )
+    symlinkSync(join(repeated, 'data'), join(repeated, 'alias'), 'junction')
     expect(() => loadKnowledgeCorpus(repeated)).toThrow(
         /Repeated knowledge article file/u
     )
