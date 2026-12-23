@@ -125,8 +125,10 @@ for (const scenario of scenarios) {
         })
     }
 
-    // This seed lets a worker encounter a wolf on the way to work.
-    if (process.env['GAME_WORLD_SEED'] === 'worker-contact-1') {
+    if (
+        process.env['E2E_WORKER_CONTACT'] === '1' &&
+        process.env['GAME_WORLD_SEED'] === 'worker-contact-1'
+    ) {
         test(`accepts a worker order and opens turn-in through ordinary UI (${scenario.name})`, async ({
             page,
         }, info) => {

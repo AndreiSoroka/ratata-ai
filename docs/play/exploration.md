@@ -22,6 +22,10 @@ of sight and move away from the last place they saw you. Wolves can search that 
 seconds. They will abandon a hare to attack a visible enemy. Take a **Wolf fang** from a fallen
 wolf to help a worker who fled the pack.
 
+When wolves inhabit the Northern Outskirts, their clearing lies north of the municipal farm,
+away from the road from town. Wolves can still chase prey onto the road or among the beds.
+If the farmer spots one, she goes to Mira for help.
+
 Hares graze on grass throughout the dangerous surface region. Only wolves can hunt them.
 A full wolf gets hungry after 45 minutes and runs out of food after an hour, three times as long
 as a human. Each kill feeds one nearby wolf, starting with the hungriest.

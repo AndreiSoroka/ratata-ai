@@ -1,5 +1,7 @@
 import {
     CENTER_LOCATION_ID,
+    FARM_LOCATION_ID,
+    FARM_SUPPLY_CHESTS,
     GRAVE_SPAWN_INTERVAL_MS,
 } from '@my-game-ratata/contracts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -12,8 +14,14 @@ import {
     type CharacterRegistrationEnvironment,
     registerRoomCharacter,
 } from '../src/game/roomCharacterRegistration'
+import { wildlifeBehavior } from '../src/game/wildlifeBehavior'
 import { WildlifePopulations } from '../src/game/wildlifePopulations'
-import { initialWolves, type WildSpecies } from '../src/game/wildlifeSpawns'
+import {
+    initialWolves,
+    WILDLIFE_POLICY,
+    type WildSpecies,
+} from '../src/game/wildlifeSpawns'
+import { WORKER_REQUEST_RADIUS } from '../src/game/workerRequestData'
 import { WorldLocations } from '../src/game/worldLocations'
 import { WorldMaps } from '../src/game/worldMaps'
 
@@ -72,6 +80,27 @@ function habitat(id = 'map-3-2', roll = 0.5) {
     }
     return { population, registry, random, navigation, living, join }
 }
+
+it('waits for a clearing instead of repopulating the farm approach', () => {
+    const { living, navigation, population } = habitat(FARM_LOCATION_ID)
+    const { solid, width, tileWidth, tileHeight } = navigation.grid
+    const limit =
+        Math.min(...FARM_SUPPLY_CHESTS.map(({ position }) => position.y)) -
+        WORKER_REQUEST_RADIUS -
+        wildlifeBehavior.huntTiles * tileWidth
+    expect(living('wolf')).toHaveLength(2)
+    // Only the approach and the first row at the sight boundary remain free.
+    solid.fill(true, 0, Math.floor(limit / tileHeight) * width)
+    population.advance(WILDLIFE_POLICY.wolf.growthMs)
+    expect(living('wolf')).toHaveLength(2)
+    expect(living('hare')).toHaveLength(5)
+    solid.fill(false)
+    population.advance(WILDLIFE_POLICY.wolf.growthMs + WILDLIFE_POLICY.retryMs)
+    expect(living('wolf')).toHaveLength(3)
+    for (const wolf of living('wolf')) {
+        expect(wolf.spawnPosition.y).toBeLessThan(limit)
+    }
+})
 
 describe('wildlife populations by home map', () => {
     it.each([

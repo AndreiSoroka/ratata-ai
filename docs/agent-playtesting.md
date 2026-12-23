@@ -232,10 +232,10 @@ Worker requests appear as dynamic guild jobs after the worker reaches the clerk.
 
 Ask the nearby clerk for the worker's request in chat, for example «Мира, хочу взять поручение Агафьи». Read and accept the offered terms. After clearing the site, bring the trophy in `workRequest.requiredTrophyItemId`. One wolf fang covers the whole pack. Confirm the hand-in to start the worker's physical trial. Watch `workRequest.stage` and `reason` on the matching entry in `party.activeJobs`. After the worker returns, stay in the city and let Mira approach the current leader or solo player. Check the actual gold delta and the worker’s return to ordinary work. The ready stage may last only one tick if Mira is already nearby. Final turn-in rechecks danger.
 
-To reproduce a wolf sighting on the farmer's route, run the desktop and mobile worker scenarios from the repository root.
+To reproduce a wolf sighting on the farmer's route, run the desktop and mobile worker scenarios from the repository root. With this seed and `E2E_WORKER_CONTACT=1`, the browser test server starts two wolves on the farm approach. They use their ordinary controllers. The farmer must spot the pack, flee and report to Mira before the order appears. With the seed alone, the pack starts away from the farm.
 
 ```sh
-GAME_WORLD_SEED=worker-contact-1 bun run test:e2e -- e2e/quest-rewards.spec.ts --grep 'worker order'
+GAME_WORLD_SEED=worker-contact-1 E2E_WORKER_CONTACT=1 bun run test:e2e -- e2e/quest-rewards.spec.ts --grep 'worker order'
 ```
 
 Prayer spells have independent gods and mastery. `pray` heals organic recipients and can purify graves. `pray_road` restores energy, `pray_lantern` restores mana, and `pray_grave` heals undead. The ability ID determines the school throughout preview, channel and repetition. Use `{ kind: 'prayer', abilityId, targeting: { mode: 'triage' } }` for a repeat that chooses each new intent using the [school's priority](play/combat.md#prayer-target-priorities). You can include a `preferredTargetId` with any school, or `preferredGrave` with a Mother prayer. An explicit `intent` pins the specified intent. Changing the primary patron preserves learned spells. Hearth and Grave support resurrection within the existing soul deadline. Observe learned spell parameters and nested resource checks. Unknown constellation nodes omit names and effects, including closed roots and resurrection abilities.

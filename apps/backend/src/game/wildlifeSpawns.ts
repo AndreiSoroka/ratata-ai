@@ -1,5 +1,8 @@
 import {
     encounterDifficulty,
+    FARM_LOCATION_ID,
+    FARM_PLOTS,
+    FARM_SUPPLY_CHESTS,
     GENERATED_NPC_ID_PREFIXES,
     GENERATED_NPC_NAMES,
     type Vector2,
@@ -11,7 +14,9 @@ import { distance } from './math'
 import type { NavigationService } from './navigation'
 import { mobSeed, type SpawnedCharacter } from './spawns'
 import { distanceToTravelZone } from './travelZone'
+import { wildlifeBehavior } from './wildlifeBehavior'
 import { createWildlifeController } from './wildlifeController'
+import { WORKER_REQUEST_RADIUS } from './workerRequestData'
 
 export type WildSpecies = 'wolf' | 'hare'
 
@@ -70,6 +75,7 @@ const sites = {
 } as const
 
 // Keep each pack and its grazing grounds together, with a different clearing per map.
+const packDepth = Math.max(...sites.wolf.map(([, offset]) => offset))
 const clearings = [
     [0.58, 0.44],
     [0.68, 0.68],
@@ -77,12 +83,41 @@ const clearings = [
     [0.375, 0.75],
 ] as const
 
+// The farmer arrives from the south. Keep the pack north of the entire
+// approach, even when it roams the full search radius around its home.
+function farmClearingLimit(
+    navigation: NavigationService,
+    location: WorldLocationDefinition
+): number {
+    if (
+        location.id !== FARM_LOCATION_ID ||
+        !wolfHabitat(navigation, location)
+    ) {
+        return Infinity
+    }
+    const northEdge = Math.min(
+        ...[...FARM_PLOTS, ...FARM_SUPPLY_CHESTS].map(
+            ({ position }) => position.y
+        )
+    )
+    const roamTiles = Math.max(
+        wildlifeBehavior.wolfPatrolTiles,
+        wildlifeBehavior.huntTiles
+    )
+    return (
+        northEdge -
+        WORKER_REQUEST_RADIUS -
+        roamTiles * navigation.grid.tileWidth
+    )
+}
+
 function wildlifePosition(
     navigation: NavigationService,
     species: WildSpecies,
     index: number,
     occupied: readonly Vector2[],
-    seed: string | undefined
+    seed: string | undefined,
+    southLimit: number
 ): Vector2 | undefined {
     const { width, height, tileWidth } = navigation.grid
     const large = width >= 64 && height >= 64
@@ -93,9 +128,14 @@ function wildlifePosition(
             ? mobSeed(`${seed}:${navigation.grid.id}`, 31847) % clearings.length
             : 0
     const [x, y] = clearings[number] ?? clearings[0]
+    const farmRow = Math.floor(southLimit / navigation.grid.tileHeight)
+    const endRow =
+        species === 'wolf'
+            ? Math.min(height - margin, farmRow)
+            : height - margin
     const preferred = {
         x: Math.floor(width * x) + dx,
-        y: Math.floor(height * y) + dy,
+        y: Math.min(Math.floor(height * y), farmRow - 1 - packDepth) + dy,
     }
     const start = navigation.findWalkableTileNear(
         large ? { x: 42, y: 46 } : { x: 1, y: 1 }
@@ -109,7 +149,7 @@ function wildlifePosition(
             candidate.x < margin ||
             candidate.y < margin ||
             candidate.x >= width - margin ||
-            candidate.y >= height - margin
+            candidate.y >= endRow
         ) {
             return false
         }
@@ -142,11 +182,22 @@ export function createWildAnimal(
         species,
         sequence - 1,
         occupied,
-        seed
+        seed,
+        farmClearingLimit(navigation, location)
     )
     if (position === undefined) {
         return undefined
     }
+    return createWildAnimalAt(location, species, sequence, position, spawnedAt)
+}
+
+export function createWildAnimalAt(
+    location: WorldLocationDefinition,
+    species: WildSpecies,
+    sequence: number,
+    position: Vector2,
+    spawnedAt?: number
+): SpawnedCharacter {
     const id = `${GENERATED_NPC_ID_PREFIXES[species]}_${location.id}_${String(sequence)}`
     const character = new GameCharacter({
         id,

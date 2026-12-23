@@ -1,4 +1,7 @@
-import { HERBALIST_MERCHANT_ID } from '@my-game-ratata/contracts'
+import {
+    FARM_LOCATION_ID,
+    HERBALIST_MERCHANT_ID,
+} from '@my-game-ratata/contracts'
 
 import { loadNpcAiConfig } from '../src/ai/config'
 import type { NpcAiContext, NpcAiProvider, NpcAiReply } from '../src/ai/types'
@@ -8,6 +11,46 @@ if (process.platform === 'win32') {
     const { mock } = await import('bun:test')
     await mock.module('../src/worldAdminTerminal', () => ({
         openAdminTerminal: () => Promise.resolve(() => undefined),
+    }))
+}
+
+// Only the starting pack is authored. The farmer still has to spot it and reach Mira.
+if (
+    Bun.env['E2E_WORKER_CONTACT'] === '1' &&
+    Bun.env['GAME_WORLD_SEED'] === 'worker-contact-1'
+) {
+    const { mock } = await import('bun:test')
+    const wildlife = await import('../src/game/wildlifeSpawns')
+    const { initialWolves, createWildAnimalAt } = wildlife
+    const farmEncounter: typeof initialWolves = (
+        navigation,
+        location,
+        seed
+    ) => {
+        if (location.id !== FARM_LOCATION_ID) {
+            return initialWolves(navigation, location, seed)
+        }
+        const tiles = [
+            { x: 36, y: 60 },
+            { x: 38, y: 61 },
+        ]
+        return tiles.map((tile, index) => {
+            if (navigation.isSolidTile(tile)) {
+                throw new Error(
+                    'Worker encounter requires a walkable farm approach'
+                )
+            }
+            return createWildAnimalAt(
+                location,
+                'wolf',
+                index + 1,
+                navigation.tileToWorld(tile)
+            )
+        })
+    }
+    await mock.module('../src/game/wildlifeSpawns', () => ({
+        ...wildlife,
+        initialWolves: farmEncounter,
     }))
 }
 
