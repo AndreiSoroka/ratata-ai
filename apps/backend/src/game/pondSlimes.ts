@@ -99,6 +99,9 @@ export class PondSlimes {
 
     /** Only collision-resolved movement legs are observed, never an idle tick or a map arrival. */
     public movementFor(actor: GameCharacter, now: number) {
+        if (actor.creatureType === 'beast') {
+            return undefined
+        }
         return ({ from, to }: MovementLeg) => {
             if (!actor.alive || actor.tags.has('offline')) {
                 return

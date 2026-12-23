@@ -57,8 +57,9 @@ satiety. Rivers and large lakes offer no drinking water. Pond water can poison y
 if the pond has plants. A third drink within one minute causes **Overfull** for 30 seconds.
 You move 20% slower and can drink again when the effect ends. The timer appears in the effect strip.
 
-On the surface, a wild slime can appear when anyone, including a worker, comes within 48 pixels
-of a drinking pond (10% chance) or takes a successful drink there (35% chance per sip).
+On the surface, coming within 48 pixels of a drinking pond gives you a 10% chance to attract
+a wild slime. Workers and other NPCs can attract one too. Wolves and hares are exempt.
+Each successful sip gives a separate 35% chance.
 Walk more than 64 pixels away before approaching again. Each pond supports one living slime
 at a time, subject to the location's danger limit and a free spot on its shore.
 
