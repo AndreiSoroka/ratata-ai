@@ -26,7 +26,7 @@ describe('city and wilderness initial snapshots', () => {
         expect(npcDisplayName('player_1', 'en')).toBeUndefined()
     })
 
-    it('starts players in a peaceful city with only skeletons in the outskirts', () => {
+    it('starts players in a peaceful city with wolves and hares in ordinary outskirts', () => {
         vi.stubGlobal('Bun', { env: {} })
         const room = new GameRoom()
         const sent: ServerMessage[] = []
@@ -62,19 +62,19 @@ describe('city and wilderness initial snapshots', () => {
             )
         ).toBe(false)
         const wilderness = room.snapshot(Date.now(), 'map-3-2').characters
-        const skeleton = wilderness.find(
-            (character) => character.id === 'mob_skeleton_1_map-3-2'
+        const wolf = wilderness.find((actor) => actor.archetype === 'wolf')
+        expect(
+            wilderness.filter((actor) => actor.archetype === 'hare')
+        ).toHaveLength(4)
+        expect(wilderness.some((actor) => actor.archetype === 'skeleton')).toBe(
+            false
         )
         expect(wilderness.some(({ archetype }) => archetype === 'slime')).toBe(
             false
         )
         const wildernessNavigation = loadNavigationService('map-3-2')
 
-        if (
-            player === undefined ||
-            girl === undefined ||
-            skeleton === undefined
-        ) {
+        if (player === undefined || girl === undefined || wolf === undefined) {
             throw new Error('Missing city residents or wilderness enemies')
         }
         expect(player.faction).toBe('peaceful')
@@ -84,18 +84,16 @@ describe('city and wilderness initial snapshots', () => {
         expect(girl.faction).toBe('peaceful')
         expect(girl.nickname).toBe('Mira')
         expect(girl.visualId).toBe('female_player')
-        expect(skeleton.archetype).toBe('skeleton')
-        expect(skeleton.faction).toBe('monsters')
-        expect(skeleton.health).toEqual({ kind: 'percent', percent: 100 })
-        expect(room.getCharacter(skeleton.id)?.maxHp).toBe(50)
-        expect(skeleton.resources.energy).toEqual({
+        expect(wolf.creatureType).toBe('beast')
+        expect(wolf.faction).toBe('monsters')
+        expect(wolf.health).toEqual({ kind: 'percent', percent: 100 })
+        expect(room.getCharacter(wolf.id)?.maxHp).toBe(10)
+        expect(wolf.resources.energy).toEqual({
             kind: 'percent',
             percent: 100,
             hasCapacity: true,
         })
-        expect(room.getCharacter(skeleton.id)?.config.resources.maxEnergy).toBe(
-            225
-        )
+        expect(room.getCharacter(wolf.id)?.config.resources.maxEnergy).toBe(160)
         expect(girl).toBeDefined()
 
         expect(
@@ -108,7 +106,7 @@ describe('city and wilderness initial snapshots', () => {
         )
         expect(
             wildernessNavigation.isSolidTile(
-                wildernessNavigation.worldToTile(skeleton.position)
+                wildernessNavigation.worldToTile(wolf.position)
             )
         ).toBe(false)
     })

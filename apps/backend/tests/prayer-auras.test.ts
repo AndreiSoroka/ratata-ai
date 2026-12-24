@@ -21,6 +21,7 @@ import {
     type MotherPrayerAuraState,
     prayerAuraEffects,
     prayerDamageInterrupts,
+    prayerMovementEffects,
 } from '../src/game/prayerAuras'
 import { createSnapshot, findVisibleTarget } from '../src/game/queries'
 import { roomSnapshot } from '../src/game/roomSnapshot'
@@ -87,6 +88,22 @@ const attack: PendingAttackHit = {
     hitAt: 1000,
     targetEnergyDrain: 0,
 }
+
+it('matches movement effects of the full aura calculation for living and undead targets', () => {
+    const { source, living, undead } = fixture()
+    channel(source, {
+        wardRank: 4,
+        wardTargetIds: [living.id, undead.id],
+        protection: true,
+    })
+    for (const actor of [living, undead]) {
+        const { feared, slowMultiplier } = prayerAuraEffects(actor, 1000)
+        expect(prayerMovementEffects(actor, 1000)).toMatchObject({
+            feared,
+            slowMultiplier,
+        })
+    }
+})
 
 it('projects only active aura IDs to their own character even when the aura source is hidden', () => {
     const { source, living, undead, characters, context } = fixture()

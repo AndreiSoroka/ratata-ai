@@ -1,4 +1,7 @@
-import { WORLD_LOCATION_DEFINITIONS } from '@my-game-ratata/contracts'
+import {
+    WILDERNESS_AGGRO_POLICY,
+    WORLD_LOCATION_DEFINITIONS,
+} from '@my-game-ratata/contracts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { GameCharacter } from '../src/game/character'
@@ -14,6 +17,8 @@ import { NavigationService } from '../src/game/navigation'
 import { findVisibleTarget } from '../src/game/queries'
 import type { GameRoom } from '../src/game/room'
 import { createSlime } from '../src/game/spawns'
+import { prepareWildlifePerception } from '../src/game/wildlifeController'
+import { roomTickMs } from '../src/game/worldClock'
 import {
     applyEncounterDifficulty,
     createLocationEnemies,
@@ -28,10 +33,17 @@ describe('group-oriented wilderness challenge', () => {
         const armedSolo = encounter(1, true)
         const party = encounter(4, true)
         for (const scenario of [unprepared, armedSolo, party]) {
+            expect(scenario.monsters.map((enemy) => enemy.archetype)).toEqual([
+                'wolf',
+                'wolf',
+                'slime',
+            ])
             simulate(scenario)
         }
-        expect(unprepared.players.every((player) => !player.alive)).toBe(true)
-        expect(armedSolo.players.every((player) => !player.alive)).toBe(true)
+        for (const solo of [unprepared, armedSolo]) {
+            expect(solo.players.every((player) => !player.alive)).toBe(true)
+            expect(solo.wolfDamageEvents).toBeGreaterThan(0)
+        }
         expect(armedSolo.monsters.some((monster) => monster.alive)).toBe(true)
         expect(
             party.monsters.every((monster) => !monster.alive),
@@ -75,7 +87,16 @@ function encounter(count: number, equipped: boolean) {
         solidLayerNames: [],
     })
     const spawned = createLocationEnemies(navigation, location)
-    const slime = createSlime(navigation, '_pond', { x: 62, y: 37 })
+    // Approach the pond from the west, with both wolves in sight beyond the slime.
+    const wolf = spawned[0]?.character
+    if (wolf?.archetype !== 'wolf') {
+        throw new Error('Missing outskirts pack')
+    }
+    const clearing = navigation.worldToTile(wolf.position)
+    const slime = createSlime(navigation, '_pond', {
+        x: clearing.x - 2,
+        y: clearing.y + 2,
+    })
     applyEncounterDifficulty(slime.character, location)
     spawned.push(slime)
     const players = Array.from({ length: count }, (_, index) => {
@@ -86,7 +107,10 @@ function encounter(count: number, equipped: boolean) {
             locationId: location.id,
             id: `hero-${String(index)}`,
             nickname: 'Hero',
-            spawnPosition: { x: 880, y: 568 + index * 16 },
+            spawnPosition: navigation.tileToWorld({
+                x: clearing.x - 4,
+                y: clearing.y + index,
+            }),
         })
         if (equipped) {
             player.equipment.weapon = createItemInstance('simple_sword')
@@ -108,6 +132,7 @@ function encounter(count: number, equipped: boolean) {
         controllers,
         navigation,
         damageEvents: 0,
+        wolfDamageEvents: 0,
     }
     return result
 }
@@ -118,33 +143,51 @@ function simulate(scenario: ReturnType<typeof encounter>): void {
         actor,
         now,
         targets: characters,
-        tileSize: 16,
+        navigation,
+        tileSize: navigation.grid.tileWidth,
         respawnDelayMsFor: () => 60_000,
     })
     const room = {
         charactersFor: () => characters,
         getCharacter: (id: string) =>
             characters.find((character) => character.id === id),
-        findVisibleTarget: (actor: GameCharacter, radius: number) =>
-            findVisibleTarget(characters, navigation, actor, radius),
+        findVisibleTarget: (
+            actor: GameCharacter,
+            radius: number,
+            now: number
+        ) => findVisibleTarget(characters, navigation, actor, radius, now),
         navigationFor: () => navigation,
         publishEvents: () => undefined,
         requestScavenge: () => false,
-        requestAttack: (actor: GameCharacter, now: number) => {
-            attemptAttack(context(actor, now))
+        requestAttack: (
+            actor: GameCharacter,
+            now: number,
+            targetId?: string
+        ) => {
+            attemptAttack({ ...context(actor, now), targetId })
         },
     } as unknown as GameRoom
-    for (let now = 1_000; now < 31_000; now += 50) {
+    for (let now = 1_000; now < 31_000; now += roomTickMs) {
+        prepareWildlifePerception(room, characters, now)
         for (const character of characters) {
             controllers.get(character.id)?.update(character, room, now)
         }
         for (const character of characters) {
-            advanceCharacter({ character, navigation, now, deltaMs: 50 })
+            advanceCharacter({
+                character,
+                navigation,
+                now,
+                deltaMs: roomTickMs,
+            })
         }
         for (const character of characters) {
-            scenario.damageEvents += resolvePendingAttackHit(
+            const damage = resolvePendingAttackHit(
                 context(character, now)
-            ).filter((event) => event.kind === 'damage').length
+            ).filter((event) => event.kind === 'damage')
+            scenario.damageEvents += damage.length
+            if (character.archetype === 'wolf') {
+                scenario.wolfDamageEvents += damage.length
+            }
         }
         if (
             scenario.players.every((player) => !player.alive) ||
@@ -163,7 +206,11 @@ function playerPursuitController(): CharacterController {
                 return
             }
             // Human pursuit uses ordinary visibility and move_to; monster home leashes do not constrain it.
-            const target = room.findVisibleTarget(actor, 112)
+            const target = room.findVisibleTarget(
+                actor,
+                WILDERNESS_AGGRO_POLICY.sightRadius,
+                now
+            )
             if (target === undefined) {
                 actor.clearPath()
                 return

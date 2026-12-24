@@ -69,12 +69,19 @@ async function reclaimStaleDirectory(path: string): Promise<void> {
             }
             return
         }
+        // A live writer releases the lock itself. Competing rmdir calls can
+        // leave the directory pending deletion on Windows.
+        let allDead = true
         for (const entry of entries) {
             if (entry.isFile() && ownerIsDead(entry.name)) {
                 await removeMarker(join(path, entry.name))
+            } else {
+                allDead = false
             }
         }
-        await removeEmptyLock(path)
+        if (allDead) {
+            await removeEmptyLock(path)
+        }
     } catch (error) {
         if (code(error) !== 'ENOENT') {
             throw error
@@ -106,14 +113,9 @@ export async function withVectorCacheLock<T>(
     const wait =
         options.wait ??
         (() => new Promise<void>((resolve) => setTimeout(resolve, 20)))
-    for (let attempt = 0; attempt < (options.attempts ?? 50); attempt++) {
-        try {
-            await mkdir(lock, { mode: 0o700 })
-        } catch (error) {
-            if (code(error) !== 'EEXIST') {
-                throw error
-            }
-            await reclaimStaleDirectory(lock)
+    const attempts = options.attempts ?? 50
+    for (let attempt = 0; attempt < attempts; attempt++) {
+        if (!(await tryAcquireDirectory(lock, attempt + 1 < attempts))) {
             await wait()
             continue
         }
@@ -143,6 +145,35 @@ export async function withVectorCacheLock<T>(
         await wait()
     }
     throw new Error('Vector cache writer lock is busy')
+}
+
+async function tryAcquireDirectory(
+    lock: string,
+    canRetry: boolean
+): Promise<boolean> {
+    try {
+        try {
+            await mkdir(lock, { mode: 0o700 })
+            return true
+        } catch (error) {
+            if (code(error) !== 'EEXIST') {
+                throw error
+            }
+        }
+        await reclaimStaleDirectory(lock)
+        return false
+    } catch (error) {
+        // Windows can deny mkdir or readdir until the last handle to a
+        // just-removed directory closes. Preserve persistent access errors.
+        if (
+            canRetry &&
+            process.platform === 'win32' &&
+            (code(error) === 'EPERM' || code(error) === 'EBUSY')
+        ) {
+            return false
+        }
+        throw error
+    }
 }
 
 export async function atomicVectorCacheWrite(

@@ -9,7 +9,7 @@ import {
     type TimedMovementInput,
 } from './movementInputHistory'
 import { advancePath, movementSpeed, nextPosition } from './movementNavigation'
-import { prayerAuraEffects } from './prayerAuras'
+import { prayerMovementEffects } from './prayerAuras'
 import { resolvePrayerMovement } from './prayerFearMovement'
 import { boundedPursuitStep, pursuitAllowsStep } from './pursuitMovement'
 import { slimeMovementMultiplier } from './slimeCombat'
@@ -49,7 +49,7 @@ export function resolveMovementGeometry(
     const { character, now } = context
     const dashMs = dashTime(context)
     const dashUntil = character.movement.dashUntil
-    const effects = prayerAuraEffects(character, now)
+    const effects = prayerMovementEffects(character, now)
     const forced = step.forced !== undefined || effects.feared
     const fullnessMultiplier =
         !forced && waterFullnessUntil(character, now) !== undefined

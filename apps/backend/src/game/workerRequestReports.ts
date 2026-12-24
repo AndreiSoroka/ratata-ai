@@ -98,9 +98,7 @@ function publishWorkerReport(
                 type: 'speak',
                 targetId: clerk.id,
                 text: firstReport
-                    ? incident.threatArchetype === 'skeleton'
-                        ? 'На меня напал скелет. Прошу помощи.'
-                        : 'На моём рабочем участке замечена опасность. Прошу помощи.'
+                    ? threatReport(incident)
                     : 'Я вернулся с участка. Рабочая проверка прошла успешно, награду можно выдать после сдачи.',
             },
             room,
@@ -108,4 +106,14 @@ function publishWorkerReport(
         )
         room.publishEvents(report.events)
     }
+}
+
+function threatReport(incident: WorkerIncident): string {
+    if (incident.threatArchetype === 'skeleton') {
+        return 'На меня напал скелет. Прошу помощи.'
+    }
+    if (incident.threatArchetype === 'wolf') {
+        return 'Из-за волка не могу работать. Прошу помощи.'
+    }
+    return 'На моём рабочем участке замечена опасность. Прошу помощи.'
 }

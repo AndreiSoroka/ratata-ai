@@ -75,7 +75,14 @@ export function adventureSnapshot(
         player,
         identified
     )
-    return structuredClone({
+    // resources.snapshot already detached the nodes, including their positions.
+    const { resourceNodes, ...crafting } = resourceView(
+        resources,
+        player,
+        locationId,
+        identified
+    )
+    const adventure = structuredClone({
         ...(cityState === undefined ? {} : { cityState }),
         craftOrders: economy.customerOrders.snapshot(playerId),
         ...(workshop === undefined ? {} : { workshop }),
@@ -87,7 +94,7 @@ export function adventureSnapshot(
         ...(state.lastQuestRewardReceiptId === undefined
             ? {}
             : { lastQuestRewardReceiptId: state.lastQuestRewardReceiptId }),
-        ...resourceView(resources, player, locationId, identified),
+        ...crafting,
         notice: state.notice,
         ...(state.noticeMessage === undefined
             ? {}
@@ -103,6 +110,7 @@ export function adventureSnapshot(
         trophies: progress.trophies,
         wardRestored: state.wardRestored,
     })
+    return { ...adventure, resourceNodes }
 }
 
 function worldObjectView(

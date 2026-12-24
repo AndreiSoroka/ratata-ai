@@ -59,6 +59,7 @@ export function hostilityActions(
     if (
         !target.alive ||
         target.life?.retired ||
+        target.archetype === 'hare' ||
         target.trainingTarget ||
         interactionDistance(player, target) > PERSONAL_HOSTILITY_RANGE
     )

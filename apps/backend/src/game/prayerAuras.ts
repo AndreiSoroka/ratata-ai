@@ -31,6 +31,18 @@ export interface PrayerAuraEffects {
     damageTakenMultiplier: number
 }
 
+const unaffectedMovement = Object.freeze({ feared: false, slowMultiplier: 1 })
+
+/** Only the ward against undead changes movement. Other auras still apply in combat. */
+export function prayerMovementEffects(
+    target: GameCharacter,
+    now: number
+): Readonly<Pick<PrayerAuraEffects, 'feared' | 'slowMultiplier'>> {
+    return target.creatureType === 'undead'
+        ? prayerAuraEffects(target, now)
+        : unaffectedMovement
+}
+
 function personalChannelState(
     actor: GameCharacter,
     now: number

@@ -12,8 +12,9 @@ import { applyHitDamage } from './characterDamage'
 import { constellationModifiers } from './constellationModifiers'
 import { defersDefeatCredit } from './corpseReturnTrophy'
 import { grantRetaliation, hasRetaliationRight } from './crimeRelations'
+import { available } from './crimeRules'
 import { combatDeathEvent, damageEvent, queueDeath } from './damageEvents'
-import { isPveOpponent } from './factions'
+import { allowsWildlifeContact, isPveOpponent } from './factions'
 import { fatZombieBonuses } from './fatZombieModifiers'
 import { wearHitEquipment } from './itemDurability'
 import { cancelMagicChannel } from './magicState'
@@ -231,11 +232,11 @@ function finishDefenderPractice(
     }
 }
 
-function canReceiveDamage({ target, amount }: CharacterDamageInput): boolean {
+function canReceiveDamage(input: CharacterDamageInput): boolean {
+    const { target, amount } = input
     return (
-        target.alive &&
-        !target.tags.has('offline') &&
-        !target.tags.has('state.retired') &&
+        available(target) &&
+        allowsWildlifeContact(input.actor, target) &&
         Number.isFinite(amount) &&
         amount > 0
     )

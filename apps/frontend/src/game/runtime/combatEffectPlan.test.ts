@@ -7,6 +7,13 @@ import { SPARK_COLOR } from './effectGraphics'
 
 vi.mock('excalibur', () => ({ Canvas: class {} }))
 
+it('shows the wolf bite without a weapon slash', () => {
+    const wolf = characterFixture('wolf', { archetype: 'wolf', creatureType: 'beast' })
+    expect(
+        combatEffectCues({ kind: 'attack', actorId: wolf.id, delivery: 'melee_physical' }, wolf)
+    ).toEqual([])
+})
+
 describe('authoritative combat presentation', () => {
     it('lets the punch animation show an unarmed skeleton attack without a weapon slash', () => {
         const skeleton = characterFixture('skeleton', { archetype: 'skeleton' })

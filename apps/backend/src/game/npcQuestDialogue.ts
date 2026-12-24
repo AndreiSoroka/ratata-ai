@@ -1,8 +1,9 @@
 import {
-    authoredMessage,
     authoredPhrase,
     type GameEventPayload,
+    npcNameMessage,
     npcQuestMessage,
+    workerEnemyMessage,
     type WorkRequestSnapshot,
 } from '@my-game-ratata/contracts'
 
@@ -62,14 +63,25 @@ export function extendNpcQuestDialogue(
     const requests =
         availableRequests ??
         workerRequestsAtClerk(adventure, actor, dialogue.npcId)
-    const choices = requests.map((request) => ({
-        id: `${prefix}${request.id}`,
-        label: `Обращение: ${request.workerName} — ${request.reason ?? request.enemyName}`,
-        labelMessage: authoredMessage('dialogue.workerRequest', {
-            worker: request.workerName,
-            reason: request.reason ?? request.enemyName,
-        }),
-    }))
+    const choices = requests.map((request) => {
+        const reason =
+            request.reason === null
+                ? workerEnemyMessage(request)
+                : npcQuestMessage(request.reason)
+        const label = authoredPhrase(
+            'dialogue.workerRequest',
+            { reason: request.reason ?? request.enemyName },
+            {
+                worker: npcNameMessage(request.workerId, request.workerName),
+                ...(reason === undefined ? {} : { reason }),
+            }
+        )
+        return {
+            id: `${prefix}${request.id}`,
+            label: label.text,
+            labelMessage: label.textMessage,
+        }
+    })
     dialogue.choices = [
         ...dialogue.choices.filter((choice) => !choice.id.startsWith(prefix)),
         ...choices,

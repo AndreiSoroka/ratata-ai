@@ -2,6 +2,7 @@ import {
     type AttackGeometry,
     type GameEventPayload,
     isFireSpell,
+    usesUnarmedAnimation,
 } from '@my-game-ratata/contracts'
 
 import { prepareComboTarget } from './bladeCombo'
@@ -87,9 +88,10 @@ function withMeleeSwingSound(
     actor: GameCharacter,
     event: StartedCombatAction
 ): StartedCombatAction {
-    const punches =
-        actor.archetype === 'skeleton' && actor.equipment.weapon === undefined
-    if (event.delivery !== 'melee_physical' || punches) {
+    if (
+        event.delivery !== 'melee_physical' ||
+        usesUnarmedAnimation(actor.archetype, actor.equipment.weapon)
+    ) {
         return event
     }
     return withWorldSound(event, 'attack', actor.locationId, actor.position, {

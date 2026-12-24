@@ -14,13 +14,16 @@ export function charactersInLocation(
     characters: Map<string, GameCharacter>,
     locationId: string
 ): Map<string, GameCharacter> {
-    return new Map(
-        [...characters].filter(
-            ([, character]) =>
-                character.locationId === locationId &&
-                !character.tags.has('offline')
-        )
-    )
+    const local = new Map<string, GameCharacter>()
+    for (const [id, character] of characters) {
+        if (
+            character.locationId === locationId &&
+            !character.tags.has('offline')
+        ) {
+            local.set(id, character)
+        }
+    }
+    return local
 }
 
 export function createRoomTargetFinder(

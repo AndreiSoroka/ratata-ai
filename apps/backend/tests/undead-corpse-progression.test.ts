@@ -15,6 +15,7 @@ import { createSkeleton } from '../src/game/spawns'
 import { graveNavigation, roomLifeFixture } from './graveTestHelpers'
 import { controlledNpcProvider, miraId, npcReply } from './npcAiRuntimeFixture'
 import { joinScenarioRoom } from './scenarioRoomHelpers'
+import { withDungeonEntrance } from './wildernessFixture'
 
 const startsAt = 10_000
 const returnDelay = 60_000
@@ -113,7 +114,7 @@ it('counts the collected bone even if someone else defeated the skeleton', async
     vi.useFakeTimers()
     let now = startsAt
     const provider = controlledNpcProvider()
-    const room = new GameRoom(graveNavigation(), {
+    const room = new GameRoom(withDungeonEntrance(graveNavigation()), {
         worldClock: () => now,
         ai: {
             provider,

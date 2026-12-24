@@ -1,5 +1,5 @@
 import { type LocalizedMessage, localizedTextPair } from './locales'
-import { npcNameMessage } from './npcNames'
+import { GENERATED_NPC_NAMES, npcNameMessage } from './npcNames'
 import { npcStatusText } from './npcStatusText'
 import type { WorkRequestSnapshot } from './workerRequests'
 import {
@@ -225,6 +225,28 @@ export function npcQuestMessage(
     return key === undefined ? undefined : { key }
 }
 
+const workerEnemies: Partial<
+    Record<
+        WorkRequestSnapshot['requiredTrophyItemId'],
+        { name: Pair; description: string }
+    >
+> = {
+    slime_heart: {
+        name: GENERATED_NPC_NAMES.slime,
+        description: 'a hostile slime',
+    },
+    bone: { name: GENERATED_NPC_NAMES.skeleton, description: 'a skeleton' },
+    wolf_fang: { name: GENERATED_NPC_NAMES.wolf, description: 'a wolf' },
+}
+
+export function workerEnemyMessage(request: WorkRequestSnapshot) {
+    const name = workerEnemies[request.requiredTrophyItemId]?.name
+    return localizedTextPair(
+        request.enemyName,
+        name?.[0] === request.enemyName ? name[1] : request.enemyName
+    )
+}
+
 export function workerQuestMessages(
     request: WorkRequestSnapshot,
     source: 'npc' | 'guild'
@@ -238,11 +260,8 @@ export function workerQuestMessages(
         worker,
         enemy: localizedTextPair(
             request.enemyName,
-            request.requiredTrophyItemId === 'slime_heart'
-                ? 'a hostile slime'
-                : request.requiredTrophyItemId === 'bone'
-                  ? 'a skeleton'
-                  : request.enemyName
+            workerEnemies[request.requiredTrophyItemId]?.description ??
+                request.enemyName
         ),
         location: localizedTextPair(
             request.locationName,

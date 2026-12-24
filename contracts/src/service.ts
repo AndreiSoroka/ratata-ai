@@ -1,4 +1,4 @@
-export const CONTRACT_PROTOCOL_VERSION = '0.27.0'
+export const CONTRACT_PROTOCOL_VERSION = '0.28.0'
 
 export type ContractProtocolVersion = typeof CONTRACT_PROTOCOL_VERSION
 

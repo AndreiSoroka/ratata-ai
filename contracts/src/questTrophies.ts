@@ -15,6 +15,13 @@ export const TROPHY_ITEM_DEFINITIONS = {
         description:
             'Сердце враждебного слизня. Принеси Мире три сердца для «Зачистки троп» и ещё три для Колокола памяти.',
     },
+    wolf_fang: {
+        id: 'wolf_fang',
+        name: 'Волчий клык',
+        maxStack: 1,
+        description:
+            'Трофей с поверженного волка. Если работник заметил волка, принеси Мире один клык и доложи о расчистке.',
+    },
     zombie_heart: {
         id: 'zombie_heart',
         name: 'Сердце зомби',
@@ -29,4 +36,5 @@ export const HOSTILE_TROPHY_ITEMS: Partial<Record<CharacterArchetype, ItemId>> =
     {
         skeleton: 'bone',
         slime: 'slime_heart',
+        wolf: 'wolf_fang',
     }

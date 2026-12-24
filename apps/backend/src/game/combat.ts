@@ -12,6 +12,7 @@ import type { CityPortals } from './cityPortals'
 import { buildAttackZones, isInZones } from './combatGeometry'
 import { canAttackCharacter } from './combatTargets'
 import type { DungeonSecrets } from './dungeonSecrets'
+import { allowsWildlifeContact } from './factions'
 import type { GraveCombatContext } from './graveRules'
 import { activeMagicChannel, magicAttackWindingUp } from './magicState'
 import type { MovementLeg } from './movement'
@@ -70,6 +71,7 @@ export function availableToStartAttack(
 export function availableToAttack(actor: GameCharacter, now: number): boolean {
     return (
         actor.alive &&
+        actor.archetype !== 'hare' &&
         actor.trainingTarget === undefined &&
         !actor.tags.has('offline') &&
         !actor.tags.has('state.retired') &&
@@ -97,6 +99,7 @@ export function isAttackContactAvailable(
 ): boolean {
     return (
         actor !== target &&
+        allowsWildlifeContact(actor, target) &&
         target.alive &&
         !target.tags.has('offline') &&
         !target.tags.has('state.retired') &&

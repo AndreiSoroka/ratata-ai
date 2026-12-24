@@ -198,54 +198,24 @@ it('cancels a busy retry and rejects stale or duplicate replies after another at
     f.runtime.close()
 })
 
-it.each(['0.1.0', '0.2.0', '0.15.0'])(
-    'rejects protocol %s before delivering legacy resource snapshots to presentation',
+it.each(['0.1.0', '0.2.0', '0.15.0', '0.26.0', '0.27.0'])(
+    'rejects protocol %s before delivering snapshots to presentation',
     (protocolVersion) => {
-        const sockets: EventTarget[] = []
-        const close = vi.fn<() => void>()
-        class TestSocket extends EventTarget {
-            public close = close
-            public constructor() {
-                super()
-                sockets.push(this)
-            }
-        }
-        vi.stubGlobal('WebSocket', TestSocket)
-        const onSnapshot = vi.fn<() => void>(),
-            onWorldInit = vi.fn<() => void>(),
-            onError = vi.fn<(message: string) => void>()
-        const socket = new RuntimeSocket({
-            isStopped: () => false,
-            onSnapshot,
-            onWorldInit,
-            onError,
-            onEvent: vi.fn<(event: GameEventPayload) => void>(),
-            onStatus: vi.fn<(status: string) => void>(),
-        })
-        socket.connect('Hero')
-        sockets[0]!.dispatchEvent(
-            new MessageEvent('message', {
-                data: JSON.stringify({
-                    type: 'world_init',
-                    protocolVersion,
-                    snapshot: { characters: [] },
-                }),
-            })
-        )
-        sockets[0]!.dispatchEvent(
-            new MessageEvent('message', {
-                data: JSON.stringify({ type: 'snapshot', snapshot: { characters: [] } }),
-            })
-        )
-        expect(close).toHaveBeenCalledOnce()
-        expect(onError).toHaveBeenCalledWith(
+        const f = socketFixture()
+        f.runtime.connect('Hero')
+        const socket = f.sockets[0]!
+        socket.receive({ ...initial, protocolVersion })
+        socket.receive({ type: 'snapshot', streamId: 1, seq: 1, snapshot: initial.snapshot })
+        expect(socket.close).toHaveBeenCalledOnce()
+        expect(f.onError).toHaveBeenCalledExactlyOnceWith(
             expect.stringContaining('Перезапустите сервер'),
             'protocol'
         )
-        expect(onSnapshot).not.toHaveBeenCalled()
-        expect(onWorldInit).not.toHaveBeenCalled()
+        expect(f.onSnapshot).not.toHaveBeenCalled()
+        expect(f.onWorldInit).not.toHaveBeenCalled()
     }
 )
+
 it('ignores late messages from a retired client runtime after starting another life', () => {
     const sockets: EventTarget[] = []
     class TestSocket extends EventTarget {

@@ -6,6 +6,8 @@ import { attemptAttack, resolvePendingAttackHit } from '../src/game/combat'
 import { createItemInstance, equipDirect } from '../src/game/inventory'
 import { GameRoom } from '../src/game/room'
 import { required } from './containerTestHelpers'
+import { graveNavigation } from './graveTestHelpers'
+import { withDungeonEntrance } from './wildernessFixture'
 import { WorkerSimulation } from './workerRequestFixture'
 
 it.each(['farmer', 'lumberjack', 'miner'] as const)(
@@ -150,7 +152,7 @@ it('retains the attack on a fallen worker without publishing a report', () => {
 })
 
 it('routes the resolved attack into worker requests through the room event pipeline', () => {
-    const room = new GameRoom()
+    const room = new GameRoom(withDungeonEntrance(graveNavigation()))
     try {
         const worker = required(room.getCharacter('npc_farmer_1'))
         const enemy = required(
