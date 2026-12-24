@@ -71,9 +71,10 @@ export class StarvationGraves {
                     )
                     .map((source) => graveBounds(source.definition.position)),
             ]
+            const navigation = context.navigation(locationId)
             const position = finalGravePosition(
                 definition.position,
-                context.navigation(locationId),
+                navigation,
                 occupied
             )
             if (position === undefined) {
@@ -94,6 +95,7 @@ export class StarvationGraves {
                 source.firstMasteryPath = pending.firstMasteryPath
             }
             this.sources.set(id, source)
+            navigation.terrain.replace(id, graveBounds(position))
             this.pending.delete(id)
         }
     }

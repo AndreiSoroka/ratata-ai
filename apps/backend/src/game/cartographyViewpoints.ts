@@ -1,137 +1,146 @@
-import type { Vector2 } from '@my-game-ratata/contracts'
+import type {
+    AdventureResourceNode,
+    CartographySurfaceDrawing,
+    Vector2,
+} from '@my-game-ratata/contracts'
 
 import { seededRoll } from '../../../../scripts/generate-dungeons.mjs'
-import { containsBuildingPoint } from './mapBuildings'
+import { authoredGround, surveyGround } from './cartographyGround'
 import type { NavigationService } from './navigation'
+import type { TiledMap } from './navigationGrid'
 
 export interface CartographySurveyPoint {
     id: string
     position: Vector2
+    recordId?: string
 }
 
-const steps: readonly Vector2[] = [
-    { x: 0, y: -1 },
-    { x: 1, y: 0 },
-    { x: 0, y: 1 },
-    { x: -1, y: 0 },
-]
-
-export function cartographyViewpoints(
-    locationId: string,
-    navigation: NavigationService,
-    seed: string
-): CartographySurveyPoint[] {
-    const { width, height } = navigation.grid
-    const random = seededRoll(`cartography:${seed}:${locationId}`)
-    const walkable = surfaceReachableTiles(navigation)
-    const landmarks = (navigation.grid.landmarks ?? [])
-        .filter(({ kind }) => !kind.startsWith('ash_'))
-        .map(({ position }) => position)
-    const result: CartographySurveyPoint[] = []
-    for (let quadrant = 0; quadrant < 4; quadrant++) {
-        const centerX = width * ((quadrant % 2) * 0.5 + 0.19 + random(11) / 100)
-        const centerY =
-            height * (Math.floor(quadrant / 2) * 0.5 + 0.19 + random(11) / 100)
-        const tile = closestViewpoint(
-            navigation,
-            walkable,
-            {
-                x: centerX,
-                y: centerY,
-            },
-            result,
-            landmarks
-        )
-        if (tile !== undefined) {
-            result.push({
-                id: `${locationId}:survey:${String(quadrant + 1)}`,
-                position: navigation.tileToWorld(tile),
-            })
-        }
-    }
-    return result
+export interface SurfaceViewpoint extends CartographySurveyPoint {
+    recordId: string
 }
 
-function surfaceReachableTiles(navigation: NavigationService): Vector2[] {
-    const { width, height } = navigation.grid
-    const start = navigation.findWalkableTileNear({ x: width / 2, y: 0 })
-    if (start === undefined) {
-        return []
-    }
-    const queue = [start]
-    const visited = new Uint8Array(width * height)
-    visited[start.y * width + start.x] = 1
-    for (const { x, y } of queue) {
-        for (const step of steps) {
-            const neighbor = { x: x + step.x, y: y + step.y }
-            const next = neighbor.y * width + neighbor.x
-            if (visited[next] !== 0 || navigation.isSolidTile(neighbor)) {
-                continue
-            }
-            visited[next] = 1
-            queue.push(neighbor)
-        }
-    }
-    return queue
+interface SurveyLayout {
+    revision: number
+    cells: Array<number | undefined>
+    points: SurfaceViewpoint[]
 }
 
-function closestViewpoint(
-    navigation: NavigationService,
-    walkable: readonly Vector2[],
-    center: Vector2,
-    chosen: readonly CartographySurveyPoint[],
-    landmarks: readonly Vector2[]
-): Vector2 | undefined {
-    const {
-        width,
-        height,
-        tileWidth,
-        tileHeight,
-        buildings = [],
-    } = navigation.grid
-    const spacing = Math.min(width, height) * 0.17
-    let best: Vector2 | undefined
-    let bestScore = Infinity
-    for (const tile of walkable) {
-        const { x, y } = tile
-        if (x < 3 || y < 3 || x >= width - 3 || y >= height - 3) {
-            continue
+const minimumSeparation = 0.17
+
+export class CartographyViewpoints {
+    private readonly authored: Uint8Array
+    private readonly layouts = new WeakMap<
+        { readonly id: string },
+        SurveyLayout
+    >()
+    private ground?: ReturnType<typeof surveyGround>
+    private revision = -1
+
+    public constructor(
+        private readonly locationId: string,
+        private readonly seed: string,
+        private readonly navigation: NavigationService,
+        map: TiledMap,
+        private readonly drawing: CartographySurfaceDrawing,
+        plants: readonly AdventureResourceNode[]
+    ) {
+        this.authored = authoredGround(navigation, map, drawing, plants)
+    }
+
+    public for(actor: { readonly id: string }): readonly SurfaceViewpoint[] {
+        const previous = this.layouts.get(actor)
+        const revision = this.navigation.terrain.revision
+        if (previous?.revision === revision) {
+            return previous.points
         }
-        const position = navigation.tileToWorld(tile)
-        if (
-            chosen.some(
-                (point) =>
-                    Math.hypot(
-                        (point.position.x - position.x) / tileWidth,
-                        (point.position.y - position.y) / tileHeight
-                    ) < spacing
-            ) ||
-            buildings.some(({ bounds }) =>
-                containsBuildingPoint(bounds, position)
+        if (this.ground === undefined || this.revision !== revision) {
+            this.ground = surveyGround(
+                this.navigation,
+                this.drawing.road,
+                this.authored
             )
+            this.revision = revision
+        }
+
+        const { available, quarters } = this.ground
+        if (
+            previous?.cells.every(
+                (cell) => cell !== undefined && available.has(cell)
+            ) === true
         ) {
-            continue
+            previous.revision = revision
+            return previous.points
         }
-        const open = steps.filter(
-            (step) => !navigation.isSolidTile({ x: x + step.x, y: y + step.y })
-        ).length
-        if (open < 3) {
-            continue
-        }
-        const nearLandmark = landmarks.some(
-            (landmark) =>
-                Math.hypot(landmark.x - position.x, landmark.y - position.y) <=
-                    tileWidth * 6 &&
-                navigation.hasLineOfSight(position, landmark)
+        // Reserve all surviving positions before replacing any lost flag.
+        const cells = quarters.map((_, slot) => {
+            const cell = previous?.cells[slot]
+            return cell !== undefined && available.has(cell) ? cell : undefined
+        })
+        // Give every cell a stable rank. Opening a door or clearing a distant
+        // obstacle must not shift all subsequent indices in the random draw.
+        const { width, height } = this.drawing
+        const random = seededRoll(
+            `cartography:${this.seed}:${this.locationId}:${actor.id}`
         )
-        const score =
-            Math.hypot(x - center.x, y - center.y) +
-            (4 - open) * 4 -
-            (nearLandmark ? 3 : 0)
-        if (score < bestScore) {
-            bestScore = score
-            best = tile
+        const ranks = new Uint32Array(width * height)
+        for (let cell = 0; cell < ranks.length; cell++) {
+            ranks[cell] = random(2 ** 32)
         }
+        for (const [slot, candidates] of quarters.entries()) {
+            cells[slot] ??= this.pick(candidates, cells, ranks)
+        }
+        for (const [slot, cell] of cells.entries()) {
+            if (cell === undefined) {
+                cells[slot] = this.pick(available, cells, ranks)
+            }
+        }
+
+        const points = cells.flatMap((cell, slot) => {
+            if (cell === undefined) {
+                return []
+            }
+            const recordId = `${this.locationId}:survey:${actor.id}:${String(slot)}`
+            return [
+                {
+                    recordId,
+                    id: `${recordId}:${String(cell)}`,
+                    position: this.navigation.tileToWorld({
+                        x: cell % width,
+                        y: Math.floor(cell / width),
+                    }),
+                },
+            ]
+        })
+        this.layouts.set(actor, { revision, cells, points })
+        return points
     }
-    return best
+
+    private pick(
+        candidates: Iterable<number>,
+        chosen: ReadonlyArray<number | undefined>,
+        ranks: Uint32Array
+    ): number | undefined {
+        const { width, height } = this.drawing
+        const spacing = Math.min(width, height) * minimumSeparation
+        let best: number | undefined
+        let highest = -1
+        for (const cell of candidates) {
+            const rank = ranks[cell] ?? 0
+            if (
+                rank > highest &&
+                chosen.every(
+                    (other) =>
+                        other === undefined ||
+                        Math.hypot(
+                            (cell % width) - (other % width),
+                            Math.floor(cell / width) - Math.floor(other / width)
+                        ) >= spacing
+                )
+            ) {
+                best = cell
+                highest = rank
+            }
+        }
+        return best
+    }
 }

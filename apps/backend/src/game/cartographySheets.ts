@@ -195,8 +195,8 @@ function localDrawingView(
     const pointSheets = (point: CartographySurveyPoint) =>
         sheets
             .filter(({ document }) =>
-                dungeonId === undefined
-                    ? document.surveys[id]?.includes(point.id) === true ||
+                point.recordId !== undefined
+                    ? document.surveys[id]?.includes(point.recordId) === true ||
                       document.areas.some((area) => area.id === id)
                     : document.floors.some(
                           (floor) =>
@@ -207,7 +207,8 @@ function localDrawingView(
             .map(({ instanceId }) => instanceId)
     return {
         surveys: visiblePoints().map((point) => ({
-            ...point,
+            id: point.id,
+            position: point.position,
             recordedOn: pointSheets(point),
         })),
         ...(dungeonId === undefined

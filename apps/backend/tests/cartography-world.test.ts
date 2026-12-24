@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 
 import {
+    type AdventureResourceNode,
     CENTER_LOCATION_ID,
+    containerBounds,
     GRID_SIZE,
     ironMineLocation,
     worldLocationNeighbor,
@@ -13,6 +15,7 @@ import {
     cartographyRoomAt,
 } from '../src/game/cartographyWorld'
 import { readTiledMap } from '../src/game/navigationGrid'
+import { travelZoneBounds } from '../src/game/travelZone'
 import { WorldLocations } from '../src/game/worldLocations'
 import { WorldMaps } from '../src/game/worldMaps'
 import { waterComponents } from './waterComponents'
@@ -277,6 +280,147 @@ function checkRegionalConnections(maps: WorldMaps) {
     expect(reachable).toEqual(new Set(edges.keys()))
 }
 
+function checkAllViewpoints(maps: WorldMaps) {
+    const world = new WorldLocations(
+        maps.navigation(CENTER_LOCATION_ID),
+        undefined,
+        maps
+    )
+    const { resourceNodes } = maps.adventureData()
+    assert(resourceNodes !== undefined)
+    const resources = Map.groupBy(resourceNodes, (node) => node.locationId)
+    for (const { id } of maps.surfaceLocations) {
+        checkViewpoints(maps, id, resources.get(id) ?? [], world)
+    }
+}
+
+function viewpointTerrain(
+    maps: WorldMaps,
+    id: string,
+    resources: AdventureResourceNode[]
+) {
+    const navigation = maps.navigation(id)
+    const asset = maps.asset(maps.epoch, id)
+    const drawing = maps.cartographySurface(id)?.drawing
+    assert(asset !== undefined && drawing !== undefined, id)
+    const map = readTiledMap(JSON.parse(asset.body))
+    const occupied = new Set(drawing.water)
+    const bounds = [...(navigation.grid.plotPlacementObstacles ?? [])]
+    for (const node of [...resources, ...(navigation.grid.landmarks ?? [])]) {
+        occupied.add(cartographyCell(navigation, node.position))
+    }
+    for (const passage of navigation.grid.dungeonPassages ?? []) {
+        bounds.push(travelZoneBounds(passage))
+        occupied.add(cartographyCell(navigation, passage.arrival))
+    }
+    for (const { name, objects, data } of map.layers) {
+        if (name === 'Farm plots') {
+            const { width } = navigation.grid
+            for (const bed of objects ?? []) {
+                const center = cartographyCell(navigation, bed)
+                for (const row of [center - width, center, center + width]) {
+                    occupied
+                        .add(row - 1)
+                        .add(row)
+                        .add(row + 1)
+                }
+            }
+        }
+        if (
+            ['Depth props', 'Harvest sources', 'Fortifications'].includes(name)
+        ) {
+            bounds.push(...(objects ?? []))
+        }
+        if (
+            [
+                'Building covers',
+                'Ruins',
+                'Bridges',
+                'Trees and landmarks',
+                'Flowers and rubble',
+            ].includes(name)
+        ) {
+            data?.forEach((tile, cell) => {
+                if (tile !== 0) {
+                    occupied.add(cell)
+                }
+            })
+        }
+    }
+    for (const rectangle of bounds) {
+        for (const cell of navigation.cellsInBounds(rectangle)) {
+            occupied.add(cell)
+        }
+    }
+    return { navigation, occupied, road: drawing.road }
+}
+
+function checkViewpoints(
+    maps: WorldMaps,
+    id: string,
+    resources: AdventureResourceNode[],
+    world: WorldLocations
+) {
+    const { navigation, occupied, road } = viewpointTerrain(maps, id, resources)
+    for (const chest of world.get(id).inventory.snapshotChests()) {
+        if (chest.kind === 'cart') {
+            continue
+        }
+        for (const cell of navigation.cellsInBounds(
+            chest.bounds ?? containerBounds(chest.position)
+        )) {
+            occupied.add(cell)
+        }
+    }
+    const { width, height, solid } = navigation.grid
+    const start = road.find((cell) => {
+        const x = cell % width
+        const y = Math.floor(cell / width)
+        return x === 0 || y === 0 || x === width - 1 || y === height - 1
+    })
+    assert(start !== undefined, id)
+    const origin = navigation.tileToWorld({
+        x: start % width,
+        y: Math.floor(start / width),
+    })
+    for (const actor of [{ id: 'alice' }, { id: 'player_1' }]) {
+        const points = maps.cartographyViewpoints(id, actor, navigation)
+        const tiles = points.map(({ position }) =>
+            navigation.worldToTile(position)
+        )
+        const quadrants = new Set<number>()
+        assert.equal(points.length, 4, id)
+        assert.equal(new Set(points.map((point) => point.id)).size, 4, id)
+        assert.equal(new Set(points.map((point) => point.recordId)).size, 4, id)
+        for (const [index, { x, y }] of tiles.entries()) {
+            const label = `${id} ${actor.id} at ${String(x)},${String(y)}`
+            quadrants.add(Number(x >= width / 2) + 2 * Number(y >= height / 2))
+            assert(x >= 3 && x < width - 3 && y >= 3 && y < height - 3, label)
+            const target = navigation.tileToWorld({ x, y })
+            assert.deepEqual(points[index]?.position, target, label)
+            assert(navigation.findPathWorld(origin, target).length > 0, label)
+            for (let dy = -1; dy <= 1; dy++) {
+                for (let dx = -1; dx <= 1; dx++) {
+                    const cell = (y + dy) * width + x + dx
+                    assert.equal(solid[cell], false, label)
+                    assert(
+                        !occupied.has(cell),
+                        `${label} overlaps ${String(cell)}`
+                    )
+                }
+            }
+            for (const prior of tiles.slice(0, index)) {
+                assert(
+                    Math.hypot(x - prior.x, y - prior.y) >=
+                        Math.min(width, height) * 0.17,
+                    label
+                )
+            }
+        }
+        assert.equal(quadrants.size, 4, id)
+    }
+}
+
 // Include both lake-to-lake rivers and mouths at the outer boundary.
 it.each(['survey-sunset', 'survey-sunrise', 'fortifications-browser-2026'])(
     'matches roads, bridges and waterways and reaches all four viewpoints from a real exit for %s',
@@ -284,38 +428,7 @@ it.each(['survey-sunset', 'survey-sunrise', 'fortifications-browser-2026'])(
         const maps = new WorldMaps({ seed })
         checkRegionalConnections(maps)
         checkRiverCourse(maps)
-        for (const { id } of maps.surfaceLocations) {
-            const surface = maps.cartographySurface(id)
-            assert(surface !== undefined)
-            expect(new Set(surface.points.map((point) => point.id)).size).toBe(
-                4
-            )
-            const navigation = maps.navigation(id)
-            const { width, height, tileWidth, tileHeight } = navigation.grid
-            const start = surface.drawing.road.find((cell) => {
-                const x = cell % width
-                const y = Math.floor(cell / width)
-                return x === 0 || y === 0 || x === width - 1 || y === height - 1
-            })
-            assert(start !== undefined, id)
-            const origin = navigation.tileToWorld({
-                x: start % width,
-                y: Math.floor(start / width),
-            })
-            for (const [index, { position }] of surface.points.entries()) {
-                expect(
-                    navigation.findPathWorld(origin, position).length
-                ).toBeGreaterThan(0)
-                for (const prior of surface.points.slice(0, index)) {
-                    expect(
-                        Math.hypot(
-                            (position.x - prior.position.x) / tileWidth,
-                            (position.y - prior.position.y) / tileHeight
-                        )
-                    ).toBeGreaterThanOrEqual(Math.min(width, height) * 0.17)
-                }
-            }
-        }
+        checkAllViewpoints(maps)
     }
 )
 
@@ -361,9 +474,14 @@ it('draws the generated surface and keeps landmark positions reproducible', () =
     }
 })
 
+it('provides clear, reachable viewpoints on the debug map', () => {
+    checkAllViewpoints(
+        new WorldMaps({ seed: 'survey-debug', profile: 'debug' })
+    )
+})
+
 it('keeps secret room boundaries off the public map and uses them only after opening the wall', () => {
     const maps = new WorldMaps({ seed: 'survey-debug', profile: 'debug' })
-    expect(maps.cartographySurface(CENTER_LOCATION_ID)?.points).toHaveLength(4)
     const floorId = 'dungeon-debug-shallow'
     const world = new WorldLocations(
         maps.navigation(CENTER_LOCATION_ID),

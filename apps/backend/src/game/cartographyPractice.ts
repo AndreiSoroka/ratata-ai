@@ -1,6 +1,6 @@
 import { CARTOGRAPHY_STARS as stars } from '@my-game-ratata/contracts'
 
-import type { FieldAction, FinishedSheet } from './cartographySurvey'
+import type { FinishedSheet } from './cartographySurvey'
 import type { GameCharacter } from './character'
 interface CartographyPractice {
     area: Set<string>
@@ -13,12 +13,11 @@ const practices = new WeakMap<GameCharacter, CartographyPractice>()
 
 export function recordDrawing(
     actor: GameCharacter,
-    message: FieldAction,
     result: FinishedSheet
 ): void {
     const practice = practiceFor(actor)
-    if (message.action === 'survey') {
-        practice.viewpoints.add(message.pointId)
+    if (result.recordId !== undefined) {
+        practice.viewpoints.add(result.recordId)
     }
     const discovery = result.discovery
     if (discovery?.kind === 'room') {
