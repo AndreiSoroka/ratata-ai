@@ -98,6 +98,8 @@ it('ignores hidden, absent, distant, dead and unsupported victims', () => {
         actor('lich', 16, { creatureType: 'undead' }),
         actor('skeleton', 16, { archetype: 'skeleton', creatureType: 'undead' }),
         actor('slime', 16, { archetype: 'slime', creatureType: 'ooze' }),
+        actor('wolf', 16, { archetype: 'wolf', creatureType: 'beast' }),
+        actor('hare', 16, { archetype: 'hare', creatureType: 'beast' }),
         actor('dummy', 16, { creatureType: 'construct' }),
         actor('corpse', 16, { alive: false }),
         actor('hidden', 16, { archetype: 'fat_zombie', creatureType: 'undead' }),

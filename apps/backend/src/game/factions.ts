@@ -3,6 +3,17 @@ import type { GameCharacter } from './character'
 import { hasRetaliationRight } from './crimeRelations'
 import { hasGroupHostility, hasPersonalHostility } from './personalHostility'
 
+/** A hare is prey only for wolves, including when a strike can hit bystanders. */
+export function allowsWildlifeContact(
+    actor: GameCharacter,
+    target: GameCharacter
+): boolean {
+    return (
+        actor.archetype !== 'hare' &&
+        (target.archetype !== 'hare' || actor.archetype === 'wolf')
+    )
+}
+
 export function canTargetByFaction(
     actor: GameCharacter,
     target: GameCharacter,
@@ -10,6 +21,7 @@ export function canTargetByFaction(
 ): boolean {
     if (
         actor.id === target.id ||
+        !allowsWildlifeContact(actor, target) ||
         ashSkeletonBond(actor)?.owner === target ||
         ashSkeletonBond(target)?.owner === actor
     ) {
@@ -33,6 +45,7 @@ export function isPveOpponent(
 ): boolean {
     return (
         actor !== target &&
+        allowsWildlifeContact(actor, target) &&
         combatFaction(actor) !== combatFaction(target) &&
         factionEnemy(actor, target)
     )

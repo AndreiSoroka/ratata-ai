@@ -276,8 +276,7 @@ describe('game room location and life integration', () => {
     it('selects visible targets and resolves hits only inside the actor location', () => {
         const room = openRoom()
         const observer = hero('observer', 'map-3-2')
-        // Skeleton spawns are clipped to the southeast corner of this 20×20 grid.
-        observer.position = room.navigation.tileToWorld({ x: 18, y: 18 })
+        observer.position = room.navigation.tileToWorld({ x: 11, y: 8 })
         const near = room.findVisibleTarget(observer, 100)
         observer.locationId = 'map-0-0'
         const far = room.findVisibleTarget(observer, 100)

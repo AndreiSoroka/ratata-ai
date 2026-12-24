@@ -18,6 +18,7 @@ import {
     applyEncounterDifficulty,
     createLocationEnemies,
 } from '../src/game/worldSpawns'
+import { withDungeonEntrance } from './wildernessFixture'
 
 function openMap(id = 'region-test'): NavigationService {
     return new NavigationService({
@@ -82,7 +83,7 @@ describe('wilderness encounter tiers and travel', () => {
                 throw new Error('Missing danger band')
             }
             const monsters = createLocationEnemies(
-                openMap(location.id),
+                withDungeonEntrance(openMap(location.id)),
                 location
             )
             const skeletons = monsters.filter(
@@ -130,7 +131,7 @@ describe('wilderness encounter tiers and travel', () => {
             throw new Error('Missing location')
         }
         const character = createLocationEnemies(
-            openMap(location.id),
+            withDungeonEntrance(openMap(location.id)),
             location
         )[0]?.character
         if (character === undefined) {

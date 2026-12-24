@@ -1,4 +1,4 @@
-import type { GameEventPayload, WorldSnapshot } from '@my-game-ratata/contracts'
+import type { GameEventPayload } from '@my-game-ratata/contracts'
 
 import { expireAshExhaustion } from './ashExhaustion'
 import type { GameCharacter } from './character'
@@ -33,6 +33,7 @@ import { prepareRoomStopCorrections } from './roomStopCorrections'
 import { wellVisitsFor } from './roomWellVisits'
 import { advanceSavvaTerritory, SAVVA_ID } from './savvaTerritory'
 import type { TheftService } from './theft'
+import { prepareWildlifePerception } from './wildlifeController'
 import type { WorldLocations } from './worldLocations'
 
 export interface SimulationContext {
@@ -62,11 +63,7 @@ export interface SimulationContext {
     parties: PartyService
     theft: TheftService
     room: GameRoom
-    snapshot: (
-        now: number,
-        locationId: string | undefined,
-        playerId: string | undefined
-    ) => WorldSnapshot
+    snapshot: GameRoom['snapshot']
     world: WorldLocations
 }
 
@@ -105,6 +102,7 @@ export function advanceRoomSimulation(context: SimulationContext): void {
             context.onEvents(advanceMagicChannel(character, abilityContext))
         }
     }
+    prepareWildlifePerception(room, characters.values(), now)
     const yielding = advanceControllers(context, reacting, conversations)
     stops?.observeCombat()
     const roadRecovery = trackRoadPrayerRecovery(characters.values(), onEvents)
@@ -185,6 +183,7 @@ function resolveWorldCombatAndLife(context: SimulationContext): void {
         onEvents(interruptions)
     }
     life.advance(now, (actor, at) => room.abilityContextFor(actor, at))
+    context.world.wildlife?.advance(now)
     slimeFeedingFor(room)?.advanceAll(characters.values(), now, onEvents)
     for (const character of characters.values()) {
         refreshAstralSatiety(character, room)

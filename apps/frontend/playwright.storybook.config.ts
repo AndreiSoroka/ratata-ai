@@ -43,7 +43,8 @@ export default defineConfig({
         },
     ],
     webServer: {
-        command: `VITE_GAME_AUDIO_MUTED=1 node node_modules/storybook/dist/bin/dispatcher.js dev -p ${serverPort} -h 127.0.0.1 --ci --no-open`,
+        command: `node node_modules/storybook/dist/bin/dispatcher.js dev -p ${serverPort} -h 127.0.0.1 --ci --no-open`,
+        env: { VITE_GAME_AUDIO_MUTED: '1' },
         reuseExistingServer: true,
         timeout: 60 * 1000,
         url: storybookUrl,

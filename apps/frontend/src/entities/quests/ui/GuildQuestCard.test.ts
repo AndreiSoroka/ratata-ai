@@ -1,4 +1,9 @@
-import { type GuildQuestSnapshot, guildQuestText } from '@my-game-ratata/contracts'
+import {
+    type GuildQuestSnapshot,
+    guildQuestText,
+    workerQuestMessages,
+    type WorkRequestSnapshot,
+} from '@my-game-ratata/contracts'
 import { mount } from '@vue/test-utils'
 import { afterEach, expect, it } from 'vitest'
 
@@ -128,6 +133,32 @@ it.each([
         card.unmount()
     }
 })
+
+it.each([
+    ['ru', 'Волк', 'Волчий клык × 1', 'мешает Волк'],
+    ['en', 'Wolf', 'Wolf fang × 1', 'because of a wolf'],
+] as const)(
+    'shows the wolf and its fang in the worker contract in %s',
+    (locale, enemy, trophy, reason) => {
+        setGameLocale(locale)
+        const workRequest: WorkRequestSnapshot = {
+            ...job.workRequest!,
+            enemyName: 'Волк',
+            requiredTrophyItemId: 'wolf_fang',
+        }
+        const card = mount(GuildQuestCard, {
+            props: { job: { ...job, ...workerQuestMessages(workRequest, 'guild'), workRequest } },
+        })
+        try {
+            expect(card.findAll('dd').map((field) => field.text())).toContain(enemy)
+            expect(card.text()).toContain(reason)
+            expect(card.get('li').text()).toBe(trophy)
+            expect(card.get('li img').attributes('src')).toBe('/game/assets/items/wolf_fang.svg')
+        } finally {
+            card.unmount()
+        }
+    }
+)
 
 it.each([
     ['ru', 'Где замечен враг', 'Северные предместья', 'Северная застава'],

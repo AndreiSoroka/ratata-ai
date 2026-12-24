@@ -5,10 +5,15 @@ import { defineConfig, devices } from '@playwright/test'
 
 import { russianGameStorageState } from './e2e/game-locale-fixture'
 
+interface AppPlaywrightOptions {
+    graveOnly?: boolean
+    portOffset?: number
+    graveViewport?: 'desktop' | 'mobile'
+    networkLogFile?: string
+}
+
 /** Share browser/server settings while destructive source-lifecycle tests get a fresh world. */
-export function createAppPlaywrightConfig(
-    options: { graveOnly?: boolean; portOffset?: number; graveViewport?: 'desktop' | 'mobile' } = {}
-) {
+export function createAppPlaywrightConfig(options: AppPlaywrightOptions = {}) {
     const graveOnly = options.graveOnly ?? false
     const offset = options.portOffset ?? 0
     const backendPort = readPortEnv('E2E_BACKEND_PORT', 3500, offset)
@@ -60,8 +65,9 @@ export function createAppPlaywrightConfig(
                 // No watch: a source/test-file write must not reset an ongoing test world.
                 command: 'bun run --cwd ../backend start:e2e',
                 env: {
-                    ...backendEnvironment(),
-                    GAME_NETWORK_LOG_FILE: resolve('test-results', phase, 'network.jsonl'),
+                    ...backendEnvironment(graveOnly),
+                    GAME_NETWORK_LOG_FILE:
+                        options.networkLogFile ?? resolve('test-results', phase, 'network.jsonl'),
                     PORT: String(backendPort),
                     GAME_LOCAL_ADMIN_PORT: String(adminPort),
                     GAME_LOCAL_ADMIN_ORIGIN: `http://127.0.0.1:${String(frontendPort)}`,
@@ -78,8 +84,8 @@ export function createAppPlaywrightConfig(
                 reuseExistingServer: false,
             },
             {
-                command: `VITE_GAME_AUDIO_MUTED=1 VITE_BACKEND_WS_URL=ws://127.0.0.1:${String(backendPort)}/ws bun run dev -- --port ${String(frontendPort)}`,
-                env: { VITE_NPC_AI_SETTINGS_URL: settingsUrl },
+                command: `bun run dev -- --port ${String(frontendPort)}`,
+                env: frontendEnvironment(backendPort, settingsUrl),
                 port: frontendPort,
                 reuseExistingServer: false,
             },
@@ -87,11 +93,22 @@ export function createAppPlaywrightConfig(
     })
 }
 
-function backendEnvironment(): Record<string, string> {
+function frontendEnvironment(backendPort: number, settingsUrl: string) {
+    return {
+        VITE_GAME_AUDIO_MUTED: '1',
+        VITE_BACKEND_WS_URL: `ws://127.0.0.1:${String(backendPort)}/ws`,
+        VITE_NPC_AI_SETTINGS_URL: settingsUrl,
+    }
+}
+
+function backendEnvironment(graveOnly: boolean): Record<string, string> {
     // Ordinary UI cases start with an active bell. Story cases can override the world seed.
     return {
         GAME_SPEECH_TRANSLATION: process.env['E2E_REAL_TRANSLATION'] === '1' ? '1' : '0',
-        GAME_WORLD_SEED: process.env['GAME_WORLD_SEED'] ?? 'fortifications-browser-2026',
+        // The two grave parties need live guards at western and southern descents.
+        GAME_WORLD_SEED:
+            process.env['GAME_WORLD_SEED'] ??
+            (graveOnly ? 'grave-lifecycle-19' : 'fortifications-browser-2026'),
         E2E_BOARD_DELIVERY: process.env['E2E_BOARD_DELIVERY'] ?? '0',
         E2E_BELL_DELIVERY: process.env['E2E_BELL_DELIVERY'] ?? '0',
     }

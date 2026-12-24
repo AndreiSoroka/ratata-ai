@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { type GuildQuestSnapshot, npcQuestMessage } from '@my-game-ratata/contracts'
+import {
+    type GuildQuestSnapshot,
+    npcQuestMessage,
+    workerEnemyMessage,
+} from '@my-game-ratata/contracts'
 import { computed } from 'vue'
 
 import { characterName, locationName, tGame, tLocalized } from '@/shared/lib/i18n'
@@ -129,7 +133,7 @@ const progressLabel = computed(() => {
                 </div>
                 <div>
                     <dt>{{ tGame('game.quests.spottedEnemy') }}</dt>
-                    <dd>{{ request.enemyName }}</dd>
+                    <dd>{{ tLocalized(workerEnemyMessage(request), request.enemyName) }}</dd>
                 </div>
             </dl>
             <p v-if="request.proofAccepted && !verified" class="quest-card-hint">

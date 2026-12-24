@@ -29,6 +29,8 @@ export const NPC_NAMES = {
 } as const satisfies Record<string, CharacterNamePair>
 
 export const GENERATED_NPC_NAMES = {
+    wolf: ['Волк', 'Wolf'],
+    hare: ['Заяц', 'Hare'],
     skeleton: ['Скелет', 'Skeleton'],
     slime: ['Слизень', 'Slime'],
     fatZombie: ['Жирный зомби', 'Fat Zombie'],
@@ -37,6 +39,8 @@ export const GENERATED_NPC_NAMES = {
 } as const satisfies Record<string, CharacterNamePair>
 
 export const GENERATED_NPC_ID_PREFIXES = {
+    wolf: 'mob_wolf_1',
+    hare: 'mob_hare_1',
     skeleton: 'mob_skeleton_1',
     slime: 'mob_slime_1',
     fatZombie: 'mob_fat_zombie_1',

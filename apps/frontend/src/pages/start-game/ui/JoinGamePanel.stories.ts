@@ -1,9 +1,9 @@
 import {
     type CharacterArchetype,
-    characterArchetypes,
     HERO_BACKGROUND_DEFINITIONS,
     type HeroClass,
     heroClasses,
+    playableArchetypes,
 } from '@my-game-ratata/contracts'
 import type { Meta, StoryObj } from '@storybook/web-components-vite'
 import { h, ref } from 'vue'
@@ -39,7 +39,7 @@ const meta = {
         readiness: 'none',
     },
     argTypes: {
-        archetype: { options: characterArchetypes, control: 'select' },
+        archetype: { options: playableArchetypes, control: 'select' },
         debugCharacterSelection: { control: 'boolean' },
         nickname: { control: 'text' },
         canJoin: { control: 'boolean' },

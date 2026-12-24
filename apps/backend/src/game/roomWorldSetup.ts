@@ -15,6 +15,7 @@ import { bindDungeonSecretGuards } from './roomDungeonSecrets'
 import type { RoomLife } from './roomLife'
 import { spawnRoomCharacters } from './roomSpawns'
 import { SAVVA_ID } from './savvaTerritory'
+import { WildlifePopulations } from './wildlifePopulations'
 import { WorldLocations } from './worldLocations'
 
 export function createRoomWorld(
@@ -106,6 +107,13 @@ export function initializeRoomCharacters(environment: SpawnEnvironment): void {
         environment.life.sealHeartAtSpawn(savva)
     }
     const spawnedAt = environment.now()
+    world.wildlife = new WildlifePopulations(
+        world,
+        { characters, controllers, companions },
+        spawnedAt,
+        options.wildlifeRandom,
+        options.worldMaps?.seed ?? options.worldSeed
+    )
     for (const character of characters.values()) {
         character.lifeStartedAt = spawnedAt
         character.animationStartedAt = spawnedAt

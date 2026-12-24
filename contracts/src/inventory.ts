@@ -21,6 +21,7 @@ export const itemIds = [
     'slime_heart',
     'lich_heart',
     'bone',
+    'wolf_fang',
     'herbs',
     'poisonous_herb',
     'common_herb',
@@ -68,6 +69,8 @@ export const characterEquipmentSlots: Record<
     skeleton: equipmentSlotIds,
     fat_zombie: equipmentSlotIds,
     slime: [],
+    wolf: [],
+    hare: [],
 }
 
 export type InventoryActionKind = 'discard' | 'drop' | 'eat' | 'equip' | 'stash'

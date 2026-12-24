@@ -24,6 +24,7 @@ import { edgeExitDirection, surfaceArrival } from './regionalNavigation'
 import { parkCart } from './worldCart'
 import { transferSurfaceCart } from './worldCartTravel'
 import {
+    canEnterPortal,
     dungeonFallLedge,
     dungeonStairLanding,
     forbiddenCityEntry,
@@ -33,9 +34,9 @@ import {
 import { createLocationState, type LocationState } from './worldLocationState'
 import { resolveDungeonFall, transferCharacter } from './worldLocationTransfer'
 export type { LocationState } from './worldLocationState'
+import type { WildlifePopulations } from './wildlifePopulations'
 import type { WorldMaps } from './worldMaps'
 import {
-    canUsePassage,
     type DungeonPassageCrossing,
     dungeonPassageCrossing,
     nextLocationToward,
@@ -48,6 +49,7 @@ export const centerLocationId = CENTER_LOCATION_ID
 export type TravelNotice = ReturnType<typeof authoredPhrase>
 
 export class WorldLocations {
+    public wildlife?: WildlifePopulations
     public readonly serverEpoch: string | undefined
     public readonly locations = new Map<string, LocationState>()
     public readonly portals = new CityPortals(this.locations)
@@ -116,13 +118,13 @@ export class WorldLocations {
         current: LocationState,
         direction: Vector2
     ): LocationState | undefined {
-        const next = (
+        const { column, row } = current.description
+        const surfaces =
             this.maps?.surfaceLocations ?? WORLD_LOCATION_DEFINITIONS
-        ).find(
-            (definition) =>
-                definition.column ===
-                    current.description.column + direction.x &&
-                definition.row === current.description.row + direction.y
+        const next = surfaces.find(
+            (map) =>
+                map.column === column + direction.x &&
+                map.row === row + direction.y
         )
         return next === undefined ? undefined : this.locations.get(next.id)
     }
@@ -229,6 +231,9 @@ export class WorldLocations {
     }
 
     private canTravel(character: GameCharacter, to: string, now: number) {
+        if (character.archetype === 'hare') {
+            return false
+        }
         return canPursuitTravel(character, to, now, (home) =>
             this.nextLocationToward(character.locationId, home)
         )
@@ -273,25 +278,21 @@ export class WorldLocations {
         now: number,
         onPassage: (passage: PortalPassage) => void
     ): TravelNotice | undefined {
-        const passage = this.portals.passage(
-            endpointId,
-            character.locationId,
-            now
-        )
+        const { locationId } = character
+        const passage = this.portals.passage(endpointId, locationId, now)
         if (
             passage === undefined ||
-            character.dungeonSpringHome !== undefined ||
-            (npcModelRole(character.id) === 'city_coordinator' &&
-                passage.destination.locationId !== CENTER_LOCATION_ID) ||
-            !canUsePassage(character, now) ||
             !this.portals.reachable(character, passage)
         ) {
+            return undefined
+        }
+        const next = this.get(passage.destination.locationId)
+        if (!canEnterPortal(character, next, now)) {
             return undefined
         }
         parkCart(character)
         onPassage(passage)
         stopForPassage(character)
-        const next = this.get(passage.destination.locationId)
         const notice = this.transfer(
             character,
             next,

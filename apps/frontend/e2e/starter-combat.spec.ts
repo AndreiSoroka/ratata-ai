@@ -3,8 +3,7 @@ import { expect, type Page, test } from '@playwright/test'
 
 import { travelParty } from './grave-targeting'
 
-test('a starter Spark gives a skeleton time to close and hit the mage', async ({ page }) => {
-    test.setTimeout(200_000)
+function collectEvents(page: Page) {
     const events: Extract<ServerMessage, { type: 'event' }>[] = []
     page.on('websocket', (socket) => {
         if (new URL(socket.url()).pathname !== '/ws') return
@@ -14,8 +13,74 @@ test('a starter Spark gives a skeleton time to close and hit the mage', async ({
             if (message.type === 'event') events.push(message)
         })
     })
+    return events
+}
+
+test('a southern wolf pack attacks together while hares remain neutral', async ({ page }) => {
+    test.setTimeout(170_000)
+    const events = collectEvents(page)
     await joinMage(page)
     const marker = await travelParty([page], 'south', 60_000)
+    const playerId = await page.evaluate((point) => {
+        const api = window.__ratataTest!
+        api.send({ type: 'move_to', target: { x: point.x + 16, y: point.y - 16 } })
+        return api.getState().player!.id
+    }, marker)
+    const wolves = new Set<string>()
+    const hares = new Set<string>()
+    await expect
+        .poll(
+            async () => {
+                const animals = await page.evaluate(
+                    () =>
+                        window
+                            .__ratataTest!.getState()
+                            .snapshot?.characters.filter(
+                                (actor) =>
+                                    actor.alive &&
+                                    (actor.archetype === 'wolf' || actor.archetype === 'hare')
+                            )
+                            .map(({ id, archetype, relationship }) => ({
+                                id,
+                                archetype,
+                                relationship,
+                            })) ?? []
+                )
+                for (const actor of animals) {
+                    if (actor.archetype === 'wolf' && actor.relationship === 'hostile')
+                        wolves.add(actor.id)
+                    if (actor.archetype === 'hare' && actor.relationship !== 'hostile')
+                        hares.add(actor.id)
+                }
+                return wolves.size >= 2 && hares.size > 0
+            },
+            { timeout: 45_000, intervals: [150] }
+        )
+        .toBe(true)
+    await expect
+        .poll(
+            () =>
+                new Set(
+                    events.flatMap(({ event }) =>
+                        event.kind === 'damage' &&
+                        event.targetId === playerId &&
+                        event.actorId &&
+                        wolves.has(event.actorId)
+                            ? [event.actorId]
+                            : []
+                    )
+                ).size,
+            { timeout: 15_000 }
+        )
+        .toBeGreaterThanOrEqual(2)
+})
+
+test('a starter Spark gives a skeleton time to close and hit the mage', async ({ page }) => {
+    test.setTimeout(200_000)
+    const events = collectEvents(page)
+    await joinMage(page)
+    // The default region has a guarded descent north of the city.
+    const marker = await travelParty([page], 'north', 60_000)
     const encounter = await page.evaluate(
         async ({ marker, range }) => {
             const api = window.__ratataTest!

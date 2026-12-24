@@ -10,7 +10,7 @@ import {
     type CharacterVisualId,
     type CreatureType,
     type HeroClass,
-    SATIETY_DURATION_MS,
+    satietyDuration,
     type Vector2,
 } from '@my-game-ratata/contracts'
 
@@ -52,10 +52,7 @@ import {
     resolveMovementInput,
 } from './movementInputHistory'
 import type { NpcIdentityKey } from './npcIdentityCatalog'
-import {
-    bindNpcIdentityKey,
-    type NpcIdentityProfile,
-} from './npcIdentityProfiles'
+import * as identity from './npcIdentityProfiles'
 import type { NpcSpeechProfile } from './npcSpeechProfiles'
 import { PersonalConstellationSky } from './personalConstellationSky'
 import type { PrayerAuraEnvironment } from './prayerAuras'
@@ -68,7 +65,7 @@ import {
 export class GameCharacter {
     public readonly temperament: CharacterTemperament
     public readonly npcIdentityKey?: NpcIdentityKey
-    public readonly npcIdentityProfile?: NpcIdentityProfile
+    public readonly npcIdentityProfile?: identity.NpcIdentityProfile
     /** Server-owned presentation data is absent from public soul snapshots. */
     public readonly npcSpeechProfile?: NpcSpeechProfile
     public readonly trainingTarget: { areaId: string } | undefined
@@ -128,7 +125,8 @@ export class GameCharacter {
     public inventory = registerUntrainedBag([])
     public lastAttackAt = -Infinity
     public mana: number
-    public satietyReserveMs = SATIETY_DURATION_MS
+    public readonly maxSatietyMs: number
+    public satietyReserveMs: number
     public path: Vector2[] = []
     public pendingAttack: PendingAttackHit | undefined
     public position: Vector2
@@ -150,6 +148,8 @@ export class GameCharacter {
         this.locationId = options.locationId ?? CENTER_LOCATION_ID
         this.spawnLocationId = this.locationId
         this.archetype = options.archetype
+        this.maxSatietyMs = satietyDuration(this.archetype)
+        this.satietyReserveMs = this.maxSatietyMs
         this.temperament = new CharacterTemperament(options.id, this.archetype)
         this.heroClass =
             options.heroClass ??
@@ -173,7 +173,7 @@ export class GameCharacter {
         this.reputation = createCharacterReputation(options.reputation)
         this.spawnPosition = { ...options.spawnPosition }
         this.visualId = options.visualId ?? defaultVisualIdFor(this.archetype)
-        bindNpcIdentityKey(this, options.npcIdentityKey)
+        identity.bindNpcIdentityKey(this, options.npcIdentityKey)
         initializeConstellations(this)
         this.hp = this.maxHp
     }

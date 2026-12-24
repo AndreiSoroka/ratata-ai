@@ -16,6 +16,7 @@ import { graveChildTile } from './encounterPlacement'
 import type { NavigationService } from './navigation'
 import { initializeSlimeStars } from './slimeProgression'
 import { createSkeleton, createSlimeAt, type SpawnedCharacter } from './spawns'
+import { initialWolves, wolfHabitat } from './wildlifeSpawns'
 
 const skeletonTiles = [
     { x: 60, y: 36 },
@@ -43,13 +44,17 @@ export function createLocationEnemies(
             ...createDungeonFatZombies(navigation, location.floor, worldSeed),
         ]
     }
-    return createSurfaceEnemies(navigation, location)
+    return createSurfaceEnemies(navigation, location, worldSeed)
 }
 
 function createSurfaceEnemies(
     navigation: NavigationService,
-    location: WorldLocationDefinition
+    location: WorldLocationDefinition,
+    worldSeed: string
 ): LocationEnemy[] {
+    if (wolfHabitat(navigation, location)) {
+        return initialWolves(navigation, location, worldSeed)
+    }
     const difficulty = encounterDifficulty(location.dangerLevel)
     const result: LocationEnemy[] = []
     const graves = navigation.grid.encounters?.graves ?? []

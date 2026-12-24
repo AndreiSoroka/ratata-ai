@@ -132,9 +132,7 @@ function addSpriteActor(
     actor.scale = vec(options.zoom, options.zoom)
 
     if (row === undefined || animation === undefined) {
-        engine.add(
-            createFrameLabel(`${definition.label}: no ${options.action}`, position.x - 44, 36)
-        )
+        engine.add(createFrameLabel(`No ${options.action}`, position.x - 44, position.y - 36))
         return
     }
 

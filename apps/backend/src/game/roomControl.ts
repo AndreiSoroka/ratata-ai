@@ -94,6 +94,7 @@ function setPersonalHostility(
         !available(actor) ||
         !available(target) ||
         target === actor ||
+        target.archetype === 'hare' ||
         target.trainingTarget !== undefined ||
         !canWitnessCombatant(
             actor,

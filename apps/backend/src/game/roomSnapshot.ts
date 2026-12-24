@@ -14,7 +14,7 @@ import { observeHerbItem } from './herbObservation'
 import type { NavigationService } from './navigation'
 import type { PartyService } from './parties'
 import { snapshotProfessionAction } from './professionAction'
-import { createSnapshot } from './queries'
+import { createSnapshot, type NonOwnerSnapshots } from './queries'
 import type { GameRoom } from './room'
 import type { RoomLife } from './roomLife'
 import { charactersInLocation } from './roomQueries'
@@ -46,10 +46,17 @@ export function createRoomSnapshotter(
     return (
         now = room.gameplayNow(),
         locationId = centerLocationId,
-        playerId?: string
+        playerId?: string,
+        nonOwnerSnapshots?: NonOwnerSnapshots
     ): WorldSnapshot => {
         const state = context()
-        const snapshot = roomSnapshot(state, now, locationId, playerId)
+        const snapshot = roomSnapshot(
+            state,
+            now,
+            locationId,
+            playerId,
+            nonOwnerSnapshots
+        )
         snapshot.realTime = room.realNow()
         const observer =
             playerId === undefined ? undefined : state.characters.get(playerId)
@@ -80,7 +87,8 @@ export function roomSnapshot(
     context: SnapshotContext,
     now: number,
     locationId: string,
-    playerId?: string
+    playerId?: string,
+    nonOwnerSnapshots?: NonOwnerSnapshots
 ): WorldSnapshot {
     const location = context.world.get(locationId)
     const observer =
@@ -91,16 +99,12 @@ export function roomSnapshot(
         navigation: location.navigation,
         now,
     }
+    const identified = observer !== undefined && knowsHerbalism(observer)
     const snapshot = createSnapshot(
         charactersInLocation(context.characters, locationId).values(),
         location.inventory
             .snapshotItems()
-            .map((item) =>
-                observeHerbItem(
-                    item,
-                    observer !== undefined && knowsHerbalism(observer)
-                )
-            ),
+            .map((item) => observeHerbItem(item, identified)),
         snapshotPlayerSlimeMealChests(
             context.debugWorld,
             observer,
@@ -111,7 +115,8 @@ export function roomSnapshot(
         context.tick,
         now,
         location.navigation,
-        playerId
+        playerId,
+        nonOwnerSnapshots
     )
     const portals = context.world.portals.snapshot(locationId, now)
     return {
@@ -136,10 +141,7 @@ export function roomSnapshot(
         ...(playerId === undefined
             ? {}
             : {
-                  chest: location.inventory.containers.snapshot(
-                      context.characters.get(playerId),
-                      now
-                  ),
+                  chest: location.inventory.containers.snapshot(observer, now),
                   adventure: adventureForObserver(
                       context,
                       locationId,

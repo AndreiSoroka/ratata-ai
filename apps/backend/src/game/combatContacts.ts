@@ -44,6 +44,7 @@ import {
     prepareUndeadCombatContact,
 } from './undeadCombat'
 import { markUndeadContact, undeadContactMultiplier } from './undeadTactics'
+import { feedWolfPack } from './wildlifeBehavior'
 
 interface ContactResult {
     events: GameEventPayload[]
@@ -184,6 +185,7 @@ function resolveLandedContact(
     confirmCombatResourceSpend(actor, target, result, spends, now)
     const events = contactEvents(result.events, attack)
     if (result.hpDamage > 0) {
+        feedWolfPack(context, target, attack)
         drainHitEnergy(target, attack, result, defense.paidGuard)
         events.push(
             ...applyAttackStun(

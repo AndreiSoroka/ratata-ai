@@ -26,7 +26,7 @@ import {
 import { type MovementNoise, movementNoise } from './movementNoise'
 import type { NavigationService } from './navigation'
 import { markPositionDiscontinuity } from './positionDiscontinuity'
-import { prayerAuraEffects } from './prayerAuras'
+import { prayerMovementEffects } from './prayerAuras'
 import { confirmResourceSpend } from './resourcePractice'
 import { invalidateManualStop } from './stopCorrection'
 import { timedWalkingBudget } from './timedMovementBudget'
@@ -72,7 +72,7 @@ export function advanceCharacter(
     if (haltMovement(context)) {
         return undefined
     }
-    const feared = prayerAuraEffects(character, now).feared
+    const feared = prayerMovementEffects(character, now).feared
     if (feared) {
         parkCart(character)
         clearCombatTransient(character, now)
@@ -235,7 +235,7 @@ function reportOrdinaryWalk(
         context.onOrdinaryWalk !== undefined &&
         walking &&
         context.idleDestination === undefined &&
-        !prayerAuraEffects(context.character, context.now).feared
+        !prayerMovementEffects(context.character, context.now).feared
     ) {
         context.onOrdinaryWalk(before)
     }

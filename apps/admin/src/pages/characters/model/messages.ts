@@ -58,6 +58,8 @@ export const tCharacters = createAdminTranslator('characters', {
     slime: ['Slime', 'Слизень'],
     skeleton: ['Skeleton', 'Скелет'],
     fat_zombie: ['Fat Zombie', 'Жирный зомби'],
+    wolf: ['Wolf', 'Волк'],
+    hare: ['Hare', 'Заяц'],
     countOf: ['{shown} of {total}', '{shown} из {total}'],
     health: ['Health', 'Здоровье'],
     energy: ['Energy', 'Энергия'],

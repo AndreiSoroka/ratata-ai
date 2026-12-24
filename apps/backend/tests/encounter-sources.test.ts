@@ -17,6 +17,7 @@ import {
 import { distance } from '../src/game/math'
 import { loadNavigationService } from '../src/game/navigation'
 import { createLocationEnemies } from '../src/game/worldSpawns'
+import { withDungeonEntrance } from './wildernessFixture'
 
 interface SourceMap {
     width: number
@@ -45,13 +46,15 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('semantic grave sources and natural-water habitats', () => {
     it.each(WORLD_LOCATION_DEFINITIONS)(
-        '$id binds initial skeletons to rendered graves and reserves shores for future slimes',
+        '$id keeps graves separate from wolves and binds initial skeletons near a descent',
         (location) => {
             const map = read(location.id)
             const navigation = loadNavigationService(location.id)
             const content = navigation.grid.encounters
-            expect(content).toBeDefined()
-            const sources = content?.graves ?? []
+            if (content === undefined) {
+                throw new Error('Missing authored encounters')
+            }
+            const sources = content.graves
             const enemies = createLocationEnemies(navigation, location)
             expect(enemies).toHaveLength(
                 Math.ceil(
@@ -60,7 +63,7 @@ describe('semantic grave sources and natural-water habitats', () => {
             )
             if (location.id === CENTER_LOCATION_ID) {
                 expect(sources).toEqual([])
-                expect(content?.slimeHabitats).toEqual([])
+                expect(content.slimeHabitats).toEqual([])
                 return
             }
             expect(sources).toHaveLength(1)
@@ -89,7 +92,17 @@ describe('semantic grave sources and natural-water habitats', () => {
                 )
             ).toContain(204)
             expect(source.id).toBe(`${location.id}:grave:55:35`)
-            const skeletons = enemies.filter(
+            const refuge = content.ashRefuge !== undefined
+            for (const { character, graveSourceId } of enemies) {
+                expect(character.archetype).toBe(refuge ? 'skeleton' : 'wolf')
+                expect(graveSourceId).toBe(refuge ? source.id : undefined)
+                expect(character.spawnLocationId).toBe(location.id)
+            }
+            const guards = createLocationEnemies(
+                withDungeonEntrance(navigation),
+                location
+            )
+            const skeletons = guards.filter(
                 ({ character }) => character.archetype === 'skeleton'
             )
             expect(skeletons.length).toBeLessThanOrEqual(GRAVE_MAX_LIVING)
@@ -103,12 +116,13 @@ describe('semantic grave sources and natural-water habitats', () => {
             const terrain =
                 map.layers.find((layer) => layer.name === 'Paths and ponds')
                     ?.data ?? []
-            const habitats = content?.slimeHabitats ?? []
+            const habitats = content.slimeHabitats
             expect(habitats.length).toBeGreaterThan(0)
             expect(
-                enemies.every(
-                    ({ character }) => character.archetype === 'skeleton'
-                )
+                guards.length === enemies.length &&
+                    guards.every(
+                        ({ character }) => character.archetype === 'skeleton'
+                    )
             ).toBe(true)
             for (const { x: shoreX, y: shoreY, water } of habitats) {
                 const position = { x: shoreX, y: shoreY }

@@ -37,3 +37,9 @@ Enemies:
 [12] death
 
 Zombies and skeleton variants use the enemy row layout.
+
+Wolf and hare are original pixel art drawn for this game. The wolf has 48x48
+frames, the hare 32x32. Both use six columns and the thirteen enemy rows.
+The wolf snaps its jaws on the second attack frame. The hare hops during its
+walk cycle and has no attack, so rows 6 to 8 stay empty. Both use the right
+view mirrored for the left direction. Their feet rest at 75% of frame height.

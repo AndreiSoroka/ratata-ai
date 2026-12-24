@@ -132,6 +132,45 @@ it('schedules fresh resync on the next normal tick even while a joined actor is 
     expect(snapshotStream(player.socket).pendingResync).toBe(false)
 })
 
+it('reuses raw non-owner snapshots within one tick and keeps each player view private', () => {
+    const room = roomFixture()
+    const first = joinScenarioRoom(room, 'First witness')
+    const owner = joinScenarioRoom(room, 'Pack observer', 'ranger')
+    const second = joinScenarioRoom(room, 'Second witness')
+    owner.actor.inventory.push(createItemInstance('wood'))
+    first.actor.exactCombatNumbers = true
+    second.actor.exactCombatNumbers = false
+    const snapshot = vi.spyOn(owner.actor, 'snapshot')
+    const view = (player: typeof first) =>
+        snapshotStream(player.socket).baseline?.characters.find(
+            (entry) => entry.id === owner.actor.id
+        )
+    vi.advanceTimersByTime(50)
+    expect(snapshot.mock.calls.filter(([, own]) => own === false)).toHaveLength(
+        1
+    )
+    expect(view(owner)?.inventory.length).toBeGreaterThan(0)
+    expect(view(owner)?.relationship).toBe('self')
+    for (const other of [first, second]) {
+        expect(view(other)).toMatchObject({
+            inventory: [],
+            relationship: 'friendly',
+        })
+        expect(view(other)?.resources.satiety).toBeUndefined()
+    }
+
+    owner.actor.hp -= 1
+    vi.advanceTimersByTime(50)
+    expect(snapshot.mock.calls.filter(([, own]) => own === false)).toHaveLength(
+        2
+    )
+    expect(view(first)?.health).toMatchObject({
+        kind: 'exact',
+        current: owner.actor.hp,
+    })
+    expect(view(second)?.health.kind).toBe('percent')
+})
+
 it('resets stream after an actual empty-world pause/resume without advancing logical pause time', () => {
     const room = roomFixture()
     const player = joinScenarioRoom(room, 'Paused stream')

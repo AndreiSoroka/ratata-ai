@@ -49,6 +49,8 @@ export const joinMessages = {
     slime: ['Слизень', 'Slime'],
     skeleton: ['Скелет', 'Skeleton'],
     fat_zombie: ['Жирный зомби', 'Fat zombie'],
+    wolf: ['Волк', 'Wolf'],
+    hare: ['Заяц', 'Hare'],
     regenerateName: ['Сгенерировать другое имя', 'Generate another name'],
     enter: ['Войти', 'Enter game'],
     background: ['Прошлое героя', 'Hero background'],
