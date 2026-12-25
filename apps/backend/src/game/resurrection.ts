@@ -7,19 +7,25 @@ import {
 
 import type { GameCharacter } from './character'
 import { activeConstellationStars } from './constellations'
-import { deityMood } from './deities'
+import { deityMood, withAmuletChance } from './deities'
 
 export function characterResurrectionParameters(
     actor: GameCharacter,
     abilityId: PrayerActionId,
     now: number
 ) {
-    return resolveResurrectionParameters(
+    const deityId = PRAYER_SCHOOL_DEFINITIONS[prayerSchoolId(abilityId)].deityId
+    const parameters = resolveResurrectionParameters(
         abilityId,
         activeConstellationStars(actor),
-        deityMood(
-            PRAYER_SCHOOL_DEFINITIONS[prayerSchoolId(abilityId)].deityId,
-            now
-        )
+        deityMood(deityId, now)
     )
+    return {
+        ...parameters,
+        successChance: withAmuletChance(
+            actor,
+            deityId,
+            parameters.successChance
+        ),
+    }
 }

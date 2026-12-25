@@ -8,7 +8,12 @@ import { mount } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
 
 import GameplayOverlay from '../../pages/gameplay/ui/GameplayOverlay.vue'
-import { adventureFixture, characterFixture, worldFixture } from '../testing/characterFixture'
+import {
+    adventureFixture,
+    bowEquipmentFixture,
+    characterFixture,
+    worldFixture,
+} from '../testing/characterFixture'
 import { clickWithPointer } from '../testing/clickWithPointer'
 import { graveFixture } from '../testing/graveFixture'
 
@@ -200,6 +205,7 @@ it('swings past an automatically focused sign without changing focus', async () 
 it('keeps a manually selected target when firing an explicitly targeted ability', async () => {
     const player = characterFixture('self', {
         heroClass: 'ranger',
+        ...bowEquipmentFixture(),
         abilities: { known: ['shot'], cooldowns: {}, casting: null, barrier: null },
     })
     const near = hostileAt('near', 32)
@@ -211,14 +217,10 @@ it('keeps a manually selected target when firing an explicitly targeted ability'
         send.mockClear()
         pressCombatKey('Digit2')
         expect(wrapper.vm.selectedId).toBe(far.id)
-        expect(send.mock.calls).toEqual([
-            [
-                {
-                    type: 'auto_action',
-                    action: { kind: 'ability', abilityId: 'shot', targetId: far.id, once: true },
-                },
-            ],
-        ])
+        expect(send).toHaveBeenCalledExactlyOnceWith({
+            type: 'auto_action',
+            action: { kind: 'ability', abilityId: 'shot', targetId: far.id, once: true },
+        })
     } finally {
         wrapper.unmount()
     }

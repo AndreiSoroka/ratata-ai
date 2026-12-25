@@ -1,4 +1,5 @@
 import {
+    displacedEquipmentSlots,
     type EquipmentSlotId,
     equipmentSlotIds,
     type EquipmentSnapshot,
@@ -123,7 +124,8 @@ export function consumeInventoryPortion(
 export function equipInventoryItem(
     inventory: InventoryItemInstance[],
     equipment: EquipmentState,
-    instanceId: string
+    instanceId: string,
+    destination?: EquipmentSlotId
 ): InventoryItemInstance | undefined {
     const index = inventory.findIndex((item) => item.instanceId === instanceId)
     const item = inventory[index]
@@ -135,30 +137,79 @@ export function equipInventoryItem(
         return undefined
     }
 
-    const slot = preferredEquipmentSlot(item)
+    const slot = destination ?? preferredEquipmentSlot(item)
 
-    if (slot === undefined || !itemFitsSlot(item, slot)) {
+    if (
+        slot === undefined ||
+        !canEquipFromBag(inventory, equipment, item, slot)
+    ) {
         return undefined
     }
 
-    const replaced = equipment[slot]
     inventory.splice(index, 1)
-    equipment[slot] = item
-
-    if (replaced !== undefined) {
-        inventory.push(replaced)
+    for (const previous of displacedEquipmentSlots(
+        equipment,
+        item.itemId,
+        slot
+    )) {
+        const replaced = equipment[previous]
+        if (replaced !== undefined) {
+            inventory.push(replaced)
+        }
+        Reflect.deleteProperty(equipment, previous)
     }
+    equipment[slot] = item
 
     return item
 }
 
+function conflictsWithAmulet(
+    equipment: EquipmentState,
+    item: InventoryItemInstance,
+    slot: EquipmentSlotId
+) {
+    const other = slot === 'weapon' ? equipment.offhand : equipment.weapon
+    return (
+        ITEM_DEFINITIONS[item.itemId].amulet !== undefined &&
+        other !== undefined &&
+        ITEM_DEFINITIONS[other.itemId].amulet !== undefined
+    )
+}
+
+export function canEquipFromBag(
+    inventory: InventoryItemInstance[],
+    equipment: EquipmentState,
+    item: InventoryItemInstance,
+    slot: EquipmentSlotId
+): boolean {
+    if (
+        !itemFitsSlot(item, slot) ||
+        conflictsWithAmulet(equipment, item, slot)
+    ) {
+        return false
+    }
+    // Every wearable occupies exactly one bag cell, including the incoming piece.
+    return (
+        inventory.length -
+            1 +
+            displacedEquipmentSlots(equipment, item.itemId, slot).length <=
+        INVENTORY_CAPACITY
+    )
+}
+
 export function equipDirect(
     equipment: EquipmentState,
-    item: InventoryItemInstance
+    item: InventoryItemInstance,
+    slot = preferredEquipmentSlot(item)
 ): boolean {
-    const slot = preferredEquipmentSlot(item)
-
-    if (slot === undefined || !itemFitsSlot(item, slot)) {
+    if (
+        slot === undefined ||
+        !itemFitsSlot(item, slot) ||
+        conflictsWithAmulet(equipment, item, slot) ||
+        displacedEquipmentSlots(equipment, item.itemId, slot).some(
+            (previous) => previous !== slot
+        )
+    ) {
         return false
     }
 

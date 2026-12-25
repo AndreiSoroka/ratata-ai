@@ -62,6 +62,9 @@ export function createRoomPlayer(
             ? {}
             : { spawnedAt: options.spawnedAt }),
     })
+    if (character.heroClass === 'ranger' && character.archetype === 'human') {
+        equipDirect(character.equipment, createItemInstance('slingshot'))
+    }
     if (character.archetype === 'skeleton') {
         equipDirect(character.equipment, createItemInstance('old_sword'))
     }

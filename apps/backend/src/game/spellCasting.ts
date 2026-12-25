@@ -1,6 +1,7 @@
 import {
     type GameEventPayload,
     MAGIC_ABILITY_RULES,
+    magicWeaponMultiplier,
     type ProgressionClientMessage,
     type Vector2,
 } from '@my-game-ratata/contracts'
@@ -74,6 +75,7 @@ export function castSpell(
         'immediate'
     )
     ensureMagicCombat(actor, context).launch({
+        focusInstanceId: focusForFire(actor, id),
         id: started.actionId,
         actor,
         abilityId: id,
@@ -120,4 +122,10 @@ function aimSpell(
         }
     }
     return fireAimAtCharacter(actor, message.targetId, range, context)
+}
+
+function focusForFire(actor: GameCharacter, id: CastCommand['skillId']) {
+    return magicWeaponMultiplier(actor.equipment, id) > 1
+        ? actor.equipment.weapon?.instanceId
+        : undefined
 }

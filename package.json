@@ -22,7 +22,7 @@
         "storybook:frontend": "bun run --cwd apps/frontend storybook",
         "build-storybook:frontend": "bun run --cwd apps/frontend build-storybook",
         "build": "run-s \"build:*\"",
-        "build:backend": "bun run --cwd apps/backend build",
+        "build:backend": "mkdir -p dist/backend && bun run --cwd apps/backend build",
         "build:frontend": "bun run --cwd apps/frontend build",
         "type-check": "run-s \"type-check:*\"",
         "type-check:backend": "bun run --cwd apps/backend type-check",

@@ -15,6 +15,8 @@ const meta = {
         changingEquipment: { control: 'boolean' },
         canEat: { control: 'boolean' },
         canEquip: { control: 'boolean' },
+        equipment: { control: 'object' },
+        selectedAmmo: { control: 'select', options: [undefined, 'wooden_arrow', 'iron_arrow'] },
         realTime: { control: 'number' },
     },
 } satisfies Meta<Args>
@@ -51,4 +53,18 @@ export const Plantable: Story = {
 export const Equipment: Story = {
     ...Default,
     args: { item: { instanceId: 'axe', itemId: 'axe', durability: 9 } },
+}
+export const Amulet: Story = {
+    ...Default,
+    args: {
+        item: { instanceId: 'blessing', itemId: 'blessed_hearth_amulet' },
+        equipment: { weapon: { instanceId: 'wand', itemId: 'simple_wand' } },
+    },
+}
+export const Ammunition: Story = {
+    ...Default,
+    args: {
+        item: { instanceId: 'arrows', itemId: 'iron_arrow', quantity: 24 },
+        selectedAmmo: 'wooden_arrow',
+    },
 }

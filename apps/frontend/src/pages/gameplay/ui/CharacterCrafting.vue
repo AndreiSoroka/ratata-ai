@@ -22,6 +22,18 @@ const props = defineProps<{
 defineEmits<{ command: [message: ClientMessage] }>()
 const materials: { id: AdventureMaterial; label: string }[] = [
     {
+        id: 'brushwood',
+        get label() {
+            return itemName('brushwood')
+        },
+    },
+    {
+        id: 'stone',
+        get label() {
+            return itemName('stone')
+        },
+    },
+    {
         id: 'herbs',
         get label() {
             return itemName('herbs')
@@ -93,7 +105,10 @@ const recipes = computed(() => {
         </p>
         <article v-for="recipe in recipes" :key="recipe.id" class="crafting-recipe">
             <div>
-                <strong>{{ tLocalized(recipe.labelMessage, recipe.label) }}</strong>
+                <strong>
+                    {{ tLocalized(recipe.labelMessage, recipe.label) }}
+                    <span v-if="recipe.outputQuantity">× {{ recipe.outputQuantity }}</span>
+                </strong>
                 <p>{{ costLabel(recipe) }}</p>
                 <p v-if="recipe.shortage">{{ tLocalized(recipe.shortage.textMessage) }}</p>
             </div>

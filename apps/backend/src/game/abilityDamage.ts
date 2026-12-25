@@ -4,7 +4,7 @@ import type {
     DamageKind,
     GameEventPayload,
 } from '@my-game-ratata/contracts'
-import { itemStatBonuses, MASTERY_REWARDS } from '@my-game-ratata/contracts'
+import { MASTERY_REWARDS } from '@my-game-ratata/contracts'
 
 import { activeBarrier } from './abilityState'
 import type { GameCharacter } from './character'
@@ -15,7 +15,7 @@ import { grantRetaliation, hasRetaliationRight } from './crimeRelations'
 import { available } from './crimeRules'
 import { combatDeathEvent, damageEvent, queueDeath } from './damageEvents'
 import { allowsWildlifeContact, isPveOpponent } from './factions'
-import { fatZombieBonuses } from './fatZombieModifiers'
+import { scaleIncomingDamage, wearShield } from './incomingDamage'
 import { wearHitEquipment } from './itemDurability'
 import { cancelMagicChannel } from './magicState'
 import { recordMartyrHostileDamage, resetMartyrStreak } from './martyr'
@@ -31,12 +31,7 @@ import { rewardSkeletonKill } from './skeletonKillReward'
 import { awardMasteries, captureMasteryFactors } from './skillProgression'
 import * as slimeCombat from './slimeCombat'
 import { interruptUndeadWindup } from './undeadCombat'
-import {
-    finishUndeadWound,
-    graveLoanDamageMultiplier,
-    guardUndeadHp,
-} from './undeadSurvivalCombat'
-import { undeadDamageMultiplier } from './undeadTactics'
+import { finishUndeadWound, guardUndeadHp } from './undeadSurvivalCombat'
 import { recordVitalityDamage } from './vitalityPractice'
 
 export interface DamageResolution {
@@ -90,6 +85,7 @@ export function resolveCharacterDamage(
         target.combat.recentDamageUntil = now + 1000
     }
     const factors = captureMasteryFactors(target)
+    result.events.push(...wearShield(input))
     absorbDamage(input, result, hostile, factors)
     if (hostile && result.absorbed > 0) {
         resetMartyrStreak(actor)
@@ -114,37 +110,6 @@ export function resolveCharacterDamage(
     finishDefenderPractice(input, result, hostile, factors)
     finishDamageDeath(input, result.events, hostile)
     return result
-}
-
-function scaleIncomingDamage(
-    input: CharacterDamageInput,
-    hostile: boolean,
-    auraEffects: PrayerAuraEffects
-): CharacterDamageInput {
-    const { actor, target, damageKind, now } = input
-    const undeadMultiplier = hostile
-        ? undeadDamageMultiplier(actor, target, damageKind, now) *
-          graveLoanDamageMultiplier(target, damageKind, now)
-        : 1
-    const physical = damageKind === 'physical'
-    const resistance =
-        slimeCombat.slimeResistance(target, damageKind) +
-        (physical ? fatZombieBonuses(target).physicalResistance : 0)
-    const scaled =
-        input.amount *
-        auraEffects.damageTakenMultiplier *
-        undeadMultiplier *
-        (1 - resistance)
-    const amount =
-        input.roundFinal === true ? Math.max(1, Math.round(scaled)) : scaled
-    const armor =
-        physical && target.trainingTarget === undefined
-            ? (itemStatBonuses(target.equipment.body)?.armor ?? 0)
-            : 0
-    return {
-        ...input,
-        amount: armor > 0 && amount > 0 ? Math.max(1, amount - armor) : amount,
-    }
 }
 
 function markNonhostileContact(

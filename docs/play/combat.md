@@ -8,7 +8,23 @@
 2. Choose your basic attack, a learned ability, food or a sapling. To bind food from the inventory, focus it and press **Shift + 1–4**, or select it and use a numbered assignment button.
 3. Use **1–4** or the matching on-screen button to activate the slot. **Clear slot** in the picker also removes the binding.
 
+## Weapons and hands
+
+Open the inventory with **I**. Both hands are shown together. A long sword, heavy sword, bow, slingshot or staff occupies both. Check what will return to your bag before switching. Make room if you need to stow two items. A shield in the second hand adds physical armor. An amulet fits either hand, with one amulet at a time. Light has its own slot.
+
+Short swords strike faster, dueling swords have a better chance to hit critically, and heavy swords stun more often. A long sword reaches farther and covers a wider area, hitting one opponent per ordinary swing. Use Blade techniques for groups. The old sword has one fifth of a simple sword’s durability.
+
+When Bran guards a post with his sword drawn, he can step up to one tile from the post to hit an enemy that can already strike him there. He returns when the enemy withdraws.
+
+Melee is disabled while holding a ranged weapon, wand, staff or amulet in the main hand. Remove it to use the backup knife. Casting and praying work without equipment. A wand or staff boosts damaging spells. A fire wand boosts fire spells only. A matching amulet raises the chance of an answer from the deity of the prayer you cast, including resurrection. The item loses durability on a completed attempt even if the prayer fails.
+
 ## Sneaking and shooting
+
+A new Ranger starts with a two-handed slingshot. Use **Quick Shot** to fire a free pebble. Craft a replacement with three brushwood. Equip a bow and carry arrows for **Sniper Shot**. Both shots work with any bow once learned. Short bows trade reach for speed, long bows trade speed for reach and damage, and hunting bows improve critical chance.
+
+Buy arrows in batches of ten or craft ten with one wood. Add one iron for iron-tipped arrows that deal two extra base damage. Select a stack in the bag and press **Use** to choose a type. If you try to switch during an attack or its recovery, you get a notice and keep your previous selection. Try again once the attack ends.
+
+The arrows cell shows the remaining usable count across stacks. Auto-repeat stops when that supply runs out. Select the other type to continue. Bran can choose another type from his own bag. A released shot wears the weapon and spends one arrow with a bow, even on a miss. Interrupting the draw saves both.
 
 Press **C** to sneak. Choose a target, check your bag or cancel your aim safely. Both shots reveal you when the arrow leaves the bow, even on a miss. A melee swing, counterattack, spell, prayer or dash reveals you as it starts. Listen for noisy actions such as knocking, chopping, mining or changing gear. Getting caught stealing also reveals you. After the action, get out of every enemy’s sight and press **C** again. There is no extra wait.
 

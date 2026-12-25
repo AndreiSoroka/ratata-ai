@@ -7,12 +7,13 @@ import ItemCondition from './ItemCondition.vue'
 
 interface StoryArgs {
     item: ItemInstanceSnapshot
+    compact?: boolean
 }
 
 const meta = {
     title: 'Entities/items/ItemCondition',
     args: { item: { instanceId: 'sword', itemId: 'simple_sword', durability: 97 } },
-    argTypes: { item: { control: 'object' } },
+    argTypes: { item: { control: 'object' }, compact: { control: 'boolean' } },
     render(args) {
         const host = renderVueStory(
             ItemCondition,
@@ -29,4 +30,5 @@ export default meta
 type Story = StoryObj<StoryArgs>
 
 export const Default: Story = {}
+export const Compact: Story = { args: { compact: true } }
 export const Broken: Story = { args: { item: { ...meta.args.item, durability: 0 } } }

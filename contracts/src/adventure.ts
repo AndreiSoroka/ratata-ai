@@ -24,7 +24,7 @@ import type { FarmClientMessage, FarmPlotSnapshot } from './farming'
 import type { FarmSupplyClientMessage } from './farmSupply'
 import type { FurnaceClientMessage } from './furnace'
 import type { HerbKind } from './herbs'
-import type { ItemId } from './index'
+import type { ArrowItemId, ItemId } from './inventory'
 import type { LocalizedMessage } from './locales'
 import type { OvenClientMessage } from './oven'
 import type { LightSourceKind } from './portableLights'
@@ -42,9 +42,10 @@ export const CITY_HERB_COLLECTOR_IDS: readonly string[] = [
     HERBALIST_MERCHANT_ID,
 ]
 
-type AdventureRecipeItemId =
+export type BasicRecipeItemId =
     'food' | 'simple_sword' | 'boots' | 'axe' | 'pickaxe' | 'stone_axe'
-export type AdventureTradeItemId = AdventureRecipeItemId | LightSourceKind
+type AdventureRecipeItemId = BasicRecipeItemId | 'slingshot' | ArrowItemId
+export type AdventureTradeItemId = BasicRecipeItemId | LightSourceKind
 export type AdventureRecipeId = AdventureRecipeItemId
 export type AdventureMaterial =
     | 'herbs'
@@ -223,6 +224,7 @@ export interface AdventureResourceNode {
 
 export interface AdventureRecipe {
     cost: Partial<AdventureMaterials>
+    outputQuantity?: number
     id: AdventureRecipeId
     itemId: AdventureRecipeItemId
     label: string

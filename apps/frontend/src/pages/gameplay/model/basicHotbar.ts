@@ -1,4 +1,10 @@
-import { resolveCombatWeapon } from '@my-game-ratata/contracts'
+import {
+    type AbilityId,
+    isArrowAbility,
+    isItemBroken,
+    ITEM_DEFINITIONS,
+    resolveCombatWeapon,
+} from '@my-game-ratata/contracts'
 
 import { tGame } from '@/shared/lib/i18n'
 
@@ -7,8 +13,10 @@ import type { CombatAddress } from './hotbarCombatTarget'
 import type { createGestures } from './hotbarGestures'
 
 export function basicAttackUnavailable(props: HotbarProps, cooldown: number): string | undefined {
-    if (attackWeaponBroken(props)) return tGame('game.world.weaponBroken')
-    return cooldown > 0 ? tGame('game.world.attackOnCooldown') : undefined
+    return (
+        basicEquipmentReason(props) ??
+        (cooldown > 0 ? tGame('game.world.attackOnCooldown') : undefined)
+    )
 }
 
 export function activateBasicAttack(
@@ -18,7 +26,7 @@ export function activateBasicAttack(
     index: number,
     selectedAddress: CombatAddress | undefined
 ): void {
-    if (attackWeaponBroken(props)) return
+    if (basicEquipmentReason(props)) return
     const acquired = props.acquireAttackTarget?.()
     const address = resolveAttackAddress(props, acquired, selectedAddress)
     const attack = address ? ({ kind: 'attack', ...address } as const) : null
@@ -43,8 +51,23 @@ function keepAcquiredSelection(
         gestures.keepAttackSelection(`character:${acquiredId}`)
 }
 
-function attackWeaponBroken({ player }: HotbarProps): boolean {
-    return resolveCombatWeapon(player.archetype, player.equipment.weapon).broken
+export function basicEquipmentReason({ player }: HotbarProps): string | undefined {
+    const weapon = resolveCombatWeapon(player.archetype, player.equipment.weapon)
+    if (weapon.broken) return tGame('game.world.weaponBroken')
+    if (!weapon.meleeCompatible) return tGame('game.character.meleeOnly')
+}
+
+export function projectileEquipmentReason(
+    id: AbilityId,
+    { player }: HotbarProps
+): string | undefined {
+    if (!isArrowAbility(id)) return
+    const item = player.equipment.weapon
+    const bow = item && ITEM_DEFINITIONS[item.itemId].bow
+    if (id === 'sniper_shot' && (!bow || bow.slingshot)) return tGame('game.character.requiresBow')
+    if (!item || !bow) return tGame('game.character.slingOrBow')
+    if (isItemBroken(item)) return tGame('game.world.weaponBroken')
+    if (!bow.slingshot && !player.ammunition?.quantity) return tGame('game.character.ammoEmpty')
 }
 
 function resolveAttackAddress(

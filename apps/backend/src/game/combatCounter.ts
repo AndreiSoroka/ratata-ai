@@ -42,6 +42,7 @@ export function resolveCounterAttack(
         {
             id: actor.id,
             config: actor.config,
+            equipment: actor.equipment,
             archetype: actor.archetype,
             progression: actor.progression,
             position: actor.position,

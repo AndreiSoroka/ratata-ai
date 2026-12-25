@@ -2,7 +2,6 @@ import {
     type AutoActionWaiting,
     type CharacterAutoAction,
     isAttackAbility,
-    isItemBroken,
     isMotherPrayer,
     prayerManaCost,
     type PrayerTargeting,
@@ -17,6 +16,7 @@ type PinnedAction = Exclude<CombatAction, PriorityPrayer>
 
 import type { AbilityContext } from './abilityContext'
 import { activeBarrier, knowsAbility } from './abilityState'
+import { basicEquipmentReady } from './attackEquipment'
 import { resolvedActionCosts } from './autoActionCosts'
 import { pendingAutoAction } from './autoActionExecution'
 import {
@@ -202,16 +202,7 @@ function legalAutoTarget(
     if (action.kind === 'prayer') {
         return legalPrayerTarget(actor, action, target, context)
     }
-    const weapon = actor.equipment.weapon
-    const weaponAction =
-        action.kind === 'attack'
-            ? actor.config.basicAttackKind === 'melee'
-            : action.abilityId === 'skeleton_strike'
-    return (
-        target.alive &&
-        canAttackCharacter(actor, target, context.now) &&
-        !(weaponAction && weapon !== undefined && isItemBroken(weapon))
-    )
+    return target.alive && canAttackCharacter(actor, target, context.now)
 }
 function cooldownAt(actor: GameCharacter, action: CombatAction): number {
     if (action.kind === 'attack') {
@@ -274,6 +265,9 @@ function available(
         return false
     }
     if (action.kind === 'attack') {
+        if (!basicEquipmentReady(actor)) {
+            return false
+        }
         return (
             action.once !== true ||
             (actor.config.basicAttackKind === 'melee' &&

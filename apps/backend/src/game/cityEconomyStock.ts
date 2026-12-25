@@ -1,9 +1,13 @@
 import {
+    armoryItemIds,
+    ARROW_BUNDLE_SIZE,
     BAKERY_MARKET_ITEMS,
     CARTOGRAPHY_SUPPLY_IDS,
     CLOTHING_ITEMS,
     clothingItemIds,
+    isArrowItem,
     isEdibleItem,
+    ITEM_DEFINITIONS,
     type ItemId,
     type MarketItemId,
     PORTABLE_LIGHT_ITEMS,
@@ -33,6 +37,7 @@ export interface CityCommodityDefinition {
     target: number
     consumption: number
     fixedPrice?: boolean
+    lotSize?: number
     replenishment?: number
     startingStock?: number
 }
@@ -44,14 +49,15 @@ export const BAKERY_COMMODITIES = {
     charm_bun: { basePrice: 24, target: 4 },
     road_flatbread: { basePrice: 12, target: 6 },
 } as const
+function equipmentOffer(itemId: MarketItemId) {
+    const basePrice = ITEM_DEFINITIONS[itemId].price
+    if (basePrice === undefined) {
+        throw new Error(`Missing equipment price for ${itemId}`)
+    }
+    return { itemId, basePrice, target: 6, consumption: 0, fixedPrice: true }
+}
 export const CITY_COMMODITIES: readonly CityCommodityDefinition[] = [
-    {
-        itemId: 'stone_axe',
-        basePrice: 10,
-        target: 6,
-        consumption: 0,
-        fixedPrice: true,
-    },
+    equipmentOffer('stone_axe'),
     {
         itemId: 'wood',
         basePrice: 4,
@@ -87,13 +93,18 @@ export const CITY_COMMODITIES: readonly CityCommodityDefinition[] = [
         consumption: 0,
     })),
     { itemId: 'sapling', basePrice: 1, target: 12, consumption: 0 },
-    {
-        itemId: 'simple_sword',
-        basePrice: 25,
-        target: 6,
-        consumption: 0,
-        fixedPrice: true,
-    },
+    equipmentOffer('simple_sword'),
+    ...armoryItemIds.map((itemId) => {
+        const offer = equipmentOffer(itemId)
+        return isArrowItem(itemId)
+            ? {
+                  ...offer,
+                  target: 24 * ARROW_BUNDLE_SIZE,
+                  replenishment: 4 * ARROW_BUNDLE_SIZE,
+                  lotSize: ARROW_BUNDLE_SIZE,
+              }
+            : { ...offer, replenishment: 1 }
+    }),
     ...clothingItemIds.map((itemId) => ({
         itemId,
         basePrice: CLOTHING_ITEMS[itemId].price,
@@ -102,20 +113,8 @@ export const CITY_COMMODITIES: readonly CityCommodityDefinition[] = [
         fixedPrice: true,
         ...(itemId === 'boots' ? {} : { replenishment: 1 }),
     })),
-    {
-        itemId: 'axe',
-        basePrice: 25,
-        target: 6,
-        consumption: 0,
-        fixedPrice: true,
-    },
-    {
-        itemId: 'pickaxe',
-        basePrice: 25,
-        target: 6,
-        consumption: 0,
-        fixedPrice: true,
-    },
+    equipmentOffer('axe'),
+    equipmentOffer('pickaxe'),
     {
         itemId: 'torch',
         basePrice: PORTABLE_LIGHT_ITEMS.torch.price,

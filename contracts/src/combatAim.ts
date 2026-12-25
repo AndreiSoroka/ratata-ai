@@ -4,6 +4,8 @@ import type { CharacterFacing, Vector2 } from './index'
 export const SHOT_HALF_WIDTH = 11.2
 export const SPARK_HALF_WIDTH = 16
 export interface ProjectilePath {
+    /** Visible projectile only. Never includes the owner's stock or choices. */
+    ammunition?: 'pebble' | import('./armory').ArrowItemId
     origin: Vector2
     endpoint: Vector2
     halfWidth?: number

@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import {
     type AdventureSnapshot,
+    armoryItemIds,
     DEBUG_MERCHANT_ID,
+    type ItemId,
     MARKET_MAX_TRADE_QUANTITY,
     MARKET_TAX_RATE_PERCENT,
     type MarketRow,
@@ -10,7 +12,13 @@ import {
 } from '@my-game-ratata/contracts'
 import { computed, useId, useTemplateRef, watch } from 'vue'
 
-import { characterName, clothingDescription, itemName, tGame } from '@/shared/lib/i18n'
+import {
+    characterName,
+    clothingDescription,
+    itemDescription,
+    itemName,
+    tGame,
+} from '@/shared/lib/i18n'
 import { navigationDirection } from '@/shared/lib/input'
 import { itemAssetCatalog } from '@/shared/lib/item-assets'
 import {
@@ -52,8 +60,14 @@ const { side, quantity, quantityValid, quotedRows, canTrade, selectTrade } = cre
     () => props.blocked,
     () => props.inventory
 )
-const clothingEffects = computed(() =>
-    Object.fromEntries(props.market.rows.map(({ itemId }) => [itemId, clothingDescription(itemId)]))
+const armory = new Set<ItemId>(['simple_sword', ...armoryItemIds])
+const itemEffects = computed(() =>
+    Object.fromEntries(
+        props.market.rows.map(({ itemId }) => [
+            itemId,
+            armory.has(itemId) ? itemDescription(itemId) : clothingDescription(itemId),
+        ])
+    )
 )
 watch(
     [() => props.initialSide, availableSides],
@@ -91,8 +105,14 @@ function tabKey(event: KeyboardEvent): void {
 }
 
 function trade(row: MarketRow, expectedTotal: number | null): void {
-    const selection = selectTrade(row.itemId, expectedTotal)
+    const selection = selectTrade(row, expectedTotal)
     if (selection) emit('trade', selection)
+}
+
+function tradeLabel(row: MarketRow): string {
+    if (side.value === 'sell') return `${tGame('game.trade.sell')} ${quantity.value}`
+    const buy = tGame('game.trade.buy')
+    return row.lotSize ? `${buy} ${quantity.value * row.lotSize}` : buy
 }
 </script>
 
@@ -168,7 +188,7 @@ function trade(row: MarketRow, expectedTotal: number | null): void {
                 color="var(--city-market-accent)"
             >
                 <div
-                    v-for="{ row, inventory: counts, quote } in quotedRows"
+                    v-for="{ row, inventory: counts, quote, maxBundles } in quotedRows"
                     :key="row.itemId"
                     class="market-row"
                 >
@@ -176,10 +196,13 @@ function trade(row: MarketRow, expectedTotal: number | null): void {
                         <ItemSlot size="compact" :src="itemAssetCatalog[row.itemId].src" />
                         <span>
                             <strong>{{ itemName(row.itemId) }}</strong>
+                            <small v-if="row.lotSize && side === 'buy'">{{
+                                tGame('game.trade.arrowBundle', { count: row.lotSize })
+                            }}</small>
                             <small
-                                v-if="side === 'buy' && clothingEffects[row.itemId]"
+                                v-if="side === 'buy' && itemEffects[row.itemId]"
                                 class="market-row__effect"
-                                >{{ clothingEffects[row.itemId] }}</small
+                                >{{ itemEffects[row.itemId] }}</small
                             >
                             <small
                                 v-if="!debugSupply"
@@ -223,26 +246,24 @@ function trade(row: MarketRow, expectedTotal: number | null): void {
                             @click="trade(row, quote?.total ?? null)"
                         >
                             <template v-if="quote !== null">
-                                <span>
-                                    {{
-                                        side === 'buy'
-                                            ? tGame('game.trade.buy')
-                                            : `${tGame('game.trade.sell')} ${quantity}`
-                                    }}
-                                    · {{ quote.total }} ◈
-                                </span>
+                                <span> {{ tradeLabel(row) }} · {{ quote.total }} ◈ </span>
                                 <small v-if="side === 'sell'" class="market-row__tax">
                                     {{ tGame('game.trade.cityTaxAmount', { tax: quote.tax }) }}
                                 </small>
                             </template>
-                            <template v-else-if="quantityValid">
+                            <template v-else-if="!quantityValid">
+                                {{ tGame('game.trade.quantityRequired') }}
+                            </template>
+                            <template v-else-if="maxBundles !== undefined && quantity > maxBundles">
+                                {{ tGame('game.trade.bundleLimit', { count: maxBundles }) }}
+                            </template>
+                            <template v-else>
                                 {{
                                     tGame(
                                         side === 'buy' ? 'game.trade.noGoods' : 'game.trade.noBuyer'
                                     )
                                 }}
                             </template>
-                            <template v-else>{{ tGame('game.trade.quantityRequired') }}</template>
                         </UiButton>
                         <small
                             v-if="side === 'buy' && quote && !debugSupply"

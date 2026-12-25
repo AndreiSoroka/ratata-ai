@@ -31,6 +31,10 @@ export const gameplayNoticeLines = {
         'Сейчас нельзя изменить экипировку.',
         'You cannot change equipment right now.',
     ],
+    'equipment.arrowsUnavailable': [
+        'Сейчас нельзя выбрать эти стрелы.',
+        'You cannot select these arrows right now.',
+    ],
     'learning.disciplineConflict': [
         'Магию и молитвы нельзя изучать вместе.',
         'You cannot study both magic and prayers.',

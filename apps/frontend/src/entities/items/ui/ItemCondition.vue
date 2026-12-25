@@ -3,7 +3,7 @@ import { ITEM_DEFINITIONS, type ItemInstanceSnapshot } from '@my-game-ratata/con
 import { computed } from 'vue'
 
 import { tGame } from '@/shared/lib/i18n'
-const props = defineProps<{ item: ItemInstanceSnapshot }>()
+const props = defineProps<{ item: ItemInstanceSnapshot; compact?: boolean }>()
 const maximum = computed(() => ITEM_DEFINITIONS[props.item.itemId].maxDurability)
 const remaining = computed(() => props.item.durability ?? maximum.value ?? 0)
 const lowThreshold = 0.2
@@ -19,7 +19,7 @@ const condition = computed(() => {
 </script>
 <template>
     <span v-if="maximum" class="item-condition" :data-condition="condition">
-        <span class="item-condition__label">{{
+        <span v-if="!compact" class="item-condition__label">{{
             remaining === 0
                 ? tGame('game.character.brokenNeedsRepair')
                 : tGame('game.character.durabilityPercent', {
@@ -27,6 +27,9 @@ const condition = computed(() => {
                       current: Math.floor(remaining),
                       maximum: maximum,
                   })
+        }}</span>
+        <span v-else-if="remaining === 0" class="item-condition__broken">{{
+            tGame('game.character.slotBroken')
         }}</span>
         <meter
             class="item-condition__meter"
@@ -68,7 +71,7 @@ const condition = computed(() => {
 .item-condition__meter {
     appearance: none;
     inline-size: 100%;
-    block-size: 10px;
+    block-size: var(--condition-height, 10px);
     min-inline-size: 0;
     margin-block: 1px;
     box-sizing: border-box;
@@ -83,6 +86,9 @@ const condition = computed(() => {
     border: 0;
     border-radius: 3px;
     background: transparent;
+}
+.item-condition__broken {
+    font-weight: 700;
 }
 
 .item-condition__meter::-webkit-meter-optimum-value,

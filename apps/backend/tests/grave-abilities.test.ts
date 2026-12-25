@@ -17,11 +17,10 @@ import { castSpell } from '../src/game/spellCasting'
 import { graveCombatFixture } from './graveCombatFixture'
 
 it.each(['targeted', 'forward'] as const)(
-    'hits stone with a %s Shot for fractional projectile damage without sword wear or practice',
+    'hits stone with a %s Shot for fractional projectile damage, spending ammunition without practice',
     (mode) => {
         const f = graveCombatFixture()
-        const sword = createItemInstance('simple_sword')
-        f.actor.equipment.weapon = sword
+        const bow = f.actor.equipment.weapon
         const masteries = structuredClone(f.actor.progression.masteries)
         const start = f.ability(
             'shot',
@@ -39,7 +38,8 @@ it.each(['targeted', 'forward'] as const)(
             })
         )
         expect(f.actor.energy).toBe(110)
-        expect(sword.durability).toBe(200)
+        expect(bow?.durability).toBe(39)
+        expect(f.actor.inventory[0]?.quantity).toBe(19)
         expect(f.actor.progression.masteries).toEqual(masteries)
         expect(f.service.get('grave')?.hp).toBe(99.7)
     }
@@ -227,7 +227,7 @@ it('stops at an obstacle added after cast start and protects the grave and chara
     expect(f.service.get('grave')?.hp).toBe(100)
 })
 it('automatic grave melee approaches using ordinary reach, pins its target and stops when ruined', () => {
-    const f = graveCombatFixture()
+    const f = graveCombatFixture('vanguard')
     f.actor.position.x = 60
     const action = { kind: 'attack' as const, target: { ...f.reference } }
     expect(

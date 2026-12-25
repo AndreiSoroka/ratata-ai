@@ -1,4 +1,5 @@
 import {
+    displacedEquipmentSlots,
     type EquipmentActionClientMessage,
     type EquipmentSlotId,
     type GameEventPayload,
@@ -6,6 +7,7 @@ import {
     isItemBroken,
     ITEM_DEFINITIONS,
     PORTABLE_LIGHT_RADIUS,
+    resolveCombatWeapon,
 } from '@my-game-ratata/contracts'
 
 import type { CompanionWorld } from './agentDecisions'
@@ -74,6 +76,19 @@ export function tryUseNpcLoot(
     return true
 }
 
+// Ranged companions choose a bow explicitly when they have a target.
+function keepsBasicAttack(
+    actor: GameCharacter,
+    item: InventoryItemInstance,
+    slot: EquipmentSlotId
+) {
+    return (
+        slot !== 'weapon' ||
+        actor.config.basicAttackKind !== 'melee' ||
+        resolveCombatWeapon(actor.archetype, item).meleeCompatible
+    )
+}
+
 export function npcLootIntention(
     actor: GameCharacter
 ): InventoryActionClientMessage | undefined {
@@ -98,7 +113,11 @@ export function npcLootIntention(
     let best: { item: InventoryItemInstance; slot: EquipmentSlotId } | undefined
     for (const item of actor.inventory) {
         const slot = preferredEquipmentSlot(item)
-        if (slot === undefined || !canNpcEquip(actor, item, slot)) {
+        if (
+            slot === undefined ||
+            !canNpcEquip(actor, item, slot) ||
+            !keepsBasicAttack(actor, item, slot)
+        ) {
             continue
         }
         if (
@@ -138,7 +157,10 @@ export function allowsNpcEquipmentDecision(
     const item = actor.inventory.find(
         ({ instanceId }) => instanceId === decision.itemInstanceId
     )
-    const slot = item === undefined ? undefined : preferredEquipmentSlot(item)
+    const slot =
+        item === undefined
+            ? undefined
+            : (decision.slot ?? preferredEquipmentSlot(item))
     return (
         item !== undefined &&
         slot !== undefined &&
@@ -153,6 +175,9 @@ function canNpcEquip(
 ): boolean {
     if (
         !canWearEquipmentSlot(actor, slot) ||
+        displacedEquipmentSlots(actor.equipment, item.itemId, slot).some(
+            (key) => key !== slot
+        ) ||
         !itemFitsSlot(item, slot) ||
         isItemBroken(item) ||
         isAuthoredPocketGear(actor, item.instanceId) ||

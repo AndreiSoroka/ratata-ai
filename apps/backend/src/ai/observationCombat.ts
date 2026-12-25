@@ -3,24 +3,15 @@ import {
     type CharacterSnapshot,
     graveBounds,
     interactionApproachPoints,
-    SHOT_HALF_WIDTH,
-    SPARK_HALF_WIDTH,
     type Vector2,
     type WorldSnapshot,
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from '../game/character'
-import {
-    buildAttackZones,
-    forwardAttackZones,
-    isInZones,
-} from '../game/combatGeometry'
+import { inAttackReach } from '../game/combatGeometry'
 import { canUseCombat } from '../game/combatPermission'
-import {
-    effectiveAbility,
-    ordinaryAttackRadius,
-} from '../game/effectiveParameters'
-import { distance, resolveFacing } from '../game/math'
+import { ordinaryAttackRadius } from '../game/effectiveParameters'
+import { distance } from '../game/math'
 import type { NavigationService } from '../game/navigation'
 import type { NpcAiTarget } from './observationTypes'
 import type { NpcAiRole } from './types'
@@ -109,40 +100,4 @@ export function observedGraves(
                 },
             }
         })
-}
-
-function inAttackReach(
-    actor: GameCharacter,
-    origin: Vector2,
-    target: Vector2,
-    navigation: NavigationService
-): boolean {
-    const facing = resolveFacing(
-        { x: target.x - origin.x, y: target.y - origin.y },
-        actor.facing
-    )
-    const pose = {
-        id: actor.id,
-        config: actor.config,
-        archetype: actor.archetype,
-        progression: actor.progression,
-        position: origin,
-        facing,
-    }
-    const tileWidth = navigation.grid.tileWidth
-    const kind = actor.config.basicAttackKind
-    return isInZones(
-        { position: target },
-        kind === 'melee'
-            ? buildAttackZones(pose, tileWidth)
-            : forwardAttackZones(
-                  pose,
-                  effectiveAbility(
-                      actor,
-                      kind === 'arrow' ? 'shot' : 'spark',
-                      tileWidth
-                  ).range,
-                  kind === 'arrow' ? SHOT_HALF_WIDTH : SPARK_HALF_WIDTH
-              )
-    )
 }

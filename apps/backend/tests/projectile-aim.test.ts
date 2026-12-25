@@ -9,7 +9,11 @@ import {
 } from '../src/game/combat'
 import { magicCombatFor } from '../src/game/magicState'
 import { castSpell } from '../src/game/spellCasting'
-import { abilityContext, resolveTestSpells } from './abilityTestHelpers'
+import {
+    abilityContext,
+    equipTestBow,
+    resolveTestSpells,
+} from './abilityTestHelpers'
 import { autoActionFixture } from './autoActionTestFixture'
 import { bladeDuel } from './bladeCombatFixture'
 import { graveCombatFixture } from './graveCombatFixture'
@@ -192,6 +196,9 @@ describe.each(['shot', 'spark'] as const)('immediate and queued %s', (id) => {
         'hits a visible diagonal target outside the original facing strip (basic %s)',
         (basic) => {
             const { actor, target, at } = bladeDuel('cleric')
+            if (id === 'shot') {
+                equipTestBow(actor)
+            }
             actor.abilities.known.add(id)
             actor.config.basicAttackKind = id === 'shot' ? 'arrow' : 'spark'
             const diagonal = { x: 130, y: 140 }
@@ -238,6 +245,9 @@ describe.each(['shot', 'spark'] as const)('immediate and queued %s', (id) => {
 
     it('fires a ranged basic attack toward the selection at the real flight limit', () => {
         const { actor, target, at } = bladeDuel('cleric')
+        if (id === 'shot') {
+            equipTestBow(actor)
+        }
         actor.abilities.known.add(id)
         actor.config.basicAttackKind = id === 'shot' ? 'arrow' : 'spark'
         target.position = { ...distant }

@@ -52,7 +52,7 @@ function setup() {
         )
     return { actor, target, characters, context, attack, shot }
 }
-it('keeps ranger basic attacks in melee and Shot separate, with normal weapon wear', () => {
+it('keeps ranger basic attacks in melee and refuses shooting with a sword', () => {
     const f = setup()
     const sword = createItemInstance('simple_sword')
     f.actor.equipment.weapon = sword
@@ -60,14 +60,9 @@ it('keeps ranger basic attacks in melee and Shot separate, with normal weapon we
     expect(f.actor.config.basicAttackKind).toBe('melee')
     expect(attemptAttack(f.attack(1000, f.target.id))).toEqual([])
     expect(f.actor.energy).toBe(energy)
-    expect(f.shot(1000, f.target.id)[0]).toMatchObject({
-        kind: 'attack',
-        abilityId: 'shot',
-        targetId: f.target.id,
-    })
-    expect(resolvePendingAttackHit(f.attack(1200))).toContainEqual(
-        expect.objectContaining({ kind: 'damage', targetId: f.target.id })
-    )
+    expect(f.shot(1000, f.target.id)[0]?.kind).toBe('notice')
+    expect(f.actor.energy).toBe(energy)
+    expect(resolvePendingAttackHit(f.attack(1200))).toEqual([])
     expect(sword.durability).toBe(200)
     f.target.position.x = 112
     const melee = attemptAttack(f.attack(2000, f.target.id))
@@ -177,6 +172,8 @@ it('still aims at an explicitly selected target and rejects unknown, depleted or
 it('approaches into melee for automatic basic attack but repeats empty forward Shot without training', () => {
     const f = setup(),
         events: GameEventPayload[] = []
+    const bow = f.actor.equipment.weapon
+    delete f.actor.equipment.weapon
     const world = {
         getCharacter: (id: string) =>
             f.characters.find((character) => character.id === id),
@@ -208,6 +205,9 @@ it('approaches into melee for automatic basic attack but repeats empty forward S
     advanceCharacterControl(f.actor, world, 1300)
     expect(world.requestAttack).toHaveBeenCalledOnce()
     f.target.position.x = 90
+    if (bow !== undefined) {
+        f.actor.equipment.weapon = bow
+    }
     const skills = structuredClone(f.actor.progression.masteries)
     expect(
         setCharacterControl(

@@ -68,6 +68,28 @@ function inventoryWorld() {
 }
 
 describe('NPC loot choices', () => {
+    it('keeps a melee attack and never swaps the other hand when choosing loot', () => {
+        const actor = npc('human')
+        actor.inventory.push(
+            createItemInstance('simple_bow'),
+            createItemInstance('simple_wand')
+        )
+        expect(npcLootIntention(actor)).toBeUndefined()
+        const shield = createItemInstance('wooden_shield')
+        actor.inventory.push(shield)
+        actor.equipment.weapon = createItemInstance('long_sword')
+        expect(npcLootIntention(actor)).toBeUndefined()
+        actor.equipment.weapon = createItemInstance('simple_sword')
+        expect(npcLootIntention(actor)?.itemInstanceId).toBe(shield.instanceId)
+        actor.equipment.offhand = shield
+        actor.inventory.splice(
+            0,
+            actor.inventory.length,
+            createItemInstance('heavy_sword')
+        )
+        expect(npcLootIntention(actor)).toBeUndefined()
+    })
+
     it.each(['skeleton', 'fat_zombie'] as const)(
         'keeps working gear and chooses the first intact replacement for %s',
         (archetype) => {

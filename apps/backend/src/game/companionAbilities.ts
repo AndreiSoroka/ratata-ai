@@ -2,7 +2,6 @@ import type { GameEventPayload } from '@my-game-ratata/contracts'
 
 import type { CompanionWorld } from './agentDecisions'
 import type { GameCharacter } from './character'
-import { buildAbilityAttackZones, isInZones } from './combatGeometry'
 import type { CompanionRuntime } from './companionMovement'
 import { effectiveAbility } from './effectiveParameters'
 import { effectiveMaxEnergy } from './effectiveResources'
@@ -66,42 +65,4 @@ export function sightForCompanion(
         )
     }
     return state.profile.stationary ? STATIONARY_COMPANION_SIGHT_RADIUS : 112
-}
-
-export function tryCompanionShot(
-    character: GameCharacter,
-    target: GameCharacter,
-    world: CompanionWorld,
-    now: number
-): GameEventPayload[] | undefined {
-    if (
-        character.id !== 'npc_veteran_1' ||
-        !character.abilities.known.has('shot') ||
-        world.requestAbility === undefined ||
-        !isInZones(
-            target,
-            buildAbilityAttackZones(
-                character,
-                'shot',
-                world.navigationFor(character).grid.tileWidth,
-                true
-            )
-        )
-    ) {
-        return undefined
-    }
-    if (character.pendingAttack !== undefined) {
-        return []
-    }
-    const events = world.requestAbility(
-        character,
-        { type: 'use_ability', abilityId: 'shot', targetId: target.id },
-        now
-    )
-    if (!events.some((event) => event.kind === 'attack')) {
-        return undefined
-    }
-    character.setMoveInput({ x: 0, y: 0 })
-    character.clearPath()
-    return events
 }

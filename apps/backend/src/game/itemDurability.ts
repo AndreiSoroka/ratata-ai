@@ -1,10 +1,15 @@
 import {
     authoredMessage,
     authoredRussian,
+    type EquipmentSlotId,
     type GameEventPayload,
     isItemBroken,
     ITEM_DEFINITIONS,
     itemDurability,
+    matchingAmulet,
+    PRAYER_SCHOOL_DEFINITIONS,
+    type PrayerActionId,
+    prayerSchoolId,
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
@@ -103,6 +108,40 @@ export function resolvedWeaponWear(
         return []
     }
     invalidateWeaponAction(actor, now)
+    return breakNotice(actor, weapon)
+}
+
+export function wearEquippedItem(
+    actor: GameCharacter,
+    slot: EquipmentSlotId,
+    now: number
+): GameEventPayload[] {
+    const item = actor.equipment[slot]
+    if (item === undefined || !wearItem(item, 1)) {
+        return []
+    }
+    if (slot === 'weapon') {
+        invalidateWeaponAction(actor, now)
+    }
+    return breakNotice(actor, item)
+}
+
+export function wearPrayerAmulet(
+    actor: GameCharacter,
+    id: PrayerActionId,
+    now: number
+): GameEventPayload[] {
+    const amulet = matchingAmulet(
+        actor.equipment,
+        PRAYER_SCHOOL_DEFINITIONS[prayerSchoolId(id)].deityId
+    )
+    return amulet !== undefined ? wearEquippedItem(actor, amulet.slot, now) : []
+}
+
+function breakNotice(
+    actor: GameCharacter,
+    weapon: InventoryItemInstance
+): GameEventPayload[] {
     return [
         {
             kind: 'notice',

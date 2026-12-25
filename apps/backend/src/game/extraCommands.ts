@@ -1,7 +1,10 @@
 import {
     type AdventureClientMessage,
+    type AdventureRecipeId,
     type AdventureTradeItemId,
+    type BasicRecipeItemId,
     type FurnaceInput,
+    isArrowItem,
     isCookingRecipeId,
     isOvenQuantity,
     isQuestRewardMode,
@@ -207,7 +210,7 @@ function parseResourceCommand(record: Record<string, unknown>): ParseResult {
     if (type === 'trade' && isTradeItem(itemId)) {
         return { message: { type, itemId } }
     }
-    if (type === 'craft' && isCraftItem(recipeId)) {
+    if (type === 'craft' && isRecipe(recipeId)) {
         return { message: { type, recipeId } }
     }
     return parseMindCommand(record)
@@ -228,10 +231,11 @@ function validId(value: unknown): value is string {
     )
 }
 
-function isCraftItem(
-    value: unknown
-): value is
-    'food' | 'simple_sword' | 'boots' | 'axe' | 'pickaxe' | 'stone_axe' {
+function isRecipe(value: unknown): value is AdventureRecipeId {
+    return isBasicRecipe(value) || value === 'slingshot' || isArrowItem(value)
+}
+
+function isBasicRecipe(value: unknown): value is BasicRecipeItemId {
     return (
         value === 'food' ||
         value === 'simple_sword' ||
@@ -243,7 +247,7 @@ function isCraftItem(
 }
 
 function isTradeItem(value: unknown): value is AdventureTradeItemId {
-    return value === 'torch' || value === 'lantern' || isCraftItem(value)
+    return value === 'torch' || value === 'lantern' || isBasicRecipe(value)
 }
 
 function parseFarmCommand(record: Record<string, unknown>): ParseResult {

@@ -6,7 +6,7 @@ import { AbilityKnowledge } from '@/entities/progression'
 import { abilityUsage } from '@/entities/progression'
 
 import ActionHotbar from '../../pages/gameplay/ui/ActionHotbar.vue'
-import { characterFixture } from '../testing/characterFixture'
+import { bowEquipmentFixture, characterFixture } from '../testing/characterFixture'
 import { ashCharacterActions, ashHotbarCommand, ashHotbarReason } from './ashActions'
 
 const parameters = {
@@ -18,6 +18,7 @@ const parameters = {
 function observedPlayer() {
     return characterFixture('observed-abilities', {
         heroClass: 'ranger',
+        ...bowEquipmentFixture(),
         facing: 'right',
         abilities: {
             known: ['shot', 'sniper_shot', 'pray', 'spark'],
@@ -99,7 +100,7 @@ describe('authoritative ability usage metadata', () => {
             wrapper.unmount()
         }
     })
-    it('shows the server aim duration when Quick Shot has a target', () => {
+    it('shows the server aim duration and available arrows when Quick Shot has a target', () => {
         const player = observedPlayer()
         const target = characterFixture('enemy', { relationship: 'hostile' })
         const wrapper = mount(ActionHotbar, {
@@ -107,7 +108,7 @@ describe('authoritative ability usage metadata', () => {
         })
         try {
             expect(wrapper.findAll('.hotbar-slot')[1]!.attributes('aria-description')).toBe(
-                'Быстрый выстрел · 8 EN · прицеливание 0.185 с'
+                'Быстрый выстрел · 8 EN · прицеливание 0.185 с · В наличии: 10'
             )
         } finally {
             wrapper.unmount()

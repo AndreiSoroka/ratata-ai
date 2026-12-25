@@ -6,26 +6,32 @@ import {
 } from '@my-game-ratata/contracts'
 
 import type { CompanionWorld } from './agentDecisions'
+import { basicEquipmentReady } from './attackEquipment'
 import type { GameCharacter } from './character'
 import {
     findAttackApproachPath,
     findStandingApproach,
 } from './characterSpacing'
-import { isTargetInAttackRange } from './combat'
-import { sightForCompanion, tryCompanionShot } from './companionAbilities'
+import { availableToAttack, isTargetInAttackRange } from './combat'
+import { inAttackReach } from './combatGeometry'
+import { sightForCompanion } from './companionAbilities'
 import {
     advanceCompanionTravel,
+    atCompanionAnchor,
     type CompanionTravelLeg,
     planCompanionPath,
 } from './companionNavigation'
 import type { CompanionProfile } from './companionProfiles'
 import { distance } from './math'
+import { findVisibleTarget } from './queries'
 import { interruptTravelFood } from './travelFood'
+import { type CompanionEngagement, tryCompanionShot } from './veteranCombat'
 
 export interface CompanionRuntime {
     anchor: Vector2
     anchorLocation: string
     lastPlanAt: number
+    meleeTargetId?: string
     lastReply: string | null
     leaderId: string | null
     leaderDeathSequence?: number
@@ -58,16 +64,10 @@ export function advanceCompanionIntent(
         interruptTravelFood(character)
         return advanceCompanionTravel(character, leader, state, world, now)
     }
-    const target = state.profile.canFight
-        ? world.findVisibleTarget(
-              character,
-              sightForCompanion(character, state, world),
-              now
-          )
-        : undefined
-    if (target !== undefined) {
+    const combat = companionEngagement(character, state, world, now)
+    if (combat !== undefined) {
         interruptTravelFood(character)
-        const engagement = engage(character, target, state, world, now)
+        const engagement = combat === 'return' ? [] : engage(combat)
         if (engagement !== undefined) {
             return engagement
         }
@@ -88,6 +88,62 @@ export function advanceCompanionIntent(
     character.setMoveInput({ x: 0, y: 0 })
     character.clearPath()
     return []
+}
+
+function companionEngagement(
+    character: GameCharacter,
+    state: CompanionRuntime,
+    world: CompanionWorld,
+    now: number
+): CompanionEngagement | 'return' | undefined {
+    if (!state.profile.canFight) {
+        return undefined
+    }
+    const sight = sightForCompanion(character, state, world)
+    const nearest = world.findVisibleTarget(character, sight, now)
+    const context = { character, state, world, now }
+    const guarding = state.order === 'guard' && !state.profile.stationary
+    const threat = guarding ? postThreat(context, nearest, sight) : undefined
+    const target = threat ?? nearest
+    if (state.meleeTargetId !== target?.id) {
+        delete state.meleeTargetId
+    }
+    if (
+        guarding &&
+        threat === undefined &&
+        !atCompanionAnchor(character, state, world, now)
+    ) {
+        return 'return'
+    }
+    return target === undefined
+        ? undefined
+        : { ...context, target, defendPost: threat !== undefined }
+}
+
+function postThreat(
+    context: Omit<CompanionEngagement, 'target' | 'defendPost'>,
+    nearest: GameCharacter | undefined,
+    sight: number
+) {
+    const { character: actor, state, world, now } = context
+    if (nearest === undefined || actor.locationId !== state.anchorLocation) {
+        return undefined
+    }
+    const navigation = world.navigationFor(actor)
+    // Measure the threat from the original post so each step cannot extend pursuit.
+    return findVisibleTarget(
+        world.charactersFor?.(actor) ?? [nearest],
+        navigation,
+        actor,
+        sight,
+        now,
+        (enemy) =>
+            enemy.config.basicAttackKind === 'melee' &&
+            availableToAttack(enemy, now) &&
+            basicEquipmentReady(enemy) &&
+            inAttackReach(enemy, enemy.position, state.anchor, navigation) &&
+            navigation.hasLineOfSight(enemy.position, state.anchor)
+    )
 }
 
 function followLeader(
@@ -131,7 +187,7 @@ function advanceCompanionWait(
         return false
     }
     state.waitDeparted ||= ownerDeparted(leader, state)
-    if (!atWaitAnchor(character, state, world, now)) {
+    if (!atCompanionAnchor(character, state, world, now)) {
         return true
     }
     const returned = waitOwnerReturned(character, leader, world)
@@ -180,48 +236,47 @@ function ownerDeparted(
             distance(leader.position, state.anchor) > 80)
     )
 }
-function atWaitAnchor(
-    character: GameCharacter,
-    state: CompanionRuntime,
-    world: CompanionWorld,
-    now: number
-): boolean {
-    if (
-        character.locationId !== state.anchorLocation ||
-        distance(character.position, state.anchor) <= 1
-    ) {
-        return true
-    }
-    planCompanionPath(character, state.anchor, state, world, now)
-    return false
-}
 
-function engage(
-    character: GameCharacter,
-    target: GameCharacter,
-    state: CompanionRuntime,
-    world: CompanionWorld,
-    now: number
-): GameEventPayload[] | undefined {
+function engage(context: CompanionEngagement): GameEventPayload[] | undefined {
+    const { character, target, state, world, now } = context
     const navigation = world.navigationFor(character)
     character.updateFacing({
         x: target.position.x - character.position.x,
         y: target.position.y - character.position.y,
     })
-    if (
+    const close =
         isTargetInAttackRange(character, target, navigation.grid.tileWidth) &&
         navigation.hasLineOfSight(character.position, target.position)
-    ) {
+    const shot = tryCompanionShot(context, close)
+    if (shot !== undefined) {
+        return shot
+    }
+    if (close) {
+        delete state.meleeTargetId
         character.setMoveInput({ x: 0, y: 0 })
         character.clearPath()
         world.requestAttack(character, now, target.id)
         return []
     }
-    const shot = tryCompanionShot(character, target, world, now)
-    if (shot !== undefined) {
-        return shot
+    if (state.order === 'guard') {
+        if (!context.defendPost || !basicEquipmentReady(character)) {
+            return undefined
+        }
+        const path = findAttackApproachPath(character, target, navigation)
+        if (
+            path.some(
+                (point) =>
+                    distance(point, state.anchor) > navigation.grid.tileWidth
+            )
+        ) {
+            return undefined
+        }
+        character.setPath(path)
+        // A withdrawal must replace this short approach on the next tick.
+        state.lastPlanAt = -Infinity
+        return []
     }
-    if (state.profile.stationary || state.order === 'guard') {
+    if (state.profile.stationary) {
         return undefined
     }
     if (!character.hasPath() || now - state.lastPlanAt >= 300) {

@@ -46,6 +46,9 @@ export function projectRoomCharacter(
     delete observed.prayerAuraEffects
     delete observed.ashExhaustion
     delete observed.ashTameable
+    if (character.id !== playerId) {
+        delete observed.ammunition
+    }
     return {
         ...observed,
         ...playerSlimeMealCapability(

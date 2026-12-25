@@ -9,14 +9,18 @@ import {
     isArrowAbility,
     isBladeAbility,
     isFireSpell,
+    isItemBroken,
+    ITEM_DEFINITIONS,
     itemStatBonuses,
     MAGIC_ABILITY_RULES,
+    magicWeaponMultiplier,
     MOVEMENT_RULES,
     resolveBladeTechnique,
     ROAD_PRAYER_RULES,
     THEFT_RULES,
 } from '@my-game-ratata/contracts'
 
+import { projectileFor, usableBow } from './attackEquipment'
 import type { GameCharacter } from './character'
 import { resolveCharacterStats } from './characterStats'
 import { activeConstellationStars } from './constellationActivity'
@@ -66,7 +70,9 @@ export function effectiveAbility(
             id,
             modifiers,
             cellSize > 0 ? cellSize : MOVEMENT_RULES.stepDistance,
-            actor.movement.mode === 'walking'
+            actor.movement.mode === 'walking',
+            usableBow(actor),
+            projectileFor(actor, id)
         )
     }
     if (id === 'skeleton_strike') {
@@ -82,7 +88,11 @@ export function effectiveAbility(
     if (id === 'spark') {
         definition.range += modifiers.sparkRangeCells * cellSize
         definition.mana -= modifiers.sparkManaDiscount
-        scaleDamage(definition, modifiers.sparkDamageMultiplier)
+        scaleDamage(
+            definition,
+            modifiers.sparkDamageMultiplier *
+                magicWeaponMultiplier(actor.equipment, id)
+        )
     }
     if (isArcaneAbility(id)) {
         applySpellParameters(actor, id, definition, cellSize)
@@ -108,7 +118,8 @@ function applySpellParameters(
     if (isFireSpell(id)) {
         scaleDamage(
             definition,
-            constellationModifiers(actor).fireDamageMultiplier
+            constellationModifiers(actor).fireDamageMultiplier *
+                magicWeaponMultiplier(actor.equipment, id)
         )
     }
     if (cellSize <= 0) {
@@ -151,7 +162,9 @@ export function effectiveCharacterStats(actor: GameCharacter) {
     if (sword) {
         stats.critChance = Math.min(
             0.95,
-            stats.critChance + modifiers.swordCritBonus
+            stats.critChance +
+                modifiers.swordCritBonus +
+                (equippedMeleeStats(actor)?.critBonus ?? 0)
         )
         stats.dodgeChance = Math.min(
             0.95,
@@ -163,9 +176,17 @@ export function effectiveCharacterStats(actor: GameCharacter) {
     return stats
 }
 
+function equippedMeleeStats(actor: GameCharacter) {
+    const weapon = actor.equipment.weapon
+    return weapon !== undefined && !isItemBroken(weapon)
+        ? ITEM_DEFINITIONS[weapon.itemId].weapon
+        : undefined
+}
+
 export function effectiveAttackCooldown(actor: GameCharacter): number {
     return (
-        (actor.config.combat.attackCooldownMs -
+        ((equippedMeleeStats(actor)?.cycleMs ??
+            actor.config.combat.attackCooldownMs) -
             fatZombieBonuses(actor).cycleReductionMs) *
         (hasEquippedSword(actor)
             ? constellationModifiers(actor).swordTempoMultiplier
@@ -262,9 +283,15 @@ export function effectiveAttackPhases(
         ? constellationModifiers(actor).swordTempoMultiplier
         : 1
     const scale = underpowered ? 2 : 1
+    const weaponCycle = equippedMeleeStats(actor)?.cycleMs
+    const windupScale =
+        weaponCycle === undefined
+            ? 1
+            : weaponCycle / actor.config.combat.attackCooldownMs
     const bonuses = fatZombieBonuses(actor)
     const windupMs = Math.round(
-        (actor.config.combat.attackWindupMs - bonuses.windupReductionMs) *
+        (actor.config.combat.attackWindupMs * windupScale -
+            bonuses.windupReductionMs) *
             tempo *
             scale
     )
@@ -276,7 +303,7 @@ export function effectiveAttackPhases(
             constellationModifiers(actor).bladeFluidStance
                 ? windupMs
                 : Math.round(
-                      (actor.config.combat.attackLockMs -
+                      ((weaponCycle ?? actor.config.combat.attackLockMs) -
                           bonuses.movementLockReductionMs) *
                           tempo *
                           scale

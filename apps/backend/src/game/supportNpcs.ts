@@ -23,7 +23,7 @@ import { companionProfiles, companionSoul } from './companionProfiles'
 import type { CompanionService } from './companions'
 import { NetworkPlayerController } from './controllers'
 import { gateGuardIds, gateGuards } from './gateGuards'
-import { createItemInstance, equipDirect } from './inventory'
+import { addInventoryItems, createItemInstance, equipDirect } from './inventory'
 import { citySpawnPosition } from './mapCityAnchors'
 import type { NavigationService, TileCoordinate } from './navigation'
 import type { NpcIdentityKey } from './npcIdentityCatalog'
@@ -46,6 +46,7 @@ interface SupportDefinition {
     visualId: CharacterVisualId
 }
 
+const veteranArrowSupply = 30
 const definitions: SupportDefinition[] = [
     ...cityResidents,
     {
@@ -175,6 +176,10 @@ export function createSupportNpcs(
         }
         if (definition.id === 'npc_veteran_1') {
             equipDirect(character.equipment, createItemInstance('old_sword'))
+            addInventoryItems(character.inventory, [
+                createItemInstance('simple_bow'),
+                createItemInstance('wooden_arrow', veteranArrowSupply),
+            ])
         }
         if (profile !== undefined) {
             character.soul.companion = {

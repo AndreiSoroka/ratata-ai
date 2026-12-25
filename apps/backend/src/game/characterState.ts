@@ -1,5 +1,6 @@
 import type {
     ArrowAbilityId,
+    ArrowItemId,
     AttackAbilityId,
     AttackDelivery,
     AttackGeometry,
@@ -21,6 +22,7 @@ export interface UsefulArrowHit {
 }
 
 export interface ArrowAttack {
+    ammunition: ArrowItemId | 'pebble'
     abilityId: ArrowAbilityId
     origin: Vector2
     aim: Vector2
@@ -72,6 +74,7 @@ export function createPendingAttackHit(
         ...fields,
         weaponInstanceId:
             attack.weaponAttack === true ||
+            attack.arrow !== undefined ||
             attack.abilityId === undefined ||
             attack.abilityId === 'skeleton_strike'
                 ? weaponInstanceId

@@ -3,6 +3,8 @@ import { expect, type Page, test } from '@playwright/test'
 
 import { containsPosition } from '../src/game/runtime/mapBuildings'
 import { readMapVisibility } from '../src/game/runtime/mapVisibility'
+import { equipStarterBow, returnStarterBow } from './starter-market'
+import { captureInitialSnapshot } from './world-navigation'
 import { clickVisibleCharacter, selectedWorldTarget } from './world-target-ui'
 
 type CityMap = Parameters<typeof readMapVisibility>[0] & {
@@ -188,11 +190,13 @@ function distance(a: Vector2, b: Vector2): number {
 test('keeps a cancelled aim hidden and stays walking after a real arrow until C is pressed again', async ({
     page,
 }) => {
-    test.setTimeout(60_000)
+    test.setTimeout(150_000)
+    const initialSnapshot = captureInitialSnapshot(page)
     await page.goto('/?test=1')
     await page.waitForFunction(() => Boolean(window.__ratataTest))
     await page.evaluate(() => window.__ratataTest!.join('Тихий лук', 'ranger'))
     await expect(page.locator(canvas)).toBeVisible()
+    await equipStarterBow(page, initialSnapshot()!)
     const mode = () => page.evaluate(() => window.__ratataTest!.getState().player!.movement?.mode)
     await toggleSneak(page)
     await expect.poll(mode).toBe('sneaking')
@@ -225,4 +229,5 @@ test('keeps a cancelled aim hidden and stays walking after a real arrow until C 
     expect(await mode()).toBe('walking')
     await toggleSneak(page)
     await expect.poll(mode).toBe('sneaking')
+    await returnStarterBow(page)
 })

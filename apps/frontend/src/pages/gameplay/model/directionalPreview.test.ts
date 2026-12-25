@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, reactive, ref } from 'vue'
 
-import { characterFixture } from '../../../game/testing/characterFixture'
+import { bowEquipmentFixture, characterFixture } from '../../../game/testing/characterFixture'
 import type { HotbarProps } from './hotbarActions'
 import type { HotbarBinding } from './hotbarBindings'
 import { useShotPreview } from './useShotPreview'
@@ -24,7 +24,11 @@ it('projects independent Shot and Spark corridors from the same facing', () => {
 
 it('uses the assigned directional ability, hides its guide for explicit targets and releases it on teardown', async () => {
     const props = reactive<HotbarProps>({
-        player: characterFixture('mage', { facing: 'right', position: { x: 100, y: 100 } }),
+        player: characterFixture('mage', {
+            ...bowEquipmentFixture(),
+            facing: 'right',
+            position: { x: 100, y: 100 },
+        }),
         characters: [],
         blocked: false,
     })

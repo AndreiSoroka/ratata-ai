@@ -250,6 +250,22 @@ function travelExit(
           )
 }
 
+export function atCompanionAnchor(
+    character: GameCharacter,
+    state: CompanionRuntime,
+    world: CompanionWorld,
+    now: number
+): boolean {
+    if (
+        character.locationId !== state.anchorLocation ||
+        distance(character.position, state.anchor) <= 1
+    ) {
+        return true
+    }
+    planCompanionPath(character, state.anchor, state, world, now)
+    return false
+}
+
 export function planCompanionPath(
     character: GameCharacter,
     target: Vector2,

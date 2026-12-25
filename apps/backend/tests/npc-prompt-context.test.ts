@@ -170,6 +170,25 @@ it.each(['silent', 'active'] as const)(
                     table.columns.map((column) => row[column] ?? null)
                 )
             )
+            const lot = table.columns.indexOf('lotSize')
+            for (const id of ['wooden_arrow', 'iron_arrow']) {
+                const row = table.rows.find(
+                    (entry) => entry[table.columns.indexOf('itemId')] === id
+                )
+                expect(row?.[lot]).toBe(10)
+            }
+            for (const metric of [
+                'deliveredLast10Minutes',
+                'consumedLast10Minutes',
+                'spoiledLast10Minutes',
+            ] as const) {
+                const index = table.columns.indexOf(metric)
+                expect(
+                    table.rows.map((row) =>
+                        index < 0 ? table.defaults?.[metric] : row[index]
+                    )
+                ).toEqual(ledger.rows.map((row) => row[metric]))
+            }
             expect(
                 Buffer.byteLength(JSON.stringify(projected))
             ).toBeLessThanOrEqual(NPC_DIALOGUE_CONTEXT_TARGET)

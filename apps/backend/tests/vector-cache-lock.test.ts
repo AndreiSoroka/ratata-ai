@@ -156,6 +156,23 @@ it.each([false, true])(
     }
 )
 
+it('retries a busy directory removal without running the writer twice', async () => {
+    let attempts = 0
+    const { file, lock, run } = await setup({
+        rmdir: async (...args) => {
+            if (++attempts === 1) {
+                throw Object.assign(new Error('busy'), { code: 'EBUSY' })
+            }
+            return fs.rmdir(...args)
+        },
+    })
+    const work = vi.fn(() => Promise.resolve('done'))
+    await expect(run(file, work, options)).resolves.toBe('done')
+    expect(work).toHaveBeenCalledTimes(1)
+    expect(attempts).toBe(2)
+    await expect(fs.stat(lock)).rejects.toMatchObject({ code: 'ENOENT' })
+})
+
 it('keeps a replacement live directory when it appears after stale-marker removal before rmdir', async () => {
     let target = '',
         replaced = false

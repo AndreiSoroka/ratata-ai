@@ -2,16 +2,17 @@ import {
     ABILITY_DEFINITIONS,
     abilityIds,
     forwardShot,
+    isArrowAbility,
     isAttackAbility,
 } from '@my-game-ratata/contracts'
 import { mount } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
 
-import { characterFixture } from '../../../game/testing/characterFixture'
+import { bowEquipmentFixture, characterFixture } from '../../../game/testing/characterFixture'
 import { graveFixture } from '../../../game/testing/graveFixture'
 import ActionHotbar from '../ui/ActionHotbar.vue'
 
-it('allows forward basic attacks and quick shots with an object in focus', () => {
+it('allows forward basic attacks and quick shots with an object in focus', async () => {
     const player = characterFixture('self', {
         heroClass: 'ranger',
         abilities: { known: ['shot'], cooldowns: {}, casting: null, barrier: null },
@@ -22,6 +23,8 @@ it('allows forward basic attacks and quick shots with an object in focus', () =>
     })
     try {
         for (const slot of [0, 1]) {
+            if (slot === 1)
+                await wrapper.setProps({ player: { ...player, ...bowEquipmentFixture() } })
             const button = wrapper.findAll('.hotbar-slot')[slot]!
             expect(button.attributes('aria-disabled')).toBe('false')
             expect(button.attributes('data-unavailable')).toBeUndefined()
@@ -63,6 +66,7 @@ it('discards a pending repetition gesture when an object replaces a combat targe
     const clock = vi.spyOn(performance, 'now').mockReturnValue(1000)
     const player = characterFixture('self', {
         heroClass: 'ranger',
+        ...bowEquipmentFixture(),
         abilities: { known: ['shot'], cooldowns: {}, casting: null, barrier: null },
     })
     const enemy = characterFixture('enemy', { faction: 'monsters' })
@@ -93,6 +97,7 @@ it('discards a pending repetition gesture when an object replaces a combat targe
 it('fires Sniper forward or at a hostile and displays the shared attack cooldown', async () => {
     const player = characterFixture('ranger', {
         heroClass: 'ranger',
+        ...bowEquipmentFixture(),
         abilities: { known: ['shot', 'sniper_shot'], cooldowns: {}, casting: null, barrier: null },
     })
     const target = characterFixture('enemy', { faction: 'monsters' })
@@ -165,6 +170,7 @@ it.each(abilityIds.filter(isAttackAbility))(
         const clock = vi.spyOn(performance, 'now').mockReturnValue(1000)
         const player = characterFixture('self', {
             facing: 'left',
+            ...(isArrowAbility(abilityId) ? bowEquipmentFixture() : {}),
             abilities: {
                 known: [abilityId],
                 cooldowns: {},
@@ -349,6 +355,7 @@ it.each(['shot', 'spark'] as const)(
     'shows the approach hint for %s just beyond the diagonal flight limit',
     async (abilityId) => {
         const player = characterFixture('hero', {
+            ...(isArrowAbility(abilityId) ? bowEquipmentFixture() : {}),
             abilities: { known: [abilityId], cooldowns: {}, casting: null, barrier: null },
         })
         const range = ABILITY_DEFINITIONS[abilityId].range

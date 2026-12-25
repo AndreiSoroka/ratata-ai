@@ -7,16 +7,16 @@ import {
     masteryTotalExperience,
     prayerAbilityIds,
     type ProgressionSnapshot,
-    resolveResurrectionParameters,
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import { constellationPathAvailable } from './constellationNodes'
-import { activeConstellationStars, hasStar } from './constellations'
+import { hasStar } from './constellations'
 import { snapshotConstellations } from './constellationSnapshot'
 import { snapshotDeity, snapshotOtherDeities } from './deities'
 import { readCachedConstellationLayout } from './personalConstellationSky'
 import { prayerPurificationChance } from './prayerProbability'
+import { characterResurrectionParameters } from './resurrection'
 import { canUseResurrection, captureMasteryFactors } from './skillProgression'
 
 export function snapshotProgression(
@@ -40,11 +40,8 @@ export function snapshotProgression(
         deity.hearthPrayerChances = {
             purificationPerStep: prayerPurificationChance(deity.successChance),
             resurrection: resurrectionUnlocked
-                ? resolveResurrectionParameters(
-                      'pray',
-                      activeConstellationStars(actor),
-                      deity.mood
-                  ).successChance
+                ? characterResurrectionParameters(actor, 'pray', now)
+                      .successChance
                 : null,
         }
     }

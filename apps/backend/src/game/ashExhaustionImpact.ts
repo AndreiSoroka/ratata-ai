@@ -8,8 +8,9 @@ import type { AbilityContext } from './abilityContext'
 import { resolveCharacterDamage } from './abilityDamage'
 import { ashExhaustionHostile, curseWithAshExhaustion } from './ashExhaustion'
 import type { GameCharacter } from './character'
-import { miracleChance } from './deities'
+import { deityMood } from './deities'
 import type { ExhaustionProjectile } from './magicProjectiles'
+import { prayerAnswerChance } from './prayerProbability'
 import {
     confirmCombatResourceSpend,
     reconcileResourceCapacity,
@@ -54,7 +55,8 @@ export function resolveAshExhaustionImpact(
         event.delivery = 'magic'
     })
     const chance =
-        miracleChance(actor, now, 'grave') + ASH_RULES.exhaustion.chanceBonus
+        prayerAnswerChance(deityMood('grave', now)) +
+        ASH_RULES.exhaustion.chanceBonus
     if (target.alive && random() < chance) {
         const expiresAt = curseWithAshExhaustion(target, rank, now)
         if (expiresAt !== undefined) {

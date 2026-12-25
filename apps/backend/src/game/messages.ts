@@ -1,9 +1,4 @@
-import {
-    type ClientMessage,
-    equipmentSlotIds,
-    type InventoryActionKind,
-    type Vector2,
-} from '@my-game-ratata/contracts'
+import { type ClientMessage, type Vector2 } from '@my-game-ratata/contracts'
 
 import { parseCartographyCommand } from './cartographyCommands'
 import { parseControlCommand } from './characterControl'
@@ -11,6 +6,7 @@ import { parseContainerBoundary } from './chestCommands'
 import { parseCombatReference } from './combatTargetParsing'
 import { parseExtraCommand } from './extraCommands'
 import { parseAbandonLife, parseJoin, parseLocale } from './identityMessages'
+import { parseEquipmentAction, parseInventoryAction } from './inventoryCommands'
 import { parseProbe } from './motionProbe'
 import { parseStopCorrection } from './movementInputCommand'
 import { parsePlotBoundary } from './plotCommands'
@@ -240,41 +236,6 @@ function parseChat(record: Record<string, unknown>): ParseResult {
     }
 }
 
-function parseInventoryAction(record: Record<string, unknown>): ParseResult {
-    const action = parseInventoryActionKind(record['action'])
-    const itemInstanceId = record['itemInstanceId']
-
-    if (action === undefined) {
-        return { error: 'inventory_action.action is invalid' }
-    }
-
-    if (typeof itemInstanceId !== 'string' || itemInstanceId.length === 0) {
-        return { error: 'inventory_action.itemInstanceId is required' }
-    }
-
-    return {
-        message: {
-            action,
-            itemInstanceId,
-            type: 'inventory_action',
-        },
-    }
-}
-
-function parseEquipmentAction(record: Record<string, unknown>): ParseResult {
-    if (record['action'] !== 'unequip') {
-        return { error: 'equipment_action.action is invalid' }
-    }
-    const slot = equipmentSlotIds.find(
-        (candidate) => candidate === record['slot']
-    )
-    if (slot === undefined) {
-        return { error: 'equipment_action.slot is invalid' }
-    }
-
-    return { message: { action: 'unequip', slot, type: 'equipment_action' } }
-}
-
 function parseVector(input: unknown): Vector2 | undefined {
     const record = asRecord(input)
 
@@ -294,22 +255,6 @@ function parseVector(input: unknown): Vector2 | undefined {
     }
 
     return { x, y }
-}
-
-function parseInventoryActionKind(
-    input: unknown
-): InventoryActionKind | undefined {
-    if (
-        input === 'discard' ||
-        input === 'drop' ||
-        input === 'eat' ||
-        input === 'equip' ||
-        input === 'stash'
-    ) {
-        return input
-    }
-
-    return undefined
 }
 
 function asRecord(input: unknown): Record<string, unknown> | undefined {

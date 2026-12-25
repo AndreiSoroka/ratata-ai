@@ -10,6 +10,7 @@ import {
     type WorldItemSnapshot,
 } from '@my-game-ratata/contracts'
 
+import { selectAmmunition } from './ammunition'
 import { type RaiseBoneSkeletons, resolveBoneDrop } from './boneSkeletonSpawns'
 import type { GameCharacter } from './character'
 import { ChestContainers } from './chestContainers'
@@ -101,6 +102,8 @@ export class WorldInventory {
         const realNow = this.realNow()
         spoilInventoryInPlace(player.inventory, realNow)
         switch (action) {
+            case 'select_ammo':
+                return selectAmmunition(player, itemInstanceId, now).events
             case 'discard':
                 return discardSpoiledFood(player, itemInstanceId)
             case 'eat':
@@ -161,16 +164,14 @@ export class WorldInventory {
         if (message.type === 'equipment_action') {
             return beginInventoryUnequip(actor, message.slot, now)
         }
-        const { action, itemInstanceId } = message
+        const { action, itemInstanceId: id } = message
         if (action === 'equip') {
-            return beginInventoryEquip(actor, itemInstanceId, now)
+            return beginInventoryEquip(actor, id, now, message.slot)
         }
-        const events = this.applyInventoryAction(
-            actor,
-            action,
-            itemInstanceId,
-            now
-        )
+        if (action === 'select_ammo') {
+            return selectAmmunition(actor, id, now)
+        }
+        const events = this.applyInventoryAction(actor, action, id, now)
         const accepted = events.some((event) => event.kind !== 'notice')
         return {
             accepted,
@@ -283,9 +284,7 @@ export class WorldInventory {
         item: InventoryItemInstance,
         origin: Vector2,
         harvestedBy?: string
-    ): Vector2 => {
-        return this.dropNear(item, origin, harvestedBy).position
-    }
+    ): Vector2 => this.dropNear(item, origin, harvestedBy).position
 
     public dropNear(
         item: InventoryItemInstance,

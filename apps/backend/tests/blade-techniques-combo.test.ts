@@ -16,6 +16,7 @@ import { observeCharacterCombat } from '../src/game/combatObservation'
 import { refreshCombatState } from '../src/game/combatState'
 import { createItemInstance } from '../src/game/inventory'
 import { advanceCharacter } from '../src/game/movement'
+import { equipTestBow } from './abilityTestHelpers'
 import { bladeDuel } from './bladeCombatFixture'
 
 beforeEach(() => vi.stubGlobal('Bun', { env: {} }))
@@ -328,6 +329,7 @@ describe('combination uses the original weapon basis and actual successful conta
         expect(f.actor.combat.combo).toBe(old)
         const other = enemy('ranged-target', 100, 124)
         f.actor.abilities.known.add('shot')
+        equipTestBow(f.actor)
         const ranged = {
             ...f.attack,
             now: 2000,

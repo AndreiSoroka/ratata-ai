@@ -1,6 +1,18 @@
 import { BAKERY_MARKET_ITEMS } from './craftOrders'
-import { clothingItemIds, type ItemId, type itemIds } from './inventory'
+import {
+    arrowItemIds,
+    clothingItemIds,
+    extraGearIds,
+    type ItemId,
+    type itemIds,
+} from './inventory'
 
+export const ARROW_BUNDLE_SIZE = 10
+export const armoryItemIds = [
+    'old_sword',
+    ...extraGearIds,
+    ...arrowItemIds,
+] as const
 export const marketItemIds = [
     'wood',
     'brushwood',
@@ -15,6 +27,7 @@ export const marketItemIds = [
     ...BAKERY_MARKET_ITEMS,
     'sapling',
     'simple_sword',
+    ...armoryItemIds,
     ...clothingItemIds,
     'axe',
     'stone_axe',
@@ -59,8 +72,10 @@ export interface MarketRow {
     capacity: number
     basePrice: number
     fixedPrice?: boolean
+    /** Stock and commands count individual items. The price covers this many items. */
+    lotSize?: number
     consumptionPer10Minutes: number
-    /** One-unit price paid by the buyer, including city tax. */
+    /** One-lot price paid by the buyer, including city tax. */
     buyPrice: number | null
     /** One-unit proceeds received by the seller, after city tax. */
     sellPrice: number | null
@@ -118,7 +133,7 @@ export function marketUnitBid(
 
 type MarketQuoteRow = Pick<
     MarketRow,
-    'stock' | 'capacity' | 'basePrice' | 'target' | 'fixedPrice'
+    'stock' | 'capacity' | 'basePrice' | 'target' | 'fixedPrice' | 'lotSize'
 >
 
 export function quoteMarketTrade(
@@ -158,8 +173,19 @@ function marketTradeSubtotal(
         return null
     }
     if (row.fixedPrice === true) {
-        return side === 'buy' ? row.basePrice * quantity : null
+        const lotSize = row.lotSize ?? 1
+        return side === 'buy' && quantity % lotSize === 0
+            ? row.basePrice * (quantity / lotSize)
+            : null
     }
+    return variablePriceSubtotal(row, side, quantity)
+}
+
+function variablePriceSubtotal(
+    row: MarketQuoteRow,
+    side: MarketSide,
+    quantity: number
+) {
     let total = 0
     for (let index = 0; index < quantity; index += 1) {
         const unit = side === 'buy' ? row.stock - index : row.stock + index + 1

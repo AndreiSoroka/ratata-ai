@@ -1,3 +1,5 @@
+import { isItemBroken, ITEM_DEFINITIONS } from '@my-game-ratata/contracts'
+
 import type { GameCharacter } from './character'
 import { type FatZombieBonuses, fatZombieStars } from './fatZombieStars'
 
@@ -43,17 +45,25 @@ export function fatZombieBonuses(
 }
 
 export function effectiveOrdinaryAttackZones(
-    actor: Pick<GameCharacter, 'archetype' | 'config' | 'progression'>
+    actor: Pick<
+        GameCharacter,
+        'archetype' | 'config' | 'progression' | 'equipment'
+    >
 ) {
     const { attackZones } = actor.config
-    if (actor.archetype !== 'fat_zombie') {
+    const weapon = actor.equipment.weapon
+    const scale =
+        weapon !== undefined && !isItemBroken(weapon)
+            ? (ITEM_DEFINITIONS[weapon.itemId].weapon?.reachMultiplier ?? 1)
+            : 1
+    if (actor.archetype !== 'fat_zombie' && scale === 1) {
         return attackZones
     }
     const { reachTiles, halfWidthTiles } = fatZombieBonuses(actor)
     return attackZones.map((zone) => ({
         ...zone,
-        minX: zone.minX - halfWidthTiles,
-        maxX: zone.maxX + halfWidthTiles,
-        maxY: zone.maxY + reachTiles,
+        minX: zone.minX * scale - halfWidthTiles,
+        maxX: zone.maxX * scale + halfWidthTiles,
+        maxY: zone.maxY * scale + reachTiles,
     }))
 }

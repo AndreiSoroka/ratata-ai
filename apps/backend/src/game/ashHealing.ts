@@ -7,6 +7,7 @@ import {
 
 import type { GameCharacter } from './character'
 import { ashParameters } from './constellationModifiers'
+import { withAmuletChance } from './deities'
 
 export function canOfferAshHealingHp(actor: GameCharacter): boolean {
     return actor.hp > ASH_RULES.skeletonHealHpFloor
@@ -30,7 +31,7 @@ export function ashHealingRatio(
     roll: number
 ): number | undefined {
     const tier = ASH_SKELETON_HEAL_TIERS[ashParameters(actor).skeletonHealTier]
-    if (roll >= tier.successChance) {
+    if (roll >= withAmuletChance(actor, 'grave', tier.successChance)) {
         return undefined
     }
     return roll < tier.bonusChance ? tier.bonusRatio : tier.ratio

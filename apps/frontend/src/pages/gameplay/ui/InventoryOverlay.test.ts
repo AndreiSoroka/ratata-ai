@@ -71,7 +71,10 @@ describe('inventory items and material stacks', () => {
                 character: characterFixture('self', { equipment: { light: torch } }),
             })
             expect(lightSlot.get('img').attributes('src')).toBe('/game/assets/items/torch.svg')
+            await flushPromises()
             await lightSlot.trigger('click')
+            expect(wrapper.emitted('equipmentAction')).toBeUndefined()
+            await wrapper.get('.equipment-actions button').trigger('click')
             expect(wrapper.emitted('equipmentAction')).toEqual([
                 [{ action: 'unequip', slot: 'light' }],
             ])
@@ -227,10 +230,14 @@ it('navigates the bag and equipment with physical WASD, including after focusing
         await slots[0]!.trigger('keydown', { code: 'KeyD', altKey: true })
         expect(document.activeElement).toBe(slots[0]!.element)
         await slots[0]!.trigger('keydown', { code: 'KeyA' })
+        expect(document.activeElement).toBe(equipment[1]!.element)
+        await equipment[1]!.trigger('keydown', { code: 'KeyA' })
         expect(document.activeElement).toBe(equipment[0]!.element)
         await equipment[0]!.trigger('keydown', { code: 'KeyS' })
-        expect(document.activeElement).toBe(equipment[1]!.element)
-        await equipment[1]!.trigger('keydown', { code: 'KeyD' })
+        expect(document.activeElement).toBe(equipment[2]!.element)
+        await equipment[2]!.trigger('keydown', { code: 'KeyD' })
+        expect(document.activeElement).toBe(equipment[3]!.element)
+        await equipment[3]!.trigger('keydown', { code: 'KeyD' })
         expect(document.activeElement).toBe(slots[10]!.element)
         await wrapper.get('h2').trigger('pointerdown')
         await wrapper.trigger('keydown', { code: 'KeyW' })

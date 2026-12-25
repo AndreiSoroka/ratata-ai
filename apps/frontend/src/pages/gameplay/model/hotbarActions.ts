@@ -21,7 +21,12 @@ import { ashHotbarCommand, ashHotbarReason } from '@/game/ui/ashActions'
 import { tGame } from '@/shared/lib/i18n'
 
 import type { PrayerPreviewHighlight } from '../../../game/runtime/prayerPreviewPresentation'
-import { activateBasicAttack, basicAttackUnavailable } from './basicHotbar'
+import {
+    activateBasicAttack,
+    basicAttackUnavailable,
+    basicEquipmentReason,
+    projectileEquipmentReason,
+} from './basicHotbar'
 import {
     activateGuard,
     bladeAbilityUnavailable,
@@ -84,7 +89,10 @@ function abilityUnavailable(
     cooldown: number
 ): string | undefined {
     if (guardActive(id, props)) return undefined
-    const blocked = bladeAbilityUnavailable(id, props) ?? magicUnavailable(id, props)
+    const blocked =
+        bladeAbilityUnavailable(id, props) ??
+        projectileEquipmentReason(id, props) ??
+        magicUnavailable(id, props)
     if (blocked) return blocked
     if (isArrowAbility(id) && props.player.movement?.dashing)
         return tGame('game.world.finishDashing')
@@ -205,6 +213,14 @@ function actionableBinding(
     return binding && canAct(props, binding) ? binding : undefined
 }
 function canAct(props: HotbarProps, binding: HotbarBinding): boolean {
+    if (binding.kind === 'attack' && basicEquipmentReason(props)) return false
+    if (
+        binding.kind === 'ability' &&
+        !isPrayerAction(binding.id) &&
+        !guardActive(binding.id, props) &&
+        (projectileEquipmentReason(binding.id, props) || bladeAbilityUnavailable(binding.id, props))
+    )
+        return false
     return (
         !props.blocked &&
         props.player.alive &&

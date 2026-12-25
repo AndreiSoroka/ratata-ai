@@ -10,6 +10,8 @@ import {
     MASTERY_NAMES,
 } from '@my-game-ratata/contracts'
 
+import { armoryDescriptions } from './armoryDescriptions'
+
 export const backgroundMessages = {
     vanguard: [HERO_BACKGROUND_DEFINITIONS.vanguard.name, 'Vanguard'],
     ranger: [HERO_BACKGROUND_DEFINITIONS.ranger.name, 'Ranger'],
@@ -146,6 +148,34 @@ export const itemMessages = withAuthoredRussian(
         spoiled_food: 'Spoiled food',
         old_sword: 'Old Sword',
         simple_sword: 'Simple Sword',
+        short_sword: 'Short sword',
+        long_sword: 'Longsword',
+        dueling_sword: 'Duelling sword',
+        heavy_sword: 'Heavy sword',
+        slingshot: 'Slingshot',
+        old_bow: 'Old bow',
+        simple_bow: 'Simple bow',
+        short_bow: 'Short bow',
+        long_bow: 'Longbow',
+        hunting_bow: 'Hunting bow',
+        old_wand: 'Old wand',
+        simple_wand: 'Simple wand',
+        fire_wand: 'Fire wand',
+        oak_staff: 'Oak staff',
+        archmage_staff: 'Archmage’s staff',
+        wooden_shield: 'Wooden shield',
+        reinforced_shield: 'Reinforced shield',
+        iron_shield: 'Iron shield',
+        wooden_arrow: 'Wooden arrow',
+        iron_arrow: 'Iron-tipped arrow',
+        hearth_amulet: 'Mother’s Ember',
+        blessed_hearth_amulet: 'Blessed Mother’s Ember',
+        road_amulet: 'Traveller’s Knot',
+        blessed_road_amulet: 'Blessed Traveller’s Knot',
+        lantern_amulet: 'Archivist’s Eye',
+        blessed_lantern_amulet: 'Blessed Archivist’s Eye',
+        grave_amulet: 'Seal of Ash',
+        blessed_grave_amulet: 'Blessed Seal of Ash',
         torch: 'Torch',
         lantern: 'Lantern',
         plot_deed: 'Plot deed',
@@ -167,6 +197,7 @@ const herbDescriptions = {
 } as const
 export const itemDescriptions = withAuthoredRussian(
     {
+        ...armoryDescriptions,
         plot_deed: 'Entitles the bearer to remodel the indicated plot.',
         door_key: 'Fits the matching lock until it is replaced.',
         map_paper: 'A sheet for a new map or copy.',

@@ -349,7 +349,7 @@ async function shootGrave(
         const api = window.__ratataTest!
         // The solid tile just south of the grave blocks a shot at its center.
         const approach = await api.navigate(
-            { x: position.x + 48, y: position.y },
+            { x: position.x + 40, y: position.y },
             { timeoutMs: 15_000, tolerance: 2 }
         )
         if (approach.status !== 'arrived')

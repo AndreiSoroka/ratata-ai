@@ -1,6 +1,8 @@
 import {
     type AdventureSnapshot,
+    MARKET_MAX_TRADE_QUANTITY,
     type MarketCatalogItemId,
+    type MarketRow,
     type MarketSide,
     type MarketSnapshot,
     quoteMarketTradeBreakdown,
@@ -18,14 +20,20 @@ export function createMarketTradeStore(
     const side = ref<MarketSide>('buy')
     const quantity = ref(1)
     const quantityValid = ref(true)
+    const units = (row: MarketRow) =>
+        quantity.value * (side.value === 'buy' ? (row.lotSize ?? 1) : 1)
     const quotedRows = computed(() =>
         getMarket().rows.map((row) => ({
             row,
             inventory: getInventory()?.[row.itemId] ?? { owned: 0, sellable: 0 },
+            maxBundles:
+                side.value === 'buy' && row.buyPrice !== null && row.lotSize
+                    ? Math.floor(MARKET_MAX_TRADE_QUANTITY / row.lotSize)
+                    : undefined,
             quote:
                 quantityValid.value &&
                 (side.value === 'buy' ? row.buyPrice : row.sellPrice) !== null
-                    ? quoteMarketTradeBreakdown(row, side.value, quantity.value)
+                    ? quoteMarketTradeBreakdown(row, side.value, units(row))
                     : null,
         }))
     )
@@ -45,11 +53,11 @@ export function createMarketTradeStore(
     }
 
     function selectTrade(
-        itemId: MarketCatalogItemId,
+        row: MarketRow,
         expectedTotal: number | null
     ): MarketTradeSelection | undefined {
-        if (!canTrade(itemId, expectedTotal)) return undefined
-        return { side: side.value, itemId, quantity: quantity.value, expectedTotal }
+        if (!canTrade(row.itemId, expectedTotal)) return undefined
+        return { side: side.value, itemId: row.itemId, quantity: units(row), expectedTotal }
     }
 
     return { side, quantity, quantityValid, quotedRows, canTrade, selectTrade }

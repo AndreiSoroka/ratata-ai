@@ -4,7 +4,6 @@ import {
     type CharacterControlSnapshot,
     isAttackAbility,
     isBladeAttackAbility,
-    isItemBroken,
     type PrayerActionId,
     profileForPrayer,
 } from '@my-game-ratata/contracts'
@@ -16,6 +15,7 @@ type PinnedAutoAction = Exclude<
 
 import type { AbilityContext } from './abilityContext'
 import { ashTargetCastInProgress, knowsAbility } from './abilityState'
+import { attackEquipmentReady, basicEquipmentReady } from './attackEquipment'
 import {
     autoWorldTarget,
     reachedAutoWorldTarget,
@@ -163,9 +163,7 @@ export function availableOffensiveAbility(
         !actor.combat.defensiveStance &&
         knowsAbility(actor, id) &&
         (!isBladeAttackAbility(id) || hasEquippedSword(actor)) &&
-        (id !== 'skeleton_strike' ||
-            actor.equipment.weapon === undefined ||
-            !isItemBroken(actor.equipment.weapon))
+        attackEquipmentReady(actor, id)
     )
 }
 
@@ -244,7 +242,9 @@ export function allowedMode(
     now: number
 ): boolean {
     return mode === 'attack'
-        ? canAttackCharacter(actor, target, now) && canUseCombat(actor)
+        ? basicEquipmentReady(actor) &&
+              canAttackCharacter(actor, target, now) &&
+              canUseCombat(actor)
         : !canTargetByFaction(actor, target, now)
 }
 

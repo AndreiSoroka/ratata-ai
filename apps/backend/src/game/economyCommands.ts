@@ -1,5 +1,7 @@
 import {
     DEBUG_MERCHANT_ID,
+    equipmentSlotIds,
+    INVENTORY_CAPACITY,
     isConcreteItemId,
     MARKET_MAX_TRADE_QUANTITY,
     type MarketClientMessage,
@@ -99,7 +101,7 @@ function repair(record: Record<string, unknown>): RepairBody | undefined {
     if (
         !Array.isArray(ids) ||
         ids.length < 1 ||
-        ids.length > 52 ||
+        ids.length > INVENTORY_CAPACITY + equipmentSlotIds.length ||
         !ids.every(validId) ||
         new Set(ids).size !== ids.length
     ) {

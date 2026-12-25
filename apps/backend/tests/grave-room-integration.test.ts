@@ -327,6 +327,7 @@ it('delays a Quick Shot while held movement pauses, then releases it from the ai
                 actionId: start?.actionId,
                 phase: 'completed',
                 projectile: {
+                    ammunition: 'pebble',
                     origin: position,
                     endpoint: { x: 104, y: 72 },
                 },
@@ -356,7 +357,9 @@ describe('ordinary socket commands resolve grave actions in the real room', () =
             const f = fixture('ranger')
             f.actor.abilities.known.add('spark')
             f.actor.abilities.known.add('fireball')
-            f.actor.equipment.weapon = createItemInstance('pickaxe')
+            if (command.type === 'attack') {
+                f.actor.equipment.weapon = createItemInstance('pickaxe')
+            }
             expect(f.graveHp()).toBe(100)
             f.send(command)
             expect(f.graveHp()).toBe(100)

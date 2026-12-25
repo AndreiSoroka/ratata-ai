@@ -33,7 +33,8 @@ export function startArrowAttack(
     abilityId: ArrowAbilityId,
     range: number,
     mobile: boolean,
-    selected: GameCharacter | undefined
+    selected: GameCharacter | undefined,
+    ammunition: ArrowAttack['ammunition']
 ): ArrowAttack {
     const { actor, now } = context
     const origin = { ...actor.position }
@@ -60,6 +61,7 @@ export function startArrowAttack(
         actor.velocity = zeroVector()
     }
     return {
+        ammunition,
         abilityId,
         origin,
         aim,

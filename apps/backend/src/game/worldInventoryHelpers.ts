@@ -1,6 +1,11 @@
 import {
+    armoryItemIds,
+    ARROW_BUNDLE_SIZE,
     clothingItemIds,
     type GameEventPayload,
+    getWorldLocationDefinition,
+    isArrowItem,
+    ITEM_DEFINITIONS,
     type ItemId,
     type Vector2,
 } from '@my-game-ratata/contracts'
@@ -18,18 +23,35 @@ import { revealOnNoise } from './stealth'
 import { parkCart } from './worldCart'
 import { withWorldSound } from './worldSound'
 
+const combatLoot = ['simple_sword', ...armoryItemIds] as const
+const combatLootChance = 0.9
+
 export function generateChestContents(
     starter = false,
     random: () => number = Math.random,
     dungeon = false,
-    realNow = Date.now()
+    realNow = Date.now(),
+    locationId?: string
 ): InventoryItemInstance[] {
     if (starter) {
         return [createItemInstance('food', 1, realNow)]
     }
     const contents: InventoryItemInstance[] = []
 
-    maybeAddChestItem(contents, 'simple_sword', 0.9, random, realNow)
+    if (
+        locationId !== undefined &&
+        getWorldLocationDefinition(locationId)?.biome === 'city'
+    ) {
+        maybeAddChestItem(
+            contents,
+            'simple_sword',
+            combatLootChance,
+            random,
+            realNow
+        )
+    } else {
+        addCombatLoot(contents, random())
+    }
     maybeAddChestItem(contents, 'food', 0.5, random, realNow)
     const clothingChance = 0.3
     const clothingRoll = random()
@@ -47,6 +69,21 @@ export function generateChestContents(
     }
 
     return contents
+}
+
+function addCombatLoot(contents: InventoryItemInstance[], roll: number): void {
+    const itemId =
+        combatLoot[Math.floor((roll / combatLootChance) * combatLoot.length)]
+    if (itemId === undefined) {
+        return
+    }
+    contents.push(
+        createItemInstance(itemId, isArrowItem(itemId) ? ARROW_BUNDLE_SIZE : 1)
+    )
+    const bow = ITEM_DEFINITIONS[itemId].bow
+    if (bow !== undefined && bow.slingshot !== true) {
+        contents.push(createItemInstance('wooden_arrow', ARROW_BUNDLE_SIZE))
+    }
 }
 
 export function generateFarmSupplyContents(

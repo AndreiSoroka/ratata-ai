@@ -170,7 +170,7 @@ it('small trees give two wood and one brushwood, then leave a stump', () => {
 it.each([
     [undefined, 800, 1, undefined],
     ['axe', 400, 1, 999],
-    ['old_sword', 600, 2, 199],
+    ['old_sword', 600, 2, 39],
 ] as const)(
     'collects two bush units with %s, applying the shared cost and cooldown',
     (itemId, interval, energy, durability) => {

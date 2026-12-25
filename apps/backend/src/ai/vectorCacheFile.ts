@@ -10,6 +10,7 @@ import {
     writeFile,
 } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 
 export interface CacheLockOptions {
     attempts?: number
@@ -32,15 +33,27 @@ async function removeMarker(path: string): Promise<void> {
 
 /** The kernel refuses to remove a replacement directory containing a live owner. */
 async function removeEmptyLock(path: string): Promise<void> {
-    try {
-        await rmdir(path)
-    } catch (error) {
-        if (
-            !['ENOENT', 'ENOTEMPTY', 'EEXIST', 'ENOTDIR'].includes(
-                code(error) ?? ''
-            )
-        ) {
-            throw error
+    for (let attempt = 0; ; attempt++) {
+        try {
+            await rmdir(path)
+            return
+        } catch (error) {
+            const reason = code(error)
+            if (
+                ['ENOENT', 'ENOTEMPTY', 'EEXIST', 'ENOTDIR'].includes(
+                    reason ?? ''
+                )
+            ) {
+                return
+            }
+            // Retry only the cleanup, never the protected writer.
+            const busy =
+                reason === 'EBUSY' ||
+                (process.platform === 'win32' && reason === 'EPERM')
+            if (!busy || attempt >= 4) {
+                throw error
+            }
+            await delay(5 * 2 ** attempt)
         }
     }
 }

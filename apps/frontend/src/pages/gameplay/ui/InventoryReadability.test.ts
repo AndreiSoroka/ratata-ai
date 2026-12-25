@@ -12,7 +12,8 @@ describe('inventory gold and condition', () => {
         })
         const wrapper = mount(InventoryOverlay, { props: { character, chests: [], gold: 0 } })
         expect(wrapper.get('[aria-label="Золото"]').text()).toContain('Золото: 0')
-        expect(wrapper.text()).toContain('Прочность: 49% · 97 / 200')
+        await wrapper.get('[data-equipment-slot="weapon"]').trigger('click')
+        expect(wrapper.get('.equipment-actions').text()).toContain('Прочность: 49% · 97 / 200')
         await wrapper.setProps({
             gold: 123,
             character: {

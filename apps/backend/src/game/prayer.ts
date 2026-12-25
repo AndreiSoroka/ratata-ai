@@ -13,6 +13,7 @@ import type { GameCharacter } from './character'
 import { beginRevive } from './characterLife'
 import { constellationModifiers } from './constellationModifiers'
 import { resolveMiracle } from './deities'
+import { wearPrayerAmulet } from './itemDurability'
 import {
     advanceMotherPrayerTicks,
     completeMotherPrayer,
@@ -210,6 +211,7 @@ function finishMotherPrayer(
                 ...prayerTarget(cast.intent),
             },
             ...events,
+            ...wearPrayerAmulet(actor, cast.abilityId, context.now),
         ]
     } finally {
         releasePrayerCast(actor, context.now)
@@ -274,5 +276,6 @@ function finishOtherPrayer(
             cast.road,
             secondaryTargetId
         ),
+        ...wearPrayerAmulet(actor, cast.abilityId, context.now),
     ]
 }

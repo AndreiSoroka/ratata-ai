@@ -77,6 +77,8 @@ export const tradeMessages = {
     inBag: ['В сумке', 'In bag'],
     availableForSale: ['Можно продать: {count}', 'Available to sell: {count}'],
     inStock: ['На складе', 'In stock'],
+    arrowBundle: ['Пачка из {count} стрел', 'Bundle of {count} arrows'],
+    bundleLimit: ['До {count} пачек за раз', 'Max {count} bundles per purchase'],
     inStockWorkshopOrders: ['В наличии:', 'In stock:'],
     invitationSent: ['Предложение отправлено', 'Invitation sent'],
     isNonrefundable: ['◈ не возвращается.', '◈ is nonrefundable.'],

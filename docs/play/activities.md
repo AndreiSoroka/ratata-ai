@@ -148,8 +148,16 @@ to the guard if you describe where you saw a skeleton.
   and uses the agreed reward split. Return to town if you left during the check. If danger returns,
   the worker repeats the check without taking another trophy.
   [Rewards](../../knowledge/quests/rewards.md) · [Worker requests](../../knowledge/work/requests.md)
-- At a merchant, choose **Show me your wares**. Artisans take orders with a deposit and the balance
-  due on pickup. Ignat also repairs equipment. [Trade](../../knowledge/economy/trade.md) · [Artisan orders](../../knowledge/crafting/orders.md)
+- Open **P → Crafting** to turn three brushwood into a slingshot. It fires without arrows.
+  One timber makes ten wooden arrows. Add one iron to the timber for ten iron-tipped arrows.
+  [Crafting](../../knowledge/crafting/making.md)
+- At a merchant, choose **Show me your wares** for weapons, shields and amulets. Set the quantity
+  to **1** to buy ten arrows. You can buy up to **10 bundles** (100 arrows) per purchase.
+  A bundle costs 5 gold for wooden arrows or 10 for iron-tipped arrows.
+  The buy button shows the total number of arrows. Wilderness chests can also contain gear or
+  arrows. A bow found there comes with ten wooden arrows. [Trade](../../knowledge/economy/trade.md)
+- Artisans take orders with a deposit and the balance due on pickup. Ignat repairs worn gear in
+  your bag and in your equipment slots. [Artisan orders](../../knowledge/crafting/orders.md)
 
 ## Rescue and city justice
 

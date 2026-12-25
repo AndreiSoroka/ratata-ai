@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import ActionHotbar from '../../pages/gameplay/ui/ActionHotbar.vue'
 import GameplayOverlay from '../../pages/gameplay/ui/GameplayOverlay.vue'
 import NearbyInteraction from '../../pages/gameplay/ui/NearbyInteraction.vue'
-import { characterFixture, worldFixture } from '../testing/characterFixture'
+import { bowEquipmentFixture, characterFixture, worldFixture } from '../testing/characterFixture'
 import { graveFixture } from '../testing/graveFixture'
 
 function fixture(cleric = false) {
@@ -34,6 +34,7 @@ describe('typed grave projectiles', () => {
     it('routes Shot to an explicit grave without a character ID or forward aim preview', () => {
         const player = characterFixture('ranger', {
             heroClass: 'ranger',
+            ...bowEquipmentFixture(),
             abilities: { known: ['shot'], cooldowns: {}, casting: null, barrier: null },
         })
         const grave = graveFixture()
