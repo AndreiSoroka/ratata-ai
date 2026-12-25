@@ -10,6 +10,7 @@ import {
 } from '../src/game/combat'
 import { advanceCharacter } from '../src/game/movement'
 import { handleMovementCommand } from '../src/game/movementActions'
+import { applyPrayerGift } from '../src/game/prayerGifts'
 import {
     confirmResourceSpend,
     consumeResourceRecovery,
@@ -73,11 +74,19 @@ describe('meaningful resource recovery', () => {
         expect(practiceResourceMissing(actor, 'mana')).toBe(0)
     })
 
-    it('cannot revive a pending cost already paid back by natural regeneration', () => {
+    it('cannot revive a pending cost already paid back by a prayer gift', () => {
         const { actor, attack } = encounter()
         attemptAbilityAttack(attack, 'spark')
-        actor.config.resources.manaRegenIdle = 100
         actor.applyRegen(100, false, true, 1100)
+        expect(actor.mana).toBe(actor.config.resources.maxMana - spark.mana)
+        applyPrayerGift(
+            abilityHero('cleric'),
+            actor,
+            { mode: 'restore', targetId: actor.id },
+            1100,
+            1,
+            'pray_lantern'
+        )
         resolvePendingAttackHit({ ...attack, now: attack.now + spark.windupMs })
         expect(actor.mana).toBe(actor.config.resources.maxMana)
         expect(practiceResourceMissing(actor, 'mana')).toBe(0)

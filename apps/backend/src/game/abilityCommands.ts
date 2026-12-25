@@ -257,7 +257,7 @@ function castBarrier(actor: GameCharacter, now: number): GameEventPayload[] {
     }
     revealOnNoise(actor)
     parkCart(actor)
-    actor.mana -= definition.mana
+    actor.spendMana(definition.mana, now)
     actor.abilities.availableAt.barrier = now + definition.cooldownMs
     recordResourceSpend(actor, 'mana', definition.mana)
     const expiresAt =

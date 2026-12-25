@@ -43,6 +43,7 @@ export function towCart(
     navigation: NavigationService,
     destination: Vector2,
     speed: number,
+    now: number,
     permitsStep?: (from: Vector2, to: Vector2) => boolean
 ): Vector2 {
     const trail = cartTrail(actor, cart)
@@ -81,7 +82,7 @@ export function towCart(
         if (step === undefined) {
             break
         }
-        actor.drainEnergy(distance(carrier, step.carrier) * energyPerPixel)
+        actor.spendEnergy(distance(carrier, step.carrier) * energyPerPixel, now)
         trail.points = step.points
         trail.length = step.length
         trail.recovery = step.recovery

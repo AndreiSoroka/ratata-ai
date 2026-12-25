@@ -417,9 +417,12 @@ describe('ordinary socket commands resolve grave actions in the real room', () =
         expect(f.actor.mana).toBe(f.actor.config.resources.maxMana)
         f.send(command)
         expect(f.actor.mana).toBe(f.actor.config.resources.maxMana - 5)
-        vi.advanceTimersByTime(GRAVE_PURIFY_CAST_MS - 50)
+        vi.advanceTimersByTime(1000)
+        expect(f.actor.mana).toBe(f.actor.config.resources.maxMana - 5)
+        vi.advanceTimersByTime(GRAVE_PURIFY_CAST_MS - 1000 - 50)
         expect(f.grave()?.phase).toBe('active')
         const mana = f.actor.mana
+        expect(mana).toBeGreaterThan(f.actor.config.resources.maxMana - 5)
         vi.advanceTimersByTime(50)
         f.room.stop()
         expect(f.grave()?.phase).toBe('active')

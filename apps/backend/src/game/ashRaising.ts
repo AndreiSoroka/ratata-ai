@@ -110,7 +110,7 @@ export class AshRaising {
         }
         const definition = ABILITY_DEFINITIONS.ash_raise
         const parameters = ashParameters(actor)
-        actor.mana -= definition.mana
+        actor.spendMana(definition.mana, now)
         confirmResourceSpend(
             recordResourceSpend(actor, 'mana', definition.mana)
         )

@@ -164,7 +164,7 @@ export function advanceRevive(
     }
     caster.abilities.casting = null
     if (!isMotherPrayer(cast.abilityId)) {
-        caster.mana -= REVIVE_MANA_COST
+        caster.spendMana(REVIVE_MANA_COST, now)
     }
     const randomSource = random ?? context?.random ?? Math.random
     const roll = randomSource()

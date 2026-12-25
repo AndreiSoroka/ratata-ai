@@ -93,7 +93,7 @@ export function tryMovementCommand(
     state.dashUntil = now + effectiveDashDuration(character)
     state.dashAvailableAt = now + MOVEMENT_RULES.dashCooldownMs
     state.mode = 'walking'
-    const spent = character.drainEnergy(effectiveDashCost(character, now))
+    const spent = character.spendEnergy(effectiveDashCost(character, now), now)
     delete state.roadPrayerDashUntil
     delete state.ashPrayerDashUntil
     const receipt = recordResourceSpend(character, 'energy', spent)

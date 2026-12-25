@@ -247,7 +247,7 @@ function release(
             : facingDirection(actor.facing)
     const radius = navigation.grid.tileWidth / 3
     actor.updateFacing(direction)
-    actor.mana -= definition.mana
+    actor.spendMana(definition.mana, now)
     actor.abilities.availableAt[abilityId] = now + definition.cooldownMs
     const launched = startCombatAction(
         actor,

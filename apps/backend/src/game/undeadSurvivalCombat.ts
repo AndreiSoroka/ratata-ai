@@ -65,7 +65,7 @@ function interceptUndeadDamage(
     if (diverted <= 0) {
         return amount
     }
-    spendUsefulEnergy(target, 2 * diverted)
+    spendUsefulEnergy(target, 2 * diverted, now)
     life.interceptionReadyAt = now + 6000
     if (heldPain) {
         life.heldPain = { attackerId: attacker.id, expiresAt: now + 4000 }
@@ -86,7 +86,7 @@ function canCollapse(target: GameCharacter, now: number): boolean {
     ) {
         return false
     }
-    spendUsefulEnergy(target, cost)
+    spendUsefulEnergy(target, cost, now)
     life.collapses += 1
     life.collapseLockUntil = now + 1000
     life.secondCollapseReady = false

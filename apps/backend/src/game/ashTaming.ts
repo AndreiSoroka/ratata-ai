@@ -174,7 +174,7 @@ export class AshTaming {
         }
         const { mana, cooldownMs } = ABILITY_DEFINITIONS.ash_tame
         bindAshSkeleton(target, actor)
-        actor.mana -= mana
+        actor.spendMana(mana, now)
         confirmResourceSpend(recordResourceSpend(actor, 'mana', mana))
         actor.abilities.availableAt.ash_tame = now + cooldownMs
         return [tamingEvent(actor, target, 'completed')]

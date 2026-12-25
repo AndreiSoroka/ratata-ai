@@ -128,26 +128,30 @@ it('waits at mining recovery rate and completes automatic mining on the same sou
         targetId: 'selected',
         waiting: 'resources',
     })
-    for (let now = 50; now <= 4_500; now += 50) {
-        advanceCharacter({
-            character: f.actor,
-            navigation: f.navigation,
-            now,
-            deltaMs: 50,
-        })
-        f.tick(now)
+    let now = 0
+    const advanceTo = (end: number) => {
+        while (now < end) {
+            now += 50
+            advanceCharacter({
+                character: f.actor,
+                navigation: f.navigation,
+                now,
+                deltaMs: 50,
+            })
+            f.tick(now)
+        }
     }
+    advanceTo(4_500)
     expect(f.actor.energy).toBeCloseTo(13.5)
     expect(weapon(f.actor).durability).toBe(1_000)
-    for (let now = 4_550; now <= 21_000; now += 50) {
-        advanceCharacter({
-            character: f.actor,
-            navigation: f.navigation,
-            now,
-            deltaMs: 50,
-        })
-        f.tick(now)
-    }
+    advanceTo(5_000)
+    expect(weapon(f.actor).durability).toBe(999)
+    advanceTo(6_000)
+    expect(f.actor.energy).toBeCloseTo(0)
+    advanceTo(22_950)
+    expect(countInventoryItem(f.actor.inventory, 'stone')).toBe(0)
+    expect(weapon(f.actor).durability).toBe(997)
+    advanceTo(23_000)
     expect(countInventoryItem(f.actor.inventory, 'stone')).toBe(1)
     expect(weapon(f.actor).durability).toBe(996)
     expect(snapshotControl(f.actor).mode).toBe('none')

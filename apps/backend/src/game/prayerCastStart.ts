@@ -93,9 +93,9 @@ export function beginPrayerCast(
         secondaryTargetId
     )
     if (plan !== undefined) {
-        actor.mana = Math.max(0, actor.mana - plan.manaCost)
+        actor.spendMana(plan.manaCost, context.now)
     } else if (abilityId === 'pray_road') {
-        actor.mana -= prayerManaCost(intent.mode, abilityId)
+        actor.spendMana(prayerManaCost(intent.mode, abilityId), context.now)
         actor.movement.dashUntil = 0
     }
     actor.abilities.lastPrayerAbilityId = abilityId

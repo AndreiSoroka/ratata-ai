@@ -251,7 +251,7 @@ export class ConstructionWork {
         ) {
             return
         }
-        actor.drainEnergy(job.energy)
+        actor.spendEnergy(job.energy, now)
         site.plot.built = [...site.plot.built, piece]
         fixtures.install(site.plot, piece)
         const planner = actors.get(site.plannerId)

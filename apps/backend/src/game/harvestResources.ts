@@ -186,7 +186,7 @@ export class HarvestResources {
         node.readyAt = now + TREE_GROW_MS
         node.collisionBounds = stumpBounds(center)
         this.nodes.push(node)
-        recordLifeWorkSpend(actor, actor.drainEnergy(energy), now)
+        recordLifeWorkSpend(actor, actor.spendEnergy(energy, now), now)
         workAnimation(actor, state, now, 2_000)
         this.dirty.add(actor.locationId)
         this.sync(actor.locationId, navigation)

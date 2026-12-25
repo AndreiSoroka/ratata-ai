@@ -155,17 +155,13 @@ export function applyRoadPrayerRecovery(
             songs,
             target,
             navigationFor(target.locationId),
-            now
+            now,
+            rate
         )
         if (song === undefined) {
             continue
         }
-        const amount =
-            (rate(song.until, song.durationMs) *
-                (ROAD_PRAYER_RULES.energyRegenMultiplier - 1) *
-                song.durationMs) /
-            1000
-        const recovery = restoreEnergy(target, amount, now)
+        const recovery = restoreEnergy(target, song.amount, now)
         song.cast.road.usefulRecovery += recovery.useful
         events.push(...recovery.events)
     }
@@ -176,10 +172,11 @@ function songForRecovery(
     songs: readonly RecoverySong[],
     target: GameCharacter,
     navigation: NavigationService,
-    now: number
-): RecoverySong | undefined {
-    // Overlapping songs give the largest bonus for the tick once.
-    let song: RecoverySong | undefined
+    now: number,
+    rate: EnergyRecoveryRate
+) {
+    // A longer song can overlap more of the recovery pause and grant a smaller bonus.
+    let song: { cast: RecoverySong['cast']; amount: number } | undefined
     for (const candidate of songs) {
         if (
             candidate.durationMs <= 0 ||
@@ -193,11 +190,19 @@ function songForRecovery(
         ) {
             continue
         }
+        const amount =
+            (rate(candidate.until, candidate.durationMs) *
+                (ROAD_PRAYER_RULES.energyRegenMultiplier - 1) *
+                candidate.durationMs) /
+            1000
+        if (amount <= 0) {
+            continue
+        }
         if (candidate.cast.targetId === target.id) {
             candidate.cast.road.restoredTarget = true
         }
-        if (candidate.durationMs > (song?.durationMs ?? 0)) {
-            song = candidate
+        if (song === undefined || amount > song.amount) {
+            song = { cast: candidate.cast, amount }
         }
     }
     return song

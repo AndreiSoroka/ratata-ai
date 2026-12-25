@@ -62,7 +62,7 @@ export function resolveCounterAttack(
     }
     revealOnNoise(actor, 'weapon')
     const before = { energy: actor.energy, mana: actor.mana }
-    actor.energy -= cost
+    actor.spendEnergy(cost, now)
     actor.combat.lastCounterAttackAt = now
     const actionId = nextCombatActionId(actor)
     const attack: PendingAttackHit = {

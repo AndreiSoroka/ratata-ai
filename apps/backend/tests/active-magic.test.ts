@@ -144,6 +144,10 @@ describe('Оковы', () => {
         expect(magicBlocksMovement(ally, 2000)).toBe(false)
         expect(caster.abilities.availableAt.chains).toBe(20000)
         expect(caster.mana).toBe(59)
+        caster.applyRegen(1000, false, true, 3000)
+        expect(caster.mana).toBe(59)
+        caster.applyRegen(250, false, true, 3250)
+        expect(caster.mana).toBe(59.5)
     })
 
     it('ends early when drained and removes either side with Dispel', () => {
@@ -171,6 +175,43 @@ describe('Оковы', () => {
     })
 })
 
+it('counts the last Chains payment only through the deadline on a late tick', () => {
+    const { caster, context } = encounter()
+    cast(caster, 'chains', context)
+    expect(
+        advanceMagicChannel(caster, { ...context, now: 6250 })
+    ).toMatchObject([{ phase: 'completed' }])
+    expect(caster.mana).toBe(35)
+    caster.applyRegen(750, false, true, 7000)
+    expect(caster.mana).toBe(35)
+    caster.applyRegen(250, false, true, 7250)
+    expect(caster.mana).toBe(35.5)
+})
+
+it('delays recovery when the final Barrier absorption spends the remaining mana', () => {
+    const { caster, enemy, context } = encounter()
+    caster.mana = 7
+    handleAbilityCommand(
+        caster,
+        { type: 'use_ability', abilityId: 'barrier' },
+        context
+    )
+    const hit = resolveCharacterDamage({
+        actor: enemy,
+        target: caster,
+        amount: 3,
+        now: 3000,
+        respawnDelayMs: 0,
+        damageKind: 'arcane',
+    })
+    expect(hit.absorbed).toBe(3)
+    expect(caster.abilities.barrier).toBeNull()
+    caster.applyRegen(1000, false, true, 4000)
+    expect(caster.mana).toBe(0)
+    caster.applyRegen(500, false, true, 4500)
+    expect(caster.mana).toBe(1)
+})
+
 describe('Скачок', () => {
     it('moves straight backwards without crossing walls or spending while blocked', () => {
         const { caster, context } = encounter()
@@ -179,13 +220,19 @@ describe('Скачок', () => {
         ])
         expect(caster.mana).toBe(60)
         expect(caster.facing).toBe('right')
+        caster.applyRegen(1000, false, true, 2000)
+        expect(caster.mana).toBe(60)
+        caster.applyRegen(500, true, true, 2500)
+        expect(caster.mana).toBe(60.5)
         caster.position.x = 64
         context.navigation.grid.solid[6 * 32 + 3] = true
         expect(cast(caster, 'blink', { ...context, now: 9000 })).toMatchObject([
             { kind: 'notice' },
         ])
-        expect(caster.mana).toBe(60)
+        expect(caster.mana).toBe(60.5)
         expect(caster.abilities.availableAt.blink).toBe(9000)
+        caster.applyRegen(250, false, true, 9250)
+        expect(caster.mana).toBe(61)
     })
 })
 

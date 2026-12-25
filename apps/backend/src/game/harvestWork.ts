@@ -201,7 +201,7 @@ export function resolveGather(
     parkCart(actor)
     const { complete, outputs } = portion
     resetMartyrStreak(actor)
-    recordLifeWorkSpend(actor, actor.drainEnergy(work.energy), now)
+    recordLifeWorkSpend(actor, actor.spendEnergy(work.energy, now), now)
     workAnimation(actor, state, now, work.duration)
     const collisionBounds = node.collisionBounds
     const broken =

@@ -54,6 +54,9 @@ it('clears a stump with an axe, frees its whole footprint and replants using a f
         treeProfile: 'forest',
     })
     expect(planted?.id).not.toBe(f.node.id)
+    const energyAfterPlanting = f.actor.energy
+    f.actor.applyRegen(1000, false, true, f.clock.now + 1000)
+    expect(f.actor.energy).toBe(energyAfterPlanting)
     f.clock.now += 2000
     f.actor.equipment.weapon = createItemInstance('old_sword')
     const energyBeforeCut = f.actor.energy

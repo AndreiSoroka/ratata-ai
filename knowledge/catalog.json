@@ -17,6 +17,9 @@
             ],
             "sources": [
                 "apps/backend/src/game/characterRecovery.ts",
+                "apps/backend/src/game/characterResourceActions.ts",
+                "apps/backend/src/game/foodRecovery.ts",
+                "contracts/src/cooking.ts",
                 "apps/backend/src/game/inventory.ts",
                 "apps/backend/src/game/roomWellVisits.ts",
                 "apps/backend/src/game/worldObjects.ts",
@@ -25,6 +28,9 @@
             ],
             "checks": [
                 "apps/backend/tests/pond-interactions.test.ts",
+                "apps/backend/tests/resource-recovery.test.ts",
+                "apps/backend/tests/forest-auto-action.test.ts",
+                "apps/backend/tests/road-prayer-recovery.test.ts",
                 "apps/backend/tests/water-fullness.test.ts",
                 "apps/backend/tests/resident-well-visits.test.ts",
                 "apps/backend/tests/effective-resources.test.ts",
@@ -304,6 +310,7 @@
             "sources": [
                 "contracts/src/abilities.ts",
                 "apps/backend/src/game/abilityDamage.ts",
+                "apps/backend/src/game/characterRecovery.ts",
                 "apps/backend/src/game/combatDamage.ts",
                 "apps/backend/src/game/magicState.ts",
                 "apps/backend/src/game/magicProjectiles.ts",
@@ -825,6 +832,7 @@
             ],
             "checks": [
                 "apps/backend/tests/prayer-schools.test.ts",
+                "apps/backend/tests/road-prayer-recovery.test.ts",
                 "apps/backend/tests/vera-prayer-knowledge.test.ts"
             ],
             "facts": {}
@@ -1460,10 +1468,12 @@
             "sources": [
                 "apps/backend/src/game/harvestRules.ts",
                 "apps/backend/src/game/harvestResources.ts",
+                "apps/backend/src/game/fieldWorkRecovery.ts",
                 "contracts/src/inventory.ts"
             ],
             "checks": [
                 "apps/backend/tests/harvesting.test.ts",
+                "apps/backend/tests/mining-strikes.test.ts",
                 "apps/backend/tests/forest-resources.test.ts",
                 "apps/backend/tests/iron-mine.test.ts"
             ],
@@ -1799,6 +1809,7 @@
             "audiences": ["common"],
             "aliases": ["красться", "скрытность", "бежать", "рывок", "шум"],
             "sources": [
+                "apps/backend/src/game/movement.ts",
                 "apps/backend/src/game/movementActions.ts",
                 "apps/backend/src/game/movementNoise.ts",
                 "apps/backend/src/game/hearing.ts",

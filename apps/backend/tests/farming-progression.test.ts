@@ -188,6 +188,29 @@ it('carries thousandths across installments and catches up on a late tick exactl
     expect(countInventoryItem(actor.inventory, 'wheat_seed')).toBe(0)
 })
 
+it.each(['interrupted', 'completed'] as const)(
+    'delays recovery from the last paid installment of %s sowing',
+    (outcome) => {
+        const f = fixture()
+        const { actor, clock } = f
+        actor.inventory.push(createItemInstance('wheat_seed'))
+        const sowing = required(beginSow(f, actor).farmSowing)
+        advance(f, 1_000)
+        advance(f, outcome === 'completed' ? FARM_SOW_MS - 1_000 : 1_000)
+        const paid = actor.energy
+        if (outcome === 'interrupted') {
+            advance(f, 400)
+            actor.interruptWork?.()
+        }
+        expect(sowing.state).toBe(outcome)
+        const remaining = outcome === 'interrupted' ? 600 : 1_000
+        actor.applyRegen(remaining, false, true, clock.now + remaining)
+        expect(actor.energy).toBe(paid)
+        actor.applyRegen(100, false, true, clock.now + remaining + 100)
+        expect(actor.energy).toBeCloseTo(paid + 0.6)
+    }
+)
+
 describe('timed farm work and whole harvests', () => {
     it.each([
         'displacement',

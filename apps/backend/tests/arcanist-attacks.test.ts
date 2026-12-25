@@ -21,7 +21,11 @@ import { GraveSpawns } from '../src/game/graveSpawns'
 import { createItemInstance } from '../src/game/inventory'
 import { advanceCharacter } from '../src/game/movement'
 import { handleMovementCommand } from '../src/game/movementActions'
-import { abilityContext, abilityHero } from './abilityTestHelpers'
+import {
+    abilityContext,
+    abilityHero,
+    resolveTestSpells,
+} from './abilityTestHelpers'
 
 const sparkHitAt = 1000 + ABILITY_DEFINITIONS.spark.windupMs
 const nextSparkAt = 1000 + ABILITY_DEFINITIONS.spark.cooldownMs
@@ -286,6 +290,31 @@ it('keeps magic usable with a broken weapon while basic attacks require repair',
     expect(sword.durability).toBe(0)
 })
 
+it('waits for the later of Spark and the shared fire cooldown without adding the pauses', () => {
+    const f = setup()
+    f.actor.abilities.known.add('fireball')
+    f.target.position.x = 280
+    handleAbilityCommand(
+        f.actor,
+        { type: 'use_ability', abilityId: 'fireball' },
+        f.context
+    )
+    resolveTestSpells(f.actor, f.context, 2000)
+    expect(f.actor.progression.spellAvailableAt).toBe(6000)
+    expect(f.spark(2000)[0]?.kind).toBe('attack')
+    resolvePendingAttackHit(f.attack(3200))
+    const afterFirst = f.actor.mana
+    f.actor.applyRegen(2300, false, true, 5500)
+    expect(f.actor.mana).toBe(afterFirst)
+    expect(f.spark(5500)[0]?.kind).toBe('attack')
+    resolvePendingAttackHit(f.attack(6700))
+    const afterSecond = f.actor.mana
+    f.actor.applyRegen(1200, false, true, 6700)
+    expect(f.actor.mana).toBe(afterSecond)
+    f.actor.applyRegen(1000, false, true, 7700)
+    expect(f.actor.mana).toBe(afterSecond + 2)
+})
+
 it('repeats untargeted Spark and waits silently for mana without gaining practice', () => {
     const f = setup(),
         events: GameEventPayload[] = []
@@ -313,21 +342,23 @@ it('repeats untargeted Spark and waits silently for mana without gaining practic
             1000
         )
     ).toBe(true)
-    advanceCharacterControl(f.actor, world, 1000)
-    resolvePendingAttackHit(f.attack(sparkHitAt))
-    advanceCharacterControl(f.actor, world, nextSparkAt)
-    resolvePendingAttackHit(
-        f.attack(nextSparkAt + ABILITY_DEFINITIONS.spark.windupMs)
-    )
-    expect(events.filter((event) => event.kind === 'attack')).toHaveLength(2)
-    f.actor.mana = 0
-    advanceCharacterControl(
-        f.actor,
-        world,
-        nextSparkAt + ABILITY_DEFINITIONS.spark.cooldownMs
-    )
+    const { cooldownMs, energy } = ABILITY_DEFINITIONS.spark
+    let now = 1000
+    for (let shot = 0; shot < 11; shot++) {
+        advanceCharacterControl(f.actor, world, now)
+        now += cooldownMs
+        f.actor.applyRegen(cooldownMs, false, true, now)
+        resolvePendingAttackHit(f.attack(now))
+    }
+    expect(events.filter((event) => event.kind === 'attack')).toHaveLength(11)
+    expect(f.actor.mana).toBe(4)
+    expect(f.actor.energy).toBeCloseTo(100 - 11 * (energy - 1.2))
+    advanceCharacterControl(f.actor, world, now)
     expect(snapshotControl(f.actor).waiting).toBe('resources')
     expect(events.filter((event) => event.kind === 'notice')).toHaveLength(0)
     expect(f.actor.progression.masteries).toEqual(skills)
-    expect(f.actor.energy).toBe(100 - 2 * ABILITY_DEFINITIONS.spark.energy)
+    f.actor.applyRegen(1000, false, true, now + 1000)
+    advanceCharacterControl(f.actor, world, now + 1000)
+    expect(events.filter((event) => event.kind === 'attack')).toHaveLength(12)
+    expect(f.actor.mana).toBe(0)
 })

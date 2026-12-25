@@ -146,7 +146,7 @@ export class FarmSowing {
         const spend = recordResourceSpend(
             actor,
             'energy',
-            actor.drainEnergy(amount)
+            actor.spendEnergy(amount, now)
         )
         if (spend !== undefined) {
             sow.spends.push(spend)

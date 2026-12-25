@@ -5,6 +5,7 @@ import {
     type EnergyRecoveryRate,
     regenerateCharacter,
 } from './characterRecovery'
+import { delayRecovery } from './characterResourceActions'
 import {
     interruptSniperOnMove,
     markArrowWalking,
@@ -17,7 +18,10 @@ import { haltMagicMovement } from './magicMovement'
 import { recordChainsClipping } from './magicPractice'
 import { zeroVector } from './math'
 import { cancelMovementMode } from './movementActions'
-import { resolveMovementGeometry } from './movementGeometry'
+import {
+    type ResolvedMovement,
+    resolveMovementGeometry,
+} from './movementGeometry'
 import {
     clearMovementInputHistory,
     consumeMovementInputHistory,
@@ -173,10 +177,7 @@ function moveCharacter(
         manual,
     })
     const { traveled, dashMs, clipping } = resolved
-    if (dashMs > 0 && traveled > 0) {
-        confirmResourceSpend(character.movement.dashResourceSpend)
-        delete character.movement.dashResourceSpend
-    }
+    recordDashStep(character, resolved, now)
     const moving = traveled > 0
     reportForcedMovement(character, resolved.forced || dashMs > 0, moving, now)
     const walking = isOrdinaryWalk(character, moving, dashMs, resolved.forced)
@@ -224,6 +225,23 @@ function moveCharacter(
         character.movement.dashUntil = 0
     }
     reportOrdinaryWalk(context, walking, before)
+}
+
+function recordDashStep(
+    character: GameCharacter,
+    { dashMs, traveled, forced }: ResolvedMovement,
+    now: number
+): void {
+    if (dashMs <= 0 || traveled <= 0 || forced) {
+        return
+    }
+    delayRecovery(
+        character,
+        'energy',
+        Math.min(now, character.movement.dashUntil)
+    )
+    confirmResourceSpend(character.movement.dashResourceSpend)
+    delete character.movement.dashResourceSpend
 }
 
 function reportOrdinaryWalk(

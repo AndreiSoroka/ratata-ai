@@ -40,10 +40,14 @@ export function tickCharacterTimedState(
     now: number
 ): void {
     refreshCombatState(character, now)
-    if (
-        character.abilities.barrier !== null &&
-        activeBarrier(character, now) === null
-    ) {
+    const barrier = character.abilities.barrier
+    if (barrier !== null && activeBarrier(character, now) === null) {
+        if (barrier.expiresAt <= now) {
+            character.recoveryBlockedUntil.mana = Math.max(
+                character.recoveryBlockedUntil.mana,
+                barrier.expiresAt
+            )
+        }
         character.abilities.barrier = null
     }
     // Movement/timed-state runs before hit resolution, including ticks later than the deadline.
@@ -81,6 +85,8 @@ export function restoreCharacter(
     clearAbilityEffects(character)
     resetMartyrStreak(character)
     clearResourcePractice(character)
+    character.recoveryBlockedUntil.energy = -Infinity
+    character.recoveryBlockedUntil.mana = -Infinity
     clearPursuit(character)
     clearDeath(character)
     character.alive = true
@@ -129,6 +135,24 @@ export function restoreCharacter(
 
 export type EnergyRecoveryRate = (now: number, deltaMs: number) => number
 
+function recoveryMs(until: number, now: number, deltaMs: number): number {
+    return Math.max(0, Math.min(deltaMs, now - until))
+}
+
+function manaRecoveryMs(
+    character: GameCharacter,
+    now: number,
+    deltaMs: number
+): number {
+    const fireUntil = character.progression.spellAvailableAt
+    const until = Math.max(
+        character.recoveryBlockedUntil.mana,
+        character.abilities.availableAt.spark ?? -Infinity,
+        fireUntil > 0 ? fireUntil : -Infinity
+    )
+    return recoveryMs(until, now, deltaMs)
+}
+
 export function regenerateCharacter(
     character: GameCharacter,
     deltaMs: number,
@@ -156,7 +180,7 @@ export function regenerateCharacter(
         character.mana,
         maxMana,
         character.mana < maxMana ? manaRecoveryRate(character, moving, now) : 0,
-        deltaMs
+        manaRecoveryMs(character, now, deltaMs)
     )
     consumeResourceRecovery(
         character,
@@ -206,12 +230,18 @@ function recoverNaturalEnergy(
     ) {
         return []
     }
-    const energyRate = fieldWorkEnergyRate(
+    const workRate = fieldWorkEnergyRate(
         character,
         characterEnergyRegenRate(character, moving, walking),
         () => characterEnergyRegenRate(character, true, false),
         now - deltaMs
     )
+    // The Road Song may query just part of this tick. Clip that interval too.
+    const until = character.recoveryBlockedUntil.energy
+    const energyRate: EnergyRecoveryRate = (end, duration) => {
+        const allowed = recoveryMs(until, end, duration)
+        return allowed > 0 ? workRate(end, allowed) * (allowed / duration) : 0
+    }
     onEnergyRegen?.(energyRate)
     const rate = energyRate(now, deltaMs)
     return rate > 0

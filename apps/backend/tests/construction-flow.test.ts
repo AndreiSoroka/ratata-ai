@@ -79,6 +79,23 @@ it('finishes a commissioned locked house on a standard generated map by walking 
     expect(countInventoryItem(owner.inventory, 'door_key')).toBe(0)
 })
 
+it('delays recovery from the moment a completed piece is charged', () => {
+    const f = fixture({
+        blueprint: { ...yard, pieces: [required(yard.pieces[0])] },
+    })
+    const { planner, send } = f
+    send(planner, f.place)
+    f.deliver(planner)
+    const energy = planner.energy
+    send(planner, { ...f.site(), type: 'plot_work', requestId: 'work' })
+    f.until(() => f.plot().complete)
+    expect(planner.energy).toBe(energy - 4)
+    f.tick(1000)
+    expect(planner.energy).toBe(energy - 4)
+    f.tick(100)
+    expect(planner.energy).toBeCloseTo(energy - 4 + 0.6)
+})
+
 it('reserves separate jobs for two workers and accounts for every delivered item and skill credit once', () => {
     const f = fixture()
     const { planner, owner, view, plot, send, site } = f

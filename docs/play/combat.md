@@ -45,6 +45,18 @@ A skeleton normally sees seven tiles. On open ground it hears casting and prayer
 
 See the [keyboard and mouse guide](keyboard-and-mouse.md), [ranged attacks](../../knowledge/combat/ranged.md) and [magic](../../knowledge/combat/magic.md).
 
+## Recover mana and energy
+
+A new Arcanist starts with 70 mana. Each **Spark** costs 6 mana and 5 energy. At full speed you can cast **11 Sparks** in a row and have 4 mana left, even if some miss. Auto-repeat waits for enough resources, then fires again. Press **Esc** to stop repeating. Once Spark is ready again, rest for 10 seconds to reach 24 mana, enough for four more shots.
+
+Humans naturally recover **2 mana and 6 energy per second** at rest, or **1 mana and 3 energy per second** while moving, before bonuses. Spending either resource pauses its recovery for one second. Each has its own timer. Paying for a dodge or parry restarts the energy timer. Losing energy to an enemy hit or trying an action you cannot afford leaves the timers alone.
+
+- **Spark**, **Firebolt** and **Greater Fireball** also block mana recovery until their cooldowns end. If you cast Spark while a fire spell is cooling down, wait for both. Prayers only cause the one-second pause when they cost mana.
+- **Barrier** stops mana recovery while active. Channeling **Chains** or opening a **Portal** also stops it. Allow one second after the last mana spent sustaining Chains or opening the Portal.
+- After a **dash**, energy starts returning one second after your last movement in the dash. Walking or sneaking during that second is fine. Pushing against a wall without moving does not extend the pause.
+
+For immediate help, an **Enchanted bun** restores up to 40 mana and a **Trail flatbread** restores up to 40 energy. [Drinking water](exploration.md#drink-water) and direct prayer gifts also work during a recovery pause. **Marching song** boosts energy recovery once the pause ends.
+
 ## Fighting around Chains
 
 When Chains bind a target at the moment of impact, melee hits (including counters), arrows, Spark and fire blasts **always score a critical hit**. The attacker’s critical multiplier applies to the highest base damage roll, even under Calming Light. Overlapping fields grant this benefit only once. Dodging, parrying, armor, resistances and Barrier still work. Chains leave poison, prayer and trap damage unchanged.

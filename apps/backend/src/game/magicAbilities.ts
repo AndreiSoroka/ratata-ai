@@ -77,7 +77,7 @@ function castChains(
     const { now, navigation, sameParty } = context
     const modifiers = constellationModifiers(actor)
     parkCart(actor)
-    actor.mana -= cost
+    actor.spendMana(cost, now)
     return startMagicChannel(actor, {
         abilityId: 'chains',
         radius:
@@ -279,6 +279,6 @@ function pay(
     now: number
 ) {
     parkCart(actor)
-    actor.mana -= cost
+    actor.spendMana(cost, now)
     actor.abilities.availableAt[id] = now + ABILITY_DEFINITIONS[id].cooldownMs
 }

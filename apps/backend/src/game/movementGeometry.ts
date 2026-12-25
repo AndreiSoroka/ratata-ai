@@ -252,6 +252,7 @@ function resolveLeg(
                   navigation,
                   actual,
                   speed,
+                  now,
                   (from, to) =>
                       pursuitAllowsStep(character, to, now) &&
                       distance(

@@ -31,11 +31,7 @@ import {
 import * as characterResources from './characterResourceActions'
 import { createCharacterSnapshot } from './characterSnapshot'
 import { type CharacterSoul, createCharacterSoul } from './characterSoul'
-import {
-    type AttackResourceSpend,
-    createPendingAttackHit,
-    type PendingAttackHit,
-} from './characterState'
+import { createPendingAttackHit, type PendingAttackHit } from './characterState'
 import { CharacterTemperament } from './characterTemperament'
 import { recordProjectileInterruption } from './combatInterruption'
 import { isActionLocked, movementInputLocked } from './combatMovement'
@@ -97,6 +93,10 @@ export class GameCharacter {
     public combat = createCombatState()
     public cart: import('./worldCart').WorldCart | undefined
     public resourcePractice = createResourcePractice()
+    public readonly recoveryBlockedUntil = {
+        energy: -Infinity,
+        mana: -Infinity,
+    }
     public martyr = createMartyrState()
     public level = 1
     public xp = 0
@@ -300,13 +300,8 @@ export class GameCharacter {
         tickCharacterTimedState(this, now)
     }
 
-    public applyRegen(
-        deltaMs: number,
-        isMoving: boolean,
-        energyAllowed = true,
-        now = 0
-    ) {
-        return regenerateCharacter(this, deltaMs, isMoving, energyAllowed, now)
+    public applyRegen(ms: number, moving: boolean, withEnergy = true, now = 0) {
+        return regenerateCharacter(this, ms, moving, withEnergy, now)
     }
 
     public canSpendAttackResources(): boolean {
@@ -317,8 +312,16 @@ export class GameCharacter {
         return this.reputation[faction] ?? 0
     }
 
-    public spendAttackResources(): AttackResourceSpend {
-        return characterResources.spendAttackResources(this)
+    public spendAttackResources(now: number) {
+        return characterResources.spendAttackResources(this, now)
+    }
+
+    public spendEnergy(amount: number, now: number): number {
+        return characterResources.payResource(this, 'energy', amount, now)
+    }
+
+    public spendMana(amount: number, now: number): number {
+        return characterResources.payResource(this, 'mana', amount, now)
     }
 
     public drainEnergy(amount: number): number {

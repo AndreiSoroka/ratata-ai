@@ -128,7 +128,7 @@ describe('forest automatic work through shared simulation', () => {
 })
 
 describe('natural recovery during tree work', () => {
-    it('uses the slow recovery rate through a cancelled swing, then returns to idle', () => {
+    it('delays recovery, then uses the slow rate through a cancelled swing before returning to idle', () => {
         const f = fixture(8)
         f.actor.energy = 60
         f.start()
@@ -141,10 +141,10 @@ describe('natural recovery during tree work', () => {
             now: 3000,
             deltaMs: 3000,
         })
-        expect(f.actor.energy).toBeCloseTo(spent + 12)
+        expect(f.actor.energy).toBeCloseTo(spent + 9)
         expect(snapshotControl(f.actor).mode).toBe('none')
     })
-    it('clears a paid swing on location change and keeps unrelated branch work at idle recovery', () => {
+    it('keeps the recovery delay across travel but clears the swing and exempts free branch work', () => {
         const tree = fixture(8)
         tree.actor.energy = 60
         tree.start()
@@ -157,7 +157,9 @@ describe('natural recovery during tree work', () => {
             now: 1000,
             deltaMs: 1000,
         })
-        expect(tree.actor.energy).toBeCloseTo(spent + 6)
+        expect(tree.actor.energy).toBeCloseTo(spent)
+        tree.actor.applyRegen(500, false, true, 1500)
+        expect(tree.actor.energy).toBeCloseTo(spent + 3)
 
         const branch = fixture(1, 'branches')
         branch.actor.energy = 60
@@ -252,14 +254,14 @@ describe('automatic work approach, tool and resource limits', () => {
         })
         f.tick(2000)
         expect(f.read()?.remaining).toBe(2)
-        expect(f.actor.energy).toBeCloseTo(6)
+        expect(f.actor.energy).toBeCloseTo(3)
         expect(snapshotControl(f.actor)).toMatchObject({
             mode: 'action',
             waiting: 'resources',
             targetId: 'selected',
         })
         expect(f.actor.equipment.weapon?.durability).toBe(999)
-        for (let now = 2050; now <= 5100; now += 50) {
+        for (let now = 2050; now <= 6100; now += 50) {
             f.tick(now)
             advanceCharacter({
                 character: f.actor,

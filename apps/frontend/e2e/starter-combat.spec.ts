@@ -176,6 +176,42 @@ test('a starter Spark gives a skeleton time to close and hit the mage', async ({
         .toBe(true)
 })
 
+test('a starter mage runs out of mana on repeat Spark and recovers after stopping', async ({
+    page,
+}) => {
+    test.setTimeout(75_000)
+    const events = collectEvents(page)
+    await joinMage(page)
+    const id = await page.evaluate(() => {
+        const api = window.__ratataTest!
+        api.send({ type: 'auto_action', action: { kind: 'ability', abilityId: 'spark' } })
+        return api.getState().player!.id
+    })
+    await page.waitForFunction(
+        () => {
+            const player = window.__ratataTest!.getState().player
+            return (
+                player?.control?.waiting === 'resources' &&
+                player.resourceChecks?.abilities.spark === 'mana'
+            )
+        },
+        undefined,
+        { timeout: 35_000 }
+    )
+    await page.evaluate(() => window.__ratataTest!.send({ type: 'auto_action', action: null }))
+    await page.waitForFunction(() => {
+        const player = window.__ratataTest!.getState().player
+        return (
+            player?.control?.mode === 'none' && player.resourceChecks?.abilities.spark === 'ready'
+        )
+    })
+    const shots = events.filter(
+        ({ event }) =>
+            event.actorId === id && event.abilityId === 'spark' && event.phase === 'completed'
+    )
+    expect(shots).toHaveLength(11)
+})
+
 async function joinMage(page: Page): Promise<void> {
     await page.goto('/?test=1')
     await page.waitForFunction(() => Boolean(window.__ratataTest))

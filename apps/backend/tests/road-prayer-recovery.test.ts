@@ -5,7 +5,10 @@ import {
 import { expect, it } from 'vitest'
 
 import { GameCharacter } from '../src/game/character'
-import { characterEnergyRegenRate } from '../src/game/characterRecovery'
+import {
+    characterEnergyRegenRate,
+    regenerateCharacter,
+} from '../src/game/characterRecovery'
 import { effectiveMaxEnergy } from '../src/game/effectiveResources'
 import { advancePrayerCast, beginPrayerCast } from '../src/game/prayer'
 import { cancelPrayerCast } from '../src/game/prayerCancellation'
@@ -17,6 +20,7 @@ import {
 import {
     applyRoadPrayerRecovery,
     hasRoadPrayerRecovery,
+    trackRoadPrayerRecovery,
 } from '../src/game/roadPrayerRecovery'
 import { abilityContext, abilityHero } from './abilityTestHelpers'
 import { masteryExperience, prayerXp } from './prayerMasteryTestHelpers'
@@ -27,10 +31,11 @@ const completesAt = startedAt + ABILITY_DEFINITIONS.pray_road.windupMs
 function start(
     caster: GameCharacter,
     target: GameCharacter,
-    characters: GameCharacter[]
+    characters: GameCharacter[],
+    now = startedAt
 ) {
     caster.abilities.known.add('pray_road')
-    const context = abilityContext(characters, startedAt)
+    const context = abilityContext(characters, now)
     expect(
         beginPrayerCast(
             caster,
@@ -40,6 +45,16 @@ function start(
         )[0]?.phase
     ).toBe('started')
     return context
+}
+
+function advanceSongTick(
+    context: ReturnType<typeof abilityContext>,
+    ally: GameCharacter,
+    now: number
+) {
+    const song = trackRoadPrayerRecovery(context.characters, () => undefined)
+    regenerateCharacter(ally, 250, false, true, now, false, song?.observe(ally))
+    song?.apply(() => context.navigation, now, 250)
 }
 
 it('applies fivefold ordinary recovery from the root during the channel and caps overlapping songs', () => {
@@ -93,7 +108,38 @@ it('applies fivefold ordinary recovery from the root during the channel and caps
         250
     )
     expect(ally.energy).toBe(9)
-    expect(caster.mana).toBe(caster.config.resources.maxMana - 5 + 2)
+    expect(caster.mana).toBe(caster.config.resources.maxMana - 5)
+    caster.applyRegen(1000, false, true, startedAt + 1250)
+    expect(caster.mana).toBe(caster.config.resources.maxMana - 5 + 0.5)
+})
+
+it('boosts only the time after the energy pause and before the song ends', () => {
+    const caster = abilityHero()
+    const ally = abilityHero()
+    const characters = [caster, ally]
+    const context = start(caster, caster, characters)
+    ally.spendEnergy(20, completesAt - 1050)
+    const energy = ally.energy
+    advanceSongTick(context, ally, completesAt - 150)
+    expect(ally.energy).toBe(energy)
+    advanceSongTick(context, ally, completesAt + 100)
+    // Of the 250 ms, 100 are blocked, 50 are boosted and 100 are ordinary.
+    expect(ally.energy).toBeCloseTo(energy + 0.05 * 6 * 5 + 0.1 * 6)
+})
+
+it('chooses the strongest eligible song when the longest one ends during the pause', () => {
+    const first = abilityHero()
+    const second = abilityHero()
+    const ally = abilityHero()
+    const characters = [first, second, ally]
+    start(first, first, characters)
+    ally.spendEnergy(20, completesAt - 1000)
+    const context = start(second, second, characters, completesAt - 25)
+    const energy = ally.energy
+
+    // The first covers 150 ms and the second 125 ms. Only the second reaches the last 100 ms.
+    advanceSongTick(context, ally, completesAt + 100)
+    expect(ally.energy).toBeCloseTo(energy + 0.1 * 6 * 5)
 })
 
 it('doubles the circular song area with Bard Skills and keeps the instant gift range', () => {

@@ -247,7 +247,7 @@ function finishOtherPrayer(
     const advantage = hasPrayerAdvantage(actor, context.now)
     const roll = prayerCheckSample(random, advantage)
     releasePrayerCast(actor, context.now)
-    actor.mana -= cost
+    actor.spendMana(cost, context.now)
     setPrayerAvailableAt(
         actor,
         cast.abilityId,

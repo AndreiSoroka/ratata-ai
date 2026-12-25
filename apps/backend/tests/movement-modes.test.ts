@@ -192,6 +192,72 @@ describe('authoritative movement modes', () => {
     )
 })
 
+describe('dash recovery delay', () => {
+    it.each(['walking', 'sneaking'] as const)(
+        'starts recovering during %s one second after the last dash step',
+        (mode) => {
+            const character = actor()
+            const map = navigation()
+            character.setMoveInput({ x: 1, y: 0 })
+            handleMovementCommand(character, { type: 'dash' }, 1_000)
+            const paid = character.energy
+            // The final movement tick extends past the end of the dash.
+            for (const now of [1_250, 1_500, 1_750]) {
+                advance(character, map, now, 250)
+            }
+            handleMovementCommand(
+                character,
+                { type: 'movement_mode', mode },
+                1_750,
+                {
+                    navigation: map,
+                    characters: [character],
+                }
+            )
+            expect(character.movement.mode).toBe(mode)
+            advance(character, map, 2_500, 750)
+            expect(character.energy).toBe(paid)
+            advance(character, map, 2_700, 200)
+            expect(character.energy).toBeCloseTo(paid + 0.3)
+        }
+    )
+
+    it('uses the last actual step when a dash is cancelled partway through', () => {
+        const character = actor()
+        const map = navigation()
+        handleMovementCommand(character, { type: 'dash' }, 1_000)
+        const paid = character.energy
+        advance(character, map, 1_200, 200)
+        expect(character.position).not.toEqual(character.spawnPosition)
+        handleMovementCommand(
+            character,
+            { type: 'movement_mode', mode: 'walking' },
+            1_220
+        )
+        advance(character, map, 2_200)
+        expect(character.energy).toBe(paid)
+        advance(character, map, 2_250, 50)
+        expect(character.energy).toBeCloseTo(paid + 0.3)
+    })
+
+    it('does not extend the recovery delay for dash steps blocked by a wall', () => {
+        const character = actor()
+        const map = navigation()
+        character.position.x = 223.99
+        map.grid.solid[12 * 40 + 14] = true
+        character.setMoveInput({ x: 1, y: 0 })
+        handleMovementCommand(character, { type: 'dash' }, 1_000)
+        const paid = character.energy
+        for (let now = 1_050; now <= 2_000; now += 50) {
+            advance(character, map, now, 50)
+        }
+        expect(character.position.x).toBe(223.99)
+        expect(character.energy).toBe(paid)
+        advance(character, map, 2_050, 50)
+        expect(character.energy).toBeCloseTo(paid + 0.3)
+    })
+})
+
 describe('paid collision-safe dash', () => {
     it('extends the learned dash to 1300 ms with its existing cost and cooldown rules', () => {
         const character = actor('scripted')
@@ -211,6 +277,11 @@ describe('paid collision-safe dash', () => {
         }
         expect(character.position.x).toBeCloseTo(200 + 90 * 1.6 * 1.3)
         expect(character.energy).toBe(energy - 27)
+        character.setMoveInput({ x: 0, y: 0 })
+        advance(character, map, 3300)
+        expect(character.energy).toBe(energy - 27)
+        advance(character, map, 3350, 50)
+        expect(character.energy).toBeCloseTo(energy - 27 + 0.3)
     })
 
     it.each([

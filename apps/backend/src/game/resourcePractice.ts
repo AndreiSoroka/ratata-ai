@@ -200,8 +200,12 @@ export function recordUsefulResourceSpend(
     confirmResourceSpend(recordResourceSpend(actor, resource, amount))
 }
 
-export function spendUsefulEnergy(actor: GameCharacter, amount: number): void {
-    recordUsefulResourceSpend(actor, 'energy', actor.drainEnergy(amount))
+export function spendUsefulEnergy(
+    actor: GameCharacter,
+    amount: number,
+    now: number
+): void {
+    recordUsefulResourceSpend(actor, 'energy', actor.spendEnergy(amount, now))
 }
 
 export function recordPaidResources(

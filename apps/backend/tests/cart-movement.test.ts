@@ -111,12 +111,15 @@ describe('authoritative cart movement', () => {
         const exhaustedAt = actor.position.x
         expect(exhaustedAt - start.x).toBeCloseTo(3.15)
         expect(actor.energy).toBeCloseTo(0)
-        step(actor, navigation, 1500, 500)
+        step(actor, navigation, 2000)
+        expect(actor.energy).toBeCloseTo(0)
+        step(actor, navigation, 2500, 500)
         expect(actor.energy).toBeCloseTo(3)
-        step(actor, navigation, 2000, 500)
+        step(actor, navigation, 3000, 500)
+        expect(actor.energy).toBeCloseTo(6)
         expect(actor.position.x).toBeCloseTo(exhaustedAt)
         expect(actor.cart).toBe(cart)
-        step(actor, navigation, 2250, 250)
+        step(actor, navigation, 3250, 250)
         expect(actor.position.x - exhaustedAt).toBeCloseTo(15.75)
     })
 

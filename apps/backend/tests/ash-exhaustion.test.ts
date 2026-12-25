@@ -146,6 +146,10 @@ describe('Тленный сгусток', () => {
         expect(f.target.hp).toBe(hp - 12)
         expect(f.target.mana).toBe(targetMana - 12)
         expect(f.target.energy).toBe(energy - 12)
+        f.actor.applyRegen(1000, false, true, contactAt)
+        expect(f.actor.mana).toBe(mana - 12)
+        f.target.applyRegen(500, false, true, contactAt + 500)
+        expect(f.target.mana).toBe(targetMana - 12 + 1)
         expect(snapshotAshExhaustion(f.target, contactAt)).toBeUndefined()
         expect(
             f.actor.progression.masteries.prayer_grave.experience

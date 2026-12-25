@@ -95,14 +95,14 @@ describe('movement intent cancellation', () => {
         expect(character.position).toEqual({ x: 100, y: 100 })
         expect(character.movement.dashUntil).toBe(0)
         expect(character.movement.dashAvailableAt).toBe(3_500)
-        expect(character.energy).toBeCloseTo(
-            character.config.resources.maxEnergy -
-                MOVEMENT_RULES.dashEnergy +
-                0.3
-        )
+        const remaining =
+            character.config.resources.maxEnergy - MOVEMENT_RULES.dashEnergy
+        expect(character.energy).toBe(remaining)
         expect(
             handleMovementCommand(character, { type: 'dash' }, 1_100)
         ).toEqual([])
+        character.applyRegen(1_000, false, true, 2_100)
+        expect(character.energy).toBeCloseTo(remaining + 0.6)
     })
     it.each(['dead', 'offline', 'stun'] as const)(
         'clears a latched gait or dash when %s is advanced',

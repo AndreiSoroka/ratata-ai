@@ -32,7 +32,6 @@ it('channels through the socket, charges only on success and then accepts both e
     actor.locationId = home
     actor.position = { x: 24, y: 24 }
     actor.abilities.known.add('city_portal')
-    actor.config.resources.manaRegenIdle = 0
     const mana = 28
     actor.mana = mana
     const { windupMs, cooldownMs } = ABILITY_DEFINITIONS.city_portal
@@ -73,6 +72,10 @@ it('channels through the socket, charges only on success and then accepts both e
         expect(room.snapshot(time, 'map-0-0').portals).toBeUndefined()
         expect(actor.mana).toBe(0)
         expect(actor.abilities.availableAt.city_portal).toBe(time + cooldownMs)
+        vi.advanceTimersByTime(1000)
+        expect(actor.mana).toBe(0)
+        vi.advanceTimersByTime(50)
+        expect(actor.mana).toBeCloseTo(0.1)
         const notice = (key: string) =>
             sent.findLast(
                 (message) =>

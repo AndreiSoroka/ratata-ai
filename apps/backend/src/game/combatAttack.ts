@@ -57,7 +57,7 @@ export function attemptAttack(context: AttackContext): GameEventPayload[] {
         return []
     }
     const before = { energy: actor.energy, mana: actor.mana }
-    const spend = actor.spendAttackResources()
+    const spend = actor.spendAttackResources(now)
     const phases = effectiveAttackPhases(actor, !spend.fullyPowered)
     prepareComboTarget(actor, context.targetId)
     return [
@@ -173,8 +173,8 @@ function payAbilityAttack(
 ): GameEventPayload {
     const { actor, now } = context
     const before = { energy: actor.energy, mana: actor.mana }
-    actor.energy -= definition.energy
-    actor.mana -= definition.mana
+    actor.spendEnergy(definition.energy, now)
+    actor.spendMana(definition.mana, now)
     actor.abilities.availableAt[id] = now + definition.cooldownMs
     const sparkPath =
         id === 'spark'

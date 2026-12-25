@@ -48,7 +48,7 @@ export function repairRestingUndead(
     if (recovered <= 0) {
         return []
     }
-    recordResourceSpend(actor, 'energy', actor.drainEnergy(recovered * 2))
+    recordResourceSpend(actor, 'energy', actor.spendEnergy(recovered * 2, now))
     return mend(actor, recovered, now)
 }
 

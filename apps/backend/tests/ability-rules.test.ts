@@ -210,12 +210,12 @@ it('grants new spells by Magic level and applies the highest mana ranks at ordin
     expect(effectiveAbility(actor, 'pray').mana).toBe(5)
     actor.mana = 10
     actor.applyRegen(1000, false, true, 1000)
-    expect(actor.mana).toBe(16)
+    expect(actor.mana).toBe(13)
     actor.applyRegen(1000, true, true, 2000)
-    expect(actor.mana).toBe(18)
+    expect(actor.mana).toBe(14)
     actor.combat.readyAt = 4000
     actor.applyRegen(1000, false, true, 3000)
-    expect(actor.mana).toBe(22)
+    expect(actor.mana).toBe(16)
     actor.mana = 2
     expect(resourceChecks(actor).abilities.barrier).toBe('mana')
 })

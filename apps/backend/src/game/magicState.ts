@@ -177,7 +177,7 @@ export function chargeChainsThrough(
         channel.manaPerSecond
     channel.chargedThrough = Math.max(channel.chargedThrough, through)
     const paid = actor.mana + 1e-8 >= charge
-    actor.mana = Math.max(0, actor.mana - charge)
+    actor.spendMana(charge, through)
     return paid
 }
 

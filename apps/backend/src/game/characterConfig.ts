@@ -6,6 +6,8 @@ import {
     HUMAN_MELEE_RULES,
 } from '@my-game-ratata/contracts'
 
+export const RESOURCE_RECOVERY_DELAY_MS = 1_000
+
 export interface CharacterCombatStats {
     damageMultiplier?: number
     attackCooldownMs: number
@@ -143,8 +145,8 @@ export const CHARACTER_CONFIG: Record<CharacterArchetype, CharacterConfig> = {
             attackManaCost: 0,
             energyRegenIdle: 6,
             energyRegenMove: 3,
-            manaRegenIdle: 4,
-            manaRegenMove: 2,
+            manaRegenIdle: 2,
+            manaRegenMove: 1,
             maxEnergy: HUMAN_BASE_RESOURCES.energy,
             maxMana: HUMAN_BASE_RESOURCES.mana,
         },

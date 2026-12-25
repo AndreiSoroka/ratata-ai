@@ -140,6 +140,10 @@ it.each(['pray_road', 'pray_lantern'] as const)(
         )
         expect(masteryExperience(actor, 'prayer')).toBe(prayerXp(0))
         expect(actor.mana).toBe(35)
+        // Road pays at the start, Lantern at completion. Only the latter is still paused.
+        const endsAt = 1000 + prayerParameters(actor, 16, abilityId).durationMs
+        actor.applyRegen(500, false, true, endsAt + 500)
+        expect(actor.mana).toBe(abilityId === 'pray_road' ? 36 : 35)
     }
 )
 

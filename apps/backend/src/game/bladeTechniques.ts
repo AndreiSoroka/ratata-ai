@@ -50,7 +50,7 @@ export function attemptBladeTechnique(
         return []
     }
     const before = { energy: actor.energy, mana: actor.mana }
-    actor.energy -= parameters.energy
+    actor.spendEnergy(parameters.energy, now)
     actor.abilities.availableAt[id] = now + parameters.cooldownMs
     actor.attackZones = buildAttackZones(actor, context.tileSize)
     const axis =

@@ -67,7 +67,8 @@ for (const width of [390, 1280]) {
         await learnPrayer(page, 'pray_road')
         await expect(slots.nth(3)).toHaveAccessibleName(roadPrayerInFourthSlot)
         await learnPrayer(page, 'pray')
-        await expect(slots.nth(0)).toHaveAccessibleName(/^1: Удар ножом/)
+        // A new ranger has a slingshot equipped, so the backup knife is unavailable.
+        await expect(slots.nth(0)).toHaveAccessibleName(/^1: Удар оружием/)
         await expect(slots.nth(1)).toHaveAccessibleName(/^2: Быстрый выстрел/)
         await expect(slots.nth(2)).toHaveAccessibleName(/^3: Снайперский выстрел/)
         await expect(slots.nth(3)).toHaveAccessibleName(roadPrayerInFourthSlot)

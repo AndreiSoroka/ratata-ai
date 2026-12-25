@@ -16,6 +16,11 @@ Use **Search body** or **Search [name]** on a corpse. You can take remaining ite
 
 ## Gather and plant
 
+Each time work costs energy, [natural recovery](combat.md#recover-mana-and-energy) pauses for one second.
+Sowing spends energy in stages, so recovery stays paused until a second after the last payment.
+While chopping or mining, energy returns at the base movement rate after each pause. If you run low, stay
+by the same tree or deposit. Automatic work waits for enough energy and resumes on its own.
+
 - A ripe adult apple tree carries one apple (85%), two (12%) or three (3%).
   Click or tap the tree, or select it and press **F**.
   Choose **Pick apples** to take all remaining fruit for 1 energy. Leave room in your bag for the

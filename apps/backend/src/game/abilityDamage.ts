@@ -219,7 +219,7 @@ function absorbDamage(
     }
     const rate = constellationModifiers(target).barrierManaPerDamage
     const paid = Math.min(target.mana, input.amount * rate)
-    target.mana -= paid
+    target.spendMana(paid, now)
     result.absorbed = paid === input.amount * rate ? input.amount : paid / rate
     const spend = recordResourceSpend(target, 'mana', paid)
     result.events.push({

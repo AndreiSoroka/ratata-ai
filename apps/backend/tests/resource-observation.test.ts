@@ -112,7 +112,7 @@ describe('resource projection and affordability', () => {
         actor.mana = 0
         actor.energy = 0
         expect(resourceChecks(actor).prayers.pray.devotion).toBe('ready')
-        expect(actor.spendAttackResources().fullyPowered).toBe(false)
+        expect(actor.spendAttackResources(1000).fullyPowered).toBe(false)
         expect(actor.energy).toBe(0)
         expect(actor.mana).toBe(0)
     })

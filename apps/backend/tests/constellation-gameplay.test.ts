@@ -88,7 +88,7 @@ describe('effective shared constellation parameters', () => {
         expect(second).toBeGreaterThan(first ?? 0)
         actor.progression.constellations.opened.add('blade.economy')
         const before = actor.energy
-        actor.spendAttackResources()
+        actor.spendAttackResources(3000)
         expect(actor.energy).toBeCloseTo(
             Math.max(0, before - effectiveAttackEnergyCost(actor))
         )

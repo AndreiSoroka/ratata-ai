@@ -201,7 +201,7 @@ function restore(
         setAuthoredNotice(state, 'farm.restoreEnergy', { energy })
         return []
     }
-    actor.drainEnergy(energy)
+    actor.spendEnergy(energy, now)
     resetMartyrStreak(actor)
     plot.phase = 'bare'
     state.gatherAllowedAt = now + FARM_ACTION_COOLDOWN_MS

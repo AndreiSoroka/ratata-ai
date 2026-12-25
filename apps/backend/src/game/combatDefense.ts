@@ -56,7 +56,14 @@ export function defendContact(
               ? 'parry'
               : 'hit'
     if (outcome !== 'hit') {
-        return paidAvoidance(attacker, target, attack, state.delivery, outcome)
+        return paidAvoidance(
+            attacker,
+            target,
+            attack,
+            state.delivery,
+            outcome,
+            now
+        )
     }
     const hit =
         state.guarding && state.physical
@@ -64,7 +71,8 @@ export function defendContact(
                   target,
                   attack,
                   state,
-                  boneStrikeGuardDrain(attacker, target, attack, now)
+                  boneStrikeGuardDrain(attacker, target, attack, now),
+                  now
               )
             : unguardedHit()
     if (state.delivery === 'ranged_physical') {
@@ -150,9 +158,10 @@ function paidAvoidance(
     target: GameCharacter,
     attack: PendingAttackHit,
     delivery: AttackDelivery,
-    outcome: 'dodge' | 'parry'
+    outcome: 'dodge' | 'parry',
+    now: number
 ): ContactDefense {
-    target.drainEnergy(5)
+    target.spendEnergy(5, now)
     return {
         outcome,
         multiplier: 0,
@@ -177,11 +186,13 @@ function paidGuardHit(
     target: GameCharacter,
     attack: PendingAttackHit,
     state: DefenseState,
-    extraEnergy: number
+    extraEnergy: number,
+    now: number
 ): ContactDefense {
-    target.drainEnergy(
+    target.spendEnergy(
         (attack.targetEnergyDrain === 20 ? 20 : state.guard.hitEnergy) +
-            extraEnergy
+            extraEnergy,
+        now
     )
     return {
         ...unguardedHit(),

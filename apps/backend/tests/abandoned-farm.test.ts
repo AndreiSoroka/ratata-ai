@@ -36,6 +36,12 @@ describe('shared abandoned farm', () => {
             { actorId: first.id, plotId: plot.id, kind: 'farm_restore' },
         ])
         expect(act(service, second, plot, 'restore')).toEqual([])
+        first.applyRegen(
+            FARM_ACTION_COOLDOWN_MS,
+            false,
+            true,
+            clock.now + FARM_ACTION_COOLDOWN_MS
+        )
         clock.now += FARM_ACTION_COOLDOWN_MS
         expect(act(service, first, plot, 'restore')).toEqual([])
         expect(first.energy).toBe(firstEnergy - FARM_RESTORE_ENERGY)

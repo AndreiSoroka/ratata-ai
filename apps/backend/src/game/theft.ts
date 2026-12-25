@@ -126,7 +126,7 @@ export class TheftService {
     ): GameEventPayload[] {
         parkCart(actor)
         const factors = captureMasteryFactors(actor)
-        spendUsefulEnergy(actor, effectiveTheftCost(actor))
+        spendUsefulEnergy(actor, effectiveTheftCost(actor), context.now)
         state.availableAt =
             context.now +
             THEFT_RULES.cooldownMs -

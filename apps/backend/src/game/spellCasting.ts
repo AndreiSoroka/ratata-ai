@@ -51,7 +51,7 @@ export function castSpell(
         y: aim.y - position.y,
     })
     const factors = captureMasteryFactors(actor)
-    actor.mana -= definition.mana
+    actor.spendMana(definition.mana, now)
     actor.progression.spellAvailableAt = now + definition.cooldownMs
     actor.updateFacing(direction)
     const started = startCombatAction(
