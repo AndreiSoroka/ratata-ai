@@ -17,9 +17,9 @@ test('buys, equips, swaps and unequips portable lights through the shop and inve
     await page.addStyleTag({ content: '.test-panel { display: none !important }' })
 
     const sources = initialSnapshot()?.adventure?.resourceNodes ?? []
-    // The equipment scenario can already have used three fibers for boots.
+    // Leave one fiber for archery after the boots. Four fibers and five sticks pay ≥14.
     const supplies = [
-        { itemId: 'fiber', name: 'Волокно', quantity: 5 },
+        { itemId: 'fiber', name: 'Волокно', quantity: 4 },
         { itemId: 'brushwood', name: 'Хворост', quantity: 5 },
     ] as const
     for (const { itemId, quantity } of supplies)

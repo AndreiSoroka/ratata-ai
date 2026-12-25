@@ -62,8 +62,50 @@ export async function buyStarterTool(
     await equipStarterItem(page, tool)
 }
 
-/** Use ordinary gathering, trading and the timed swap from the starting sling. */
-export async function buyStarterBow(page: Page, world: WorldSnapshot): Promise<void> {
+/** Share one purchased kit in the finite city, including when a scenario runs alone. */
+export async function equipStarterBow(page: Page, world: WorldSnapshot): Promise<void> {
+    const bow = world.items.find((item) => item.itemId === 'old_bow')
+    const arrows = world.items.find(
+        (item) => item.itemId === 'wooden_arrow' && (item.quantity ?? 1) >= 3
+    )
+    if (bow && arrows) {
+        for (const item of [bow, arrows]) {
+            const result = await page.evaluate(async (item) => {
+                const api = window.__ratataTest!
+                const route = await api.navigate(item.position, {
+                    tolerance: 16,
+                    timeoutMs: 30_000,
+                })
+                if (route.status !== 'arrived') return route
+                return api.act(
+                    { type: 'pickup_item', worldItemId: item.id },
+                    { until: { type: 'inventory', itemId: item.itemId, atLeast: 1 } }
+                )
+            }, item)
+            expect(result.status, result.reason).toBe('condition_met')
+        }
+    } else {
+        await buyStarterBow(page, world)
+    }
+    await equipStarterItem(page, 'old_bow')
+}
+
+export async function returnStarterBow(page: Page): Promise<void> {
+    await page.evaluate(() =>
+        window.__ratataTest!.send({ type: 'equipment_action', action: 'unequip', slot: 'weapon' })
+    )
+    await expect.poll(() => materialCount(page, 'old_bow')).toBe(1)
+    for (const id of ['old_bow', 'wooden_arrow'] as const) {
+        await page.evaluate((id) => {
+            const api = window.__ratataTest!
+            const item = api.getState().player!.inventory.find((entry) => entry.itemId === id)!
+            api.send({ type: 'inventory_action', action: 'drop', itemInstanceId: item.instanceId })
+        }, id)
+        await expect.poll(() => materialCount(page, id)).toBe(0)
+    }
+}
+
+async function buyStarterBow(page: Page, world: WorldSnapshot): Promise<void> {
     const resources = world.adventure!.resourceNodes
     // At the minimum bid, eleven resources pay for one old bow and ten arrows after tax.
     const brushwood = world.adventure!.market!.rows.find(({ itemId }) => itemId === 'brushwood')!
@@ -75,7 +117,6 @@ export async function buyStarterBow(page: Page, world: WorldSnapshot): Promise<v
     if (sticks < 11) await tradeStarterItem(page, 'fiber', 'sell')
     await tradeStarterItem(page, 'old_bow', 'buy')
     await tradeStarterItem(page, 'wooden_arrow', 'buy')
-    await equipStarterItem(page, 'old_bow')
 }
 
 async function equipStarterItem(page: Page, tool: MarketItemId) {

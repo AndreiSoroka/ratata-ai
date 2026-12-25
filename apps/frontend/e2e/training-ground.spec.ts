@@ -11,7 +11,7 @@ import {
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
 import { RuntimeSnapshotStream } from '../src/game/runtime/runtimeSnapshotStream'
-import { buyStarterBow } from './starter-market'
+import { equipStarterBow, returnStarterBow } from './starter-market'
 import {
     areaId,
     dummyId,
@@ -158,7 +158,7 @@ for (const mobile of [false, true]) {
         await expectCloseQuickShot(page, playerId, arrowPhases, hits, before.position)
         expect(await dummyState(page)).toEqual(before)
         await page.keyboard.press('Escape')
-        await buyStarterBow(page, initialSnapshot()!)
+        await equipStarterBow(page, initialSnapshot()!)
         await navigate(page, yard.closeDiagonal)
         await canvas.focus()
         await selectTrainingTarget(page)
@@ -232,6 +232,8 @@ for (const mobile of [false, true]) {
         )
         await expect(canvas).toHaveAttribute('data-training-guides', areaId)
 
+        await waitForAttackIdle(page)
+        await returnStarterBow(page)
         const departure = await page.evaluate(() =>
             window.__ratataTest!.travel('east', { timeoutMs: 30_000 })
         )
