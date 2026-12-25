@@ -37,17 +37,18 @@ import {
 } from './rewardReservations'
 import { canPerformSkillAction } from './skillProgression'
 
-interface VeteranEngagement {
+export interface CompanionEngagement {
     character: GameCharacter
     target: GameCharacter
     world: CompanionWorld
     now: number
     state: CompanionRuntime
+    defendPost: boolean
 }
 
 /** Return undefined to continue with the normal approach and melee attack. */
 export function tryCompanionShot(
-    context: VeteranEngagement,
+    context: CompanionEngagement,
     close: boolean
 ): GameEventPayload[] | undefined {
     const { character, target, world, now, state } = context
@@ -77,7 +78,7 @@ export function tryCompanionShot(
 }
 
 function chooseVeteranAction(
-    context: VeteranEngagement,
+    context: CompanionEngagement,
     close: boolean,
     threat: GameCharacter | undefined
 ): GameEventPayload[] | undefined {
@@ -105,7 +106,8 @@ function chooseVeteranAction(
     return fireBow(context) ?? prepareMelee(context, threat)
 }
 
-function fireBow({ character, target, world, now, state }: VeteranEngagement) {
+function fireBow(context: CompanionEngagement) {
+    const { character, target, world, now, state } = context
     const events = world.requestAbility?.(
         character,
         { type: 'use_ability', abilityId: 'shot', targetId: target.id },
@@ -121,7 +123,7 @@ function fireBow({ character, target, world, now, state }: VeteranEngagement) {
 }
 
 function prepareMelee(
-    { character, target, world, now, state }: VeteranEngagement,
+    { character, target, world, now, state }: CompanionEngagement,
     threat: GameCharacter | undefined
 ) {
     if (basicEquipmentReady(character)) {
@@ -187,13 +189,11 @@ function retreatFrom(
     return []
 }
 
-function immediateThreat({
-    character: actor,
-    target,
-    state,
-    world,
-    now,
-}: VeteranEngagement) {
+function immediateThreat(context: CompanionEngagement) {
+    const { character: actor, target, state, world, now } = context
+    if (context.defendPost) {
+        return target
+    }
     const navigation = world.navigationFor(actor)
     const retry = state.meleeTargetId === target.id
     const threat = findVisibleTarget(

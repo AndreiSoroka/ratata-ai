@@ -13,7 +13,7 @@ import { portalReach } from '../src/game/cityPortals'
 import { kaplyaSafetyActive } from '../src/game/companionSafety'
 import { hasStar } from '../src/game/constellations'
 import { equipmentChangeFor } from '../src/game/equipmentChange'
-import { createItemInstance, equipInventoryItem } from '../src/game/inventory'
+import { createItemInstance } from '../src/game/inventory'
 import { distance } from '../src/game/math'
 import { NavigationService } from '../src/game/navigation'
 import { RewardReservations } from '../src/game/rewardReservations'
@@ -23,6 +23,7 @@ import { outsideUnchosenPassages } from '../src/game/worldPassages'
 import { existingNpc, waitForNpcAi } from './npcAiRoomHelpers'
 import { joinScenarioRoom } from './scenarioRoomHelpers'
 import { createSlimeTestRoom } from './slimeRoomFixture'
+import { drawBow, prepareDuel } from './veteranCombatFixture'
 
 const rooms: GameRoom[] = []
 beforeEach(() => {
@@ -338,58 +339,32 @@ it('lets visible danger interrupt Kaplya’s route and increases separation from
 function branDuel(kind: 'slime' | 'skeleton', gap: number) {
     const { player, npc, room, east } = fixture('npc_veteran_1')
     npc.locationId = east.id
-    const monsters = room
-        .charactersFor(npc)
-        .filter((actor) => actor.faction === 'monsters')
-    const target = monsters.find((actor) => actor.archetype === kind)
-    if (target === undefined) {
-        throw new Error('Expected an ordinary enemy')
-    }
-    // Keep monsters from neighboring maps from arriving during the timed swap.
-    for (const id of room.characterIds()) {
-        const enemy = room.getCharacter(id)
-        if (enemy?.faction === 'monsters') {
-            enemy.tags.add('offline')
-        }
-    }
-    // Keep the duel within the skeleton's pursuit leash from its spawn.
-    npc.position = { x: 176, y: 200 }
     player.actor.position = { x: 32, y: 32 }
     player.actor.locationId = east.id
-    target.tags.delete('offline')
-    target.position = { x: npc.position.x + gap, y: npc.position.y }
-    target.maxHp = 100
-    target.hp = 100
-    return { player, npc, room, target }
+    return { player, npc, room, ...prepareDuel(room, npc, kind, gap) }
 }
 
-function drawBow(npc: GameCharacter) {
-    const bow = npc.inventory.find((item) => item.itemId === 'simple_bow')
-    const arrows = npc.inventory.find((item) => item.itemId === 'wooden_arrow')
-    if (bow === undefined || arrows === undefined) {
-        throw new Error('Missing veteran archery supplies')
+it.each([false, true])(
+    'keeps the sword when another enemy can strike past the nearest stunned target (guard: %s)',
+    async (onGuard) => {
+        const duel = branDuel('slime', 16)
+        const { npc, room, target, skeleton: other } = duel
+        const start = npc.position.x
+        if (onGuard) {
+            duel.guard(duel.player.actor)
+        }
+        target.stunUntil = room.gameplayNow() + 10_000
+        other.tags.delete('offline')
+        other.position = { x: npc.position.x - 18, y: npc.position.y }
+        room.start()
+        await vi.advanceTimersByTimeAsync(100)
+        expect(equipmentChangeFor(npc)).toBeUndefined()
+        expect(npc.combat.sequence).toBe(1)
+        if (onGuard) {
+            expect(npc.position.x).toBeLessThan(start)
+        }
     }
-    equipInventoryItem(npc.inventory, npc.equipment, bow.instanceId)
-    expect(npc.equipment.weapon?.itemId).toBe('simple_bow')
-    return arrows
-}
-
-it('keeps the sword when another enemy can strike past the nearest stunned target', async () => {
-    const { npc, room, target } = branDuel('slime', 16)
-    target.stunUntil = room.gameplayNow() + 10_000
-    const other = room
-        .charactersFor(npc)
-        .find((foe) => foe.archetype === 'skeleton')
-    if (other === undefined) {
-        throw new Error('Missing second enemy')
-    }
-    other.tags.delete('offline')
-    other.position = { x: npc.position.x - 18, y: npc.position.y }
-    room.start()
-    await vi.advanceTimersByTimeAsync(100)
-    expect(equipmentChangeFor(npc)).toBeUndefined()
-    expect(npc.combat.sequence).toBe(1)
-})
+)
 
 it.each([18, 80])(
     'keeps fighting an active skeleton approaching from %i pixels',
@@ -409,6 +384,31 @@ it.each([18, 80])(
         expect(npc.combat.sequence).toBeGreaterThan(1)
     }
 )
+
+it('lets Bran step into sword reach on guard and return to his post when the skeleton backs away', async () => {
+    vi.mocked(Math.random).mockReturnValue(0.6)
+    const { player, npc, room, target, guard } = branDuel('skeleton', 54)
+    target.equipment.weapon = createItemInstance('simple_sword')
+    const post = { ...npc.position }
+    guard(player.actor)
+    room.start()
+    await waitForNpcAi(() => target.combat.hpDamageSequence >= 2, 3000)
+    expect(npc.combat.hpDamageSequence).toBeGreaterThan(0)
+    expect(npc.equipment.weapon?.itemId).toBe('old_sword')
+    expect(target.hp).toBeLessThan(100)
+    expect(npc.combat.sequence).toBeGreaterThan(1)
+    expect(distance(npc.position, post)).toBeGreaterThan(0)
+    expect(distance(npc.position, post)).toBeLessThanOrEqual(
+        room.navigationFor(npc).grid.tileWidth
+    )
+
+    target.position = { x: post.x + 54, y: post.y }
+    target.stunUntil = room.gameplayNow() + 3000
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(npc.soul.companion?.order).toBe('guard')
+    expect(npc.position).toEqual(post)
+    expect(npc.hasPath()).toBe(false)
+})
 
 it('keeps fighting when Bran runs out of energy while holding a bow under attack', async () => {
     vi.mocked(Math.random).mockReturnValue(0.6)

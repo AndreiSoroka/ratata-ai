@@ -14,6 +14,8 @@ Open the inventory with **I**. Both hands are shown together. A long sword, heav
 
 Short swords strike faster, dueling swords have a better chance to hit critically, and heavy swords stun more often. A long sword reaches farther and covers a wider area, hitting one opponent per ordinary swing. Use Blade techniques for groups. The old sword has one fifth of a simple sword’s durability.
 
+When Bran guards a post with his sword drawn, he can step up to one tile from the post to hit an enemy that can already strike him there. He returns when the enemy withdraws.
+
 Melee is disabled while holding a ranged weapon, wand, staff or amulet in the main hand. Remove it to use the backup knife. Casting and praying work without equipment. A wand or staff boosts damaging spells. A fire wand boosts fire spells only. A matching amulet raises the chance of an answer from the deity of the prayer you cast, including resurrection. The item loses durability on a completed attempt even if the prayer fails.
 
 ## Sneaking and shooting
