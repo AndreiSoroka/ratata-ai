@@ -1,4 +1,5 @@
 import type {
+    AdventureResourceNode,
     CartographyRoom,
     Vector2,
     WorldLocationDefinition,
@@ -9,7 +10,11 @@ import {
     type CartographySurface,
     createCartographySurface,
 } from './cartographySurface'
-import type { CartographySurveyPoint } from './cartographyViewpoints'
+import {
+    type CartographySurveyPoint,
+    CartographyViewpoints,
+    type SurfaceViewpoint,
+} from './cartographyViewpoints'
 export { cartographyCell } from './cartographySurface'
 export type { CartographySurveyPoint } from './cartographyViewpoints'
 import type { DungeonSecretDefinition } from './dungeonSecretData'
@@ -27,29 +32,55 @@ export function createCartographyWorld(
     navigation: (id: string) => NavigationService,
     definition: (id: string) => WorldLocationDefinition | undefined,
     secretDefinitions: (id: string) => readonly DungeonSecretDefinition[],
-    seed: () => string
+    seed: () => string,
+    plants: () => readonly AdventureResourceNode[]
 ) {
     const surfaces = new Map<string, CartographySurface>()
+    const fields = new WeakMap<NavigationService, CartographyViewpoints>()
     const rooms = new Map<string, CartographyRoomDefinition[]>()
+    function surface(id: string): CartographySurface | undefined {
+        const cached = surfaces.get(id)
+        if (cached !== undefined) {
+            return cached
+        }
+        const map = source(id)
+        const surfaceDefinition = definition(id)
+        if (map === undefined || surfaceDefinition === undefined) {
+            return undefined
+        }
+        const result = createCartographySurface(
+            surfaceDefinition,
+            map,
+            navigation(id)
+        )
+        surfaces.set(id, result)
+        return result
+    }
     return {
-        surface: (id: string): CartographySurface | undefined => {
-            const cached = surfaces.get(id)
-            if (cached !== undefined) {
-                return cached
+        surface,
+        viewpoints: (
+            id: string,
+            actor: { readonly id: string },
+            live: NavigationService
+        ): readonly SurfaceViewpoint[] => {
+            let field = fields.get(live)
+            if (field === undefined) {
+                const map = source(id)
+                const area = surface(id)
+                if (map === undefined || area === undefined) {
+                    return []
+                }
+                field = new CartographyViewpoints(
+                    id,
+                    seed(),
+                    live,
+                    map,
+                    area.drawing,
+                    plants().filter((node) => node.locationId === id)
+                )
+                fields.set(live, field)
             }
-            const map = source(id)
-            const surfaceDefinition = definition(id)
-            if (map === undefined || surfaceDefinition === undefined) {
-                return undefined
-            }
-            const surface = createCartographySurface(
-                surfaceDefinition,
-                map,
-                navigation(id),
-                seed()
-            )
-            surfaces.set(id, surface)
-            return surface
+            return field.for(actor)
         },
         rooms: (id: string): readonly CartographyRoomDefinition[] => {
             const cached = rooms.get(id)

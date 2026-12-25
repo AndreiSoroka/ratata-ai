@@ -212,6 +212,20 @@ describe('adventure trade and identity', () => {
     })
 })
 
+it('keeps resource nodes and their positions detached between observers', () => {
+    const node = resourceNode('wood', 2)
+    const service = new AdventureService({ resourceNodes: [node] })
+    const view = (id: string) =>
+        service.snapshot(id, node.locationId, character(id)).resourceNodes[0]
+    const first = view('first')
+    if (first === undefined) {
+        throw new Error('Missing wood resource')
+    }
+    first.remaining = 0
+    first.position.x += 50
+    expect(view('second')).toMatchObject(resourceNode('wood', 2))
+})
+
 it('reports all crafting shortfalls using spendable materials and keeps promised items', () => {
     const service = new AdventureService()
     const player = character('hero')

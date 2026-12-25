@@ -27,10 +27,13 @@ export type CartographyNotice = (
     ru: string,
     en: string
 ) => void
-export interface FinishedSheet {
+interface DrawingResult {
+    recordId?: string
+    discovery?: { kind: 'area' | 'room'; id: string }
+}
+export interface FinishedSheet extends DrawingResult {
     map: MapDocument
     item?: InventoryItemInstance
-    discovery?: { kind: 'area' | 'room'; id: string }
 }
 export class CartographySurvey {
     public constructor(
@@ -71,11 +74,21 @@ export class CartographySurvey {
             return
         }
         const map = editSheet(existing, maps, location, actor.nickname)
-        const discovery =
+        const drawing =
             message.action === 'survey'
                 ? this.survey(actor, location, map, message.pointId)
                 : this.sketch(actor, location, map, message.pointId)
-        return finishDraft(map, item, discovery)
+        return finishDraft(map, item, drawing)
+    }
+
+    private viewpoints(actor: GameCharacter, location: LocationState) {
+        return (
+            this.maps?.cartographyViewpoints(
+                location.description.id,
+                actor,
+                location.navigation
+            ) ?? []
+        )
     }
 
     private survey(
@@ -83,10 +96,10 @@ export class CartographySurvey {
         location: LocationState,
         map: MapDocument,
         pointId: string
-    ): FinishedSheet['discovery'] | false {
+    ): DrawingResult | undefined {
         const { id, name, column, row } = location.description
         const surface = this.maps?.cartographySurface(id)
-        const point = surface?.points.find(
+        const point = this.viewpoints(actor, location).find(
             (candidate) => candidate.id === pointId
         )
         if (
@@ -99,11 +112,12 @@ export class CartographySurvey {
                 'Подойди ближе к видимому ориентиру.',
                 'Approach a visible viewpoint.'
             )
-            return false
+            return
         }
+        const { recordId } = point
         const points = map.surveys[id] ?? []
         if (
-            points.includes(pointId) ||
+            points.includes(recordId) ||
             map.areas.some((area) => area.id === id)
         ) {
             this.notice(
@@ -111,14 +125,14 @@ export class CartographySurvey {
                 'Этот обзор уже нанесён на лист.',
                 'This viewpoint is already on the sheet.'
             )
-            return false
+            return
         }
-        map.surveys[id] = [...points, pointId]
+        map.surveys[id] = [...points, recordId]
         if (points.length + 1 < requiredViews(actor)) {
-            return undefined
+            return { recordId }
         }
         map.areas.push({ id, name, column, row, drawing: surface.drawing })
-        return { kind: 'area', id }
+        return { recordId, discovery: { kind: 'area', id } }
     }
 
     private sketch(
@@ -126,7 +140,7 @@ export class CartographySurvey {
         location: LocationState,
         map: MapDocument,
         pointId: string
-    ): FinishedSheet['discovery'] | false {
+    ): DrawingResult | undefined {
         const room = cartographyRoomAt(location, actor.position)
         const point =
             room?.id === pointId
@@ -142,7 +156,7 @@ export class CartographySurvey {
                 'Подойди ближе к точке обзора в комнате.',
                 'Approach the viewpoint inside the room.'
             )
-            return false
+            return
         }
         const floor = map.floors.find(
             ({ id }) => id === location.description.id
@@ -153,7 +167,7 @@ export class CartographySurvey {
                 'Эта комната уже нанесена на лист.',
                 'This room is already on the sheet.'
             )
-            return false
+            return
         }
         if (floor === undefined) {
             map.floors.push(firstRoom(location, room))
@@ -164,7 +178,7 @@ export class CartographySurvey {
             }
         }
         map.floors.sort((a, b) => a.floor - b.floor)
-        return { kind: 'room', id: room.id }
+        return { discovery: { kind: 'room', id: room.id } }
     }
 
     public visiblePoints(
@@ -182,12 +196,8 @@ export class CartographySurvey {
                 ? [point]
                 : []
         }
-        return (
-            this.maps
-                ?.cartographySurface(location.description.id)
-                ?.points.filter((point) =>
-                    pointInReach(actor, location, point, 8)
-                ) ?? []
+        return this.viewpoints(actor, location).filter((point) =>
+            pointInReach(actor, location, point, 8)
         )
     }
 }
@@ -265,17 +275,13 @@ export function editableCopy(map: MapDocument): MapDocument {
 function finishDraft(
     map: MapDocument,
     item: InventoryItemInstance | undefined,
-    discovery: FinishedSheet['discovery'] | false
+    drawing: DrawingResult | undefined
 ): FinishedSheet | undefined {
-    if (discovery === false) {
-        return undefined
+    if (drawing === undefined) {
+        return
     }
-    if (discovery !== undefined) {
+    if (drawing.discovery !== undefined) {
         map.coverage += 1
     }
-    return {
-        map,
-        ...(item === undefined ? {} : { item }),
-        ...(discovery === undefined ? {} : { discovery }),
-    }
+    return { map, ...(item === undefined ? {} : { item }), ...drawing }
 }

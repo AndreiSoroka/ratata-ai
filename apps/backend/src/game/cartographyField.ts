@@ -184,7 +184,7 @@ export class CartographyField {
             plan[index] = { ...result.item, mapDocument: result.map }
         }
         replaceInventory(actor, plan)
-        recordDrawing(actor, message, result)
+        recordDrawing(actor, result)
         if (message.action === 'survey' && result.discovery === undefined) {
             const count = result.map.surveys[locationId]?.length ?? 0
             this.notice(

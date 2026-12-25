@@ -35,6 +35,7 @@ import {
     overlaps,
     resourceApproach,
     resourceReachable,
+    syncResourceObstacles,
 } from './resourcePlacement'
 import { recordLifeWorkSpend } from './resourcePractice'
 import { parkCart } from './worldCart'
@@ -263,21 +264,7 @@ export class HarvestResources {
     }
 
     private sync(locationId: string, navigation: NavigationService): void {
-        navigation.setResourceObstacles(
-            this.nodes
-                .filter(
-                    (node) =>
-                        node.locationId === locationId &&
-                        node.source !== undefined &&
-                        (node.propId === undefined ||
-                            navigation.grid.baseSolid !== undefined)
-                )
-                .flatMap((node) =>
-                    node.collisionBounds === undefined
-                        ? []
-                        : [node.collisionBounds]
-                )
-        )
+        syncResourceObstacles(locationId, navigation, this.nodes)
         for (const actor of this.characters) {
             if (actor.locationId !== locationId || !actor.hasPath()) {
                 continue

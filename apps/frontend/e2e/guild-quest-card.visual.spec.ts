@@ -73,6 +73,14 @@ test('shows where the skeleton blocked the route to the mine', async ({ page }) 
     await expect(card).toHaveScreenshot('guild-quest-blocked-ore-route-320.png')
 })
 
+test('shows a single wolf fang for a wolf sighting', async ({ page }, info) => {
+    const card = await openCard(page, 'wolf-sighting')
+    await expect(card.locator('dd').getByText('Волк', { exact: true })).toBeVisible()
+    const trophy = card.getByRole('listitem').filter({ hasText: 'Волчий клык × 1' })
+    await expect(trophy.locator('img')).toHaveJSProperty('naturalWidth', 16)
+    await card.screenshot({ path: info.outputPath('guild-quest-wolf-320.png') })
+})
+
 test('shows the trophy and disables abandoning for players without permission', async ({
     page,
 }) => {

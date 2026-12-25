@@ -23,6 +23,26 @@ function itemTarget(id: string, x: number): WorldSelectionTarget {
 }
 
 describe('world target selection range', () => {
+    it('lists the wolf as an enemy and the hare as a non-hostile target', () => {
+        const player = characterFixture('hero')
+        const wolf = characterFixture('mob_wolf_1_map-2-3', {
+            nickname: 'Волк',
+            archetype: 'wolf',
+            creatureType: 'beast',
+            faction: 'monsters',
+        })
+        const hare = characterFixture('mob_hare_1_map-2-3', {
+            nickname: 'Заяц',
+            archetype: 'hare',
+            creatureType: 'beast',
+            faction: 'wildlife',
+        })
+        expect(worldTargetCandidates(worldFixture([player, wolf, hare]), player)).toMatchObject([
+            { id: wolf.id, name: 'Волк', relationship: 'hostile' },
+            { id: hare.id, name: 'Заяц', relationship: 'friendly' },
+        ])
+    })
+
     it('keeps a twelve-tile minimum and adds three tiles to every learned ability range', () => {
         expect(worldSelectionRange(characterFixture('self'), 16)).toBe(192)
         expect(worldSelectionRange(playerWithAbilities([]), 16)).toBe(192)

@@ -113,6 +113,23 @@ it('changes only the explicitly selected living character’s personal hostility
     expect(hostility('character:ally')).toBeUndefined()
 })
 
+it('allows following a selected hare without offering to declare it an enemy', () => {
+    const { snapshot, select } = setup()
+    const hare = characterFixture('mob_hare_1_test', {
+        archetype: 'hare',
+        creatureType: 'beast',
+        controllerKind: 'mob1',
+        faction: 'wildlife',
+        relationship: 'friendly',
+        position: { x: 120, y: 100 },
+    })
+    snapshot.characters.push(hare)
+    const selected = select(snapshot, snapshot.characters, undefined, `character:${hare.id}`)
+    const commands = selected?.actions.map(({ command }) => command.type)
+    expect(commands).toContain('follow')
+    expect(commands).not.toContain('set_personal_hostility')
+})
+
 it('skips a closer target that cannot be selected', () => {
     const { player, snapshot } = setup()
     const hidden = characterFixture('hidden', { position: { x: 108, y: 100 } })

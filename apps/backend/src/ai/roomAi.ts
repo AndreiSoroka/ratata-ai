@@ -13,6 +13,7 @@ export interface GameRoomOptions {
     network?: NetworkDiagnostics
     emptyWorldMode?: WorldEmptyMode
     pondSlimeRandom?: () => number
+    wildlifeRandom?: () => number
     worldClock?: () => number
     worldMaps?: WorldMaps
     worldSeed?: string

@@ -1,5 +1,5 @@
 import type { GameCharacter } from './character'
-import { canTargetByFaction } from './factions'
+import { allowsWildlifeContact, canTargetByFaction } from './factions'
 import {
     hasDeclaredHostility,
     hasGroupHostility,
@@ -25,6 +25,9 @@ export function hasAttackRelationship(
     target: GameCharacter,
     now: number
 ): boolean {
+    if (!allowsWildlifeContact(actor, target)) {
+        return false
+    }
     return (
         canTargetByFaction(actor, target, now) ||
         hasDeclaredHostility(actor, target) ||

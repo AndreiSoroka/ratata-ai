@@ -7,6 +7,7 @@ import {
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
+import { satietyNeedsFood } from './characterHunger'
 import { canObserveRoomCharacter, usesStealthSight } from './characterSight'
 import { canTargetByFaction } from './factions'
 import { distance } from './math'
@@ -243,13 +244,24 @@ function lastHeardNoise(
         !activeSource(actor, noise.locationId) ||
         (kind === 'movement' && !activeSource(source, noise.locationId)) ||
         (kind === 'combat' && actor.deathSequence !== noise.listenerLife) ||
-        (source !== undefined && !canTargetByFaction(actor, source, now)) ||
+        (source !== undefined && !investigates(actor, source, now)) ||
         now - noise.emittedAt >= MOVEMENT_RULES.investigationMs
     ) {
         memory?.delete(actor)
         return undefined
     }
     return noise
+}
+
+function investigates(
+    listener: GameCharacter,
+    source: GameCharacter,
+    now: number
+) {
+    return (
+        (source.archetype !== 'hare' || satietyNeedsFood(listener)) &&
+        canTargetByFaction(listener, source, now)
+    )
 }
 
 function canHear(
@@ -261,7 +273,7 @@ function canHear(
 ): boolean {
     if (
         !activeSource(listener, noise.locationId) ||
-        !canTargetByFaction(listener, source, noise.emittedAt) ||
+        !investigates(listener, source, noise.emittedAt) ||
         distance(listener.spawnPosition, noise.position) >
             WILDERNESS_AGGRO_POLICY.spawnLeashRadius
     ) {

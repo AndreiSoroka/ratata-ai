@@ -24,6 +24,7 @@ import type { MapLandmarkDefinition } from './mapLandmarks'
 export { resolveMapRoot } from './mapFiles'
 import { clamp } from './math'
 import { type NavigationDoor, NavigationDoors } from './navigationDoors'
+import { NavigationTerrain } from './navigationTerrain'
 export { loadNavigationService } from './navigationLoader'
 export { isRoad } from './navigationRoads'
 import {
@@ -70,16 +71,15 @@ export interface MapGrid extends CityMapMetadata, DungeonSpawnData {
 }
 
 export class NavigationService {
-    public readonly grid: MapGrid
     public readonly summary: MapSummary
     private resourceBase: boolean[] | undefined
     private readonly resourceObstacleCells = new Set<number>()
     private solidsWithoutDoors: boolean[]
     private solidsWithLockedDoors: boolean[] = []
     public readonly doors: NavigationDoors
+    public readonly terrain = new NavigationTerrain()
 
-    public constructor(grid: MapGrid) {
-        this.grid = grid
+    public constructor(public readonly grid: MapGrid) {
         this.resourceBase = grid.baseSolid?.slice()
         this.solidsWithoutDoors = grid.solid.slice()
         this.doors = new NavigationDoors(grid)
@@ -101,6 +101,7 @@ export class NavigationService {
     }
 
     public refreshDoorCollision(): void {
+        this.terrain.revision++
         this.grid.solid = this.doors.withCollision(this.solidsWithoutDoors)
         this.solidsWithLockedDoors = this.doors.withCollision(
             this.solidsWithoutDoors,

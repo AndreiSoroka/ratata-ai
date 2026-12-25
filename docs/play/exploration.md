@@ -25,6 +25,31 @@ Inside a settlement, walk through a building’s doorway to enter.
 Danger increases farther from Novogorod. Some enemies can follow you across a boundary.
 [Travel](../../knowledge/world/travel.md) · [Dangers](../../knowledge/world/danger.md)
 
+## Wolves, hares and skeletons
+
+When a region opens, look for surface skeletons near Savva’s refuge or on maps with a descent
+into the catacombs. Other dangerous surface maps start with packs of two or three wolves.
+Watch the gravestones there too. An active grave can raise its first skeleton after ten minutes.
+
+If one wolf spots you, packmates within ten tiles of that wolf join the chase. Break their line
+of sight and move away from the last place they saw you. Wolves can search that spot for four
+seconds. They will abandon a hare to attack a visible enemy. Take a **Wolf fang** from a fallen
+wolf to help a worker who fled the pack.
+
+When wolves inhabit the Northern Outskirts, their clearing lies north of the municipal farm,
+away from the road from town. Wolves can still chase prey onto the road or among the beds.
+If the farmer spots one, she goes to Mira for help.
+
+Hares graze on grass throughout the dangerous surface region. Only wolves can hunt them.
+A full wolf gets hungry after 45 minutes and runs out of food after an hour, three times as long
+as a human. Each kill feeds one nearby wolf, starting with the hungriest.
+
+Each map starts with four hares and can support six. A pack can grow by one beyond its starting
+size. With at least two survivors, another hare can appear after four minutes or a wolf after
+ten. With fewer survivors, the wait is 15–30 minutes for a hare or 30–90 for a wolf.
+New arrivals wait until all players leave the map. A wolf chasing you across a boundary still
+counts toward its home pack.
+
 ## Drink water
 
 Use **Drink** at a well, a spring, or a reachable pond shore to recover energy and a little
@@ -32,8 +57,9 @@ satiety. Rivers and large lakes offer no drinking water. Pond water can poison y
 if the pond has plants. A third drink within one minute causes **Overfull** for 30 seconds.
 You move 20% slower and can drink again when the effect ends. The timer appears in the effect strip.
 
-On the surface, a wild slime can appear when anyone, including a worker, comes within 48 pixels
-of a drinking pond (10% chance) or takes a successful drink there (35% chance per sip).
+On the surface, coming within 48 pixels of a drinking pond gives you a 10% chance to attract
+a wild slime. Workers and other NPCs can attract one too. Wolves and hares are exempt.
+Each successful sip gives a separate 35% chance.
 Walk more than 64 pixels away before approaching again. Each pond supports one living slime
 at a time, subject to the location's danger limit and a free spot on its shore.
 
@@ -86,6 +112,14 @@ their work or walk. They visit one at a time. You can still drink while a reside
   record a viewpoint outdoors or sketch the room underground. Progress belongs to the individual sheet.
   Paper is needed for a new sheet. The game lists each supply you are short of when you try to draw,
   copy or merge a map.
+- Outdoors, look for your own four flags, usually one in each quarter of the area. Each stands on
+  clear ground with all eight neighboring tiles free. You keep your flags when you return, reconnect
+  or come back to life. A new character gets a fresh set.
+- If a tree or building blocks a flag or the path to it, that flag moves or disappears until
+  there is room. You keep any survey already recorded there. Moving the flag gives you no extra
+  survey on that sheet. If it moves while you draw, you keep your supplies.
+- You can finish another cartographer’s sheet at your own flags, even in a quarter they already
+  visited. Their surveys count toward completing the sheet. Only your own work earns you practice.
 - At Nestor use **Appraise and sell a map** to sell him your sheet if it contains new entries for
   his archive. To buy his survey data, choose **Order an archive copy** and pay the deposit.
   **Your orders** shows why a copy is waiting and counts down once Nestor starts work. Return

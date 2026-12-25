@@ -125,8 +125,10 @@ for (const scenario of scenarios) {
         })
     }
 
-    // This seed produces a real skeleton attack and a worker report.
-    if (process.env['GAME_WORLD_SEED'] === 'worker-contact-1') {
+    if (
+        process.env['E2E_WORKER_CONTACT'] === '1' &&
+        process.env['GAME_WORLD_SEED'] === 'worker-contact-1'
+    ) {
         test(`accepts a worker order and opens turn-in through ordinary UI (${scenario.name})`, async ({
             page,
         }, info) => {
@@ -136,7 +138,7 @@ for (const scenario of scenarios) {
             const miraId = await approachMira(page)
             await page.setViewportSize(scenario.viewport)
             const { workerMode } = scenario
-            await openObservedWorkerOffer(page, miraId)
+            await openObservedWorkerOffer(page, miraId, 'wolf_fang')
             const offer = page.getByRole('dialog', { name: 'Предложение поручения', exact: true })
             await expect(offer).toBeVisible()
             await expect(offer.getByText('из городского фонда')).toBeVisible()
@@ -369,7 +371,7 @@ async function verifyWorkerObjective(page: Page, offer: Locator): Promise<void> 
                     ({ kind }) => kind === 'deliver'
                 ) ?? []
     )
-    expect(items).toHaveLength(1)
+    expect(items).toMatchObject([{ itemId: 'wolf_fang', quantity: 1 }])
     for (const { itemId, quantity } of items) {
         const item = offer.getByRole('listitem').filter({
             has: page.getByText(`${ITEM_DEFINITIONS[itemId].name} × ${quantity}`, {

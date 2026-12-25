@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { CARTOGRAPHER_ID, CENTER_LOCATION_ID } from '@my-game-ratata/contracts'
 import { expect, type Page, test } from '@playwright/test'
 
+import { WorldLocations } from '../../backend/src/game/worldLocations'
 import { WorldMaps } from '../../backend/src/game/worldMaps'
 import { crossDungeon, currentPassage, expectViewportFor } from './dungeon-navigation'
 import { joinSocial } from './social-helpers'
@@ -22,8 +23,8 @@ if (seed !== 'dungeon-106') {
         page,
     }, info) => {
         test.setTimeout(240_000)
-        await learnCartography(page, `Картограф ${info.project.name}`, 2, true)
-        await surveyCity(page)
+        const actor = await learnCartography(page, `Картограф ${info.project.name}`, 2, true)
+        await surveyCity(page, actor)
         await expect.poll(() => sheetSurveyCount(page)).toBe(3)
         await collectArchiveCopy(page)
     })
@@ -58,9 +59,14 @@ if (seed !== 'dungeon-106') {
     })
 }
 
-async function surveyCity(page: Page) {
-    const viewpoints = maps.cartographySurface(CENTER_LOCATION_ID)?.points
-    assert(viewpoints !== undefined)
+async function surveyCity(page: Page, actor: { id: string }) {
+    const world = new WorldLocations(maps.navigation(CENTER_LOCATION_ID), undefined, maps)
+    const viewpoints = maps.cartographyViewpoints(
+        CENTER_LOCATION_ID,
+        actor,
+        world.get(CENTER_LOCATION_ID).navigation
+    )
+    expect(viewpoints).toHaveLength(4)
     const [first, ...others] = [...viewpoints].reverse().slice(0, 3)
     assert(first !== undefined)
     await approachFlag(page, first)
@@ -138,7 +144,7 @@ async function surveyCity(page: Page) {
 
 async function learnCartography(page: Page, nickname: string, paper: number, orderCopy = false) {
     const initial = captureInitialSnapshot(page)
-    await joinSocial(page, nickname, 'ranger')
+    const id = await joinSocial(page, nickname, 'ranger')
     const resources = initial()?.adventure?.resourceNodes
     assert(resources !== undefined)
 
@@ -180,6 +186,7 @@ async function learnCartography(page: Page, nickname: string, paper: number, ord
     }
     await page.keyboard.press('Escape')
     await expect(archive).toBeHidden()
+    return { id }
 }
 
 async function openNestor(page: Page) {

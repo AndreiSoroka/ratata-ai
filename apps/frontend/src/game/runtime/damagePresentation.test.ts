@@ -101,7 +101,7 @@ describe('authoritative hit presentation', () => {
         }
     })
 
-    it.each(['fat_zombie', 'skeleton'] as const)(
+    it.each(['fat_zombie', 'skeleton', 'wolf', 'hare'] as const)(
         'holds the fallen %s pose for as long as the server shows it dead',
         (id) => {
             const snapshot = {

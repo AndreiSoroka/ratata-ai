@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
     CENTER_LOCATION_ID,
     distanceToInteractionAreas,
+    type Vector2,
 } from '@my-game-ratata/contracts'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
@@ -13,8 +14,10 @@ import { loadNavigationService } from '../src/game/navigation'
 import { pondShores, PondSlimes } from '../src/game/pondSlimes'
 import type { GameRoom } from '../src/game/room'
 import { createSupportNpcs } from '../src/game/supportNpcs'
+import { createWildAnimalAt } from '../src/game/wildlifeSpawns'
 import { readWorkerActivity } from '../src/game/workerActivityState'
-import { WorldLocations } from '../src/game/worldLocations'
+import { type LocationState, WorldLocations } from '../src/game/worldLocations'
+import type { WorldObjectDefinition } from '../src/game/worldObjectData'
 import { WorldObjects } from '../src/game/worldObjects'
 import { createCityTestRoom } from './cityRoomFixture'
 import { joinScenarioRoom } from './scenarioRoomHelpers'
@@ -61,6 +64,36 @@ function setup() {
     return { game, player, random, slimes, step, drink, clock }
 }
 
+function setupPond(
+    location: LocationState,
+    ponds: WorldObjectDefinition[],
+    spawnPosition: Vector2
+) {
+    const visitor = new GameCharacter({
+        id: 'player',
+        nickname: 'Player',
+        archetype: 'human',
+        controllerKind: 'network_player',
+        faction: 'peaceful',
+        locationId: location.description.id,
+        spawnPosition,
+    })
+    const characters = new Map([[visitor.id, visitor]])
+    const random = vi.fn(() => 0)
+    const encounters = new PondSlimes(
+        location,
+        ponds,
+        {
+            characters,
+            controllers: new Map(),
+            companions: new CompanionService(),
+            onRegistered: () => undefined,
+        },
+        random
+    )
+    return { characters, encounters, random, visitor }
+}
+
 it('gives every country map drinking water and each pond a free shore for slimes', () => {
     const world = new WorldLocations(loadNavigationService(CENTER_LOCATION_ID))
     const objects = new WorldObjects()
@@ -84,28 +117,11 @@ it('gives every country map drinking water and each pond a free shore for slimes
                     )
                 ).toBe(8)
             }
-            const characters = new Map<string, GameCharacter>()
-            const encounters = new PondSlimes(
+            const { characters, encounters, visitor } = setupPond(
                 location,
                 ponds,
-                {
-                    characters,
-                    controllers: new Map(),
-                    companions: new CompanionService(),
-                    onRegistered: () => undefined,
-                },
-                () => 0
+                shores[0] ?? near(0)
             )
-            const visitor = new GameCharacter({
-                id: 'player',
-                nickname: 'Player',
-                archetype: 'human',
-                controllerKind: 'network_player',
-                faction: 'peaceful',
-                locationId: description.id,
-                spawnPosition: shores[0] ?? near(0),
-            })
-            characters.set(visitor.id, visitor)
             encounters.drink(visitor, pond.id, 1000)
             const slime = [...characters.values()].find(
                 (c) => c.archetype === 'slime'
@@ -164,6 +180,36 @@ it('never relocates a blocked encounter to a different pond or unmarked land', (
     drink()
     expect(random).toHaveBeenCalledTimes(1)
     expect(slimes()).toEqual([])
+})
+
+it('ignores hares and wolves crossing the shore before a player approaches', () => {
+    const world = new WorldLocations(loadNavigationService(CENTER_LOCATION_ID))
+    const location = world.get(id)
+    const from = near(1055)
+    const to = near(1072)
+    const { characters, encounters, random, visitor } = setupPond(
+        location,
+        new WorldObjects().ponds(id),
+        to
+    )
+    for (const species of ['hare', 'wolf'] as const) {
+        const { character } = createWildAnimalAt(
+            location.description,
+            species,
+            1,
+            to
+        )
+        const move = encounters.movementFor(character, 1000)
+        move?.({ from, to })
+        move?.({ from: to, to: from })
+        move?.({ from, to })
+        expect(random, species).not.toHaveBeenCalled()
+    }
+    encounters.movementFor(visitor, 1000)?.({ from, to })
+    expect(random).toHaveBeenCalledTimes(1)
+    expect(
+        [...characters.values()].filter((c) => c.archetype === 'slime')
+    ).toHaveLength(1)
 })
 
 it('counts only a resolved entrance, consumes failed attempts and rearms strictly beyond 64 pixels', () => {

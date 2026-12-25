@@ -11,6 +11,45 @@ import type { NavigationService } from './navigation'
 
 export { overlaps } from '../../../../contracts/src/mapTilePlacement'
 
+export function syncResourceObstacles(
+    locationId: string,
+    navigation: NavigationService,
+    nodes: readonly AdventureResourceNode[]
+): void {
+    const obstacles: WorldObjectBounds[] = []
+    const planted: WorldObjectBounds[] = []
+    for (const node of nodes) {
+        if (
+            node.locationId !== locationId ||
+            node.source === undefined ||
+            (node.propId !== undefined &&
+                navigation.grid.baseSolid === undefined)
+        ) {
+            continue
+        }
+        if (node.collisionBounds !== undefined) {
+            obstacles.push(node.collisionBounds)
+        }
+        if (
+            node.source === 'tree' &&
+            node.propId === undefined &&
+            node.phase !== 'removed'
+        ) {
+            // Planted trees have no authored depth prop. Reserve their full
+            // three-by-four canopy for placement, keeping movement at the trunk.
+            const { tileWidth, tileHeight } = navigation.grid
+            planted.push({
+                x: node.position.x - 1.5 * tileWidth,
+                y: node.position.y - 3.5 * tileHeight,
+                width: 3 * tileWidth,
+                height: 4 * tileHeight,
+            })
+        }
+    }
+    navigation.terrain.replace('planted-trees', ...planted)
+    navigation.setResourceObstacles(obstacles)
+}
+
 export function containsPoint(
     bounds: WorldObjectBounds,
     point: Vector2

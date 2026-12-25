@@ -117,8 +117,7 @@ describe('explorable world maps', () => {
             const { drawing } = createCartographySurface(
                 definition,
                 map,
-                navigation,
-                'edge-test'
+                navigation
             )
             const water = new Set(drawing.water)
             const checkEdge = (x: number, y: number) => {

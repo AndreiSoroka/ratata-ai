@@ -113,6 +113,7 @@ export const itemMessages = withAuthoredRussian(
     {
         lich_heart: 'Lich’s heart',
         bone: 'Bone',
+        wolf_fang: 'Wolf fang',
         axe: 'Axe',
         stone_axe: 'Stone axe',
         pickaxe: 'Pickaxe',
@@ -205,6 +206,8 @@ export const itemDescriptions = withAuthoredRussian(
         cartographic_map: 'A drawn map. Read it in the Map tab.',
         lich_heart: 'A heart sealed in ash. The bond lasts as long as it remains in its own chest.',
         bone: 'Take the bone from the body within a minute to keep the skeleton down. Bones of the Old Road requires two bones. A worker’s request takes one.',
+        wolf_fang:
+            'A trophy from a defeated wolf. If a worker spotted a wolf, bring Mira one fang and report that the area is clear.',
         axe: 'Chops trees with little wear. Can be used in combat.',
         stone_axe: 'An inexpensive axe. Chops wood, but wears out sooner than an iron axe.',
         pickaxe: 'A sturdy tool for mining stone and iron ore.',

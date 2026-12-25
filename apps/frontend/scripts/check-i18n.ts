@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
+import { join, relative, resolve, sep } from 'node:path'
 
 import ts from 'typescript'
 import { parser } from 'typescript-eslint'
@@ -213,7 +213,7 @@ function checkMapKeys(file: string): void {
 const fixture =
     /(?:\.(?:test|stories)\.ts$|(?:Fixture|Story|TestControlPanel)\.vue$|\/(?:stories|testing)\/)/u
 for (const file of files('apps/frontend/src', /\.(?:ts|vue)$/u)) {
-    if (fixture.test(file.replaceAll('\\', '/'))) continue
+    if (fixture.test(relative(root, file).split(sep).join('/'))) continue
     if (file.endsWith('.vue')) checkVue(file)
     else checkTypeScript(file)
 }

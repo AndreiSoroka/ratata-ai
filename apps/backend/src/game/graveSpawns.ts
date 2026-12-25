@@ -6,6 +6,7 @@ import {
     GRAVE_PURIFY_STEPS,
     GRAVE_RESTORE_MS,
     GRAVE_SPAWN_INTERVAL_MS,
+    graveBounds,
     type GraveSourceDefinition,
 } from '@my-game-ratata/contracts'
 
@@ -177,6 +178,7 @@ export class GraveSpawns {
         if (position === undefined) {
             return
         }
+        navigation.terrain.replace(id, graveBounds(position))
         this.register(
             {
                 id,

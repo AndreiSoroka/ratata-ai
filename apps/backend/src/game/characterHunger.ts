@@ -6,7 +6,6 @@ import {
     HUNGRY_SATIETY,
     MAX_SATIETY,
     REVIVAL_SATIETY,
-    SATIETY_DURATION_MS,
 } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
@@ -21,7 +20,9 @@ import {
 } from './roadPrayerSatiety'
 import type { GameRoom } from './room'
 
-const pointMs = SATIETY_DURATION_MS / MAX_SATIETY
+function pointMs(actor: GameCharacter): number {
+    return actor.maxSatietyMs / MAX_SATIETY
+}
 const astralRangeTiles = 5
 
 type HungerWorld = Pick<GameRoom, 'charactersFor' | 'navigationFor'>
@@ -49,7 +50,7 @@ export function usesSatiety(actor: GameCharacter): boolean {
 export function satietyPoints(actor: GameCharacter): number {
     return actor.satietyReserveMs === 0
         ? 0
-        : Math.max(1, Math.floor(actor.satietyReserveMs / pointMs))
+        : Math.max(1, Math.floor(actor.satietyReserveMs / pointMs(actor)))
 }
 
 export function satietyNeedsFood(
@@ -60,7 +61,7 @@ export function satietyNeedsFood(
     return (
         canHunger(actor) &&
         actor.satietyReserveMs > 0 &&
-        actor.satietyReserveMs <= threshold * pointMs &&
+        actor.satietyReserveMs <= threshold * pointMs(actor) &&
         clock?.protected !== true &&
         bakedSatietyUntil(actor, clock?.at ?? actor.lifeStartedAt) === undefined
     )
@@ -70,7 +71,7 @@ export function canRestoreSatiety(actor: GameCharacter): boolean {
     return (
         canHunger(actor) &&
         actor.satietyReserveMs > 0 &&
-        actor.satietyReserveMs < SATIETY_DURATION_MS
+        actor.satietyReserveMs < actor.maxSatietyMs
     )
 }
 
@@ -79,8 +80,8 @@ export function restoreSatiety(actor: GameCharacter, points: number): boolean {
         return false
     }
     actor.satietyReserveMs = Math.min(
-        SATIETY_DURATION_MS,
-        actor.satietyReserveMs + points * pointMs
+        actor.maxSatietyMs,
+        actor.satietyReserveMs + points * pointMs(actor)
     )
     return true
 }
@@ -113,8 +114,8 @@ export function restoreLifeSatiety(
 ): void {
     actor.satietyReserveMs =
         atSpawn || !usesSatiety(actor)
-            ? SATIETY_DURATION_MS
-            : REVIVAL_SATIETY * pointMs
+            ? actor.maxSatietyMs
+            : REVIVAL_SATIETY * pointMs(actor)
     clearSongPeriods(actor)
     clocks.delete(actor)
     bakedSatiety.delete(actor)
@@ -250,7 +251,7 @@ function advanceUnprotectedSatiety(
             continue
         }
         if (rescue !== undefined) {
-            const remaining = Math.min(pointMs, reserve)
+            const remaining = Math.min(pointMs(actor), reserve)
             clock.at += reserve - remaining
             actor.satietyReserveMs = remaining
             events.push(...rescue(clock.at))

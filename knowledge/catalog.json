@@ -140,6 +140,8 @@
                 "Нестор",
                 "картограф",
                 "научиться картографии",
+                "флажки картографа",
+                "точки обзора",
                 "бумага и чернила",
                 "продать карту",
                 "заказать карту",
@@ -147,10 +149,16 @@
             ],
             "sources": [
                 "apps/backend/src/game/cartographyArchive.ts",
+                "apps/backend/src/game/cartographyViewpoints.ts",
+                "apps/backend/src/game/cartographyGround.ts",
                 "apps/backend/src/game/cartographySupplies.ts",
                 "contracts/src/cartography.ts"
             ],
-            "checks": ["apps/backend/tests/cartography-archive.test.ts"],
+            "checks": [
+                "apps/backend/tests/cartography-archive.test.ts",
+                "apps/backend/tests/cartography-field.test.ts",
+                "apps/backend/tests/cartography-viewpoints.test.ts"
+            ],
             "facts": {}
         },
         {
@@ -1212,11 +1220,13 @@
                 "труп",
                 "добыча",
                 "слизневое сердце",
+                "волчий клык",
                 "кость",
                 "обыскать"
             ],
             "sources": [
                 "apps/backend/src/game/worldDeathLoot.ts",
+                "contracts/src/questTrophies.ts",
                 "apps/backend/src/game/corpseWallet.ts",
                 "apps/backend/src/game/mobScavenging.ts"
             ],
@@ -1224,6 +1234,7 @@
                 "apps/backend/tests/corpse-loot.test.ts",
                 "apps/backend/tests/slime-heart-loot.test.ts",
                 "apps/backend/tests/skeleton-trophy.test.ts",
+                "apps/backend/tests/wolf-trophy.test.ts",
                 "apps/backend/tests/mob-scavenging.test.ts"
             ],
             "facts": {}
@@ -1677,6 +1688,7 @@
             "audiences": ["common"],
             "aliases": [
                 "работник просит помощи",
+                "волк мешает работе",
                 "расчистить место",
                 "проверить безопасность",
                 "доказательство"
@@ -1684,6 +1696,8 @@
             "sources": [
                 "apps/backend/src/game/workerRequests.ts",
                 "apps/backend/src/game/workerRequestWork.ts",
+                "apps/backend/src/game/workerRequestCreation.ts",
+                "apps/backend/src/game/workerRequestSafety.ts",
                 "apps/backend/src/game/pondSlimes.ts",
                 "apps/backend/src/game/guildWorkerRequests.ts"
             ],
@@ -1691,6 +1705,7 @@
                 "apps/backend/tests/worker-requests.test.ts",
                 "apps/backend/tests/worker-inspection.test.ts",
                 "apps/backend/tests/pond-slimes.test.ts",
+                "apps/backend/tests/wolf-trophy.test.ts",
                 "apps/backend/tests/worker-guild-contracts.test.ts"
             ],
             "facts": {}
@@ -1748,7 +1763,9 @@
                 "apps/backend/tests/dungeon-collapse.test.ts",
                 "scripts/generate-dungeons.test.mjs"
             ],
-            "facts": { "pondSlimes.restMs": 600000 }
+            "facts": {
+                "pondSlimes.restMs": 600000
+            }
         },
         {
             "id": "world.memoryBell",
@@ -1824,6 +1841,26 @@
             "checks": [
                 "apps/backend/tests/world-locations.test.ts",
                 "apps/backend/tests/navigation-boundary.test.ts"
+            ],
+            "facts": {}
+        },
+        {
+            "id": "world.wildlife",
+            "file": "world/wildlife.md",
+            "audiences": ["common"],
+            "aliases": ["волки", "волчья стая", "зайцы", "охота на зайцев"],
+            "sources": [
+                "apps/backend/src/game/wildlifeBehavior.ts",
+                "apps/backend/src/game/wildlifeController.ts",
+                "apps/backend/src/game/wildlifePerception.ts",
+                "apps/backend/src/game/wildlifeSpawns.ts",
+                "apps/backend/src/game/wildlifePopulations.ts",
+                "contracts/src/satiety.ts"
+            ],
+            "checks": [
+                "apps/backend/tests/wildlife-populations.test.ts",
+                "apps/backend/tests/wildlife-behavior.test.ts",
+                "apps/backend/tests/character-hunger.test.ts"
             ],
             "facts": {}
         }

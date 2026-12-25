@@ -5,16 +5,11 @@ import type {
     WorldObjectBounds,
 } from '@my-game-ratata/contracts'
 
-import {
-    type CartographySurveyPoint,
-    cartographyViewpoints,
-} from './cartographyViewpoints'
 import type { EncounterMapObject } from './encounterData'
 import type { NavigationService } from './navigation'
 import type { TiledMap } from './navigationGrid'
 
 export interface CartographySurface {
-    points: CartographySurveyPoint[]
     drawing: CartographySurfaceDrawing
 }
 
@@ -29,8 +24,7 @@ const steps: readonly Vector2[] = [
 export function createCartographySurface(
     definition: WorldLocationDefinition,
     map: TiledMap,
-    navigation: NavigationService,
-    seed: string
+    navigation: NavigationService
 ): CartographySurface {
     const { width, height } = map
     const terrain = layerData(map, 'Paths and ponds')
@@ -48,7 +42,6 @@ export function createCartographySurface(
 
     const props = layerObjects(map, 'Depth props')
     return {
-        points: cartographyViewpoints(definition.id, navigation, seed),
         drawing: {
             width,
             height,

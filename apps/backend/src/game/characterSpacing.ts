@@ -124,17 +124,17 @@ export function findSpacedAttackApproachPath(
     navigation: NavigationService,
     characters: readonly GameCharacter[]
 ): Vector2[] | undefined {
-    if (actor.archetype !== 'skeleton') {
+    if (actor.archetype !== 'skeleton' && actor.archetype !== 'wolf') {
         return undefined
     }
     const radius = characterClearance + navigation.grid.tileWidth * 2
     const occupied = standingOccupancy(
         actor,
         characters.filter(
-            (other) => other.archetype === 'skeleton' && other !== target
+            (other) => other.archetype === actor.archetype && other !== target
         )
     ).filter((point) => distance(point, target.position) < radius)
-    if (target.archetype === 'skeleton') {
+    if (target.archetype === actor.archetype) {
         occupied.push(target.position)
     }
     // Undefined delegates to normal pursuit. An empty path waits for a vacant spot.

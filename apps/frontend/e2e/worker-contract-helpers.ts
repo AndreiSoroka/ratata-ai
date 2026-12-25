@@ -1,19 +1,26 @@
+import type { ItemId } from '@my-game-ratata/contracts'
 import { expect, type Page } from '@playwright/test'
 
 import { selectSocialTarget } from './social-helpers'
 
 /** Wait for a worker's real report, then ask the clerk for that named order. */
-export async function openObservedWorkerOffer(page: Page, clerkId: string): Promise<void> {
+export async function openObservedWorkerOffer(
+    page: Page,
+    clerkId: string,
+    trophy: ItemId
+): Promise<void> {
     const currentOrder = () =>
         page.evaluate(
-            (id) =>
+            ({ id, itemId }) =>
                 window
                     .__ratataTest!.getState()
                     .snapshot?.party?.jobs.find(
                         ({ workRequest }) =>
-                            workRequest?.clerkId === id && workRequest.stage === 'waiting'
+                            workRequest?.clerkId === id &&
+                            workRequest.stage === 'waiting' &&
+                            workRequest.requiredTrophyItemId === itemId
                     )?.title,
-            clerkId
+            { id: clerkId, itemId: trophy }
         )
     await expect.poll(currentOrder, { timeout: 105_000 }).toBeTruthy()
     const title = await currentOrder()

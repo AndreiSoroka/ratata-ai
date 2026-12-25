@@ -39,6 +39,18 @@ export interface CombatWeapon {
     bladeCompatible: boolean
     broken: boolean
 }
+
+/** These melee sprites depict the entire strike without a weapon arc or swing sound. */
+export function usesUnarmedAnimation(
+    archetype: CharacterArchetype,
+    weapon?: ItemCondition
+): boolean {
+    return (
+        archetype === 'wolf' ||
+        (archetype === 'skeleton' && weapon === undefined)
+    )
+}
+
 /** Identity and equipment, never a controller or starting background, determine the weapon. */
 export function resolveCombatWeapon(
     archetype: CharacterArchetype,

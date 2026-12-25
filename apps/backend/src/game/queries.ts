@@ -1,4 +1,5 @@
 import type {
+    CharacterSnapshot,
     WorldChestSnapshot,
     WorldItemSnapshot,
     WorldSnapshot,
@@ -14,6 +15,9 @@ export { visibilityRadius } from './characterSight'
 
 export const NPC_OBSERVATION_RADIUS = 240
 
+// Intermediate data, including exact health. Each observer still needs a separate projection.
+export type NonOwnerSnapshots = Map<GameCharacter, CharacterSnapshot>
+
 export function createSnapshot(
     characters: Iterable<GameCharacter>,
     items: Iterable<WorldItemSnapshot>,
@@ -21,7 +25,8 @@ export function createSnapshot(
     tick: number,
     now: number,
     navigation: NavigationService,
-    observerId?: string
+    observerId?: string,
+    nonOwnerSnapshots?: NonOwnerSnapshots
 ): WorldSnapshot {
     const candidates = [...characters]
     const observer = candidates.find((character) => character.id === observerId)
@@ -31,9 +36,18 @@ export function createSnapshot(
             .filter((character) =>
                 canObserveRoomCharacter(observer, character, navigation, now)
             )
-            .map((character) =>
-                character.snapshot(now, character.id === observerId)
-            ),
+            .map((character) => {
+                if (character.id === observerId) {
+                    return character.snapshot(now, true)
+                }
+                const cached = nonOwnerSnapshots?.get(character)
+                if (cached !== undefined) {
+                    return cached
+                }
+                const snapshot = character.snapshot(now, false)
+                nonOwnerSnapshots?.set(character, snapshot)
+                return snapshot
+            }),
         items: [...items],
         serverTime: now,
         tick,

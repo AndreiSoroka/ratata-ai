@@ -1,8 +1,14 @@
-export const characterArchetypes = [
+export const playableArchetypes = [
     'human',
     'slime',
     'skeleton',
     'fat_zombie',
+] as const
+
+export const characterArchetypes = [
+    ...playableArchetypes,
+    'wolf',
+    'hare',
 ] as const
 
 export type CharacterArchetype = (typeof characterArchetypes)[number]
@@ -50,6 +56,8 @@ export const archetypeCreatureTypes: Record<CharacterArchetype, CreatureType> =
         skeleton: 'undead',
         fat_zombie: 'undead',
         slime: 'ooze',
+        wolf: 'beast',
+        hare: 'beast',
     }
 
 export function isCreatureType(value: unknown): value is CreatureType {

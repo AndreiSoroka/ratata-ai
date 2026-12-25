@@ -22,7 +22,9 @@ export function relation(
     return character.id === player.id
         ? 'self'
         : (character.relationship ??
-              (character.faction === player.faction ? 'friendly' : 'hostile'))
+              (character.faction === player.faction || character.faction === 'wildlife'
+                  ? 'friendly'
+                  : 'hostile'))
 }
 export function combatInputBlocked(): boolean {
     return worldKeyboardOwned()

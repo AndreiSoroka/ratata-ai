@@ -12,6 +12,7 @@ import {
     prayerSchoolId,
     type ProjectilePath,
     snapshotPrayerParameters,
+    usesUnarmedAnimation,
     type WorldCombatTarget,
 } from '@my-game-ratata/contracts'
 
@@ -41,10 +42,8 @@ export interface EffectCue {
     count?: number
 }
 
-function isAshChannel(
-    abilityId: AbilityId | undefined
-): abilityId is 'ash_tame' | 'ash_exhaustion' {
-    return abilityId === 'ash_tame' || abilityId === 'ash_exhaustion'
+function isAshChannel(id: AbilityId | undefined): id is 'ash_tame' | 'ash_exhaustion' {
+    return id === 'ash_tame' || id === 'ash_exhaustion'
 }
 
 export function isCompletedPrayer(event: GameEventPayload): boolean {
@@ -114,8 +113,8 @@ function attackCues(
     actor: CharacterSnapshot,
     base: Omit<EffectCue, 'kind'>
 ): EffectCue[] {
-    if (actor.archetype === 'skeleton' && !actor.equipment.weapon && !event.abilityId) return []
     const { abilityId, phase, projectile } = event
+    if (!abilityId && usesUnarmedAnimation(actor.archetype, actor.equipment.weapon)) return []
     const aimed = isArrowAbility(abilityId) || abilityId === 'spark'
     if (!aimed || phase === undefined) return [attackCue(event, actor, base)]
     if (phase === 'completed' && projectile) return [attackCue(event, actor, base)]

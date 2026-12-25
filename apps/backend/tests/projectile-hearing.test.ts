@@ -17,6 +17,7 @@ import { roomTickMs } from '../src/game/roomLoop'
 import { awardMasteryExperience } from '../src/game/skillProgression'
 import { pursuitFixture } from './pursuitTestHelpers'
 import { joinScenarioRoom } from './scenarioRoomHelpers'
+import { withDungeonEntrance } from './wildernessFixture'
 
 let room: GameRoom | undefined
 // These tests advance the full world simulation under fake time.
@@ -43,7 +44,7 @@ function firingRange(heroClass: 'ranger' | 'arcanist' | 'cleric') {
         solid: new Array<boolean>(width * 80).fill(false),
         solidLayerNames: [],
     })
-    const game = new GameRoom(navigation)
+    const game = new GameRoom(withDungeonEntrance(navigation))
     room = game
     const player = joinScenarioRoom(game, 'Projectile tester', heroClass)
     const skeleton = game.getCharacter('mob_skeleton_1_map-2-1')

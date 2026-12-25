@@ -122,6 +122,22 @@ export const SkeletonHunt: Story = {
 
 export const AwaitingProof: Story = { args: { job: workerContract } }
 
+const wolfRequest: WorkRequestSnapshot = {
+    ...workRequest,
+    enemyName: 'Волк',
+    requiredTrophyItemId: 'wolf_fang',
+}
+
+export const WolfSighting: Story = {
+    args: {
+        job: {
+            ...workerContract,
+            ...workerQuestMessages(wolfRequest, 'guild'),
+            workRequest: wolfRequest,
+        },
+    },
+}
+
 export const Verified: Story = {
     args: {
         job: {
