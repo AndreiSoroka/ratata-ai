@@ -8,7 +8,7 @@ import { type CharacterTab, CharacterWindowView } from '@/entities/character-win
 import { isTextEntry } from '@/game/ui/keyboardOwnership'
 import { tGame } from '@/shared/lib/i18n'
 import { reservedShortcut } from '@/shared/lib/input'
-import { UiFrame } from '@/shared/ui/common'
+import { UiFrame, UiKeyHint } from '@/shared/ui/common'
 
 import { useEscapeOwner } from '../model/uiEscapeOwners'
 import { activateFocusedButton, navigatePanelFocus } from '../model/uiKeyboard'
@@ -111,7 +111,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', toggleKey, true))
             <p v-else>{{ tGame('game.character.craftingDataIsUnavailable') }}</p>
         </template>
         <template #footer>
-            {{ tGame('game.character.wasdNavigate') }} {{ tGame('game.character.pOrEscReturn') }}
+            <UiKeyHint :text="tGame('game.character.wasdNavigate')" :keys="['WASD']" />
+            <UiKeyHint :text="tGame('game.character.pOrEscReturn')" :keys="['P', 'Esc']" />
         </template>
     </CharacterWindowView>
 </template>

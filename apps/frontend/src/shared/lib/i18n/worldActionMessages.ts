@@ -215,10 +215,7 @@ export const worldActionMessages = {
     strikeComboActionHotbar: ['Серия ударов:', 'Strike combo:'],
     stun: ['Оглушение', 'Stunned'],
     targetsInWave: ['Волна: {count} целей', 'Wave: {count} targets'],
-    trySteal: [
-        'Попытаться украсть: {name} · {requirement}',
-        'Try to steal from {name} · {requirement}',
-    ],
+    trySteal: ['Попытаться украсть: {name}', 'Try to steal from {name}'],
     vulnerability: ['Уязвимость', 'Vulnerability'],
     waitingAttack: ['Ждём восстановления удара', 'Waiting for attack cooldown'],
     waitingEnergy: ['Ждём силы', 'Waiting for energy'],

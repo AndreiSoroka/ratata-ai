@@ -161,9 +161,18 @@ describe('inventory quick-slot assignment', () => {
             await flushPromises()
             const eat = wrapper.get('.inventory-actions button')
             const focused = document.activeElement
+            expect(wrapper.find('.inventory-hotbar-help [data-input-icon="Shift"]').exists()).toBe(
+                true
+            )
+            const slots = wrapper.findAll('.inventory-hotbar-slots button')
+            expect(
+                slots.map((slot) => slot.get('[data-input-icon]').attributes('data-input-icon'))
+            ).toEqual(['1', '2', '3', '4'])
+            expect(slots[3]!.attributes('aria-keyshortcuts')).toBe('Shift+4')
             await eat.trigger('keydown', { code: 'Digit4', key: '$', shiftKey: true })
             expect(wrapper.emitted('assignHotbar')).toEqual([[{ slot: 3, itemId: 'food' }]])
             expect(wrapper.get('[role="status"]').text()).toContain('Яблоко назначено в слот 4')
+            expect(wrapper.find('[role="status"] [data-input-icon="4"]').exists()).toBe(true)
             expect(document.activeElement).toBe(focused)
             for (const modifiers of [
                 { repeat: true },
@@ -180,6 +189,9 @@ describe('inventory quick-slot assignment', () => {
             expect(worldKey).not.toHaveBeenCalled()
             await wrapper.get('[aria-label="Назначить яблоко в слот 2"]').trigger('click')
             expect(wrapper.emitted('assignHotbar')?.[1]).toEqual([{ slot: 1, itemId: 'food' }])
+            expect(
+                wrapper.get('[role="status"] [data-input-icon]').attributes('data-input-icon')
+            ).toBe('2')
             await wrapper.setProps({ character: characterFixture('self') })
             await wrapper.trigger('keydown', { code: 'Digit4', shiftKey: true })
             expect(wrapper.emitted('assignHotbar')).toHaveLength(2)

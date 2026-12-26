@@ -4,6 +4,15 @@ import type {
     ConstellationSnapshot,
 } from '@my-game-ratata/contracts'
 
+import { tGame } from '@/shared/lib/i18n'
+
+export function graphHelp(canToggleStar: boolean): string {
+    const navigation = tGame('game.knowledge.dragPanSkyZoomClick')
+    return canToggleStar
+        ? `${navigation} ${tGame('game.knowledge.spaceTogglesSelectedStar')}`
+        : navigation
+}
+
 export function constellationVisibility(zoom: number) {
     const root = revealBetween(zoom, 1, 2.5)
     const closed = revealBetween(zoom, 1.15, 4)

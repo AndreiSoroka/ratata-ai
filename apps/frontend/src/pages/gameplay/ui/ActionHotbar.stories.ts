@@ -11,7 +11,7 @@ import { userEvent, within } from 'storybook/test'
 import { defineComponent, h, ref } from 'vue'
 
 import { type StorySlot, storySlot, storySlotControl } from '@/shared/lib/storybook'
-import { UiButton } from '@/shared/ui/common'
+import { UiButton, UiKeyHint } from '@/shared/ui/common'
 
 import { renderVueStory } from '../../../game/stories/renderVueStory'
 import { characterFixture } from '../../../game/testing/characterFixture'
@@ -42,8 +42,10 @@ const meta = {
             {
                 render: () =>
                     h(ActionHotbar, props, {
-                        guide: storySlot(guide, 'F · Действие', () =>
-                            h(UiButton, { size: 'compact' }, () => 'Поговорить')
+                        guide: storySlot(guide, 'Действие', () =>
+                            h(UiButton, { size: 'compact' }, () =>
+                                h(UiKeyHint, { text: 'F · Поговорить', keys: ['F'] })
+                            )
                         ),
                     }),
             },

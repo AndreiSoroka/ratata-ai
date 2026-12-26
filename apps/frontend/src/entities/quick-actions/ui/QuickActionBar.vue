@@ -1,16 +1,24 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+
 import { tGame } from '@/shared/lib/i18n'
-import { HudFrame } from '@/shared/ui/common'
+import { HudFrame, UiKeyHint } from '@/shared/ui/common'
+import { isKenneyKeyboardIcon } from '@/shared/ui/external'
 
 import type { QuickAction } from '../model/quickAction'
 import QuickActionSlot from './QuickActionSlot.vue'
 
-defineProps<{
+const props = defineProps<{
     actions: readonly (QuickAction | null)[]
     blocked?: boolean
     waiting?: string | undefined
+    waitingSlot?: number | undefined
     buttonAttrs?: Record<string, unknown>
 }>()
+const waitingKeys = computed(() => {
+    const key = String(props.waitingSlot)
+    return isKenneyKeyboardIcon(key) ? [key] : []
+})
 const emit = defineEmits<{
     activate: [index: number]
     assign: [index: number]
@@ -25,7 +33,9 @@ const emit = defineEmits<{
         role="group"
         :aria-label="tGame('game.world.quickActions')"
     >
-        <p v-if="waiting" class="hotbar-waiting" role="status">{{ waiting }}</p>
+        <p v-if="waiting" class="hotbar-waiting" role="status">
+            <UiKeyHint :text="waiting" :keys="waitingKeys" />
+        </p>
         <HudFrame>
             <div class="quick-action-bar__slots">
                 <QuickActionSlot

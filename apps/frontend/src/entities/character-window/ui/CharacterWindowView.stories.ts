@@ -3,7 +3,7 @@ import { fn } from 'storybook/test'
 import { h } from 'vue'
 
 import { renderVueStory, type StorySlot, storySlot, storySlotControl } from '@/shared/lib/storybook'
-import { UiButton } from '@/shared/ui/common'
+import { UiButton, UiKeyHint } from '@/shared/ui/common'
 import { FantasyBorder } from '@/shared/ui/external'
 
 import { type CharacterTab, characterTabs } from '../model/characterTab'
@@ -91,8 +91,8 @@ export const Default: Story = {
                 () => h('dl', [h('dt', 'Здоровье'), h('dd', '68 / 100')]),
                 { color: '#5e7d66' }
             ),
-            footer: storySlot(args.footer, 'Стрелки — выбрать вкладку', () =>
-                h('span', [h('kbd', 'Esc'), ' — закрыть'])
+            footer: storySlot(args.footer, 'Выберите вкладку персонажа', () =>
+                h(UiKeyHint, { text: 'Esc — закрыть', keys: ['Esc'] })
             ),
         }
         const host = renderVueStory(

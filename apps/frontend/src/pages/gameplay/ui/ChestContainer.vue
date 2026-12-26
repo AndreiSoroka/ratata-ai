@@ -20,7 +20,7 @@ import { useEscapeOwner } from '@/pages/gameplay/model/uiEscapeOwners'
 import { focusPanelSurface } from '@/pages/gameplay/model/uiKeyboard'
 import { useChestTakeAll } from '@/pages/gameplay/model/useChestTakeAll'
 import { tGame } from '@/shared/lib/i18n'
-import { darkPanelButtonColors, UiButton, UiFrame } from '@/shared/ui/common'
+import { darkPanelButtonColors, UiButton, UiFrame, UiKeyHint } from '@/shared/ui/common'
 import { KenneyInputPrompt } from '@/shared/ui/external'
 
 const props = defineProps<{ chest: ChestContainerSnapshot; player: CharacterSnapshot }>()
@@ -37,7 +37,11 @@ const containerKind = computed(() => {
     return kind === 'cart' || isStorageKind(kind) ? kind : 'chest'
 })
 const containerName = computed(() => tGame(`game.world.${containerKind.value}Lower`))
-const containerPlace = computed(() => tGame(`game.world.${containerKind.value}Prepositional`))
+const containerPlace = computed(() => {
+    if (isCorpse.value) return tGame('game.world.inBody')
+    const container = tGame(`game.world.${containerKind.value}Prepositional`)
+    return tGame('game.world.inContainer', { container })
+})
 const hasGold = computed(() => (props.chest.gold ?? 0) > 0)
 const freeSlots = computed(() => Math.max(0, INVENTORY_CAPACITY - props.player.inventory.length))
 const takeableItems = computed(() =>
@@ -288,12 +292,11 @@ onBeforeUnmount(() => {
                 </ChestPane>
             </div>
             <p class="chest-hint">
-                {{ tGame('game.world.switchSidesWSSelect') }}
-                {{
-                    isCorpse
-                        ? tGame('game.world.inBody')
-                        : tGame('game.world.inContainer', { container: containerPlace })
-                }}.
+                <UiKeyHint
+                    :text="tGame('game.world.transferControls')"
+                    :keys="['←', '→', 'A', 'D', '↑', '↓', 'W', 'S', 'F', 'Enter', 'Esc']"
+                />
+                {{ tGame('game.world.stackTransferPolicy', { place: containerPlace }) }}
             </p>
         </section>
     </div>

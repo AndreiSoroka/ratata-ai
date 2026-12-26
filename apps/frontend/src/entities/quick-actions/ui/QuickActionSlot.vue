@@ -3,6 +3,7 @@ import { computed } from 'vue'
 
 import { tGame } from '@/shared/lib/i18n'
 import { UiButton, type UiButtonColors } from '@/shared/ui/common'
+import { isKenneyKeyboardIcon, KenneyInputPrompt } from '@/shared/ui/external'
 
 import type { QuickAction } from '../model/quickAction'
 
@@ -14,6 +15,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ activate: []; assign: []; clear: [] }>()
 
+const shortcut = computed(() => String(props.number))
 const label = computed(() => props.action?.label ?? tGame('game.world.emptyQuickSlot'))
 const description = computed(() => props.action?.description ?? label.value)
 const coolingDown = computed(() => (props.action?.cooldownMs ?? 0) > 0)
@@ -100,7 +102,14 @@ const clearColors: UiButtonColors = {
             @click="activate"
             @contextmenu.prevent="!blocked && emit('assign')"
         >
-            <kbd aria-hidden="true">{{ number }}</kbd>
+            <kbd aria-hidden="true">
+                <KenneyInputPrompt
+                    v-if="isKenneyKeyboardIcon(shortcut)"
+                    :icon="shortcut"
+                    label=""
+                />
+                <template v-else>{{ number }}</template>
+            </kbd>
             <span
                 class="quick-action-slot__icon"
                 :class="{ 'quick-action-slot__icon--recovering': coolingDown }"
@@ -203,8 +212,9 @@ const clearColors: UiButtonColors = {
 
 .hotbar-slot kbd {
     position: absolute;
-    inset-block-start: calc(4px - var(--fantasy-panel-size));
-    inset-inline-start: calc(13px - var(--fantasy-panel-size));
+    z-index: 1;
+    inset-block-start: calc(-1px - var(--fantasy-panel-size));
+    inset-inline-start: calc(9px - var(--fantasy-panel-size));
     font: 11px/1 var(--ratata-font-family, sans-serif);
 }
 

@@ -11,6 +11,7 @@ const thirdSlotLabels = {
 }
 
 for (const { heroClass, border, borderWidth, ability } of heroThemeCases) {
+    const attack = heroClass === 'ranger' ? /^1: Удар оружием/ : /^1: Удар ножом/
     for (const width of [1280, 390, 320]) {
         const suffix = width === 1280 ? '' : `-${width}`
 
@@ -18,7 +19,9 @@ for (const { heroClass, border, borderWidth, ability } of heroThemeCases) {
             await page.setViewportSize({ width, height: 844 })
             await page.goto(`/iframe.html?id=game-actionhotbar--${heroClass}&viewMode=story`)
             const bar = page.getByLabel('Быстрые действия')
-            await expect(bar.getByRole('button', { name: /^1: Удар ножом/ })).toBeVisible()
+            await expect(
+                bar.getByRole('button', { name: attack }).locator('[data-input-icon="1"]')
+            ).toBeVisible()
             await expect(
                 bar.getByRole('button', { name: new RegExp(`^2: ${ability}`) })
             ).toBeVisible()
@@ -57,6 +60,7 @@ test('production melee hotbar shows the weak strike shortcut while waiting for e
     await page.goto('/iframe.html?id=game-actionhotbar--melee-waiting&viewMode=story')
     const bar = page.getByLabel('Быстрые действия')
     await expect(bar.getByRole('status')).toHaveText('Ждём силы · 1 — слабый удар')
+    await expect(bar.getByRole('status').locator('[data-input-icon="1"]')).toBeVisible()
     await expect(bar.getByRole('button', { name: /^1: Удар ножом/ })).toHaveAttribute(
         'aria-pressed',
         'true'

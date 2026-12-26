@@ -12,7 +12,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { hotbarGlyphs as glyphs, type QuickAction, QuickActionBar } from '@/entities/quick-actions'
 import { abilityName, itemName, tGame } from '@/shared/lib/i18n'
 import { itemAssetCatalog } from '@/shared/lib/item-assets'
-import { HudFrame, UiButton, type UiButtonColors } from '@/shared/ui/common'
+import { HudFrame, UiButton, type UiButtonColors, UiKeyHint } from '@/shared/ui/common'
 
 import type { PrayerPreviewHighlight } from '../../../game/runtime/prayerPreviewPresentation'
 import { focusWorldInput } from '../../../game/ui/keyboardOwnership'
@@ -71,6 +71,7 @@ const {
     activate: activateBinding,
     active,
     waiting,
+    waitingSlot,
     resetGesture,
     resetSelectionGesture,
     hasTriageRepeat,
@@ -125,6 +126,12 @@ const pickerButtonColors: UiButtonColors = {
     },
     focus: 'var(--ui-dark-panel-title)',
 }
+const pickerButtonAttrs = {
+    appearance: 'ghost',
+    border: 'border-015',
+    colors: pickerButtonColors,
+    'data-dialog-action': '',
+} as const
 
 useShotPreview(props, bindings, emit)
 const editing = ref<number>()
@@ -221,6 +228,7 @@ defineExpose({
                 :actions="actions"
                 :blocked="blocked || !player.alive"
                 :waiting="waiting"
+                :waiting-slot="waitingSlot"
                 :button-attrs="worldHudButtonAttrs"
                 @activate="activate"
                 @assign="edit"
@@ -242,57 +250,40 @@ defineExpose({
             @keyup.stop
         >
             <HudFrame>
-                <h2>{{ tGame('game.world.slot') }} {{ editing + 1 }}</h2>
+                <h2>
+                    {{ tGame('game.world.slot') }}
+                    <UiKeyHint
+                        :text="String(editing + 1)"
+                        :keys="['1', '2', '3', '4']"
+                        :size="24"
+                    />
+                </h2>
                 <div class="hotbar-picker__actions">
                     <UiButton
                         v-for="ability in known"
                         :key="ability"
-                        appearance="ghost"
-                        border="border-015"
-                        :colors="pickerButtonColors"
-                        data-dialog-action
+                        v-bind="pickerButtonAttrs"
                         @click="assign({ kind: 'ability', id: ability })"
                     >
                         {{ glyphs[ability] }} {{ abilityName(ability) }}
                         <small>{{ abilityCostLabel(player, ability) }}</small>
                     </UiButton>
-                    <UiButton
-                        appearance="ghost"
-                        border="border-015"
-                        :colors="pickerButtonColors"
-                        data-dialog-action
-                        @click="assign({ kind: 'attack' })"
-                    >
+                    <UiButton v-bind="pickerButtonAttrs" @click="assign({ kind: 'attack' })">
                         ⚔ {{ label({ kind: 'attack' }) }}
                     </UiButton>
                     <UiButton
                         v-for="id in inventoryItemIds"
                         :key="id"
-                        appearance="ghost"
-                        border="border-015"
-                        :colors="pickerButtonColors"
-                        data-dialog-action
+                        v-bind="pickerButtonAttrs"
                         @click="assign({ kind: 'item', id })"
                     >
                         {{ itemName(id) }} · {{ stock(id) }}
                     </UiButton>
-                    <UiButton
-                        appearance="ghost"
-                        border="border-015"
-                        :colors="pickerButtonColors"
-                        data-dialog-action
-                        @click="assign(null)"
-                    >
+                    <UiButton v-bind="pickerButtonAttrs" @click="assign(null)">
                         {{ tGame('game.world.clearSlot') }}
                     </UiButton>
-                    <UiButton
-                        appearance="ghost"
-                        border="border-015"
-                        :colors="pickerButtonColors"
-                        data-dialog-action
-                        @click="close"
-                    >
-                        {{ tGame('game.world.closeEsc') }}
+                    <UiButton v-bind="pickerButtonAttrs" @click="close">
+                        <UiKeyHint :text="tGame('game.world.closeEsc')" :keys="['Esc']" />
                     </UiButton>
                 </div>
             </HudFrame>

@@ -27,6 +27,7 @@ describe('theft context actions', () => {
         const state = worldFixture([player, target])
         player.movement!.mode = 'walking'
         expect(theftActions(state, player, state.characters)[0]?.disabled).toBe(true)
+        expect(theftActions(state, player, state.characters)[0]?.hint).toBe('C — красться')
         player.movement!.mode = 'sneaking'
         player.resourceChecks!.steal = 'energy'
         expect(theftActions(state, player, state.characters)[0]?.disabled).toBe(true)
@@ -40,12 +41,12 @@ describe('theft context actions', () => {
             at: 90_000,
             text: 'Не вышло',
         }
-        expect(theftActions(state, player, state.characters)[0]?.label).toContain('50 с')
+        expect(theftActions(state, player, state.characters)[0]?.hint).toContain('50 с')
         state.serverTime = 150_000
         expect(theftActions(state, player, state.characters)[0]?.disabled).toBe(false)
-        expect(theftActions(state, player, state.characters)[0]?.label).toContain('10 EN')
+        expect(theftActions(state, player, state.characters)[0]?.hint).toContain('10 EN')
         player.theft!.energyCost = 8
-        expect(theftActions(state, player, state.characters)[0]?.label).toContain('8 EN')
+        expect(theftActions(state, player, state.characters)[0]?.hint).toContain('8 EN')
         target.position.x = 29
         expect(theftActions(state, player, state.characters)).toEqual([])
     })

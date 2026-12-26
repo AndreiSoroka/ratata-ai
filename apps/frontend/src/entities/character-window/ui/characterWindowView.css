@@ -72,6 +72,9 @@ h2 {
     scrollbar-color: var(--ui-character-scroll-thumb) var(--ui-character-scroll-track);
 }
 footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
     padding: 10px 24px;
     border-top: 1px solid var(--ui-character-subtle-divider);
     color: var(--ui-character-hint);

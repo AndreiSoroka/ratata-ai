@@ -68,7 +68,7 @@ describe('opening a one-target interaction', () => {
         const playUiSound = vi.fn<(id: UiSoundId) => void>()
         const wrapper = interaction(player, [first, second], undefined, playUiSound)
         try {
-            expect(wrapper.vm.prompt).toContain(`F ${first.nickname} · `)
+            expect(wrapper.vm.prompt).toContain(`${first.nickname} · `)
             wrapper.vm.openMenu()
             await flushPromises()
             expect(wrapper.vm.prompt).toBeUndefined()
@@ -120,7 +120,7 @@ describe('interaction menu invalidation', () => {
                     isPositionVisible: (position) => change !== 'hidden' || position.y !== 20,
                 })
                 expect(wrapper.find('[role="menu"]').exists()).toBe(false)
-                expect(wrapper.vm.prompt).toContain(`F ${second.nickname} · `)
+                expect(wrapper.vm.prompt).toContain(`${second.nickname} · `)
                 wrapper.getComponent(NearbyActionMenu).vm.$emit('select', 'whisper:second')
                 await flushPromises()
                 expect(wrapper.emitted('command')).toHaveLength(1)

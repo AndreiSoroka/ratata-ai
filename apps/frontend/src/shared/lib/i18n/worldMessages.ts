@@ -243,10 +243,6 @@ export const worldMessages = {
     storyOver: ['ИСТОРИЯ ЗАВЕРШЕНА', 'THE STORY IS OVER'],
     stump: ['Пень', 'Stump'],
     switchNearbyCharacter: ['←→ / A D — персонаж', '←→ / A D to switch character'],
-    switchSidesWSSelect: [
-        '←→ / A D — сторона · ↑↓ / W S — выбор · F / Enter — переложить · Esc — закрыть. Стопки переносятся целиком. Непоместившиеся останутся',
-        '←→ / A D to switch sides · ↑↓ / W S to select · F / Enter to move · Esc to close. Stacks move together. Items that do not fit stay here.',
-    ],
     take: ['← Взять', '← Take'],
     takeAll: ['Забрать всё', 'Take all'],
     takeContract: ['Взять «{title}» · {gold} ◈', 'Accept “{title}” · {gold} ◈'],

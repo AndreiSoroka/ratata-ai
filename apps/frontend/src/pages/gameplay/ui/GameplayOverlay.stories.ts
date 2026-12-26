@@ -14,7 +14,7 @@ const meta = {
         characters: [player],
         snapshot: worldFixture([player]),
         blocked: false,
-        interactionPrompt: 'F · Поговорить',
+        interactionPrompt: 'Поговорить',
     },
     argTypes: {
         player: { control: 'object' },
@@ -29,3 +29,5 @@ const meta = {
 export default meta
 
 export const Default: StoryObj<StoryArgs> = {}
+
+export const Controls: StoryObj<StoryArgs> = { args: { interactionPrompt: '' } }

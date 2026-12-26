@@ -1,7 +1,8 @@
 .target-help {
     display: grid;
     place-content: center;
-    min-height: 20px;
+    /* Reserve two rows of 16px keys so switching prompts doesn't shift the chat. */
+    min-height: 32px;
     color: var(--rpg-text);
     font: 10px system-ui;
     text-align: center;
@@ -22,6 +23,5 @@
 @media (max-width: 740px) {
     .target-help {
         font-size: 9px;
-        min-height: 24px;
     }
 }

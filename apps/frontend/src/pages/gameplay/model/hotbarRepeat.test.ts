@@ -141,6 +141,9 @@ it('uses the waiting attack slot for a weak strike before attempting to acquire 
     })
     try {
         expect(wrapper.get('.hotbar-waiting').text()).toBe('Ждём силы · 1 — слабый удар')
+        expect(wrapper.get('.hotbar-waiting [data-input-icon]').attributes('data-input-icon')).toBe(
+            '1'
+        )
         wrapper.vm.activate(0)
         await clickWithPointer(wrapper.get('.hotbar-slot').element)
         expect(wrapper.emitted('command')).toEqual([

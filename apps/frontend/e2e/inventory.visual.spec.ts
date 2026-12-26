@@ -9,6 +9,8 @@ test('inventory shows freshness, satiety and the use action for energy food', as
     await expect(details.getByText('Свежий ещё 12 мин')).toBeVisible()
     await expect(details.getByText('+60 к сытости')).toBeVisible()
     await expect(details.getByRole('button', { name: 'Съесть' })).toBeEnabled()
+    await expect(details.locator('.inventory-hotbar-help [data-input-icon="Shift"]')).toBeVisible()
+    await expect(details.locator('.inventory-hotbar-slots [data-input-icon]')).toHaveCount(4)
     await readyUiStory(page)
     await expectUiFits(details, 390)
     await expect(details).toHaveScreenshot('inventory-fresh-food-390.png')

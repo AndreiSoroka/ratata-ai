@@ -136,6 +136,13 @@ it('confirms planting with a fresh physical F, keeping E and held repeats inacti
         answer()
         await wrapper.vm.$nextTick()
         expect(wrapper.text()).toContain('Свободный участок · 5 EN')
+        expect(wrapper.get('button').text()).toBe('Посадить · F / Enter')
+        expect(
+            wrapper
+                .findAll('button [data-input-icon]')
+                .map((key) => key.attributes('data-input-icon'))
+        ).toEqual(['F', 'Enter', 'Esc'])
+        expect(wrapper.findAll('small [data-input-icon^="Arrow"]')).toHaveLength(4)
         const plantCommands = () =>
             wrapper
                 .emitted<[ClientMessage]>('command')!
@@ -193,6 +200,12 @@ it('ignores stale replies, throttles selection, and submits exactly one pinned i
                 .filter((command) => command.type === 'auto_action')
         ).toHaveLength(1)
         expect(wrapper.text()).toContain('Подходим')
+        expect(
+            wrapper
+                .findAll('[role="status"] [data-input-icon]')
+                .map((key) => key.attributes('data-input-icon'))
+        ).toEqual(['W', 'A', 'S', 'D', 'Esc'])
+        expect(wrapper.find('[data-input-icon="F"]').exists()).toBe(false)
         expect(previewPlanting).toHaveBeenLastCalledWith({ x: 216, y: 200 }, true, {
             x: 10,
             y: 10,

@@ -67,7 +67,8 @@ export function useHotbarActions(props: HotbarProps, emit: HotbarEmit) {
     const state = { bindings, firstFood: food.first, known }
     const activate = createActivator(props, emit, state, gestures, unavailable)
     const active = activeBindingCheck(props, gestures)
-    const waiting = computed(() => controlWaitingLabel(props.player, gestures.weakAttackShortcut()))
+    const waitingSlot = computed(gestures.weakAttackShortcut)
+    const waiting = computed(() => controlWaitingLabel(props.player, waitingSlot.value))
     return {
         bindings,
         identity,
@@ -90,6 +91,7 @@ export function useHotbarActions(props: HotbarProps, emit: HotbarEmit) {
         activate,
         active,
         waiting,
+        waitingSlot,
         ...selectionGestures(gestures),
     }
 }

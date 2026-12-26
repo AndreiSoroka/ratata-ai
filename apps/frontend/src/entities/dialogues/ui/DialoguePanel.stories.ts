@@ -3,7 +3,7 @@ import { fn } from 'storybook/test'
 import { h } from 'vue'
 
 import { renderVueStory } from '@/shared/lib/storybook'
-import { UiButton } from '@/shared/ui/common'
+import { type KeyHintKey, UiButton } from '@/shared/ui/common'
 
 import type { DialogueChoice } from '../model/dialogue'
 import DialoguePanel from './DialoguePanel.vue'
@@ -45,6 +45,7 @@ interface StoryArgs {
     closeLabel: string
     heading?: string
     inlineText?: string
+    inlineKeys?: readonly KeyHintKey[]
     hint?: string
     choices: readonly DialogueChoice[]
     identity: keyof typeof identityExamples
@@ -70,6 +71,7 @@ const meta = {
         closeLabel: { control: 'text' },
         heading: { control: 'text' },
         inlineText: { control: 'text' },
+        inlineKeys: { control: 'object' },
         hint: { control: 'text' },
         choices: { control: 'object' },
         identity: {
@@ -130,6 +132,15 @@ export const Sign: Story = {
         inlineText: 'Выбор покровителя.\nЗа советом обратитесь к сестре Вере.',
         hint: '',
         choices: [{ id: 'leave', label: 'Закрыть' }],
+    },
+}
+
+export const SignWithKeys: Story = {
+    args: {
+        ...Sign.args,
+        title: 'Камни опыта',
+        inlineText: 'Выберите камень клавишей Tab и нажмите F.',
+        inlineKeys: ['Tab', 'F'],
     },
 }
 

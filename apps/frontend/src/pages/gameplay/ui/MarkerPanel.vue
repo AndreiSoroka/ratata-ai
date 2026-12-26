@@ -5,9 +5,7 @@ import { getWorldLocationDefinition, type MarkerDefinition } from '@my-game-rata
 import { ref, watch } from 'vue'
 
 import { tGame } from '@/shared/lib/i18n'
-import { UiButton } from '@/shared/ui/common'
-import { UiFrame } from '@/shared/ui/common'
-import { UiInput } from '@/shared/ui/common'
+import { UiButton, UiFrame, UiInput, UiKeyHint } from '@/shared/ui/common'
 
 import AutomationWindow from './AutomationWindow.vue'
 
@@ -41,7 +39,7 @@ function rename(markerId: string): void {
     <AutomationWindow :title="tGame('game.automation.markers')" @close="emit('close')">
         <div class="automation-form">
             <p class="automation-muted">
-                {{ tGame('game.automation.nPlacesMarkerWhereYour') }}
+                <UiKeyHint :text="tGame('game.automation.nPlacesMarkerWhereYour')" :keys="['N']" />
             </p>
             <form class="automation-row" @submit.prevent="create">
                 <label>

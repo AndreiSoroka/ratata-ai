@@ -14,7 +14,7 @@ import { dialogueSpeechKeys } from '../model/dialogueSpeechKeys'
 import { speechBubbleId } from '../model/speechReceipts'
 import { useEscapeOwner } from '../model/uiEscapeOwners'
 import { navigateDialogueActions, navigatePanelFocus } from '../model/uiKeyboard'
-import { useAdventureDialogueView } from '../model/useAdventureDialogueView'
+import { dialoguePanelText, useAdventureDialogueView } from '../model/useAdventureDialogueView'
 import SocialWindow from './SocialWindow.vue'
 
 const props = defineProps<{
@@ -203,16 +203,7 @@ watch(
             "
             :heading="heading"
             :choices="choices"
-            :inline-text="
-                hasInlineText
-                    ? tLocalized(adventure.dialogue.textMessage, adventure.dialogue.text)
-                    : undefined
-            "
-            :hint="
-                !hasInlineText && adventure.dialogue.text
-                    ? tGame('game.conversation.pageupPagedownReadTabSelect')
-                    : undefined
-            "
+            v-bind="dialoguePanelText(adventure.dialogue, hasInlineText)"
             :inert="switchPending || undefined"
             @close="sendActiveCommand({ choiceId: 'close', type: 'dialogue_choice' })"
             @choose="choose"

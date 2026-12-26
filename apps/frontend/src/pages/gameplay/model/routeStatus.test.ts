@@ -23,6 +23,7 @@ it('shows the current stable route number and the server countdown, without adva
         expect(wrapper.get('[role="status"]').text()).toContain('Точка 4: путь перекрыт')
         expect(wrapper.text()).toContain('отмена через 8 с')
         expect(wrapper.text()).toContain('Esc — остановить')
+        expect(wrapper.find('[role="status"] [data-input-icon="Esc"]').exists()).toBe(true)
         vi.advanceTimersByTime(30_000)
         await nextTick()
         expect(wrapper.text()).toContain('отмена через 8 с')
@@ -41,6 +42,26 @@ it('shows the current stable route number and the server countdown, without adva
     } finally {
         wrapper.unmount()
         vi.useRealTimers()
+    }
+})
+
+it('retains the interrupt action when its Esc prompt is clicked', async () => {
+    const player = walker({
+        abilities: {
+            known: ['chains'],
+            cooldowns: {},
+            barrier: null,
+            casting: null,
+            magicChannel: { abilityId: 'chains', startedAt: 0, completesAt: 5000 },
+        },
+    })
+    const view = mount(ActionChannelStatus, { props: { player } })
+    try {
+        await view.get('button [data-input-icon="Esc"]').trigger('click')
+        expect(view.emitted('cancelMagic')).toEqual([[]])
+        expect(view.emitted('cancelRoute')).toBeUndefined()
+    } finally {
+        view.unmount()
     }
 })
 

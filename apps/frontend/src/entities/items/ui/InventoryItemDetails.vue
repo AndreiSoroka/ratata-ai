@@ -13,7 +13,8 @@ import {
 import { computed } from 'vue'
 
 import { cartographyName, itemDescription, itemName, tGame } from '@/shared/lib/i18n'
-import { UiButton } from '@/shared/ui/common'
+import { UiButton, UiKeyHint } from '@/shared/ui/common'
+import { KenneyInputPrompt } from '@/shared/ui/external'
 
 import { equipChoices, equipmentSummary } from '../model/equipmentSummary'
 import { itemFreshnessLabel, itemIsFresh, useItemFreshnessClock } from '../model/itemFreshness'
@@ -37,6 +38,7 @@ const emit = defineEmits<{
     assignHotbar: [slot: number]
     plant: []
 }>()
+const hotbarKeys = ['1', '2', '3', '4'] as const
 const definition = computed(() => ITEM_DEFINITIONS[props.item.itemId])
 const choices = computed(() =>
     props.canEquip ? equipChoices(props.item.itemId, props.equipment ?? {}) : []
@@ -154,7 +156,12 @@ function act(action: InventoryActionKind, slot?: EquipmentSlotId): void {
             >{{ tGame('game.character.stashItem') }}</UiButton
         >
         <template v-if="edible || item.itemId === 'sapling'">
-            <p class="inventory-hotbar-help">{{ tGame('game.character.quickAccessShift') }}</p>
+            <p class="inventory-hotbar-help">
+                <UiKeyHint
+                    :text="tGame('game.character.quickAccessShift')"
+                    :keys="['Shift', '1–4']"
+                />
+            </p>
             <div
                 class="inventory-hotbar-slots"
                 role="group"
@@ -162,18 +169,19 @@ function act(action: InventoryActionKind, slot?: EquipmentSlotId): void {
             >
                 <UiButton
                     size="small"
-                    v-for="slot in 4"
+                    v-for="(slot, index) in hotbarKeys"
                     :key="slot"
                     type="button"
                     :aria-label="
                         tGame('game.character.assignItemSlot', {
                             item: slotItemName,
-                            slot: slot,
+                            slot,
                         })
                     "
-                    @click="emit('assignHotbar', slot - 1)"
+                    :aria-keyshortcuts="`Shift+${slot}`"
+                    @click="emit('assignHotbar', index)"
                 >
-                    {{ slot }}
+                    <KenneyInputPrompt :icon="slot" :size="24" label="" />
                 </UiButton>
             </div>
         </template>

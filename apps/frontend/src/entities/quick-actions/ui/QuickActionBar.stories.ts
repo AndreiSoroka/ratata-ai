@@ -36,6 +36,7 @@ interface StoryArgs {
     actions: readonly (QuickAction | null)[]
     blocked?: boolean
     waiting?: string
+    waitingSlot?: number
     trailing: keyof typeof trailingExamples
     onActivate: (index: number) => void
     onAssign: (index: number) => void
@@ -57,6 +58,7 @@ const meta = {
         actions: { control: 'object' },
         blocked: { control: 'boolean' },
         waiting: { control: 'text' },
+        waitingSlot: { control: { type: 'number', min: 1, max: 4, step: 1 } },
         trailing: {
             control: {
                 type: 'select',
@@ -92,6 +94,10 @@ type Story = StoryObj<StoryArgs>
 export const Default: Story = {}
 
 export const WithMenu: Story = { args: { trailing: 'button' } }
+
+export const WaitingForEnergy: Story = {
+    args: { waiting: 'Ждём силы · 1 — слабый удар', waitingSlot: 1 },
+}
 
 export const InCombat: Story = {
     args: {

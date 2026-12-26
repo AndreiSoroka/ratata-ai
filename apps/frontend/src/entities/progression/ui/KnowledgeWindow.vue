@@ -9,9 +9,7 @@ import {
 import { computed, useId } from 'vue'
 
 import { abilityName, characterName, masteryName, tGame } from '@/shared/lib/i18n'
-import { UiButton } from '@/shared/ui/common'
-import { DarkWindowFrame, GameBar } from '@/shared/ui/common'
-import { UiSelect } from '@/shared/ui/common'
+import { DarkWindowFrame, GameBar, UiButton, UiKeyHint, UiSelect } from '@/shared/ui/common'
 
 import { abilityUsage } from '../model/abilityUsage'
 import type {
@@ -183,7 +181,9 @@ function learnFireball(): void {
                     <h2>{{ masteryName(mastery.id) }}</h2>
                     <span>{{ tGame('game.knowledge.lvLabel') }} {{ mastery.level }}</span>
                 </div>
-                <p>{{ descriptions[mastery.id] }}</p>
+                <p>
+                    <UiKeyHint :text="descriptions[mastery.id]" :keys="['C', 'F']" />
+                </p>
                 <div class="knowledge-practice">
                     <div
                         class="knowledge-practice__label"

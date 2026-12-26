@@ -22,6 +22,7 @@ it('creates current-position markers without sending client coordinates and upda
         attachTo: document.body,
     })
     wrappers.push(wrapper)
+    expect(wrapper.find('[data-input-icon="N"]').exists()).toBe(true)
     await wrapper.get('form input').setValue('Лес')
     await wrapper.get('form').trigger('submit')
     expect(wrapper.emitted('create')).toEqual([['Лес']])

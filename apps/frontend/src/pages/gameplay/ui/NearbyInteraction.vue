@@ -142,7 +142,7 @@ const canOpen = computed(() => readyToOpen.value && target.value !== undefined)
 const prompt = computed(() => {
     const selected = target.value
     if (!canOpen.value || !selected) return undefined
-    const targetLabel = `F ${selected.name}`
+    const targetLabel = selected.name
     if (grave.value && selected.actions.length === 0) return targetLabel
     const actionLabel =
         selected.actions.length === 1 && !hasNeighbor.value

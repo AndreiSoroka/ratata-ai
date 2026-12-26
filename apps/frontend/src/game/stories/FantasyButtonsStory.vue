@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
-import { UiButton, UiFrame } from '@/shared/ui/common'
+import { UiButton, UiFrame, UiKeyHint } from '@/shared/ui/common'
 defineProps<{ section: 'menu' | 'variants' | 'sizes' | 'states' }>()
 const titles = {
     menu: 'Игровое меню',
@@ -55,12 +55,18 @@ function activate(action: (typeof menuActions)[number]): void {
                 :selected="action.id === 'sound' ? muted : undefined"
                 @click="activate(action)"
             >
-                {{
-                    action.id === 'sound' ? `Звук: ${muted ? 'выключен' : 'включён'}` : action.label
-                }}
+                <template v-if="action.id === 'sound'">
+                    Звук: {{ muted ? 'выключен' : 'включён' }}
+                </template>
+                <UiKeyHint
+                    v-else-if="action.id === 'character'"
+                    :text="action.label"
+                    :keys="['P']"
+                />
+                <template v-else>{{ action.label }}</template>
             </UiButton>
             <p v-if="actionCount" role="status" aria-label="Результат действия">
-                Действие: {{ lastAction }} · {{ actionCount }}
+                Действие: <UiKeyHint :text="lastAction" :keys="['P']" /> · {{ actionCount }}
             </p>
         </div>
         <div v-else-if="section === 'variants'" class="fantasy-buttons-examples">

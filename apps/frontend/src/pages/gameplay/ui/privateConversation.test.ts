@@ -16,6 +16,22 @@ afterEach(() => {
     vi.restoreAllMocks()
 })
 
+it('keeps the send shortcut on the button and preserves key names in messages', () => {
+    const conversation = whisperFixture()
+    conversation.messages[0]!.text = 'Tab, F, Enter'
+    const wrapper = mount(PrivateConversation, { props: { conversation, playerId: 'self' } })
+    try {
+        const send = wrapper.get('button[type="submit"]')
+        expect(send.attributes('aria-label')).toBe('Отправить')
+        expect(send.attributes('title')).toBe('Отправить · Enter')
+        expect(send.get('[data-input-icon="Enter"]').attributes('aria-hidden')).toBe('true')
+        expect(wrapper.get('[role="list"]').text()).toContain('Tab, F, Enter')
+        expect(wrapper.find('[role="list"] [data-input-icon]').exists()).toBe(false)
+    } finally {
+        wrapper.unmount()
+    }
+})
+
 it('sends bounded text-free typing hints and clears them on idle, blur, submit and unmount', async () => {
     const wrapper = mount(PrivateConversation, {
         props: { conversation: whisperFixture(), playerId: 'self' },

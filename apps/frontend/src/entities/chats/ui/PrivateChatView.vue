@@ -3,6 +3,7 @@ import { computed } from 'vue'
 
 import { tGame } from '@/shared/lib/i18n'
 import { hudPanelButtonColors, UiButton, UiFieldFrame } from '@/shared/ui/common'
+import { KenneyInputPrompt } from '@/shared/ui/external'
 
 import type { ChatHistoryEntry } from '../model/chatHistory'
 import ChatComposer from './ChatComposer.vue'
@@ -70,7 +71,10 @@ function handleEnter(event: KeyboardEvent): void {
                         :aria-label="tGame('game.chat.privateSend')"
                         :title="tGame('game.chat.privateSendKey')"
                     >
-                        <span aria-hidden="true">↗</span>
+                        <span class="private-conversation__send-label" aria-hidden="true">
+                            ↗
+                            <KenneyInputPrompt icon="Enter" :size="12" label="" />
+                        </span>
                     </UiButton>
                 </form>
             </UiFieldFrame>
@@ -96,8 +100,14 @@ function handleEnter(event: KeyboardEvent): void {
     --ui-button-panel-padding: 0;
     min-inline-size: 36px;
     min-block-size: 36px;
+}
+
+.private-conversation__send-label {
+    display: flex;
+    align-items: center;
+    gap: 2px;
     font:
-        20px/1 system-ui,
+        16px/1 system-ui,
         sans-serif;
 }
 </style>

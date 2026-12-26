@@ -13,6 +13,9 @@ for (const width of [1280, 390]) {
         await expect(menu).toBeVisible()
         await readyUiStory(page)
         await expectUiFits(panel, width)
+        await expect(
+            panel.locator('.nearby-action-panel__hint [data-input-icon="Enter"]')
+        ).toBeVisible()
         await expect(learn).toBeFocused()
         await expect(learn).toHaveCSS('outline-color', 'rgb(255, 227, 154)')
         await expect(enemy).toHaveCSS('color', 'rgb(255, 162, 142)')

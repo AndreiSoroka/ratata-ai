@@ -25,11 +25,21 @@ it('updates the visible keyboard guide when the interface language changes', asy
     })
     try {
         expect(wrapper.get('.target-help').text()).toContain('Tab союзники и объекты')
+        const shortcuts = () =>
+            wrapper
+                .findAll('.target-help [data-input-icon]')
+                .map((key) => key.attributes('data-input-icon'))
+        const controls = ['Q', 'Tab', 'E', 'Shift', 'Tab', 'E', 'F']
+        expect(shortcuts()).toEqual(controls)
         setGameLocale('en')
         await wrapper.vm.$nextTick()
         expect(wrapper.get('.target-help').text()).toBe(
             'Q self · Tab allies and objects · E enemies · Shift+Tab/E reverse · F interact'
         )
+        expect(shortcuts()).toEqual(controls)
+        await wrapper.setProps({ interactionPrompt: 'F · Talk to Tab' })
+        expect(shortcuts()).toEqual(['F'])
+        expect(wrapper.get('.nearby-prompt').text()).toBe('F · Talk to Tab')
     } finally {
         wrapper.unmount()
         setGameLocale(previousLocale)

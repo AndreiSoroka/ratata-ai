@@ -12,7 +12,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { RatataGame } from '@/game/runtime/ratataGame'
 import { gameLocale, tGame } from '@/shared/lib/i18n'
 import { createRandomId } from '@/shared/lib/random-id'
-import { UiButton, UiFrame } from '@/shared/ui/common'
+import { UiButton, UiFrame, UiKeyHint } from '@/shared/ui/common'
 
 import { useDialogEscape } from '../model/useDialogEscape'
 
@@ -158,7 +158,9 @@ onBeforeUnmount(() => {
     >
         <UiFrame variant="panel" />
         <strong>{{ plan.name }} · {{ pos.x }}, {{ pos.y }}</strong>
-        <small>{{ tGame('game.construction.choose') }}</small>
+        <small>
+            <UiKeyHint :text="tGame('game.construction.choose')" :keys="['Arrows', 'F']" />
+        </small>
         <p role="status" :class="{ invalid: result && !result.ok }">
             {{
                 placing
@@ -178,10 +180,12 @@ onBeforeUnmount(() => {
                 variant="primary"
                 :disabled="!result?.ok || placing"
                 @click="confirm"
-                >{{
-                    tGame(target ? 'game.construction.offer' : 'game.construction.place')
-                }}</UiButton
             >
+                <UiKeyHint
+                    :text="tGame(target ? 'game.construction.offer' : 'game.construction.place')"
+                    :keys="['F']"
+                />
+            </UiButton>
             <UiButton size="small" :disabled="placing && !timedOut" @click="back">{{
                 tGame('game.construction.back')
             }}</UiButton>

@@ -55,10 +55,21 @@ describe('four explicit hotbar bindings', () => {
             props: { player, characters: [player], blocked: false },
         })
         try {
-            expect(wrapper.findAll('.hotbar-slot')).toHaveLength(4)
+            const slots = wrapper.findAll('.hotbar-slot')
+            expect(slots).toHaveLength(4)
+            for (const [index, slot] of slots.entries()) {
+                const key = slot.get('kbd [data-input-icon]')
+                expect(key.attributes('data-input-icon')).toBe(String(index + 1))
+                expect(key.attributes('aria-hidden')).toBe('true')
+                expect(slot.attributes('aria-label')).toContain(`Shift+${index + 1}`)
+            }
             expect(wrapper.findAll('.hotbar-slot small')).toHaveLength(0)
             await wrapper.vm.edit(3)
             await flushPromises()
+            expect(wrapper.find('.hotbar-picker h2 [data-input-icon="4"]').exists()).toBe(true)
+            expect(wrapper.find('.hotbar-picker button [data-input-icon="Esc"]').exists()).toBe(
+                true
+            )
             await wrapper
                 .findAll('.hotbar-picker button')
                 .find((button) => button.text().startsWith('Яблоко'))!

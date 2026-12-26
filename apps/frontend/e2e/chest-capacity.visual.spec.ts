@@ -16,6 +16,7 @@ for (const width of [1280, 390, 320]) {
         const all = dialog.getByRole('button', { name: 'Забрать всё' })
         await expect(all).toHaveAccessibleName('Забрать всё Удерживайте F')
         await expect(all.locator('[data-input-icon="F"]')).toBeInViewport()
+        await expect(dialog.locator('.chest-hint [data-input-icon]')).toHaveCount(11)
         await expect(all).toBeInViewport()
         const bounds = await dialog.boundingBox()
         expect(bounds!.x).toBeGreaterThanOrEqual(0)

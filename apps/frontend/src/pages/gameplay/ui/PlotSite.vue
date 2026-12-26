@@ -15,7 +15,7 @@ import { computed, ref, watch } from 'vue'
 
 import { gameLocale, itemName, tGame } from '@/shared/lib/i18n'
 import { createRandomId } from '@/shared/lib/random-id'
-import { UiButton } from '@/shared/ui/common'
+import { UiButton, UiKeyHint } from '@/shared/ui/common'
 
 import AutomationWindow from './AutomationWindow.vue'
 import PlotGrid from './PlotGrid.vue'
@@ -112,7 +112,7 @@ watch(
                 </tbody>
             </table>
             <p v-if="!plot.complete && !plot.paused" class="automation-muted">
-                {{ tGame('game.construction.siteHint') }}
+                <UiKeyHint :text="tGame('game.construction.siteHint')" :keys="['F']" />
             </p>
             <p v-if="feedback" role="status">
                 {{ plotFeedbackText(feedback, gameLocale, itemName) }}

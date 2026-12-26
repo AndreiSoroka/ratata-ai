@@ -12,6 +12,8 @@ import {
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { tGame } from '@/shared/lib/i18n'
+import { UiKeyHint } from '@/shared/ui/common'
+import { KenneyInputPrompt } from '@/shared/ui/external'
 
 import { movementKeys } from '../../../game/runtime/input'
 import type { RatataGame } from '../../../game/runtime/ratataGame'
@@ -278,12 +280,18 @@ defineExpose({
                 v-bind="worldHudButtonAttrs"
                 type="button"
                 class="target-help nearby-prompt"
+                aria-keyshortcuts="F"
                 @click="emit('requestInteract')"
             >
+                <KenneyInputPrompt icon="F" :size="20" />
                 {{ interactionPrompt }}
             </button>
             <span v-else class="target-help">
-                {{ tGame('game.world.targetControlsHint') }}
+                <UiKeyHint
+                    :text="tGame('game.world.targetControlsHint')"
+                    :keys="['Q', 'Tab', 'E', 'Shift', 'F']"
+                    :size="16"
+                />
             </span>
         </template>
     </ActionHotbar>

@@ -19,6 +19,10 @@ describe('crime feedback', () => {
         try {
             expect(wrapper.text()).toContain('Ловкач')
             expect(wrapper.text()).toContain('30 с')
+            expect(wrapper.get('small [data-input-icon="F"]').attributes('aria-hidden')).toBe(
+                'true'
+            )
+            expect(wrapper.get('small').text()).toContain('нажмите F.')
             await wrapper.get('button').trigger('click')
             expect(wrapper.emitted('callGuards')).toEqual([['thief']])
             await wrapper.setProps({ serverTime: 130_000 })

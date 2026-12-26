@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { darkPanelButtonColors, DarkWindowFrame, UiButton } from '@/shared/ui/common'
+import {
+    darkPanelButtonColors,
+    DarkWindowFrame,
+    type KeyHintKey,
+    UiButton,
+    UiKeyHint,
+} from '@/shared/ui/common'
 
 import type { DialogueChoice } from '../model/dialogue'
 
@@ -8,6 +14,7 @@ defineProps<{
     closeLabel: string
     heading?: string | undefined
     inlineText?: string | undefined
+    inlineKeys?: readonly KeyHintKey[] | undefined
     hint?: string | undefined
     choices?: readonly DialogueChoice[] | undefined
 }>()
@@ -29,8 +36,13 @@ const emit = defineEmits<{ choose: [id: string]; close: [] }>()
             </div>
         </template>
         <h3 v-if="heading" class="dialogue-panel__heading">{{ heading }}</h3>
-        <p v-if="inlineText" class="dialogue-panel__text">{{ inlineText }}</p>
-        <p v-if="hint" class="dialogue-panel__hint">{{ hint }}</p>
+        <p v-if="inlineText" class="dialogue-panel__text">
+            <UiKeyHint v-if="inlineKeys?.length" :text="inlineText" :keys="inlineKeys" />
+            <template v-else>{{ inlineText }}</template>
+        </p>
+        <p v-if="hint" class="dialogue-panel__hint">
+            <UiKeyHint :text="hint" :keys="['PageUp', 'PageDown', 'Tab']" />
+        </p>
         <div v-if="choices?.length" class="dialogue-panel__choices">
             <UiButton
                 v-for="choice in choices"

@@ -94,6 +94,11 @@ it('keeps physical WASD in the character modal, including the quests tab', async
         await flushPromises()
         const dialog = view.get('[role="dialog"]')
         const tab = view.get('[role="tab"][aria-selected="true"]')
+        expect(
+            dialog
+                .findAll('footer [data-input-icon]')
+                .map((icon) => icon.attributes('data-input-icon'))
+        ).toEqual(['W', 'A', 'S', 'D', 'P', 'Esc'])
         expect(dialog.attributes('aria-modal')).toBe('true')
         expect(dialog.attributes('data-world-movement')).toBeUndefined()
         await tab.trigger('keydown', { code: 'KeyW', key: 'ц' })

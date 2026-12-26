@@ -14,7 +14,7 @@ import {
 import { computed, ref, watch } from 'vue'
 
 import { gameLocale, tGame } from '@/shared/lib/i18n'
-import { UiButton, UiInput, UiSelect } from '@/shared/ui/common'
+import { UiButton, UiInput, UiKeyHint, UiSelect } from '@/shared/ui/common'
 
 import {
     estimate,
@@ -183,9 +183,12 @@ function submit() {
                             tGame('game.construction.roof')
                         }}</label
                     >
-                    <small class="automation-muted">{{
-                        tGame('game.construction.toolHint')
-                    }}</small>
+                    <small class="automation-muted">
+                        <UiKeyHint
+                            :text="tGame('game.construction.toolHint')"
+                            :keys="['Arrows', 'F']"
+                        />
+                    </small>
                 </div>
                 <p aria-live="polite" class="automation-error">{{ hint }}</p>
             </div>

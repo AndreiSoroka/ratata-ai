@@ -9,6 +9,7 @@ import {
     interactionButtonColors,
     UiButton,
     UiFrame,
+    UiKeyHint,
 } from '@/shared/ui/common'
 import { darkPanelThemeStyle, useDarkPanelTheme } from '@/shared/ui/theme'
 
@@ -209,7 +210,12 @@ onBeforeUnmount(returnFocus)
             >
                 {{ action.label }}
                 <small v-if="action.hint" class="nearby-action-panel__action-hint">
-                    {{ action.hint }}
+                    <UiKeyHint
+                        v-if="action.hint === tGame('game.world.sneakShortcut')"
+                        :text="action.hint"
+                        :keys="['C']"
+                    />
+                    <template v-else>{{ action.hint }}</template>
                 </small>
             </UiButton>
             <p v-if="actions.length === 0" role="status">
@@ -218,9 +224,16 @@ onBeforeUnmount(returnFocus)
         </div>
         <p v-if="!detailsOnly" class="nearby-action-panel__hint">
             <template v-if="neighbors?.left || neighbors?.right">
-                {{ tGame('game.world.switchNearbyCharacter') }} ·
+                <UiKeyHint
+                    :text="tGame('game.world.switchNearbyCharacter')"
+                    :keys="['←', '→', 'A', 'D']"
+                />
+                ·
             </template>
-            {{ tGame('game.world.wSSelectFEnter') }}
+            <UiKeyHint
+                :text="tGame('game.world.wSSelectFEnter')"
+                :keys="['↑', '↓', 'W', 'S', 'F', 'Enter', 'Esc']"
+            />
         </p>
     </section>
 </template>

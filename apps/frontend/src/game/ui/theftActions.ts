@@ -42,8 +42,8 @@ function stealAction(
         id: `steal:${target.id}`,
         label: tGame('game.world.trySteal', {
             name: characterName(target.id, target.nickname),
-            requirement: stealRequirement(player, wait),
         }),
+        hint: stealRequirement(player, wait),
         disabled:
             player.movement?.mode !== 'sneaking' ||
             wait > 0 ||

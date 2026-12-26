@@ -24,6 +24,10 @@ export default meta
 type Story = StoryObj<Args>
 
 export const Default: Story = { render: (args) => renderVueStory(PlantingHint, args) }
+export const BottomEdge: Story = {
+    ...Default,
+    args: { anchor: { x: 312, y: 272, width: 320, height: 280 } },
+}
 export const Checking: Story = {
     ...Default,
     args: { available: false, status: 'Проверяем участок…' },

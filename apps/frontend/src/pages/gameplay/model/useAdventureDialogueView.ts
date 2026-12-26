@@ -1,9 +1,28 @@
-import type { AdventureDialogue, MarketSide } from '@my-game-ratata/contracts'
+import {
+    type AdventureDialogue,
+    type MarketSide,
+    worldMapLabelKey,
+} from '@my-game-ratata/contracts'
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
+
+import { tGame, tLocalized } from '@/shared/lib/i18n'
 
 import { marketWindowContext } from './marketWindowContext'
 
 type View = 'conversation' | 'shop' | 'repair' | 'demand' | 'orders'
+
+export function dialoguePanelText(dialogue: AdventureDialogue, inline: boolean) {
+    if (!inline)
+        return dialogue.text ? { hint: tGame('game.conversation.pageupPagedownReadTabSelect') } : {}
+    return {
+        inlineText: tLocalized(dialogue.textMessage, dialogue.text),
+        inlineKeys:
+            dialogue.kind === 'sign' &&
+            dialogue.textMessage?.key === worldMapLabelKey('debugMastery.text')
+                ? (['Tab', 'F'] as const)
+                : undefined,
+    }
+}
 
 export function useAdventureDialogueView(readDialogue: () => AdventureDialogue | null) {
     const context = inject(marketWindowContext, undefined)

@@ -14,6 +14,45 @@ afterEach(() => {
     document.body.innerHTML = ''
 })
 
+it('illustrates navigation and sneak shortcuts without converting a name into a key', () => {
+    const wrapper = mount(NearbyActionMenu, {
+        props: {
+            open: true,
+            actions: [
+                {
+                    id: 'steal:C',
+                    label: 'Попытаться украсть: C',
+                    hint: 'C — красться',
+                    disabled: true,
+                },
+            ],
+            neighbors: { left: { key: 'other', name: 'Другой' } },
+        },
+    })
+    try {
+        expect(wrapper.findAll('[role="menuitem"] [data-input-icon="C"]')).toHaveLength(1)
+        expect(
+            wrapper
+                .findAll('.nearby-action-panel__hint [data-input-icon]')
+                .map((key) => key.attributes('data-input-icon'))
+        ).toEqual([
+            'ArrowLeft',
+            'ArrowRight',
+            'A',
+            'D',
+            'ArrowUp',
+            'ArrowDown',
+            'W',
+            'S',
+            'F',
+            'Enter',
+            'Esc',
+        ])
+    } finally {
+        wrapper.unmount()
+    }
+})
+
 it('leaves modified shortcuts and composition alone without executing an action', async () => {
     const wrapper = mount(NearbyActionMenu, {
         props: { open: true, actions },

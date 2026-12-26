@@ -4,7 +4,7 @@ import { computed, nextTick, watch } from 'vue'
 
 import { tGame } from '@/shared/lib/i18n'
 import { navigationDirection } from '@/shared/lib/input'
-import { constellationButtonColors, UiButton } from '@/shared/ui/common'
+import { constellationButtonColors, UiButton, UiKeyHint } from '@/shared/ui/common'
 import { FantasyBorder } from '@/shared/ui/external'
 import { useDarkPanelTheme } from '@/shared/ui/theme'
 
@@ -16,7 +16,7 @@ import {
     constellationHitTargets,
     nextConstellationNode,
 } from './constellationNavigation'
-import { constellationEdges, constellationVisibility } from './constellationPresentation'
+import { constellationEdges, constellationVisibility, graphHelp } from './constellationPresentation'
 import ConstellationStar from './ConstellationStar.vue'
 import { useConstellationViewport } from './useConstellationViewport'
 
@@ -27,6 +27,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ select: [id: string]; activate: [id: string] }>()
 const theme = useDarkPanelTheme()
+const help = computed(() => graphHelp(props.enabledStarIds !== undefined))
 const {
     svg,
     focusedId,
@@ -294,10 +295,7 @@ function cameraKey(event: KeyboardEvent): void {
             </foreignObject>
         </svg>
         <p class="constellation-map__help">
-            {{ tGame('game.knowledge.dragPanSkyZoomClick') }}
-            <template v-if="enabledStarIds !== undefined">
-                {{ tGame('game.knowledge.spaceTogglesSelectedStar') }}</template
-            >
+            <UiKeyHint :text="help" :keys="['+', '−', 'Arrows', 'Space']" :size="16" />
         </p>
     </FantasyBorder>
 </template>

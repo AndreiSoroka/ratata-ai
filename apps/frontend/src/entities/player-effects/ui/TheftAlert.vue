@@ -3,7 +3,7 @@ import { THEFT_RULES, type TheftAccusation } from '@my-game-ratata/contracts'
 import { computed } from 'vue'
 
 import { tGame } from '@/shared/lib/i18n'
-import { darkPanelButtonColors, HudFrame, UiButton } from '@/shared/ui/common'
+import { darkPanelButtonColors, HudFrame, UiButton, UiKeyHint } from '@/shared/ui/common'
 
 const props = defineProps<{
     evidence: readonly TheftAccusation[]
@@ -64,7 +64,7 @@ const hasTheft = computed(() => accusations.value.some((proof) => proof.offense 
                 </UiButton>
             </div>
             <small>
-                {{ tGame('game.world.forFormalReportApproachGuard') }}
+                <UiKeyHint :text="tGame('game.world.forFormalReportApproachGuard')" :keys="['F']" />
                 <template v-if="hasTheft">
                     {{ tGame('game.world.emergencyGuardCallWindow') }}
                     {{ THEFT_RULES.accusationMs / 1000 }}

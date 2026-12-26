@@ -28,9 +28,7 @@ import {
 import { gameUiSoundKey } from '@/pages/gameplay/model/gameUiSound'
 import { tGame } from '@/shared/lib/i18n'
 import { itemAssetCatalog } from '@/shared/lib/item-assets'
-import { ItemSlot } from '@/shared/ui/common'
-import { UiButton } from '@/shared/ui/common'
-import { UiFrame } from '@/shared/ui/common'
+import { ItemSlot, UiButton, UiFrame, UiKeyHint } from '@/shared/ui/common'
 
 import { type HotbarItemId, isHotbarItem } from '../model/hotbarBindings'
 import { inventoryKey } from '../model/inventoryKeyboard'
@@ -311,7 +309,7 @@ function itemName(item: ItemInstanceSnapshot): string {
                 }}
                 {{ tGame('game.character.slot') }} {{ assignedSlot.slot + 1
                 }}{{ tGame('game.character.closeYourInventoryAndPress') }}
-                {{ assignedSlot.slot + 1 }}.
+                <UiKeyHint :text="String(assignedSlot.slot + 1)" :keys="['1', '2', '3', '4']" />.
             </p>
         </section>
     </aside>

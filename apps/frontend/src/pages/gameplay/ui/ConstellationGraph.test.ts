@@ -13,6 +13,11 @@ it('keeps ordinary development selection separate from debug build activation', 
     const view = mount(ConstellationGraph, {
         props: { constellation: constellationFixture(true), selectedId: root },
     })
+    const help = view.get('.constellation-map__help')
+    expect(help.find('[data-input-icon="+"]').exists()).toBe(true)
+    expect(help.find('[data-input-icon="-"]').exists()).toBe(true)
+    expect(help.findAll('[data-input-icon^="Arrow"]')).toHaveLength(4)
+    expect(help.find('[data-input-icon="Space"]').exists()).toBe(false)
     await view.get(`[data-node-id="${root}"]`).trigger('click')
     expect(view.emitted('select')?.at(-1)).toEqual([root])
     expect(view.emitted('activate')).toBeUndefined()
@@ -76,6 +81,7 @@ it('toggles debug ownership only on non-repeated Space and keeps clicks or Enter
     const view = mount(ConstellationGraph, {
         props: { constellation: constellationFixture(true), enabledStarIds: new Set([root]) },
     })
+    expect(view.find('.constellation-map__help [data-input-icon="Space"]').exists()).toBe(true)
     view.vm.focusNode(root)
     await view.get(`[data-node-id="${root}"]`).trigger('keydown', { code: 'KeyS', key: 'ы' })
     await view.get('[aria-label="Показать весь небосвод"]').trigger('click')

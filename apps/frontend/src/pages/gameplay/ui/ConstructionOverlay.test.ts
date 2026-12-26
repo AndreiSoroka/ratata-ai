@@ -90,6 +90,8 @@ it('edits the actual 6×6 plan, gates oversized plans and retains unsaved edits 
     const view = mount(PlotEditor, { props: { plannerLevel: 0 }, attachTo: document.body })
     try {
         const name = view.get('input[type="text"]')
+        expect(view.findAll('.drawing [data-input-icon^="Arrow"]')).toHaveLength(4)
+        expect(view.find('.drawing [data-input-icon="F"]').exists()).toBe(true)
         expect(name.element).toHaveProperty('value', 'Изба')
         const width = view.findAll('select')[0]!
         expect(width.element.value).toBe('6')
@@ -135,6 +137,8 @@ it('ignores stale checks and held F, highlights blocked cells, and sends one val
     try {
         vi.advanceTimersByTime(180)
         const first = commands[0]!
+        expect(view.findAll('small [data-input-icon^="Arrow"]')).toHaveLength(4)
+        expect(view.find('button [data-input-icon="F"]').exists()).toBe(true)
         expect(first).toMatchObject({ type: 'plot_preview', x: 4, y: 1, targetId: 'client' })
         press('ArrowRight')
         vi.advanceTimersByTime(180)
@@ -153,6 +157,8 @@ it('ignores stale checks and held F, highlights blocked cells, and sends one val
         setGameLocale('en')
         await nextTick()
         expect(view.get('[role="status"]').text()).toBe('The plot extends onto a road.')
+        expect(view.findAll('small [data-input-icon^="Arrow"]')).toHaveLength(4)
+        expect(view.findAll('[data-input-icon="F"]')).toHaveLength(2)
         setGameLocale('ru')
         expect(game.planting.previewPlot).toHaveBeenLastCalledWith(
             expect.objectContaining({ valid: false, blocked: [{ x: 6, y: 2 }] })
@@ -196,6 +202,7 @@ it('uses one marker for Tab, F, private supply and work, and revokes a lost sele
     try {
         view.vm.useMarker(site)
         await view.vm.$nextTick()
+        expect(view.find('.automation-muted [data-input-icon="F"]').exists()).toBe(true)
         await view
             .findAll('button')
             .find((button) => button.text() === 'Внести материалы')!

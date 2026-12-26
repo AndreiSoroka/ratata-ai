@@ -3,7 +3,7 @@ import { type CharacterSnapshot } from '@my-game-ratata/contracts'
 import { computed } from 'vue'
 
 import { abilityName, tGame } from '@/shared/lib/i18n'
-import { UiButton } from '@/shared/ui/common'
+import { UiButton, UiKeyHint } from '@/shared/ui/common'
 import { darkPanelThemeStyle, useDarkPanelTheme } from '@/shared/ui/theme'
 
 import { focusWorldInput } from '../../../game/ui/keyboardOwnership'
@@ -76,8 +76,9 @@ const remainingSeconds = computed(() => {
                 tGame(ashCasting ? 'game.world.interruptPrayer' : 'game.world.interruptSpell')
             "
             @click="cancelTimedCast"
-            >{{ tGame('game.world.interruptEsc') }}</UiButton
         >
+            <UiKeyHint :text="tGame('game.world.interruptEsc')" :keys="['Esc']" />
+        </UiButton>
     </div>
     <UiButton
         size="small"
@@ -102,7 +103,7 @@ const remainingSeconds = computed(() => {
             {{ tGame('game.world.cancellingIn') }} {{ remainingSeconds }}
             {{ tGame('game.knowledge.s') }}</template
         >
-        {{ tGame('game.world.escStop') }}
+        <UiKeyHint :text="tGame('game.world.escStop')" :keys="['Esc']" />
         <UiButton size="small" @click="emit('cancelRoute')">{{
             tGame('game.world.stopRoute')
         }}</UiButton>

@@ -18,6 +18,14 @@ export const containerMessages = {
     tubLower: ['кадка', 'tub'],
     tubPrepositional: ['кадке', 'tub'],
     holdKey: ['Удерживайте', 'Hold'],
+    transferControls: [
+        '←→ / A D — сторона · ↑↓ / W S — выбор · F / Enter — переложить · Esc — закрыть',
+        '←→ / A D to switch sides · ↑↓ / W S to select · F / Enter to move · Esc to close',
+    ],
+    stackTransferPolicy: [
+        'Стопки переносятся целиком. Непоместившиеся останутся {place}.',
+        'Stacks move together. Items that do not fit stay {place}.',
+    ],
     openBarrel: ['Открыть бочку', 'Open barrel'],
     openChest: ['Открыть сундук', 'Open chest'],
     openCrate: ['Открыть ящик', 'Open crate'],

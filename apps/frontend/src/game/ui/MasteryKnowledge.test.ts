@@ -2,11 +2,23 @@ import { type DeityId, prayerAbilityForDeity } from '@my-game-ratata/contracts'
 import { mount } from '@vue/test-utils'
 import { expect, it } from 'vitest'
 
-import { ArcanaStudy } from '@/entities/progression'
-import { FaithKnowledge } from '@/entities/progression'
+import { ArcanaStudy, FaithKnowledge, KnowledgeWindow } from '@/entities/progression'
 
 import { developmentCharacterFixture } from '../testing/developmentFixture'
 import { masteriesFixture } from '../testing/masteryFixture'
+
+it('shows physical keys only on the mastery tips for sneaking and theft', () => {
+    const view = mount(KnowledgeWindow, {
+        props: { player: developmentCharacterFixture(), characters: [], embedded: true },
+    })
+    try {
+        expect(view.find('[data-mastery="shadow"] [data-input-icon="C"]').exists()).toBe(true)
+        expect(view.find('[data-mastery="theft"] [data-input-icon="F"]').exists()).toBe(true)
+        expect(view.findAll('.knowledge-skill [data-input-icon]')).toHaveLength(2)
+    } finally {
+        view.unmount()
+    }
+})
 
 it('explains the learner Magic-three gate and sends teaching only for an eligible learner', async () => {
     const teacher = { ...developmentCharacterFixture('arcanist'), id: 'teacher' }
