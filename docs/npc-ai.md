@@ -194,7 +194,9 @@ Admin port off the proxy.
 The code rate limit uses the socket peer, so a proxy shares a peer limit.
 
 The server prints a four-character code on interactive startup. Type `admin-code`
-in that terminal to generate another. For background processes, run
+in that terminal to generate another. On Windows, start the backend in an
+interactive terminal if you need a code. The background command uses a private
+Unix socket and is unavailable on Windows. On Linux and macOS, run
 `bun run admin:code` with the control socket path printed at startup, using the
 backend's OS account. For the built backend, use `bun dist/backend/adminCode.js`
 with the same path. The code lasts two minutes, works once and expires after
