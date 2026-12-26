@@ -1,0 +1,8 @@
+.kenney-input-prompt {
+    display: inline-block;
+    flex: none;
+    vertical-align: middle;
+    background-image: url('./assets/tilemap_packed.png');
+    background-repeat: no-repeat;
+    image-rendering: pixelated;
+}

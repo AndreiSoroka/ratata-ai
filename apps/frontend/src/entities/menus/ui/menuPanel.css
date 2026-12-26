@@ -75,6 +75,13 @@
     font-size: 18px;
 }
 
+.menu-panel__label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
 .menu-panel__hint {
     margin: 8px 0 0;
     color: var(--ui-light-panel-text);

@@ -1,7 +1,7 @@
 import type { MenuItem } from '../model/menu'
 
 export const menuStoryItems: readonly MenuItem[] = [
-    { id: 'resume', label: 'Вернуться в игру', variant: 'primary' },
+    { id: 'resume', label: 'Вернуться в игру', key: 'Esc', variant: 'primary' },
     { id: 'character', label: 'Персонаж', key: 'P' },
     { id: 'markers', label: 'Метки' },
     { id: 'scenarios', label: 'Сценарии' },

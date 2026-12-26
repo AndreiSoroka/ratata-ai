@@ -5,7 +5,12 @@ import { computed, useId } from 'vue'
 
 import { tGame } from '@/shared/lib/i18n'
 import { UiButton } from '@/shared/ui/common'
-import { FantasyBorder, FantasyDivider } from '@/shared/ui/external'
+import {
+    FantasyBorder,
+    FantasyDivider,
+    isKenneyKeyboardIcon,
+    KenneyInputPrompt,
+} from '@/shared/ui/external'
 import { lightUiColors } from '@/shared/ui/theme'
 
 import type { MenuItem } from '../model/menu'
@@ -27,6 +32,9 @@ function activate(item: MenuItem): void {
 }
 function hintId(index: number): string {
     return `${instanceId}-menu-hint-${index}`
+}
+function buttonLabel(item: MenuItem): string {
+    return item.key ? `${item.label} · ${item.key}` : item.label
 }
 </script>
 
@@ -78,7 +86,10 @@ function hintId(index: number): string {
                                 :variant="item.variant"
                                 :disabled="item.disabled"
                                 :highlighted="highlighted === item.id"
-                                :aria-label="item.ariaLabel"
+                                :aria-label="
+                                    item.ariaLabel ?? (item.key ? buttonLabel(item) : undefined)
+                                "
+                                :aria-keyshortcuts="item.key === 'Esc' ? 'Escape' : item.key"
                                 :aria-pressed="item.pressed"
                                 :aria-describedby="item.hint ? hintId(index) : undefined"
                                 :data-dialog-action="item.id"
@@ -87,7 +98,14 @@ function hintId(index: number): string {
                                 @pointerenter="highlight.enterButton($event, item)"
                                 @click="activate(item)"
                             >
-                                {{ item.label }}{{ item.key ? ` · ${item.key}` : '' }}
+                                <span
+                                    v-if="item.key && isKenneyKeyboardIcon(item.key)"
+                                    class="menu-panel__label"
+                                >
+                                    {{ item.label }}
+                                    <KenneyInputPrompt :icon="item.key" :size="24" label="" />
+                                </span>
+                                <template v-else>{{ buttonLabel(item) }}</template>
                             </UiButton>
                             <p v-if="item.hint" :id="hintId(index)" class="menu-panel__hint">
                                 {{ item.hint }}

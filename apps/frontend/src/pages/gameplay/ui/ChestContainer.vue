@@ -18,14 +18,16 @@ import { dialogActionKeys } from '@/pages/gameplay/model/dialogActionKeys'
 import { gameUiSoundKey } from '@/pages/gameplay/model/gameUiSound'
 import { useEscapeOwner } from '@/pages/gameplay/model/uiEscapeOwners'
 import { focusPanelSurface } from '@/pages/gameplay/model/uiKeyboard'
+import { useChestTakeAll } from '@/pages/gameplay/model/useChestTakeAll'
 import { tGame } from '@/shared/lib/i18n'
 import { darkPanelButtonColors, UiButton, UiFrame } from '@/shared/ui/common'
+import { KenneyInputPrompt } from '@/shared/ui/external'
 
 const props = defineProps<{ chest: ChestContainerSnapshot; player: CharacterSnapshot }>()
 const emit = defineEmits<{ command: [message: ClientMessage]; close: [] }>()
 const panel = ref<HTMLElement>()
 const playUiSound = inject(gameUiSoundKey)
-useEscapeOwner({ active: () => true, escape: () => emit('close'), element: panel })
+useEscapeOwner({ active: () => true, escape: close, element: panel })
 const titleId = useId()
 const focusedId = ref('')
 const isCorpse = computed(() => props.chest.kind === 'corpse')
@@ -41,6 +43,9 @@ const freeSlots = computed(() => Math.max(0, INVENTORY_CAPACITY - props.player.i
 const takeableItems = computed(() =>
     props.chest.items.filter((item) => canAcceptInventoryItem(props.player.inventory, item))
 )
+const canTakeAll = computed(() => takeableItems.value.length > 0 || hasGold.value)
+const hold = useChestTakeAll(panel, () => props.chest.chestId, canTakeAll, takeAll)
+const { remaining } = hold
 const bagItems = computed(() =>
     props.player.inventory.filter(
         (item) =>
@@ -77,7 +82,7 @@ const bagCapacityHint = computed(() => {
 })
 const actionIds = computed(() => [
     ...Array.from(placeableItemIds.value, (id) => `bag:${id}`),
-    ...props.chest.items.map((item) => `chest:${item.instanceId}`),
+    ...takeableItems.value.map((item) => `chest:${item.instanceId}`),
     ...(hasGold.value ? ['chest:gold'] : []),
 ])
 function buttons(): HTMLButtonElement[] {
@@ -101,7 +106,12 @@ function trackFocus(event: FocusEvent): void {
         event.target.dataset.dialogAction ?? `${event.target.dataset.chestPane ?? 'chest'}:`
 }
 function onKeydown(event: KeyboardEvent): void {
-    if (dialogActionKeys(event, panel.value, () => emit('close'))) playUiSound?.('uiSlotSelect')
+    if (hold.keydown(event)) return
+    if (dialogActionKeys(event, panel.value, close)) playUiSound?.('uiSlotSelect')
+}
+function close(): void {
+    hold.cancel()
+    emit('close')
 }
 function take(itemInstanceId: string): void {
     if (takeableItems.value.some((item) => item.instanceId === itemInstanceId))
@@ -112,26 +122,16 @@ function put(itemInstanceId: string): void {
         emit('command', { type: 'put_chest_item', chestId: props.chest.chestId, itemInstanceId })
 }
 function takeAll(): void {
-    if (takeableItems.value.length || hasGold.value)
+    if (canTakeAll.value)
         emit('command', { type: 'take_all_chest_items', chestId: props.chest.chestId })
 }
 function takeGold(): void {
     if (hasGold.value) emit('command', { type: 'take_chest_gold', chestId: props.chest.chestId })
 }
 watch(
-    [
-        () => actionIds.value.join('|'),
-        freeSlots,
-        () => takeableItems.value.map((item) => item.instanceId).join('|'),
-    ] as const,
-    async ([ids], [previousIds], onCleanup) => {
-        let cancelled = false
-        onCleanup(() => {
-            cancelled = true
-        })
+    [() => actionIds.value.join('|'), freeSlots] as const,
+    ([ids], [previousIds]) => {
         const previous = focusedId.value
-        await nextTick()
-        if (cancelled) return
         const current = buttons().find((button) => button.dataset.dialogAction === previous)
         if (current) {
             current.focus()
@@ -147,26 +147,14 @@ watch(
                 .indexOf(previous)
         )
         focusAction(nextIds[Math.min(index, nextIds.length - 1)] ?? side)
-    }
+    },
+    { flush: 'post' }
 )
 onMounted(async () => {
     await nextTick()
-    if ((props.chest.kind ?? 'chest') === 'chest') {
-        const actions = buttons()
-        const first =
-            actions.find((button) => button.dataset.dialogAction === 'all') ??
-            actions.find((button) => button.dataset.dialogAction !== 'close') ??
-            actions[0]
-        first?.focus()
-        return
-    }
-    focusAction(
-        props.chest.items[0]
-            ? `chest:${props.chest.items[0].instanceId}`
-            : hasGold.value
-              ? 'chest:gold'
-              : (actionIds.value[0] ?? 'chest:')
-    )
+    const actions = actionIds.value
+    focusAction(actions.find((id) => id.startsWith('chest:')) ?? actions[0] ?? 'close')
+    hold.onOpen()
 })
 onBeforeUnmount(() => {
     void nextTick(() => {
@@ -185,9 +173,11 @@ onBeforeUnmount(() => {
             tabindex="-1"
             :aria-labelledby="titleId"
             @keydown.stop="onKeydown"
-            @keyup.stop
+            @keyup.stop="hold.keyup"
+            @focusout="hold.cancel"
+            @pointerdown.capture="hold.cancel"
             @pointerdown.stop="focusPanelSurface($event, panel)"
-            @click.stop
+            @click.stop="hold.cancel"
             @focusin="trackFocus"
         >
             <UiFrame variant="window" />
@@ -202,13 +192,8 @@ onBeforeUnmount(() => {
                                   })
                         }}
                     </h2>
-                    <p>
-                        {{
-                            isCorpse
-                                ? tGame('game.world.takeRemainingLoot')
-                                : tGame('game.world.transferBetweenBags')
-                        }}
-                    </p>
+                    <p v-if="isCorpse">{{ tGame('game.world.takeRemainingLoot') }}</p>
+                    <p v-else>{{ tGame('game.world.transferBetweenBags') }}</p>
                 </div>
                 <UiButton
                     size="small"
@@ -221,7 +206,7 @@ onBeforeUnmount(() => {
                             ? tGame('game.world.closeLoot')
                             : tGame('game.world.closeContainer')
                     "
-                    @click="emit('close')"
+                    @click="close"
                 >
                     ×
                 </UiButton>
@@ -280,11 +265,25 @@ onBeforeUnmount(() => {
                         class="chest-take-all"
                         type="button"
                         data-dialog-action="all"
-                        :highlighted="focusedId === 'all' ? true : undefined"
-                        :disabled="!takeableItems.length && !hasGold"
+                        :highlighted="
+                            focusedId === 'all' || remaining !== undefined ? true : undefined
+                        "
+                        :disabled="!canTakeAll"
                         @click="takeAll"
                     >
-                        {{ tGame('game.world.takeAll') }}
+                        <span class="chest-take-all__label">
+                            {{ tGame('game.world.takeAll') }}
+                            <small class="chest-take-all__hint">
+                                {{ tGame('game.world.holdKey') }}
+                                <KenneyInputPrompt icon="F" :size="24" />
+                            </small>
+                        </span>
+                        <span
+                            v-if="canTakeAll && remaining !== undefined"
+                            aria-hidden="true"
+                            class="chest-take-all__progress"
+                            :style="{ animationDuration: `${remaining}ms` }"
+                        />
                     </UiButton>
                 </ChestPane>
             </div>

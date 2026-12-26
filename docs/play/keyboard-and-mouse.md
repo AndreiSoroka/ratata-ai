@@ -36,10 +36,11 @@ Click a hotbar slot to use its action, click an empty slot or right-click a slot
 - In **Inventory**, navigate with the arrow keys or `W` `A` `S` `D`. Move left from the first column of your bag to reach **Equipped**. On a narrow screen, you can also move up from the top row. Use `F` or `Enter` to inspect a slot, then confirm **Unequip** to return its item to your bag. Press `Shift`+`1`–`4` on a focused food item to bind it to a hotbar slot.
 - Select an amulet in the bag to choose **Main hand** or **Off hand**. Check which items will return to the bag before changing weapons. A lock on the off hand means you are holding a two-handed weapon.
 - Select an arrow stack and choose **Use** to set your ammunition. The **Arrows** cell shows how many of that type remain across all stacks. Auto-repeat stops when they run out. Choose another type to resume shooting.
-- Opening a chest focuses **Take all** when available. Release the opening key, then press `F`, `Enter` or `Space` to take what fits. If nothing fits, focus moves to the first available action.
-- In a container, use `←`/`→` to switch between your backpack and the container, then `↑`/`↓` or `W`/`S` to choose an item. Use `F`, `Enter` or `Space` to transfer it.
+- Tap `F` to open a container and focus the first item that fits. If none fits, the window selects gold, an available backpack item or the close button, in that order.
+- Use `←`/`→` or `A`/`D` to switch sides, then `↑`/`↓` or `W`/`S` to choose an item. Tap `F` or press `Enter` or `Space` to transfer the selection.
+- Hold `F` for half a second as you open the container or while it is open to **Take all**. Each stack moves only if it fits in full. You can also click **Take all**.
 - To pass the crown, click **Transfer leadership** next to a party member and confirm their name. Press `Esc` to cancel. See [party and quests](activities.md#trade-and-complete-quests).
-- **Resume game** closes the game menu. **Leave game** returns to sign-in. The world keeps running while the menu is open.
+- In the game menu, press `Esc` to resume, `P` for **Character** or `I` for **Inventory**. **Leave game** returns to sign-in. The world keeps running while the menu is open.
 
 ## Dialogue controls
 

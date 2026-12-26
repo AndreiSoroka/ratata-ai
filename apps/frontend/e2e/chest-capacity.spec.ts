@@ -1,4 +1,9 @@
-import { CHEST_CAPACITY, FARM_SUPPLY_CHESTS, type Vector2 } from '@my-game-ratata/contracts'
+import {
+    CHEST_CAPACITY,
+    type ClientMessage,
+    FARM_SUPPLY_CHESTS,
+    type Vector2,
+} from '@my-game-ratata/contracts'
 import { expect, type Page, test } from '@playwright/test'
 
 import { selectedWorldTarget } from './world-target-ui'
@@ -18,39 +23,73 @@ async function openStockedChest(page: Page, name: string) {
     return openChest(page, chest)
 }
 
-test('regular chest shows the slot limit and updates its count after transfers', async ({
+test('a short F selects one item and holding F takes all once on opening or inside the chest', async ({
     page,
 }) => {
     test.setTimeout(60_000)
-    const { opened, panel, heading } = await openStockedChest(page, 'chest-slots')
+    const takes: ClientMessage[] = []
+    page.on('websocket', (socket) => {
+        if (new URL(socket.url()).pathname !== '/ws') return
+        socket.on('framesent', ({ payload }) => {
+            if (typeof payload !== 'string') return
+            const command = JSON.parse(payload) as ClientMessage
+            if (command.type === 'take_all_chest_items' || command.type === 'take_chest_item')
+                takes.push(command)
+        })
+    })
+    const chest = await openStockedChest(page, 'chest-slots')
+    const { opened, panel, heading } = chest
+    const { chestId } = opened
     const all = panel.getByRole('button', { name: 'Забрать всё' })
-    await expect(all).toBeFocused()
-    await expect(all).toHaveAttribute('data-highlighted', 'true')
+    await expect(all).toContainText('Удерживайте')
     const item = opened.items[0]!
-    await panel.locator(`[data-dialog-action="chest:${item.instanceId}"]`).click()
-    await expect(heading).toHaveText(`Сундук ${opened.items.length - 1} / ${CHEST_CAPACITY}`)
+    const first = panel.locator(`[data-dialog-action="chest:${item.instanceId}"]`)
+    await expect(first).toBeFocused()
+    await closeAndSelectChest(page, chestId)
+    await page.keyboard.press('f')
+    await expect(first).toBeFocused()
+    await expect(heading).toHaveText(`Сундук ${opened.items.length} / ${CHEST_CAPACITY}`)
+    expect(takes).toEqual([])
 
+    await page.keyboard.press('f')
+    await expect(heading).toHaveText(`Сундук ${opened.items.length - 1} / ${CHEST_CAPACITY}`)
     await panel.locator(`[data-dialog-action="bag:${item.instanceId}"]`).click()
     await expect(heading).toHaveText(`Сундук ${opened.items.length} / ${CHEST_CAPACITY}`)
-    await page.keyboard.press('Escape')
-    await expect(panel).toHaveCount(0)
-    await expect
-        .poll(() => page.evaluate(() => window.__ratataTest!.getState().snapshot?.chest))
-        .toBeNull()
-    await selectChest(page, opened.chestId)
+
+    await page.keyboard.press('d')
+    await page.keyboard.press('Home')
+    await expect(panel.locator('[data-dialog-action^="chest:"]:enabled').first()).toBeFocused()
+    await holdToTakeAllAndRestore(page, chest)
+    await closeAndSelectChest(page, chestId)
+    await holdToTakeAllAndRestore(page, chest)
+    expect(takes).toEqual([
+        { type: 'take_chest_item', chestId, itemInstanceId: item.instanceId },
+        { type: 'take_all_chest_items', chestId },
+        { type: 'take_all_chest_items', chestId },
+    ])
+})
+
+async function holdToTakeAllAndRestore(
+    page: Page,
+    { opened, panel, heading }: Awaited<ReturnType<typeof openStockedChest>>
+) {
     await page.keyboard.down('f')
-    await expect(all).toBeFocused()
-    await page.keyboard.down('f')
-    await page.keyboard.up('f')
-    await expect(heading).toHaveText(`Сундук ${opened.items.length} / ${CHEST_CAPACITY}`)
-    await page.keyboard.press('f')
-    await expect(heading).toHaveText(`Сундук 0 / ${CHEST_CAPACITY}`)
+    try {
+        await expect(heading).toHaveText(`Сундук 0 / ${CHEST_CAPACITY}`)
+        await page.keyboard.down('f') // Auto-repeat after the transfer.
+    } finally {
+        await page.keyboard.up('f')
+    }
     for (const entry of opened.items)
         await panel.locator(`[data-dialog-action="bag:${entry.instanceId}"]`).click()
     await expect(heading).toHaveText(`Сундук ${opened.items.length} / ${CHEST_CAPACITY}`)
-})
+}
 
-async function selectChest(page: Page, id: string) {
+async function closeAndSelectChest(page: Page, id: string) {
+    await page.keyboard.press('Escape')
+    await expect
+        .poll(() => page.evaluate(() => window.__ratataTest!.getState().snapshot?.chest))
+        .toBeNull()
     await page.locator('canvas[data-game-canvas=true]').focus()
     const selected = selectedWorldTarget(page)
     const limit = await page.evaluate(() => window.__ratataTest!.observe().targets.length + 1)
@@ -74,7 +113,7 @@ test.describe('mobile chest', () => {
         const { opened, panel, heading } = await openStockedChest(page, 'chest-tap')
         await page.setViewportSize({ width: 390, height: 844 })
         const all = panel.getByRole('button', { name: 'Забрать всё' })
-        await expect(all).toBeFocused()
+        await expect(panel.locator('[data-dialog-action^="chest:"]:enabled').first()).toBeFocused()
         await expect(all).toBeInViewport()
         await all.tap()
         await expect(heading).toHaveText(`Сундук 0 / ${CHEST_CAPACITY}`)

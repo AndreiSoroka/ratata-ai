@@ -6,8 +6,9 @@
 
 Stand within reach, face the chest and press **F** or tap **Open chest**. Your bag is on the left
 and the contents are on the right. Click or tap an item to move it, or use the [container shortcuts](keyboard-and-mouse.md#menus-and-inventory).
-**Take all** is highlighted on opening if anything fits. Release the opening key and press **F**,
-**Enter** or **Space**, or tap **Take all**. Anything that does not fit stays in the chest.
+The first item that fits is selected. Tap **F** again to take it. To take everything that fits,
+hold **F** for half a second as you open the chest or while it is open. You can also tap
+**Take all**. Stacks that do not fit stay in the chest.
 Moving out of reach closes the window.
 
 Use **Search body** or **Search [name]** on a corpse. You can take remaining items and use

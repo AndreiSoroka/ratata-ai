@@ -4,12 +4,23 @@ import { computed, ref, watch } from 'vue'
 import { focusWorldInput } from '@/game/ui/keyboardOwnership'
 
 import { useCartographyShortcut } from './cartographyView'
+import { provideChestOpeningKey } from './chestOpeningKey'
 import type { useGameplaySession } from './useGameplaySession'
 
 export function useGameplaySurface(session: ReturnType<typeof useGameplaySession>) {
     const { connectionRecovery, gameMenu, gameWindows, isStarted, snapshot, status, windows } =
         session
     const nearbyTargetKey = ref<string>()
+    const openingKey = provideChestOpeningKey()
+    watch(
+        [
+            status,
+            () => session.localCharacter.value?.id,
+            () => session.localCharacter.value?.alive,
+            () => snapshot.value?.location?.id,
+        ],
+        openingKey.cancel
+    )
     const surfaceInert = computed(() =>
         Boolean(connectionRecovery.value || gameMenu.open.value || windows.characterOpen.value)
     )
@@ -41,6 +52,7 @@ export function useGameplaySurface(session: ReturnType<typeof useGameplaySession
     )
 
     function interact(command: ClientMessage): void {
+        if (command.type === 'open_chest') openingKey.request(command.chestId)
         if (command.type === 'world_interact') {
             const object = snapshot.value?.adventure?.worldObjects?.find(
                 ({ id }) => id === command.objectId

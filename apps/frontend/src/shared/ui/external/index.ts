@@ -18,3 +18,10 @@ export {
     type FantasyPanelVariant,
 } from './fantasy-ui-borders/panel'
 export { kenneyCartographySymbols, KenneyParchment } from './kenney-cartography'
+export {
+    isKenneyKeyboardIcon,
+    type KenneyInputIcon,
+    KenneyInputPrompt,
+    type KenneyInputPromptProps,
+    type KenneyKeyboardIcon,
+} from './kenney-input-prompts-pixel'

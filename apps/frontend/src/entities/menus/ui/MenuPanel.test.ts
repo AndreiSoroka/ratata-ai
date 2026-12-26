@@ -10,14 +10,19 @@ const items: readonly MenuItem[] = [
     { id: 'leave', label: 'Выйти из игры', variant: 'danger' },
 ]
 
-it('renders data-driven actions with key text, accessibility and exactly one emitted id', async () => {
+it('renders shortcuts as accessible button labels with decorative icons and emits one id', async () => {
     const onAction = vi.fn<(id: string) => void>()
     const view = mount(MenuPanel, { props: { items, onAction } })
     try {
         expect(view.element.tagName).toBe('DIV')
         expect(view.get('h2').text()).toBe('Игровое меню')
         expect(view.findAll('button')).toHaveLength(4)
-        expect(view.get('[data-dialog-action="character"]').text()).toBe('Персонаж · P')
+        const character = view.get('[data-dialog-action="character"]')
+        expect(character.text()).toBe('Персонаж')
+        expect(character.attributes('aria-label')).toBe('Персонаж · P')
+        expect(character.attributes('aria-keyshortcuts')).toBe('P')
+        expect(character.get('[data-input-icon="P"]').attributes('aria-hidden')).toBe('true')
+        expect(view.findAll('[data-input-icon]')).toHaveLength(1)
         const sound = view.get('[data-dialog-action="sound"]')
         expect(sound.attributes('aria-label')).toBe('Без звука')
         expect(sound.attributes('aria-pressed')).toBe('true')
@@ -31,6 +36,28 @@ it('renders data-driven actions with key text, accessibility and exactly one emi
         expect(view.get('[data-fantasy-border="border-014"]').classes()).toContain(
             'menu-panel__inner'
         )
+    } finally {
+        view.unmount()
+    }
+})
+
+it('keeps custom accessible names and falls back to text for key combinations', () => {
+    const view = mount(MenuPanel, {
+        props: {
+            items: [
+                { id: 'back', label: 'Назад', key: 'Esc', ariaLabel: 'Закрыть меню' },
+                { id: 'next', label: 'Дальше', key: 'Shift+P' },
+            ],
+        },
+    })
+    try {
+        const back = view.get('[data-dialog-action="back"]')
+        expect(back.attributes('aria-label')).toBe('Закрыть меню')
+        expect(back.attributes('aria-keyshortcuts')).toBe('Escape')
+        expect(back.find('[data-input-icon="Esc"]').exists()).toBe(true)
+        const next = view.get('[data-dialog-action="next"]')
+        expect(next.text()).toBe('Дальше · Shift+P')
+        expect(next.find('[data-input-icon]').exists()).toBe(false)
     } finally {
         view.unmount()
     }

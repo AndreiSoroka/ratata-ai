@@ -17,6 +17,7 @@ export const containerMessages = {
     tub: ['Кадка', 'Tub'],
     tubLower: ['кадка', 'tub'],
     tubPrepositional: ['кадке', 'tub'],
+    holdKey: ['Удерживайте', 'Hold'],
     openBarrel: ['Открыть бочку', 'Open barrel'],
     openChest: ['Открыть сундук', 'Open chest'],
     openCrate: ['Открыть ящик', 'Open crate'],

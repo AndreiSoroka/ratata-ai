@@ -4,7 +4,7 @@ import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref } from 'vue
 
 import { type MenuItem, MenuPanel, type MenuPanelHandle } from '@/entities/menus'
 import { gameLocale, gameLocaleNames, gameLocales, setGameLocale, tGame } from '@/shared/lib/i18n'
-import { menuKeyboardInput } from '@/shared/lib/input'
+import { menuKeyboardInput, reservedShortcut } from '@/shared/lib/input'
 
 import {
     isAudioMuted,
@@ -39,7 +39,13 @@ const muted = ref(isAudioMuted())
 const forcedMute = isAudioMuteForced()
 const npcVoiceEnabled = ref(!forcedMute && isNpcVoiceEnabled())
 const items = computed<readonly MenuItem[]>(() => [
-    { id: 'resume', label: tGame('game.menu.resume'), variant: 'primary' },
+    {
+        id: 'resume',
+        label: tGame('game.menu.resume'),
+        key: 'Esc',
+        ariaLabel: tGame('game.menu.resume'),
+        variant: 'primary',
+    },
     {
         id: 'character',
         label: tGame('game.menu.character'),
@@ -127,21 +133,16 @@ onBeforeUnmount(unsubscribeAudio)
 onBeforeUnmount(unsubscribeNpcVoice)
 useEscapeOwner({ active: () => true, escape: () => emit('resume'), element: panel, priority: 200 })
 function keydown(event: KeyboardEvent): void {
-    if (event.defaultPrevented) return
+    if (reservedShortcut(event)) return
     if (event.code === 'Escape' || event.key === 'Escape') {
         event.preventDefault()
         if (!event.repeat) emit('resume')
         return
     }
-    if (
-        event.code === 'KeyI' &&
-        !event.isComposing &&
-        !event.altKey &&
-        !event.ctrlKey &&
-        !event.metaKey
-    ) {
+    const shortcut = items.value.find(({ key }) => key && event.code === `Key${key}`)
+    if (shortcut) {
         event.preventDefault()
-        if (!event.repeat && props.inventoryAvailable) activate('inventory')
+        if (!event.repeat && !shortcut.disabled) activate(shortcut.id)
         return
     }
     menuKeyboardInput(event, (command) => {
