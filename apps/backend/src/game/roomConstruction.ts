@@ -10,7 +10,13 @@ import type {
 import type { AdventureService } from './adventure'
 import type { GameCharacter } from './character'
 import { practiceFor } from './constructionPractice'
-import { deliver, refreshSite, type Site } from './constructionSite'
+import {
+    deliver,
+    type PlotBroadcast,
+    plotsForObserver,
+    refreshSite,
+    type Site,
+} from './constructionSite'
 import { ConstructionWork, present } from './constructionWork'
 import { distance } from './math'
 import { inReach } from './plotAccess'
@@ -70,7 +76,7 @@ export class RoomConstruction {
     public stop(actor: GameCharacter) {
         this.work.stop(actor)
     }
-    public view(actor: GameCharacter, now: number) {
+    public view(actor: GameCharacter, now: number, broadcast?: PlotBroadcast) {
         const construction: ConstructionSnapshot = { ...practiceFor(actor) }
         const feedback = this.feedback.get(actor)
         if (feedback !== undefined) {
@@ -84,9 +90,7 @@ export class RoomConstruction {
         if (working !== undefined) {
             construction.working = working
         }
-        const plots = [...this.sites.values()]
-            .filter((s) => s.plot.locationId === actor.locationId)
-            .map(({ plot }) => ({ ...plot, canEdit: hasDeed(actor, plot.id) }))
+        const plots = plotsForObserver(this.sites.values(), actor, broadcast)
         return { plots, construction }
     }
     public handle(actor: GameCharacter, message: PlotCommand, now: number) {

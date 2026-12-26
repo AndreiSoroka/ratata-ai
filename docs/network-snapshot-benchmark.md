@@ -1,5 +1,59 @@
 # Snapshot network benchmark
 
+## Adaptive cadence on 2026-12-26
+
+`bun run benchmark:snapshots --quick` compares the same 720 simulation steps
+with eight visible actors and one connection. Each delta stream includes its
+initial full frame and one staggered keyframe. The byte counts below include
+WebSocket headers and independent DEFLATE compression on Bun 1.4.4 for Windows.
+The fixed-rate delta stream sent 720 frames in every case.
+
+| Scene                                 | Adaptive frames | Fixed delta bytes | Adaptive delta bytes |
+| ------------------------------------- | --------------: | ----------------: | -------------------: |
+| Idle                                  |             145 |            95,410 |               32,225 |
+| Idle with cooldowns                   |             145 |           166,798 |               46,455 |
+| Neighbors walking with periodic turns |             378 |           180,891 |              104,783 |
+| Owner and neighbors walking           |             720 |           186,216 |              186,238 |
+| Combat including pauses               |             628 |           150,498 |              141,216 |
+
+Stream IDs and periodic keyframe offsets vary between runs. The native Bun
+loopback check matched the estimated sizes of the first ten full frames and
+the first ten fixed-rate delta frames. The room benchmark measures the usual
+simulation loop, including the camera and data shared across viewers.
+
+## Five players in the same city
+
+On 2026-12-26, `bun run benchmark:room` with seed `grave-lifecycle-19` ran 60
+warmup steps and 200 measured steps with normal viewport commands. The
+five-player room had 222 actors across the world. The following run used no
+parallel tests, browser rendering, WebSocket compression or network I/O.
+
+| Players | Mean tick (ms) | P95 (ms) | Snapshot work per tick (ms) | Ticks over 50 ms | Snapshots per player |
+| ------: | -------------: | -------: | --------------------------: | ---------------: | -------------------: |
+|       1 |           6.71 |     9.41 |                        2.29 |                0 |                   85 |
+|       5 |          14.15 |    17.77 |                        8.11 |                0 |                76–85 |
+
+With five cameras, `bun run benchmark:workers` compared independent versus
+shared preparation of the same observer views. Mean projection time fell
+from 8.63 to 4.76 ms across all five players. The encoder then replayed the
+same 100 batches after 20 warmup batches, checking the result against the
+synchronous stream. Each worker held its own stream baselines. A batch
+completed when the main thread received all output, including any full frames.
+
+| Workers | Main thread submission or local encoding (ms) | All packets ready (ms) | P95 ready (ms) |
+| ------: | --------------------------------------------: | ---------------------: | -------------: |
+|       0 |                                          2.91 |                   2.91 |           4.61 |
+|       1 |                                          1.52 |                   4.29 |           6.29 |
+|       2 |                                          1.61 |                   3.03 |           4.63 |
+|       4 |                                          1.78 |                   2.79 |           4.01 |
+
+The small four-worker improvement varied with machine load. The live encoder
+remains synchronous so that successful socket writes, resyncs and stop
+acknowledgements stay ordered. Repeat on the deployment hardware before
+considering a worker pool. These are local samples, not latency guarantees.
+
+## Initial rollout of deltas
+
 Measured 2026-11-24.
 
 Run: `bun scripts/snapshot-network-benchmark.ts` (or `bun run benchmark:snapshots`).

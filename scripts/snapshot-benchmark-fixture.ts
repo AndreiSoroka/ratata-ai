@@ -16,7 +16,8 @@ import { GameRoom } from '../apps/backend/src/game/room'
 import type { RoomSocket } from '../apps/backend/src/game/roomMessaging'
 import { projectViewport } from '../apps/backend/src/game/viewportProjection'
 
-export type BenchmarkScenario = 'idle-timers' | 'walking' | 'combat'
+export type BenchmarkScenario =
+    'idle' | 'idle-timers' | 'remote-walking' | 'walking' | 'combat'
 
 interface FixtureRoom {
     characters: Map<string, GameCharacter>
@@ -77,9 +78,16 @@ export function createBenchmarkFixture(actorCount: number) {
 
     function step(frame: number, scenario: BenchmarkScenario) {
         now += 50
-        if (scenario === 'walking') {
+        if (scenario === 'idle-timers' && frame === 0) {
+            for (const actor of actors.slice(1))
+                actor.combat.readyAt = 1_040_000
+        }
+        if (
+            (scenario === 'walking' || scenario === 'remote-walking') &&
+            frame % 20 === 0
+        ) {
             const axis = { x: Math.floor(frame / 20) % 2 === 0 ? 1 : -1, y: 0 }
-            command({ type: 'move_input', axis })
+            if (scenario === 'walking') command({ type: 'move_input', axis })
             for (const actor of actors.slice(1)) actor.setMoveInput(axis)
         }
         if (scenario === 'combat' && frame % 20 === 0) {
@@ -161,7 +169,6 @@ function fixtureActors(hero: GameCharacter, count: number): GameCharacter[] {
                 ? { trainingTarget: { areaId: 'snapshot-benchmark' } }
                 : {}),
         })
-        actor.combat.readyAt = 1_040_000
         return actor
     })
 }

@@ -153,6 +153,10 @@ describe('local manual stop correction', () => {
         expect(motion.position('hero')?.x).toBe(83)
         motion.frame(370)
         expect(motion.position('hero')?.x).toBe(83)
+        // A pre-release frame can arrive even after the 300 ms fallback.
+        observe(380, { position: { x: 86, y: 80 } })
+        motion.frame(399)
+        expect(motion.position('hero')?.x).toBe(86)
         observe(
             400,
             { position: { x: 84, y: 80 }, velocity: { x: 0, y: 0 } },

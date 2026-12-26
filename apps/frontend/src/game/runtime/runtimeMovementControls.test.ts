@@ -9,6 +9,25 @@ const key = (code: string, repeat = false) =>
     new KeyboardEvent('keydown', { code, repeat, cancelable: true })
 
 describe('shared movement commands', () => {
+    it('sends each changed axis once and cancels control separately only on a neutral key press', () => {
+        const commands: ClientMessage[] = []
+        const controls = new RuntimeMovementControls((command) => {
+            commands.push(controls.prepareCommand(command))
+        })
+        controls.move('KeyD')
+        controls.move('ArrowRight')
+        controls.keyUp('KeyD')
+        controls.move('KeyA')
+        controls.keyUp('ArrowRight')
+        controls.keyUp('KeyA')
+        expect(commands).toEqual([
+            { type: 'move_input', axis: { x: 1, y: 0 } },
+            { type: 'cancel_control' },
+            { type: 'move_input', axis: { x: 0, y: 0 } },
+            { type: 'move_input', axis: { x: -1, y: 0 } },
+            { type: 'move_input', axis: { x: 0, y: 0 } },
+        ])
+    })
     it('ignores both Shift keys and keeps sneak and dash as separate explicit actions', () => {
         const send = vi.fn<(command: ClientMessage) => void>()
         const controls = new RuntimeMovementControls(send)

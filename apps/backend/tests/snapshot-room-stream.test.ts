@@ -6,7 +6,10 @@ import { parseClientMessage } from '../src/game/messages'
 import { RewardReservations } from '../src/game/rewardReservations'
 import { GameRoom } from '../src/game/room'
 import type { RoomSocket } from '../src/game/roomMessaging'
+import type { SnapshotBroadcast } from '../src/game/roomSnapshot'
 import { snapshotStream } from '../src/game/snapshotStreamState'
+import { hasQueuedStopCorrection } from '../src/game/stopCorrectionJournal'
+import { enableHerbalism } from './herbalismTestFixture'
 import { joinScenarioRoom } from './scenarioRoomHelpers'
 
 const rooms: GameRoom[] = []
@@ -83,6 +86,37 @@ it('projects spendable units only in the owning player’s bag', () => {
     })
 })
 
+it('reuses raw location data within one broadcast and projects each observer separately', () => {
+    const room = roomFixture()
+    const { actor: expert } = joinScenarioRoom(room, 'Herbalist')
+    const { actor: novice } = joinScenarioRoom(room, 'Apprentice')
+    novice.position = { ...expert.position }
+    enableHerbalism(expert)
+    expert.inventory.push(createItemInstance('magical_herb'))
+    novice.inventory.push(createItemInstance('magical_herb'))
+    const view = (id: string, cache?: SnapshotBroadcast) =>
+        room.snapshot(1000, expert.locationId, id, cache)
+    const expected = [view(expert.id), view(novice.id)]
+    const resources = vi.spyOn(room.adventureForWorkers(), 'resourceSnapshot')
+    const cache: SnapshotBroadcast = {
+        characters: new Map(),
+        locations: new Map(),
+    }
+    const actual = [view(expert.id, cache), view(novice.id, cache)]
+    expect(resources).toHaveBeenCalledTimes(1)
+    expect(actual).toEqual(expected)
+    expect(
+        actual[1]?.characters.find(({ id }) => id === expert.id)?.inventory
+    ).toEqual([])
+    expect(
+        actual[1]?.characters.find(({ id }) => id === novice.id)?.inventory
+    ).toContainEqual(expect.objectContaining({ itemId: 'unknown_herb' }))
+    expect(expert.snapshot(1000, false).inventory).toEqual([])
+    view(expert.id, { characters: new Map(), locations: new Map() })
+    expect(resources).toHaveBeenCalledTimes(2)
+    resources.mockRestore()
+})
+
 it('strips fabricated resync ownership and requires a joined socket', () => {
     expect(
         parseClientMessage(
@@ -130,6 +164,45 @@ it('schedules fresh resync on the next normal tick even while a joined actor is 
         )?.alive
     ).toBe(false)
     expect(snapshotStream(player.socket).pendingResync).toBe(false)
+})
+
+it('answers a replayed stop on the next tick even if its receipt is identical', () => {
+    const room = roomFixture()
+    const player = joinScenarioRoom(room, 'Replay stop')
+    const { socket, actor } = player
+    player.send({
+        type: 'set_viewport',
+        locationId: actor.locationId,
+        bounds: { left: 0, top: 0, right: 16, bottom: 16 },
+    })
+    vi.advanceTimersByTime(50)
+    const stream = snapshotStream(socket)
+    const stop = {
+        type: 'move_input',
+        axis: { x: 0, y: 0 },
+        stopCorrection: {
+            id: 1,
+            streamId: stream.streamId,
+            seq: stream.seq,
+            position: { ...actor.position },
+        },
+    } as const
+    player.send(stop)
+    vi.advanceTimersByTime(50)
+    expect(stream.baseline?.stopCorrection).toEqual({
+        id: 1,
+        status: 'rejected',
+    })
+    const first = stream.seq
+    player.send(stop)
+    expect(hasQueuedStopCorrection(socket, actor)).toBe(true)
+    vi.advanceTimersByTime(50)
+    expect(stream.seq).toBe(first + 1)
+    expect(hasQueuedStopCorrection(socket, actor)).toBe(false)
+    expect(stream.baseline?.stopCorrection).toEqual({
+        id: 1,
+        status: 'rejected',
+    })
 })
 
 it('reuses raw non-owner snapshots within one tick and keeps each player view private', () => {

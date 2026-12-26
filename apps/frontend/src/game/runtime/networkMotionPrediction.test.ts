@@ -1,9 +1,144 @@
-import type { CharacterSnapshot } from '@my-game-ratata/contracts'
-import { expect, it } from 'vitest'
+import type { CharacterSnapshot, StopCorrectionReceipt } from '@my-game-ratata/contracts'
+import { describe, expect, it } from 'vitest'
 
 import { characterFixture, worldFixture } from '../testing/characterFixture'
 import { NetworkMotion } from './networkMotion'
 import { OwnerMotionLead } from './ownerMotionLead'
+
+function ownerWalk(rtt?: number, mode: 'walking' | 'sneaking' = 'walking') {
+    const motion = new NetworkMotion()
+    const map = {
+        width: 100,
+        height: 100,
+        tileWidth: 16,
+        tileHeight: 16,
+        solid: Array<boolean>(10_000).fill(false),
+    }
+    motion.setMap(map)
+    const axis = { x: 1, y: 0 }
+    const down = (rtt ?? 0) / 2
+    motion.setTiming({
+        tickMs: 50,
+        manualAxis: () => axis,
+        estimateReceiptTime: (t) => (rtt === undefined ? undefined : t + 1000 + down),
+    })
+    function observe(time: number, x: number, dx: number, stopCorrection?: StopCorrectionReceipt) {
+        const character = characterFixture('hero', {
+            position: { x, y: 80 },
+            velocity: { x: dx, y: 0 },
+            animation: { action: dx ? 'walk' : 'idle', startedAt: 1000 },
+            movement: { mode, dashing: false, dashCooldownMsLeft: 0 },
+        })
+        const seq = time / 50
+        motion.observe(
+            {
+                ...worldFixture([character], 1000 + time),
+                tick: seq + 1,
+                stepMs: 50,
+                ...(stopCorrection && { stopCorrection }),
+            },
+            time + down,
+            'hero',
+            { streamId: 1, seq }
+        )
+    }
+    function draw(time: number) {
+        motion.frame(time + down)
+        const position = motion.position('hero')!
+        motion.recordDrawnOwner(position)
+        return position.x
+    }
+    return { motion, map, axis, observe, draw, down }
+}
+
+describe.each([20, 30, 60, 120])('owner rendering at %i FPS', (fps) => {
+    it.each([
+        { mode: 'walking', rtt: undefined },
+        { mode: 'walking', rtt: 0 },
+        { mode: 'walking', rtt: 85 },
+        { mode: 'walking', rtt: 250 },
+        { mode: 'sneaking', rtt: undefined },
+        { mode: 'sneaking', rtt: 85 },
+    ] as const)('keeps steady $mode with $rtt ms calibration', ({ mode, rtt }) => {
+        const { observe, draw } = ownerWalk(rtt, mode)
+        const speed = mode === 'walking' ? 0.09 : 0.045
+        const lead = mode === 'walking' ? Math.min(100, rtt ?? 0) : 0
+        let next = 0
+        let maxError = 0
+        for (let frame = 0; frame <= fps * 2; frame++) {
+            const time = (1000 * frame) / fps
+            while (next <= time) {
+                observe(next, 80 + next * speed, 50 * speed)
+                next += 50
+            }
+            const x = draw(time)
+            // After the lead has ramped up, verify each drawn position, including packet frames.
+            if (time >= 500)
+                maxError = Math.max(maxError, Math.abs(x - (80 + (time + lead) * speed)))
+        }
+        expect(maxError).toBeLessThan(1e-6)
+    })
+})
+
+it('shows a partial first step and keeps up for a 590 ms press with a snapshot before every draw', () => {
+    const { observe, draw, axis } = ownerWalk()
+    axis.x = 0
+    observe(200, 80, 0)
+    expect(draw(200)).toBe(80)
+    axis.x = 1
+    expect(draw(210)).toBe(80)
+    observe(250, 83.6, 3.6)
+    let displayed = draw(250)
+    expect(displayed).toBeCloseTo(83.6)
+    for (let t = 300; t <= 800; t += 50) {
+        observe(t, 80 + (t - 210) * 0.09, 4.5)
+        const x = draw(t)
+        expect(x).toBeGreaterThan(displayed)
+        displayed = x
+    }
+    expect(displayed - 80).toBeCloseTo(590 * 0.09, 2)
+})
+
+it.each([1, -1])(
+    'ignores the stale walking vector when restarting in direction %i before the receipt',
+    (direction) => {
+        const { motion, axis, observe, draw, down } = ownerWalk(90)
+        for (let t = 0; t <= 1000; t += 50) {
+            observe(t, 80 + t * 0.09, 4.5)
+            draw(t)
+        }
+        axis.x = 0
+        const stopped = motion.beginStop('hero', 1, 1000 + down)!.position.x
+        expect(stopped).toBeCloseTo(178.1)
+        expect(draw(1010)).toBe(stopped)
+        axis.x = direction
+        motion.cancelStop()
+        expect(draw(1020)).toBe(stopped)
+        observe(1050, 174.5, 4.5)
+        expect(draw(1050)).toBe(stopped)
+        expect(draw(1090)).toBe(stopped)
+        observe(1100, stopped, 0, { id: 1, status: 'accepted' })
+        expect(draw(1100)).toBe(stopped)
+        observe(1150, stopped + direction * 3.6, direction * 3.6)
+        expect((draw(1150) - stopped) * direction).toBeGreaterThanOrEqual(3.6 - 1e-6)
+    }
+)
+
+it('clips owner continuation at a wall and moves away on a confirmed reversal', () => {
+    const { map, observe, draw, axis } = ownerWalk()
+    map.solid[5 * map.width + 6] = true
+    observe(0, 89.5, 4.5)
+    draw(0)
+    observe(50, 94, 4.5)
+    expect(draw(50)).toBeCloseTo(94)
+    expect(draw(90)).toBeLessThan(96)
+    observe(100, 94, 0)
+    draw(100)
+    axis.x = -1
+    observe(150, 89.5, -4.5)
+    expect(draw(150)).toBeCloseTo(89.5)
+    expect(draw(180)).toBeCloseTo(86.8)
+})
 
 it.each([
     [20, 80],

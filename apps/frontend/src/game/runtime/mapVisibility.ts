@@ -5,6 +5,7 @@ import type {
     ViewportBounds,
     WorldObjectBounds,
     WorldObjectSnapshot,
+    WorldSnapshot,
 } from '@my-game-ratata/contracts'
 import { interactionApproachPoints, plotCatalog } from '@my-game-ratata/contracts'
 
@@ -63,6 +64,34 @@ export function readMapVisibility(map: VisibilitySource): MapVisibility {
         tileHeight: map.tileheight,
         solid,
         resourceBase: solid.map((blocked, index) => blocked && !resourceCells[index]),
+    }
+}
+
+/** The delta decoder shares unchanged branches. Never retain a whole snapshot for this check. */
+export function createObstacleUpdater(map: MapVisibility) {
+    let previous:
+        | {
+              nodes?: readonly AdventureResourceNode[]
+              viewBounds?: ViewportBounds
+              objects?: readonly WorldObjectSnapshot[]
+              plots?: readonly PlotSnapshot[]
+          }
+        | undefined
+    return ({ adventure, viewBounds, plots }: WorldSnapshot): boolean => {
+        const nodes = adventure?.resourceNodes
+        const objects = adventure?.worldObjects
+        // Dungeon reveals invalidate the signature even when the dynamic objects are unchanged.
+        if (
+            previous &&
+            map.obstacleSignature !== undefined &&
+            previous.nodes === nodes &&
+            previous.viewBounds === viewBounds &&
+            previous.objects === objects &&
+            previous.plots === plots
+        )
+            return false
+        previous = { nodes, viewBounds, objects, plots }
+        return updateObstacleVisibility(map, nodes ?? [], viewBounds, objects, plots)
     }
 }
 

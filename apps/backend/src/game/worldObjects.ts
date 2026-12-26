@@ -3,7 +3,6 @@ import {
     authoredRussian,
     type GameEventPayload,
     isStorageKind,
-    wallFixtureApproach,
     type WorldObjectSnapshot,
 } from '@my-game-ratata/contracts'
 
@@ -14,16 +13,17 @@ import type { CityWorldState } from './cityWorldState'
 import { useDebugMasteryStone } from './debugMasteryStone'
 import type { NavigationService } from './navigation'
 import { setAuthoredNotice, setNotice } from './notices'
-import { snapshotDoor } from './plotDoors'
 import { nextSpeechId } from './speechReceipts'
 import { revealOnNoise } from './stealth'
 import { parkCart } from './worldCart'
 import { loadWorldObjects, type WorldObjectDefinition } from './worldObjectData'
 import { worldObjectCenter } from './worldObjectGeometry'
+import { canInteractWithWorldObject as canInteract } from './worldObjectReach'
 import {
-    canInteractWithWorldObject as canInteract,
-    isWallFixture,
-} from './worldObjectReach'
+    commonWorldObject,
+    projectWorldObjects,
+    type WorldObjectView,
+} from './worldObjectSnapshot'
 import { takeWallTorch } from './worldTorch'
 import { isPond, WorldWater } from './worldWater'
 
@@ -80,51 +80,35 @@ export class WorldObjects {
 
     public snapshot(
         locationId: string,
-        workstationStatus: (
-            object: WorldObjectDefinition
-        ) => Pick<WorldObjectSnapshot, 'furnace' | 'oven'> = ({ kind }) =>
-            kind === 'furnace' ? { furnace: { status: 'idle' } } : {},
-        viewer?: GameCharacter
+        view?: WorldObjectView
     ): WorldObjectSnapshot[] {
         const navigation = this.navigationForLocation?.(locationId)
-        return this.inLocation(locationId)
-            .filter(
-                (object) =>
-                    !isStorageKind(object.kind) &&
-                    (object.kind !== 'door' ||
-                        navigation === undefined ||
-                        navigation.door(object.id) !== undefined)
-            )
-            .map((object) => ({
-                id: object.id,
-                kind: object.kind,
-                ...(object.nameMessage === undefined
-                    ? { name: object.name }
-                    : { nameMessage: object.nameMessage }),
-                bounds: { ...object.bounds },
-                ...(object.interactionAreas === undefined
-                    ? {}
-                    : {
-                          interactionAreas: object.interactionAreas.map(
-                              (area) => ({
-                                  ...area,
-                              })
-                          ),
-                      }),
-                ...(isWallFixture(object)
-                    ? {
-                          wallMounted: true as const,
-                          position: wallFixtureApproach(object.bounds),
-                      }
-                    : { position: worldObjectCenter(object.bounds) }),
-                depleted: this.takenTorches.has(object.id),
-                ...snapshotDoor(object, navigation, viewer),
-                ...this.bellSnapshot(object),
-                ...workstationStatus(object),
-                ...(object.masteryStone === undefined
-                    ? {}
-                    : { masteryStone: { ...object.masteryStone } }),
-            }))
+        const broadcast = view?.broadcast
+        const objects =
+            broadcast?.worldObjects ??
+            this.inLocation(locationId)
+                .filter(
+                    (object) =>
+                        !isStorageKind(object.kind) &&
+                        (object.kind !== 'door' ||
+                            navigation === undefined ||
+                            navigation.door(object.id) !== undefined)
+                )
+                .map((object) =>
+                    commonWorldObject(
+                        object,
+                        navigation,
+                        this.takenTorches.has(object.id),
+                        this.bellSnapshot(object),
+                        view?.furnaceStatus
+                    )
+                )
+        if (broadcast !== undefined) {
+            broadcast.worldObjects = objects
+        }
+        return view === undefined
+            ? objects
+            : projectWorldObjects(objects, navigation, view)
     }
 
     public workstation(

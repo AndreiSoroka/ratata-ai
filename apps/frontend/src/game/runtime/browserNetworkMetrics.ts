@@ -1,4 +1,6 @@
-import type { BrowserNetworkReport } from '@my-game-ratata/contracts'
+import type { BrowserNetworkReport, ClientMessage } from '@my-game-ratata/contracts'
+
+import { MovementMetrics } from './movementMetrics'
 
 const reportIntervalMs = 5_000
 const longFrameMs = 50
@@ -34,6 +36,7 @@ function emptyWindow() {
 
 /** Measure application RTT independently of the movement estimator's one-probe window. */
 export class BrowserNetworkMetrics {
+    public readonly movement = new MovementMetrics()
     private readonly probes = new Map<number, number>()
     private samples = emptyWindow()
     private since = performance.now()
@@ -45,6 +48,8 @@ export class BrowserNetworkMetrics {
     private hidden = false
 
     public begin(): void {
+        this.movement.take()
+        this.movement.reset()
         this.samples = emptyWindow()
         this.since = performance.now()
         this.hidden = this.loadedDuringWindow = this.loading = false
@@ -52,6 +57,7 @@ export class BrowserNetworkMetrics {
     }
 
     public setMapLoading(loading: boolean): void {
+        if (loading) this.movement.cancel()
         this.loading = loading
         this.loadedDuringWindow ||= loading
         this.lastFrame = undefined
@@ -60,12 +66,17 @@ export class BrowserNetworkMetrics {
     public readonly frame = (): void => {
         if (this.hidden || this.loading) return
         const now = performance.now()
+        this.movement.drawn(now)
         if (this.lastFrame !== undefined) {
             const elapsed = now - this.lastFrame
             this.samples.frames.add(elapsed)
             if (elapsed >= longFrameMs) this.samples.longFrames++
         }
         this.lastFrame = now
+    }
+
+    public input(message: ClientMessage): void {
+        if (!this.hidden && !this.loading) this.movement.input(message)
     }
 
     public snapshot(): void {
@@ -111,6 +122,7 @@ export class BrowserNetworkMetrics {
     }
 
     private clearIntervals(): void {
+        this.movement.cancel()
         this.probes.clear()
         this.lastFrame = this.lastSnapshot = this.lastRtt = undefined
     }
@@ -137,6 +149,7 @@ export class BrowserNetworkMetrics {
             fps: frames.total > 0 ? round((frames.count * 1000) / frames.total) : 0,
             frameMaxMs: round(frames.max),
             longFrames,
+            ...this.movement.take(),
         }
     }
 }

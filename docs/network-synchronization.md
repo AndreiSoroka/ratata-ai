@@ -36,9 +36,29 @@ JSON baseline: live simulation objects are never used as the retained baseline.
 `world_init` carries `streamId`, `seq: 0`, the map and a complete `snapshot`.
 Later `snapshot` frames carry `streamId`, `seq` and a complete `snapshot`.
 `snapshot_delta` carries `streamId`, `baseSeq`, `seq`, `tick`, `serverTime`,
-`stepMs` and an optional `patch`. Even unchanged state receives this small time
-header. Timers currently remain literal changed values rather than client-owned
-countdowns.
+`stepMs` and an optional `patch`. Each connection compares its authorized view
+with its last successfully queued frame. A deliberate omission advances neither
+the sequence nor the baseline. The server still simulates every tick.
+
+- Unchanged scenes receive a time update after 250 ms of gameplay time (4 Hz at
+  the nominal tick rate). The same rule covers supported cooldowns that count
+  down to an unchanged deadline. Timer starts, resets and expiry publish immediately.
+- If only neighbors walk at steady speed in a straight line, the server can skip
+  one tick (10 Hz). Starts, turns, stops, visibility changes, active attacks,
+  the owner's movement and queued stop replies retain the next eligible tick.
+- Keyframes, recovery and delivery retries take priority. Events, motion probes
+  and connection checks keep their separate schedules. For comparison set
+  `GAME_SNAPSHOT_CADENCE=0` on the backend to send every tick with deltas.
+  Disabling deltas also disables adaptive publication.
+
+The room shares raw actor lists, ground items, resources, farm plots, construction
+plots, public object state and non-owner character data within one synchronous
+broadcast. Herb identification, oven and door access, combat visibility, private
+state, viewport projection and retained JSON stay specific to each viewer.
+Offscreen actors remain eligible for authorized footsteps and effects. The
+server can skip their detailed character views after checking visibility and
+the extent of casts and attacks. Each socket compares the JSON for characters
+and for the rest of the scene separately, reusing only unchanged detached data.
 
 A patch uses these optional operations:
 
@@ -131,9 +151,11 @@ The owner snapshot carries the request ID and `accepted`, `clamped` or
 `rejected` as `stopCorrection`. The ordinary character position gives the
 resolved point. On release the client captures the last drawn map position and
 its snapshot reference, holds that position for up to 300 ms, then reaches the
-confirmed position in 100 ms. Repeated stationary frames share that deadline. New movement or a
-synchronization, map or life transition cancels the wait. Death and forced
-displacements apply immediately.
+confirmed position in 100 ms. Repeated stationary frames share that deadline.
+Pressing a direction again sends the input immediately. Until the stop reply
+or the original deadline, the display holds the released point to avoid replaying
+the old velocity. Stream, map and life transitions clear that state. Death and
+forced displacements apply immediately.
 
 After joining, a visible browser sends a `motion_ping` every second. The server
 answers that connection with `motion_pong` carrying the probe ID and gameplay time
@@ -151,12 +173,18 @@ initial frames use zero. It is optional only for older local fixtures.
 obtain the owner's average velocity.
 
 The owner continues the last confirmed movement for at most 200 ms
-from the sample's server time, then freeze. Ordinary walking changes to idle
+from the sample's server time, then freezes. Ordinary walking changes to idle
 after that limit. The bounded server-clock estimate starts fresh on stream
-changes. The owner starts moving after the server confirms movement.
+changes. The first confirmed walking step appears on the next draw. Later
+samples compare both trajectories at the same playback instant, even before
+the first valid RTT estimate. A new snapshot just before each draw can no
+longer restart the blend from the previous painted position.
 
 All other characters, including residents, companions and monsters, play between
-confirmed snapshots, two nominal server ticks behind. They hold their last
+confirmed snapshots, normally two nominal server ticks behind (100 ms).
+Sparse motion temporarily increases that delay by one tick (150 ms total).
+The latest confirmed displacement and step duration locate the start of the
+last step after idle or a turn. They hold their last
 confirmed point when data runs out and resume at up to 1.5 times normal playback
 speed. After a gap longer than 500 ms, playback restarts at the new confirmed
 position. An ordinary stop with a server correction
@@ -195,8 +223,10 @@ bun run test:e2e -- e2e/movement-stop-timing.spec.ts e2e/remote-movement-stop.sp
 bun run benchmark:snapshots
 ```
 
-The benchmark compares full and delta publication for 1/10 observers, 8/50
-visible actors, timer-only idle, walking and combat. It counts compressed payloads
+The benchmark compares full, fixed-rate delta and adaptive delta publication for
+1/10 observers, 8/50 visible actors, idle, idle with timers, neighbors walking,
+owner walking and combat. Add `--quick` for one observer and eight actors.
+It counts compressed payloads
 and WebSocket headers, includes periodic keyframes, reports CPU distributions and
 memory, and verifies Bun's actual compressed wire behavior separately. Default
 enablement requires at least 70% reduction for both idle timers and walking.

@@ -140,3 +140,98 @@ describe('remote player motion', () => {
         expect(motion.position.x).toBe(120)
     })
 })
+
+describe('sparse remote playback', () => {
+    const velocity = { x: 5, y: 0 }
+
+    it('buffers one extra tick of confirmed walking through 35 ms delivery jitter', () => {
+        const { map } = setup()
+        const at = (time: number) => player(80 + time * 0.09, { velocity: { x: 4.5, y: 0 } })
+        const motion = new RemotePlayerMotion(at(0), 1000, 50)
+        let next = 100
+        for (let frame = 0; frame <= 129; frame++) {
+            const time = (frame * 1000) / 60
+            const jitter = next % 200 === 0 ? 0 : 35
+            if (time >= next + jitter) {
+                motion.observe(at(next), 1000 + next, map, false, 50)
+                next += 100
+            }
+            motion.frame(1000 + time, time, 50, map)
+            expect(motion.position.x).toBeCloseTo(80 + Math.max(0, time - 150) * 0.09)
+        }
+        motion.frame(4000, 3000, 50, map)
+        expect(motion.position.x).toBeCloseTo(at(next - 100).position.x)
+    })
+
+    it('holds out the idle interval before playing the first actual step', () => {
+        const { map } = setup()
+        const stationary = player(80, { animation: { action: 'idle', startedAt: 0 } })
+        const motion = new RemotePlayerMotion(stationary, 1000, 50)
+        motion.frame(1000, 0, 50, map)
+        const next = player(85, { velocity })
+        motion.observe(next, 1250, map, false, 50)
+        motion.frame(1250, 250, 50, map)
+        expect(motion.presentation(next).animation.action).toBe('idle')
+        motion.frame(1350, 350, 50, map)
+        expect(motion.position.x).toBe(80)
+        motion.frame(1375, 375, 50, map)
+        expect(motion.position.x).toBeCloseTo(82.5)
+        motion.frame(1400, 400, 50, map)
+        expect(motion.position.x).toBe(85)
+    })
+
+    it('widens and restores the playback delay without stopping a moving character', () => {
+        const { map } = setup()
+        const motion = new RemotePlayerMotion(player(80, { velocity }), 1000, 50)
+        const positions: number[] = []
+        for (let time = 0; time <= 1000; time += 10) {
+            const sparse = time > 300 && time <= 700
+            if (time % (sparse ? 100 : 50) === 0)
+                motion.observe(player(80 + time / 10, { velocity }), 1000 + time, map, false, 50)
+            motion.frame(1000 + time, time, 50, map)
+            positions.push(motion.position.x)
+        }
+        for (let i = 11; i < positions.length; i++) {
+            expect(positions[i]).toBeGreaterThan(positions[i - 1]!)
+        }
+        expect(positions[60]).toBeCloseTo(80 + (600 - 150) / 10)
+        expect(positions.at(-1)).toBeCloseTo(80 + (1000 - 100) / 10)
+    })
+
+    it.each([
+        { name: 'turn', x: 85, y: 93, dx: 0, dy: 5 },
+        { name: 'reverse', x: 80, y: 88, dx: -5, dy: 0 },
+        { name: 'stop', x: 85, y: 88, dx: 0, dy: 0 },
+    ])('plays the confirmed step before a $name', ({ x, y, dx, dy }) => {
+        const { map } = setup()
+        const motion = new RemotePlayerMotion(player(80, { velocity }), 1000, 50)
+        motion.frame(1000, 0, 50, map)
+        const next = player(x, { position: { x, y }, velocity: { x: dx, y: dy } })
+        motion.observe(next, 1100, map, false, 50)
+        motion.frame(1100, 100, 50, map)
+        motion.frame(1175, 175, 50, map)
+        expect(motion.position).toEqual({ x: 82.5, y: 88 })
+        motion.frame(1200, 200, 50, map)
+        expect(motion.position).toEqual({ x: 85, y: 88 })
+        motion.frame(1250, 250, 50, map)
+        expect(motion.position).toEqual({ x, y })
+    })
+
+    it('does not reconstruct a turn after a correction that disagrees with the preceding step', () => {
+        const { map } = setup()
+        const motion = new RemotePlayerMotion(player(80, { velocity }), 1000, 50)
+        motion.frame(1000, 0, 50, map)
+        motion.observe(player(83, { velocity: { x: -5, y: 0 } }), 1100, map, false, 50)
+        motion.frame(1200, 200, 50, map)
+        expect(motion.position.x).toBeCloseTo(81.5)
+    })
+
+    it('rejects a step start inside a newly closed obstacle', () => {
+        const { map } = setup()
+        map.solid[5 * map.width + 6] = true
+        const motion = new RemotePlayerMotion(player(80, { velocity: { x: 16, y: 0 } }), 1000, 50)
+        const turn = player(96, { position: { x: 96, y: 104 }, velocity: { x: 0, y: 16 } })
+        motion.observe(turn, 1100, map, false, 50)
+        expect(motion.position).toEqual(turn.position)
+    })
+})

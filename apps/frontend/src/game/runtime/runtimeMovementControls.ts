@@ -96,7 +96,7 @@ export class RuntimeMovementControls {
     public move(code: string): void {
         if (this.dead) return
         this.pressedKeys.add(code)
-        this.flush()
+        this.flush(true)
     }
 
     public keyUp(code: string): void {
@@ -138,9 +138,11 @@ export class RuntimeMovementControls {
         }
     }
 
-    private flush(): void {
+    private flush(cancelIfIdle = false): void {
         if (this.stunned || this.dead) return
         const axis = axisFromKeys(this.pressedKeys)
+        // Nonzero input already cancels control on the server. Opposing keys can sum to zero.
+        if (cancelIfIdle && isIdle(axis)) this.send({ type: 'cancel_control' })
         if (axis.x !== this.lastAxis.x || axis.y !== this.lastAxis.y)
             this.send({ axis, type: 'move_input' })
     }

@@ -49,10 +49,11 @@ export function correctTrack(
     previous: MotionTrack,
     now: number,
     map: MotionMap | undefined,
-    compareAtPlaybackTime: boolean
+    owner: boolean
 ): void {
+    const origin = owner ? ownerOrigin(previous, track, now, map) : previous.position
+    if (!origin) return
     const desired = target(track, now, map)
-    const origin = compareAtPlaybackTime ? renderTrack(previous, now, map) : previous.position
     const residual = { x: origin.x - desired.x, y: origin.y - desired.y }
     const tile = Math.max(map?.tileWidth ?? 16, map?.tileHeight ?? 16)
     const speed =
@@ -90,10 +91,14 @@ export function renderTrack(track: MotionTrack, now: number, map: MotionMap | un
 }
 
 export function ordinaryWalk(track: MotionTrack): boolean {
+    return track.snapshot.movement?.mode === 'walking' && manualWalk(track)
+}
+
+export function manualWalk(track: MotionTrack): boolean {
     const actor = track.snapshot
     return (
         actor.animation.action === 'walk' &&
-        actor.movement?.mode === 'walking' &&
+        (actor.movement?.mode === 'walking' || actor.movement?.mode === 'sneaking') &&
         !forcedMotion(actor) &&
         (actor.control === undefined || actor.control.mode === 'none') &&
         actor.path.length === 0 &&
@@ -107,13 +112,21 @@ export function matchesMotionAxis({ velocity }: MotionTrack, axis: Readonly<Vect
     return dot > 0.99 * Math.hypot(axis.x, axis.y) * Math.hypot(velocity.x, velocity.y)
 }
 
-export function sameWalk(first: MotionTrack, second: MotionTrack): boolean {
-    return (
-        ordinaryWalk(first) &&
-        ordinaryWalk(second) &&
-        Math.hypot(first.velocity.x - second.velocity.x, first.velocity.y - second.velocity.y) <
-            1e-4
-    )
+function ownerOrigin(
+    previous: MotionTrack,
+    track: MotionTrack,
+    now: number,
+    map: MotionMap | undefined
+): Vector2 | undefined {
+    // The first confirmed step must be visible even when each draw follows a new packet.
+    const manual = manualWalk(track)
+    if (manual && !manualWalk(previous)) return undefined
+    // Compare both trajectories at the same instant, including when there is no RTT estimate.
+    const walking = manual && matchesMotionAxis(previous, track.velocity)
+    const followingPath = previous.snapshot.path.length > 0 && track.snapshot.path.length > 0
+    return previous.until >= now && (walking || followingPath)
+        ? renderTrack(previous, now, map)
+        : previous.position
 }
 
 export function forcedMotion(character: CharacterSnapshot): boolean {
