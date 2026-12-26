@@ -27,10 +27,11 @@ import {
 } from './generate-dungeons-secrets.mjs'
 import {
     naturalWideStair,
+    stampWideStair,
+    wideAscentGid,
     wideStairGid,
     wideStairShape,
     wideStairSides,
-    wideStairTiles,
 } from './generate-dungeon-stairs.mjs'
 import {
     stampSpring,
@@ -66,6 +67,10 @@ const propTileset = {
 const stairTileset = {
     firstgid: wideStairGid,
     source: 'tilesets/Novogorod/dungeon-wide-stairs.json',
+}
+const ascentTileset = {
+    firstgid: wideAscentGid,
+    source: 'tilesets/Novogorod/dungeon-wide-ascents.json',
 }
 const surfaceExitTileset = {
     firstgid: surfaceExitGid,
@@ -701,18 +706,6 @@ function carvePassages(links, rooms, grid, fixed, roll) {
     ]
 }
 
-function passageTiles(entrance) {
-    if (entrance.link.surfaceExit) {
-        return [
-            surfaceExitGid,
-            surfaceExitGid + 1,
-            surfaceExitGid + 2,
-            surfaceExitGid + 3,
-        ]
-    }
-    return wideStairTiles(entrance)
-}
-
 function wallGids(
     { width, height, solid },
     wallOpenings,
@@ -923,12 +916,11 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
         .slice(1)
         .sort((a, b) => distanceFromEntrySouth(b) - distanceFromEntrySouth(a))
     for (const entrance of entrances) {
-        const { arch } = entrance
-        const tiles = passageTiles(entrance)
-        for (const [index, cell] of arch.entries()) {
-            floor[cell] = 0
-            furnishings[cell] = tiles[index]
-        }
+        for (const cell of entrance.arch) floor[cell] = 0
+        if (entrance.link.surfaceExit) {
+            for (const [index, cell] of entrance.arch.entries())
+                furnishings[cell] = surfaceExitGid + index
+        } else stampWideStair(furnishings, width, entrance)
     }
     const surfaces = solid.map((blocked) => (blocked ? 0 : stoneSurface))
     const passages = entrances.map(
@@ -1200,10 +1192,11 @@ export function generateDungeonMap(definition, seed, regionName, fixedLayout) {
             originalTileset,
             propTileset,
             ...(upstairs.link.surfaceExit ? [surfaceExitTileset] : []),
-            ...(entrances.some(({ link }) => !link.surfaceExit)
+            ...(entrances.some(({ link }) => link.direction === 'down')
                 ? [stairTileset]
                 : []),
             masonryTileset,
+            ...(upstairs.link.surfaceExit ? [] : [ascentTileset]),
         ],
         tilewidth: tileSize,
         type: 'map',

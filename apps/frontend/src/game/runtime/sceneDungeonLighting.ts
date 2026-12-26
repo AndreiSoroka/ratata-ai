@@ -95,6 +95,10 @@ export class SceneDungeonLighting {
         this.carriedLights = characters.filter(({ alive, lightSource }) => alive && lightSource)
     }
 
+    public get observerPosition(): Vector2 | undefined {
+        return this.playerId ? this.positionOf(this.playerId) : undefined
+    }
+
     public dispose(): void {
         if (this.visibility) this.engine.off('postdraw', this.draw)
         this.visibility = this.mask = this.frame = this.signature = this.playerId = undefined
@@ -120,7 +124,7 @@ export class SceneDungeonLighting {
         mask: Canvas,
         bounds: ViewportBounds & { width: number; height: number }
     ): void {
-        const observer = this.playerId ? this.positionOf(this.playerId) : undefined
+        const observer = this.observerPosition
         const carried = this.visibleCarriedLights(bounds, observer)
         const portals = this.portalPositions()
             .map((position) => ({ ...position, radius: portalRadius, strength: 0.92, cool: true }))

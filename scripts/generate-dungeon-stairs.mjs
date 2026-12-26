@@ -1,5 +1,6 @@
 export const wideStairSides = ['north', 'east', 'south', 'west']
 export const wideStairGid = 3200
+export const wideAscentGid = 3392
 
 const directions = {
     north: [0, 1],
@@ -67,11 +68,23 @@ export function naturalWideStair(rooms, grid, sides, reserved = new Set()) {
     }
 }
 
-export function wideStairTiles({ entrySide, arch, link }) {
-    const variant =
-        wideStairSides.indexOf(entrySide) + (link.direction === 'down' ? 4 : 0)
-    const base = wideStairGid + 2 * variant
-    const tiles = [base, base + 1, base + 16, base + 17]
-    const ordered = arch.slice().sort((a, b) => a - b)
-    return arch.map((cell) => tiles[ordered.indexOf(cell)])
+export function stampWideStair(furnishings, width, { entrySide, arch, link }) {
+    const up = link.direction === 'up'
+    const columns = up ? 8 : 16
+    // Ascents leave a row above the footprint. Descents occupy the right half of the old sheet.
+    const base =
+        (up ? wideAscentGid : wideStairGid) +
+        8 +
+        2 * wideStairSides.indexOf(entrySide)
+    const origin = Math.min(...arch)
+    const stampRow = (cell, gid) => {
+        furnishings[cell] = gid
+        furnishings[cell + 1] = gid + 1
+    }
+    if (up && (entrySide === 'west' || entrySide === 'east')) {
+        // Only the artwork climbs the wall. The two solid cells stay outside the trigger.
+        stampRow(origin - width, base - columns)
+    }
+    stampRow(origin, base)
+    stampRow(origin + width, base + columns)
 }

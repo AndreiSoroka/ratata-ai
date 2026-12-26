@@ -31,7 +31,7 @@ The packed atlas is copied unchanged. The two sets of wheat beds have stable sha
 
 The generated dungeons use the original floor, masonry and stair tiles from **16x16 DungeonTileset II v1.7** by **0x72**. The original atlases and their source record live in `apps/frontend/public/game/map/assets/0x72Dungeon/`. The author releases the artwork under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/). [Official itch.io download](https://0x72.itch.io/dungeontileset-ii)
 
-The three above-ground tower designs and both wall-torch sprites are original pixel-style SVG artwork drawn for «Ратата». The two stair sprites used between floors are original pixel art in `assets/Novogorod/dungeon-stairs.png`. Their tile definitions live alongside the other Novogorod tilesets.
+The three above-ground tower designs and both wall-torch sprites are original pixel-style SVG artwork drawn for «Ратата». The wide stairs between floors use original artwork in `assets/Novogorod/dungeon-wide-ascents.svg` for the four ascents and `assets/Novogorod/dungeon-wide-stairs.png` for the four descents. Their tile definitions live alongside the other Novogorod tilesets.
 
 The Fat Zombie uses the pack's `big_zombie` idle and run art for its side view. The front and back views, shove, recoil and death frames were drawn for «Ратата» with the original palette and green flame. The adapted sheet lives in `apps/frontend/public/game/assets/characters/fat_zombie.png`.
 

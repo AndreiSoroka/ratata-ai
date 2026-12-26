@@ -1087,15 +1087,19 @@ function checkWideStair(map, passage, reachable, side) {
     assert.equal(property(passage, 'triggerHeight'), 32)
     assert.equal(property(passage, 'triggerRadius'), undefined)
 
-    const base =
-        3200 +
-        2 *
-            (Object.keys(velocities).indexOf(side) +
-                (property(passage, 'direction') === 'down' ? 4 : 0))
+    const up = property(passage, 'direction') === 'up'
+    const atlas = up ? 3392 : 3200
+    const stride = up ? 8 : 16
+    const base = atlas + 8 + 2 * Object.keys(velocities).indexOf(side)
     const floor = layer(map, 'Stone floor').data
     const walls = layer(map, 'Dungeon walls').data
-    const tileset = map.tilesets.find(({ firstgid }) => firstgid === 3200)
-    assert.equal(tileset?.source, 'tilesets/Novogorod/dungeon-wide-stairs.json')
+    const tileset = map.tilesets.find(({ firstgid }) => firstgid === atlas)
+    assert.equal(
+        tileset?.source,
+        up
+            ? 'tilesets/Novogorod/dungeon-wide-ascents.json'
+            : 'tilesets/Novogorod/dungeon-wide-stairs.json'
+    )
     assert.deepEqual(
         map.tilesets,
         map.tilesets.slice().sort((a, b) => a.firstgid - b.firstgid)
@@ -1121,8 +1125,15 @@ function checkWideStair(map, passage, reachable, side) {
     ]
     assert.deepEqual(
         arch.map((index) => furnishings[index]),
-        [base, base + 1, base + 16, base + 17]
+        [base, base + 1, base + stride, base + stride + 1]
     )
+    if (dx) {
+        const wall = origin - map.width
+        assert.deepEqual(
+            furnishings.slice(wall, wall + 2),
+            up ? [base - stride, base - stride + 1] : [0, 0]
+        )
+    }
     for (const index of arch) {
         assert.equal(floor[index], 0)
         assert.equal(collision[index], 0)

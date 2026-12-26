@@ -1,28 +1,21 @@
 import type { Vector2, WorldObjectSnapshot } from '@my-game-ratata/contracts'
 
 import type { TiledLandmark } from './mapLandmarks'
-import type { LoadedTileset, TiledTilesetRef } from './tiledMapAssets'
-
-interface FixtureMap {
-    width: number
-    height: number
-    tilewidth: number
-    tileheight: number
-    tilesets: readonly TiledTilesetRef[]
-    properties?: { name: string; value: unknown }[]
-    layers: { name: string; type: string; objects?: TiledLandmark[]; data?: number[] }[]
-}
+import type { TiledMap } from './tiledMap'
+import type { LoadedTileset } from './tiledMapAssets'
+import { renderDepthProp } from './tiledMapRendering'
 
 export interface DungeonFixtures {
     locationId: string
     atlas: HTMLImageElement
     springs: readonly Vector2[]
+    stairBacking?: Vector2 & { bitmap: HTMLCanvasElement }
     takeTorches(objects: readonly WorldObjectSnapshot[]): ReadonlySet<string>
 }
 
 export function readDungeonFixtures(
-    map: FixtureMap,
-    tilesets: readonly LoadedTileset[],
+    map: TiledMap,
+    tilesets: LoadedTileset[],
     redraw: (cells: ReadonlySet<number>) => void
 ): DungeonFixtures | undefined {
     const locationId = map.properties?.find(({ name }) => name === 'locationId')?.value
@@ -45,6 +38,7 @@ export function readDungeonFixtures(
         locationId,
         atlas,
         springs,
+        stairBacking: readStairBacking(map, tilesets, furnishings),
         takeTorches: (objects) => {
             const taken = new Set<string>()
             if (!furnishings || emptyHolder === undefined) return taken
@@ -64,7 +58,31 @@ export function readDungeonFixtures(
     }
 }
 
-function fixtureLocations(map: FixtureMap, objects: readonly TiledLandmark[]) {
+// A one-cell partition can have a corridor behind the raised end of a flight.
+// Keep the bare masonry for that side without repainting the map as the observer moves.
+function readStairBacking(map: TiledMap, tilesets: LoadedTileset[], furnishings?: number[]) {
+    const ascent = tilesets.find(
+        ({ source }) => source === 'tilesets/Novogorod/dungeon-wide-ascents.json'
+    )
+    if (!ascent || !furnishings) return
+    // Only the first atlas row projects onto the two wall cells above a lateral ascent.
+    const start = furnishings.findIndex(
+        (gid) => gid >= ascent.firstgid && gid < ascent.firstgid + ascent.tileset.columns
+    )
+    const walls = map.layers.find(({ name }) => name === 'Dungeon walls')?.data
+    if (start < 0 || !walls) return
+    const bitmap = document.createElement('canvas')
+    bitmap.width = 2 * map.tilewidth
+    bitmap.height = map.tileheight
+    renderDepthProp(bitmap, walls.slice(start, start + 2), 2, map, tilesets)
+    return {
+        bitmap,
+        x: (start % map.width) * map.tilewidth,
+        y: Math.floor(start / map.width) * map.tileheight,
+    }
+}
+
+function fixtureLocations(map: TiledMap, objects: readonly TiledLandmark[]) {
     const springs: Vector2[] = []
     const torches = new Map<string, number>()
     for (const { x, y, type, properties } of objects) {
@@ -86,7 +104,7 @@ function fixtureLocations(map: FixtureMap, objects: readonly TiledLandmark[]) {
     return { springs, torches }
 }
 
-function insideMap({ width, height }: FixtureMap, column: number, row: number): boolean {
+function insideMap({ width, height }: TiledMap, column: number, row: number): boolean {
     return (
         Number.isInteger(column) &&
         Number.isInteger(row) &&

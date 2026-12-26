@@ -33,7 +33,7 @@ export class SceneMapView {
         this.backdrop = new MapBackdrop(engine)
         this.water = new SceneWaterAnimation(engine)
         this.lighting = new SceneDungeonLighting(engine, positionOf, portalPositions)
-        this.fixtures = new SceneDungeonFixtures(engine)
+        this.fixtures = new SceneDungeonFixtures(engine, () => this.lighting.observerPosition)
     }
 
     public setMap(map: RenderedTiledMap): void {

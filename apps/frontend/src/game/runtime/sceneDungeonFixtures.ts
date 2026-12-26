@@ -24,7 +24,10 @@ export class SceneDungeonFixtures {
             ? matchMedia('(prefers-reduced-motion: reduce)')
             : undefined
 
-    public constructor(private readonly engine: Pick<Engine, 'currentScene'>) {}
+    public constructor(
+        private readonly engine: Pick<Engine, 'currentScene'>,
+        private readonly observerPosition: () => Vector2 | undefined
+    ) {}
 
     public setMap(actor: Actor, fixtures?: DungeonFixtures): void {
         this.dispose()
@@ -36,6 +39,12 @@ export class SceneDungeonFixtures {
             springElapsed = (springElapsed + elapsed) % (3 * springFrameMs)
         })
         actor.graphics.onPostDraw = (context) => {
+            const back = fixtures.stairBacking
+            if (back) {
+                const observer = this.observerPosition()
+                if (observer && observer.y < back.y + back.bitmap.height)
+                    context.drawImage(back.bitmap, back.x, back.y)
+            }
             this.drawSprings(context, fixtures, Math.floor(springElapsed / springFrameMs))
             this.drawSpikes(context, fixtures.atlas)
         }

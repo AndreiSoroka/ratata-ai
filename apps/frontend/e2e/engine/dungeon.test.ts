@@ -20,6 +20,7 @@ import { buildDungeonFloorMaps } from '../../../backend/src/game/dungeonCollapse
 import { readDungeonSecrets } from '../../../backend/src/game/dungeonSecretData'
 import type { TiledMap } from '../../../backend/src/game/navigationGrid'
 import type { SideStairView } from './dungeonSideStairsProbe'
+import type { StairView } from './dungeonStairPerspectiveProbe'
 import type { WallJunctionView } from './dungeonWallJunctionProbe'
 import type {} from './harness'
 
@@ -145,6 +146,61 @@ test('joins lateral wide stairs to the masonry and lights their shared wall from
         expect(Math.min(...upperMasonry), `upper masonry: ${upperMasonry}`).toBeGreaterThan(55)
     }
     expect(Math.max(...below!.upperMasonry)).toBeLessThan(15)
+})
+
+test('distinguishes wide stair ascents and descents from all four approaches', async ({
+    page,
+}, info) => {
+    const cave = debugDungeonDefinitions(CENTER_LOCATION_ID).find(
+        ({ id }) => id === DEBUG_PROCEDURAL_CAVE_ID
+    )!
+    const views: StairView[] = []
+    const landings = { north: [16, -8], east: [40, 16], south: [16, 40], west: [-8, 16] }
+    for (const floor of generateDungeonFloors(cave)) {
+        const map = generateDebugDungeonMap(floor, 'masonry-layout-2', REGION_NAME) as TiledMap
+        const asset = `stair-perspective-${floor.id}.json`
+        await page.route(`**/game/map/${asset}`, (route) => route.fulfill({ json: map }))
+        const passages = map.layers.find(({ name }) => name === 'Dungeon passages')!.objects!
+        const wide = passages.filter(({ properties }) =>
+            properties?.some(({ name }) => name === 'entrySide')
+        )
+        for (const { properties } of wide) {
+            const read = (key: string) => properties?.find(({ name }) => name === key)?.value
+            const x = Number(read('triggerX'))
+            const y = Number(read('triggerY'))
+            const arrival = { x: Number(read('arrivalX')), y: Number(read('arrivalY')) }
+            const entry = read('entrySide') as StairView['entry']
+            const direction = read('direction') as StairView['direction']
+            expect([arrival.x - x, arrival.y - y]).toEqual(landings[entry])
+            views.push({ asset, entry, direction, arrival, x, y })
+        }
+    }
+    const result = await page.evaluate(
+        (views) => window.engineHarness.dungeonStairPerspective(views),
+        views
+    )
+    expect(result).toMatchObject(webgl2)
+    const profiles = new Map(result.captures.map((capture) => [capture.name, capture]))
+    for (const { imageUrl, name } of result.captures) {
+        const frame = info.outputPath(`stair-${name}.png`)
+        await writeFile(frame, Buffer.from(imageUrl.split(',')[1]!, 'base64'))
+        await info.attach(name, { path: frame, contentType: 'image/png' })
+    }
+    expect(profiles.size).toBe(8)
+    for (const side of ['north', 'south']) {
+        const up = profiles.get(`${side}-up`)!
+        const down = profiles.get(`${side}-down`)!
+        expect(up.far - up.near, up.name).toBeGreaterThanOrEqual(4)
+        expect(down.near - down.far, down.name).toBeGreaterThanOrEqual(4)
+    }
+    for (const side of ['east', 'west']) {
+        const up = profiles.get(`${side}-up`)!
+        const down = profiles.get(`${side}-down`)!
+        expect(Math.abs(up.near), up.name).toBeLessThanOrEqual(3)
+        expect(up.far, up.name).toBeLessThanOrEqual(-12)
+        expect(down.near, down.name).toBeGreaterThanOrEqual(0)
+        expect(down.far - down.near, down.name).toBeGreaterThanOrEqual(12)
+    }
 })
 
 test('lights the full brick courses at mirrored room and corridor junctions', async ({

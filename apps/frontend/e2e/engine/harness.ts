@@ -17,6 +17,7 @@ import { verifyDungeonLighting } from './dungeonLightingProbe'
 import { verifyNativeMasonry, verifyNativeMasonryColumns } from './dungeonNativeMasonryProbe'
 import { verifyDungeonPartition, verifyDungeonWallStrips } from './dungeonPartitionProbe'
 import { verifyDungeonSideStairs } from './dungeonSideStairsProbe'
+import { verifyDungeonStairPerspective } from './dungeonStairPerspectiveProbe'
 import { verifyDungeonMasonryEdges, verifyDungeonWallJunctions } from './dungeonWallJunctionProbe'
 import { verifyCancellation, verifyReentry, verifyStartupFailures } from './lifecycleProbe'
 import { verifyPlotStages } from './plotStagesProbe'
@@ -41,6 +42,7 @@ interface EngineHarness {
     dungeonAscents: typeof verifyDungeonAscents
     dungeonStairMasonry: typeof verifyDungeonStairMasonry
     dungeonSideStairs: typeof verifyDungeonSideStairs
+    dungeonStairPerspective: typeof verifyDungeonStairPerspective
     dungeonPartition: typeof verifyDungeonPartition
     dungeonWallStrips: typeof verifyDungeonWallStrips
     dungeonWallJunctions: typeof verifyDungeonWallJunctions
@@ -102,6 +104,8 @@ window.engineHarness = {
     dungeonAscents: () => audioReady.promise.then(verifyDungeonAscents),
     dungeonStairMasonry: () => audioReady.promise.then(verifyDungeonStairMasonry),
     dungeonSideStairs: (views) => audioReady.promise.then(() => verifyDungeonSideStairs(views)),
+    dungeonStairPerspective: (views) =>
+        audioReady.promise.then(() => verifyDungeonStairPerspective(views)),
     dungeonPartition: () => audioReady.promise.then(verifyDungeonPartition),
     dungeonWallStrips: () => audioReady.promise.then(verifyDungeonWallStrips),
     dungeonWallJunctions: (views) =>
