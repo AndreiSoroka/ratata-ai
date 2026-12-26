@@ -35,11 +35,10 @@ export function tryPursuitDash(
             MOVEMENT_RULES.dashSpeedMultiplier *
             effectiveDashDuration(actor)) /
         1_000
-    // Leave a tile of braking distance; dashing point-blank would pass a stationary target.
-    if (
-        distance(actor.position, target.position) <
-        travel + navigation.grid.tileWidth
-    ) {
+    // A full braking tile would put a wolf's minimum dash range beyond its sight.
+    const braking =
+        (actor.config.pursuitDashBrakeTiles ?? 1) * navigation.grid.tileWidth
+    if (distance(actor.position, target.position) < travel + braking) {
         return []
     }
     const direction = normalize({

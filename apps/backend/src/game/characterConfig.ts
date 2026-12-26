@@ -44,6 +44,7 @@ export interface CharacterConfig {
     hpRegenIdlePerSec: number
     hpRegenMovePerSec: number
     moveSpeed: number
+    pursuitDashBrakeTiles?: number
     weightKg: number
     resources: CharacterResourceStats
 }
@@ -70,7 +71,8 @@ export const CHARACTER_CONFIG: Record<CharacterArchetype, CharacterConfig> = {
         },
         hpRegenIdlePerSec: 0.45,
         hpRegenMovePerSec: 0.18,
-        moveSpeed: 100,
+        moveSpeed: 105,
+        pursuitDashBrakeTiles: 0.5,
         weightKg: 40,
         resources: {
             attackEnergyCost: 10,
@@ -104,7 +106,7 @@ export const CHARACTER_CONFIG: Record<CharacterArchetype, CharacterConfig> = {
         },
         hpRegenIdlePerSec: 0.1,
         hpRegenMovePerSec: 0,
-        moveSpeed: 56,
+        moveSpeed: 100,
         weightKg: 4,
         resources: {
             attackEnergyCost: 0,

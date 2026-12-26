@@ -234,16 +234,17 @@ class WolfController implements CharacterController {
         const dash = tryPursuitDash(wolf, target, navigation, now)
         if (dash.length > 0) {
             room.publishEvents(dash)
-        } else if (now >= this.nextPlan || !wolf.hasPath()) {
-            const path = close
-                ? findActorPath(navigation, wolf, target.position)
-                : (findSpacedAttackApproachPath(
-                      wolf,
-                      target,
-                      navigation,
-                      pack
-                  ) ?? findAttackApproachPath(wolf, target, navigation))
-            wolf.setPath(path)
+        } else if (close || now >= this.nextPlan || !wolf.hasPath()) {
+            // A fleeing hare can outrun a fixed bite position between path updates.
+            const spaced = close
+                ? undefined
+                : findSpacedAttackApproachPath(wolf, target, navigation, pack)
+            wolf.setPath(
+                spaced ??
+                    (target.archetype === 'hare'
+                        ? findActorPath(navigation, wolf, target.position)
+                        : findAttackApproachPath(wolf, target, navigation))
+            )
             this.nextPlan = now + rules.replanMs
         }
     }

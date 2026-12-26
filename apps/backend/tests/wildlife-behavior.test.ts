@@ -1,6 +1,8 @@
-import type {
-    CharacterArchetype,
-    GameEventPayload,
+import {
+    type CharacterArchetype,
+    type GameEventPayload,
+    MOVEMENT_RULES,
+    WILDERNESS_AGGRO_POLICY,
 } from '@my-game-ratata/contracts'
 import { describe, expect, it } from 'vitest'
 
@@ -60,14 +62,18 @@ function make(
 }
 
 function fixture(...actors: GameCharacter[]) {
+    return arena(80, ...actors)
+}
+
+function arena(width: number, ...actors: GameCharacter[]) {
     const navigation = new NavigationService({
         id: locationId,
-        width: 80,
+        width,
         height: 40,
         tileWidth: tileSize,
         tileHeight: tileSize,
         solidLayerNames: [],
-        solid: Array<boolean>(3200).fill(false),
+        solid: Array<boolean>(width * 40).fill(false),
     })
     const controllers = actors.map(({ archetype }, i) =>
         archetype === 'wolf' || archetype === 'hare'
@@ -123,6 +129,60 @@ function fixture(...actors: GameCharacter[]) {
     }
     return { room, navigation, prepare, decide, step, events, context }
 }
+
+describe('wildlife speed', () => {
+    it('lets a hare outrun a human while a wolf gains five pixels per second on the hare', () => {
+        const { navigation } = fixture()
+        const run = (archetype: CharacterArchetype) => {
+            const character = make(archetype, archetype, 200)
+            character.setMoveInput({ x: 1, y: 0 })
+            advanceCharacter({
+                character,
+                navigation,
+                now: 1000,
+                deltaMs: 1000,
+            })
+            return character.position.x - 200
+        }
+        expect(run('human')).toBeCloseTo(90)
+        expect(run('hare')).toBeCloseTo(100)
+        expect(run('wolf')).toBeCloseTo(105)
+    })
+
+    it('can dash at the edge of sight and stop short of the target', () => {
+        const wolf = make('wolf', 'wolf', 200)
+        const hero = make(
+            'human',
+            'hero',
+            200 + WILDERNESS_AGGRO_POLICY.sightRadius
+        )
+        const { decide, navigation, events } = fixture(wolf, hero)
+        decide(5000)
+        expect(events).toContainEqual({ kind: 'dash', actorId: wolf.id })
+        const deltaMs = MOVEMENT_RULES.dashDurationMs
+        advanceCharacter({
+            character: wolf,
+            navigation,
+            now: 5000 + deltaMs,
+            deltaMs,
+        })
+        expect(wolf.position.x - 200).toBeCloseTo(100.8)
+        expect(hero.position.x - wolf.position.x).toBeGreaterThanOrEqual(
+            tileSize / 2
+        )
+    })
+
+    it('closes on foot without spending energy if the dash would leave less than half a tile', () => {
+        const wolf = make('wolf', 'wolf', 200)
+        const hero = make('human', 'hero', 308)
+        const { step } = fixture(wolf, hero)
+        const energy = wolf.energy
+        step(5000)
+        expect(wolf.movement.dashUntil).toBe(0)
+        expect(wolf.energy).toBe(energy)
+        expect(wolf.position.x).toBeGreaterThan(200)
+    })
+})
 
 describe('wolf pack calls', () => {
     it('checks each listener’s own right to pursue the reported target', () => {
@@ -287,11 +347,12 @@ describe('ordinary melee hunts', () => {
         const wolf = make('wolf', 'wolf', 200)
         const hare = make('hare', 'hare', 296)
         wolf.satietyReserveMs = wolf.maxSatietyMs / 4 + 1
-        const { events, step, prepare } = fixture(wolf, hare)
+        // Leave enough open ground to catch the faster hare before it reaches a wall.
+        const { events, step, prepare } = arena(128, wolf, hare)
         prepare(10)
         expect(wildlifeView(wolf, 10)?.call).toBeUndefined()
         wolf.satietyReserveMs -= 1
-        for (let now = 50; now <= 10_000 && hare.alive; now += roomTickMs) {
+        for (let now = 50; now <= 15_000 && hare.alive; now += roomTickMs) {
             step(now)
         }
         expect(hare.position.x).toBeGreaterThan(296)

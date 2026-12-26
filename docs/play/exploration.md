@@ -45,7 +45,9 @@ When wolves inhabit the Northern Outskirts, their clearing lies north of the mun
 away from the road from town. Wolves can still chase prey onto the road or among the beds.
 If the farmer spots one, she goes to Mira for help.
 
-Hares graze on grass in wolf territory. Players cannot hurt them.
+Hares graze on grass in wolf territory. Players cannot hurt them. At normal speed, a hare
+outruns a human, and a wolf is just fast enough to catch a hare on open ground.
+
 A full wolf gets hungry after 45 minutes and runs out of food after an hour, three times as long
 as a human. When a wolf kills a hare, the hungriest nearby packmate eats. A skeleton's kill
 leaves the pack hungry.
