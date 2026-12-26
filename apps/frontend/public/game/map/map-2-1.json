@@ -9116,32 +9116,7 @@
             "visible": false,
             "opacity": 1,
             "draworder": "topdown",
-            "objects": [
-                {
-                    "id": 30000,
-                    "name": "Старая могила",
-                    "type": "grave_source",
-                    "x": 888,
-                    "y": 568,
-                    "width": 0,
-                    "height": 0,
-                    "point": true,
-                    "rotation": 0,
-                    "visible": true,
-                    "properties": [
-                        {
-                            "name": "sourceId",
-                            "type": "string",
-                            "value": "map-2-1:grave:55:35"
-                        },
-                        {
-                            "name": "propId",
-                            "type": "string",
-                            "value": "map-2-1:prop:55:35"
-                        }
-                    ]
-                }
-            ]
+            "objects": []
         },
         {
             "id": 18,
@@ -14113,27 +14088,6 @@
                     "id": 10164,
                     "name": "prop",
                     "type": "depth_prop",
-                    "x": 880,
-                    "y": 560,
-                    "width": 16,
-                    "height": 16,
-                    "rotation": 0,
-                    "visible": true,
-                    "properties": [
-                        {
-                            "name": "propId",
-                            "type": "string",
-                            "value": "map-2-1:prop:55:35"
-                        },
-                        { "name": "baseY", "type": "float", "value": 574 },
-                        { "name": "columns", "type": "int", "value": 1 },
-                        { "name": "tiles", "type": "string", "value": "[204]" }
-                    ]
-                },
-                {
-                    "id": 10165,
-                    "name": "prop",
-                    "type": "depth_prop",
                     "x": 704,
                     "y": 576,
                     "width": 16,
@@ -14152,7 +14106,7 @@
                     ]
                 },
                 {
-                    "id": 10166,
+                    "id": 10165,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 720,
@@ -14173,7 +14127,7 @@
                     ]
                 },
                 {
-                    "id": 10167,
+                    "id": 10166,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 880,
@@ -14194,7 +14148,7 @@
                     ]
                 },
                 {
-                    "id": 10168,
+                    "id": 10167,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 1152,
@@ -14215,7 +14169,7 @@
                     ]
                 },
                 {
-                    "id": 10169,
+                    "id": 10168,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 1168,
@@ -14236,7 +14190,7 @@
                     ]
                 },
                 {
-                    "id": 10170,
+                    "id": 10169,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 1232,
@@ -14257,7 +14211,7 @@
                     ]
                 },
                 {
-                    "id": 10171,
+                    "id": 10170,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 1248,
@@ -14278,7 +14232,7 @@
                     ]
                 },
                 {
-                    "id": 10172,
+                    "id": 10171,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 1440,
@@ -14299,7 +14253,7 @@
                     ]
                 },
                 {
-                    "id": 10173,
+                    "id": 10172,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 480,
@@ -14320,7 +14274,7 @@
                     ]
                 },
                 {
-                    "id": 10174,
+                    "id": 10173,
                     "name": "complete prop",
                     "type": "depth_prop",
                     "x": 640,
@@ -14345,7 +14299,7 @@
                     ]
                 },
                 {
-                    "id": 10175,
+                    "id": 10174,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 320,
@@ -14366,7 +14320,7 @@
                     ]
                 },
                 {
-                    "id": 10176,
+                    "id": 10175,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 320,
@@ -14387,7 +14341,7 @@
                     ]
                 },
                 {
-                    "id": 10177,
+                    "id": 10176,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 640,
@@ -14408,7 +14362,7 @@
                     ]
                 },
                 {
-                    "id": 10178,
+                    "id": 10177,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 448,
@@ -14429,7 +14383,7 @@
                     ]
                 },
                 {
-                    "id": 10179,
+                    "id": 10178,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 592,
@@ -14450,7 +14404,7 @@
                     ]
                 },
                 {
-                    "id": 10180,
+                    "id": 10179,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 320,
@@ -14471,7 +14425,7 @@
                     ]
                 },
                 {
-                    "id": 10181,
+                    "id": 10180,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 336,
@@ -14492,7 +14446,7 @@
                     ]
                 },
                 {
-                    "id": 10182,
+                    "id": 10181,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 352,
@@ -14513,7 +14467,7 @@
                     ]
                 },
                 {
-                    "id": 10183,
+                    "id": 10182,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 416,
@@ -14534,7 +14488,7 @@
                     ]
                 },
                 {
-                    "id": 10184,
+                    "id": 10183,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 432,
@@ -14555,7 +14509,7 @@
                     ]
                 },
                 {
-                    "id": 10185,
+                    "id": 10184,
                     "name": "complete prop",
                     "type": "depth_prop",
                     "x": 448,
@@ -14580,7 +14534,7 @@
                     ]
                 },
                 {
-                    "id": 10186,
+                    "id": 10185,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 496,
@@ -14601,7 +14555,7 @@
                     ]
                 },
                 {
-                    "id": 10187,
+                    "id": 10186,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 512,
@@ -14622,7 +14576,7 @@
                     ]
                 },
                 {
-                    "id": 10188,
+                    "id": 10187,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 544,
@@ -14643,7 +14597,7 @@
                     ]
                 },
                 {
-                    "id": 10189,
+                    "id": 10188,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 560,
@@ -14664,7 +14618,7 @@
                     ]
                 },
                 {
-                    "id": 10190,
+                    "id": 10189,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 592,
@@ -14685,7 +14639,7 @@
                     ]
                 },
                 {
-                    "id": 10191,
+                    "id": 10190,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 960,
@@ -14706,7 +14660,7 @@
                     ]
                 },
                 {
-                    "id": 10192,
+                    "id": 10191,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 976,
@@ -14727,7 +14681,7 @@
                     ]
                 },
                 {
-                    "id": 10193,
+                    "id": 10192,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 1040,
@@ -14748,7 +14702,7 @@
                     ]
                 },
                 {
-                    "id": 10194,
+                    "id": 10193,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 1056,
@@ -14769,7 +14723,7 @@
                     ]
                 },
                 {
-                    "id": 10195,
+                    "id": 10194,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 720,

@@ -2,6 +2,7 @@ import {
     CENTER_LOCATION_ID,
     FARM_LOCATION_ID,
     FARM_SUPPLY_CHESTS,
+    FINAL_DEATH_SKELETON_DELAY_MS,
     GRAVE_SPAWN_INTERVAL_MS,
 } from '@my-game-ratata/contracts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -24,6 +25,7 @@ import {
 import { WORKER_REQUEST_RADIUS } from '../src/game/workerRequestData'
 import { WorldLocations } from '../src/game/worldLocations'
 import { WorldMaps } from '../src/game/worldMaps'
+import { joinChestRoom } from './chestTestHelpers'
 
 const minute = 60_000
 beforeEach(() => {
@@ -215,7 +217,7 @@ describe('wildlife populations by home map', () => {
     )
 })
 
-it('uses actual refuge and descent metadata, keeps underground encounters and leaves wolf-map graves active', () => {
+it('keeps old graves and wildlife separate at startup and after repopulation deadlines', () => {
     let now = 1_000
     const maps = new WorldMaps({ seed: 'fortifications-browser-2026' })
     const room = new GameRoom(maps.navigation(CENTER_LOCATION_ID), {
@@ -240,20 +242,22 @@ it('uses actual refuge and descent metadata, keeps underground encounters and le
                 ) === true
             const wolves = residents.filter((a) => a.archetype === 'wolf')
             const hares = residents.filter((a) => a.archetype === 'hare')
-            expect(hares, id).toHaveLength(dangerLevel > 0 ? 4 : 0)
+            const guards = residents.filter((a) => a.tags.has('grave.guardian'))
+            const graveCount = dangerLevel > 0 && hasUndead ? 1 : 0
+            expect(grid.encounters?.graves, id).toHaveLength(graveCount)
+            expect(guards, id).toHaveLength(graveCount)
+            expect(guards.every((a) => a.archetype === 'skeleton')).toBe(true)
             expect(
-                residents.some(
-                    (a) =>
-                        a.archetype === 'skeleton' &&
-                        a.id.startsWith('mob_skeleton_1_')
-                ),
+                residents.some((a) => a.archetype === 'skeleton'),
                 id
-            ).toBe(dangerLevel > 0 && hasUndead)
+            ).toBe(graveCount > 0)
             if (dangerLevel > 0 && !hasUndead) {
                 wolfMaps.push(id)
                 expect([2, 3], id).toContain(wolves.length)
+                expect(hares, id).toHaveLength(WILDLIFE_POLICY.hare.initial)
             } else {
                 expect(wolves, id).toHaveLength(0)
+                expect(hares, id).toHaveLength(0)
             }
             for (const animal of [...wolves, ...hares]) {
                 expect(maps.navigation(id).surfaceAt(animal.position)).toBe(
@@ -274,19 +278,65 @@ it('uses actual refuge and descent metadata, keeps underground encounters and le
             ).toBe(false)
         }
         room.start()
-        now += GRAVE_SPAWN_INTERVAL_MS - 1
-        vi.advanceTimersByTime(50)
-        expect(locals('map-2-3').some((a) => a.archetype === 'skeleton')).toBe(
-            false
-        )
-        now++
-        vi.advanceTimersByTime(50)
-        expect(
-            locals('map-2-3').filter((a) =>
-                a.id.startsWith('mob_skeleton_1_grave_')
-            )
-        ).toHaveLength(1)
+        for (const delay of [
+            GRAVE_SPAWN_INTERVAL_MS,
+            WILDLIFE_POLICY.wolf.arrivalMaxMs,
+        ]) {
+            now += delay
+            vi.advanceTimersByTime(50)
+            for (const { id } of maps.surfaceLocations) {
+                if (wolfMaps.includes(id)) {
+                    expect(
+                        locals(id).some((a) => a.archetype === 'skeleton'),
+                        id
+                    ).toBe(false)
+                } else {
+                    expect(
+                        locals(id).some(
+                            (a) =>
+                                a.archetype === 'wolf' || a.archetype === 'hare'
+                        ),
+                        id
+                    ).toBe(false)
+                }
+            }
+        }
     } finally {
         room.stop()
     }
 }, 60_000)
+
+it('a final death raises a grave guardian on a wolf map while wildlife keeps growing', () => {
+    let now = 1_000
+    const room = new GameRoom(undefined, {
+        worldClock: () => now,
+        emptyWorldMode: 'always',
+    })
+    const id = 'map-2-3'
+    const locals = () => room.snapshot(now, id).characters
+    try {
+        const { actor, socket } = joinChestRoom(room, 'Traveler')
+        actor.locationId = id
+        const navigation = room.navigationFor(actor)
+        actor.position = navigation.tileToWorld({ x: 55, y: 35 })
+        expect(room.snapshot(now, id).graves).toEqual([])
+        actor.applyDamage(actor.hp, now)
+        room.handleMessage(socket, '{"type":"abandon_life"}')
+        expect(room.snapshot(now, id).graves).toMatchObject([
+            { id: `final:${actor.id}`, phase: 'active' },
+        ])
+        room.start()
+        now += FINAL_DEATH_SKELETON_DELAY_MS
+        vi.advanceTimersByTime(50)
+        expect(locals().filter((a) => a.archetype === 'skeleton')).toHaveLength(
+            1
+        )
+        now += WILDLIFE_POLICY.hare.growthMs
+        vi.advanceTimersByTime(50)
+        expect(locals().filter((a) => a.archetype === 'hare')).toHaveLength(
+            WILDLIFE_POLICY.hare.initial + 1
+        )
+    } finally {
+        room.stop()
+    }
+})

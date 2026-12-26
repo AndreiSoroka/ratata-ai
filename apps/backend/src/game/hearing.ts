@@ -9,7 +9,7 @@ import {
 import type { GameCharacter } from './character'
 import { satietyNeedsFood } from './characterHunger'
 import { canObserveRoomCharacter, usesStealthSight } from './characterSight'
-import { canTargetByFaction } from './factions'
+import { canTargetByFaction, isWildSkeleton } from './factions'
 import { distance } from './math'
 import type { MovementNoise } from './movementNoise'
 import type { NavigationService } from './navigation'
@@ -253,14 +253,13 @@ function lastHeardNoise(
     return noise
 }
 
-function investigates(
-    listener: GameCharacter,
-    source: GameCharacter,
-    now: number
-) {
+function investigates(mob: GameCharacter, source: GameCharacter, now: number) {
+    // Footsteps alone cannot lure the pack towards a wild skeleton.
     return (
-        (source.archetype !== 'hare' || satietyNeedsFood(listener)) &&
-        canTargetByFaction(listener, source, now)
+        canTargetByFaction(mob, source, now) &&
+        (mob.archetype !== 'wolf' ||
+            (!isWildSkeleton(source) &&
+                (source.archetype !== 'hare' || satietyNeedsFood(mob))))
     )
 }
 

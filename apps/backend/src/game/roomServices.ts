@@ -24,6 +24,7 @@ import { RoomSocial } from './roomSocial'
 import { createRoomTheftRequester } from './roomTheft'
 import { createRoomParties } from './roomWorkerRequests'
 import type { TheftService } from './theft'
+import { observeWolfHits } from './wildlifeSignals'
 import type { WorldLocations } from './worldLocations'
 import type { WorldMaps } from './worldMaps'
 
@@ -227,6 +228,7 @@ function createCombatObserver(options: Options, social: RoomSocial) {
             (worker) => controllers.get(worker.id)
         )
         const fresh = conflict.onCombat(events, now)
+        observeWolfHits(room, fresh, events, now)
         ai()?.observeCombat(fresh, now)
     }
 }

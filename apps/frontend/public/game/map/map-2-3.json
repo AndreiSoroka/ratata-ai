@@ -7948,32 +7948,7 @@
             "visible": false,
             "opacity": 1,
             "draworder": "topdown",
-            "objects": [
-                {
-                    "id": 30000,
-                    "name": "Старая могила",
-                    "type": "grave_source",
-                    "x": 888,
-                    "y": 568,
-                    "width": 0,
-                    "height": 0,
-                    "point": true,
-                    "rotation": 0,
-                    "visible": true,
-                    "properties": [
-                        {
-                            "name": "sourceId",
-                            "type": "string",
-                            "value": "map-2-3:grave:55:35"
-                        },
-                        {
-                            "name": "propId",
-                            "type": "string",
-                            "value": "map-2-3:prop:55:35"
-                        }
-                    ]
-                }
-            ]
+            "objects": []
         },
         {
             "id": 18,
@@ -12378,27 +12353,6 @@
                     "id": 10143,
                     "name": "prop",
                     "type": "depth_prop",
-                    "x": 880,
-                    "y": 560,
-                    "width": 16,
-                    "height": 16,
-                    "rotation": 0,
-                    "visible": true,
-                    "properties": [
-                        {
-                            "name": "propId",
-                            "type": "string",
-                            "value": "map-2-3:prop:55:35"
-                        },
-                        { "name": "baseY", "type": "float", "value": 574 },
-                        { "name": "columns", "type": "int", "value": 1 },
-                        { "name": "tiles", "type": "string", "value": "[204]" }
-                    ]
-                },
-                {
-                    "id": 10144,
-                    "name": "prop",
-                    "type": "depth_prop",
                     "x": 704,
                     "y": 576,
                     "width": 16,
@@ -12417,7 +12371,7 @@
                     ]
                 },
                 {
-                    "id": 10145,
+                    "id": 10144,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 720,
@@ -12438,7 +12392,7 @@
                     ]
                 },
                 {
-                    "id": 10146,
+                    "id": 10145,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 880,
@@ -12459,7 +12413,7 @@
                     ]
                 },
                 {
-                    "id": 10147,
+                    "id": 10146,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 80,
@@ -12480,7 +12434,7 @@
                     ]
                 },
                 {
-                    "id": 10148,
+                    "id": 10147,
                     "name": "complete prop",
                     "type": "depth_prop",
                     "x": 640,
@@ -12505,7 +12459,7 @@
                     ]
                 },
                 {
-                    "id": 10149,
+                    "id": 10148,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 1440,
@@ -12526,7 +12480,7 @@
                     ]
                 },
                 {
-                    "id": 10150,
+                    "id": 10149,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 640,
@@ -12547,7 +12501,7 @@
                     ]
                 },
                 {
-                    "id": 10151,
+                    "id": 10150,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 960,
@@ -12568,7 +12522,7 @@
                     ]
                 },
                 {
-                    "id": 10152,
+                    "id": 10151,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 976,
@@ -12589,7 +12543,7 @@
                     ]
                 },
                 {
-                    "id": 10153,
+                    "id": 10152,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 1040,
@@ -12610,7 +12564,7 @@
                     ]
                 },
                 {
-                    "id": 10154,
+                    "id": 10153,
                     "name": "prop",
                     "type": "depth_prop",
                     "x": 1056,

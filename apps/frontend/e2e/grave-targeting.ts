@@ -1,4 +1,4 @@
-import type { Vector2 } from '@my-game-ratata/contracts'
+import type { Vector2, WorldDirection } from '@my-game-ratata/contracts'
 import { expect, type Page } from '@playwright/test'
 
 import { selectedWorldTarget } from './world-target-ui'
@@ -76,24 +76,26 @@ async function selectGrave(page: Page, key: string): Promise<boolean> {
     return false
 }
 
-interface GraveMap {
+interface DestinationMap {
+    tilewidth: number
+    tileheight: number
     layers: { name: string; objects?: (Vector2 & { type: string })[] }[]
 }
 
-export async function travelParty(
+export async function travelToMap(
     pages: Page[],
-    direction: 'west' | 'south' | 'north',
+    direction: WorldDirection,
     timeoutMs = 30_000
-): Promise<Vector2> {
-    const cleric = pages[0]!
-    const locationId = await cleric.evaluate(
+): Promise<DestinationMap> {
+    const leader = pages[0]!
+    const locationId = await leader.evaluate(
         (direction) =>
             window.__ratataTest!.observe().exits.find((exit) => exit.direction === direction)
                 ?.locationId,
         direction
     )
     expect(locationId).toBeDefined()
-    const mapResponse = cleric
+    const mapResponse = leader
         .waitForResponse(
             (response) => {
                 const path = new URL(response.url()).pathname
@@ -119,7 +121,15 @@ export async function travelParty(
     for (const result of results) expect(result.status, result.reason).toBe('arrived')
     const response = await mapResponse
     expect(response, 'The browser received the destination map asset').toBeDefined()
-    const map: GraveMap = await response!.json()
+    return (await response!.json()) as DestinationMap
+}
+
+export async function travelParty(
+    pages: Page[],
+    direction: WorldDirection,
+    timeoutMs?: number
+): Promise<Vector2> {
+    const map = await travelToMap(pages, direction, timeoutMs)
     const authored = map.layers
         .find(({ name }) => name === 'Grave sources')
         ?.objects?.find(({ type }) => type === 'grave_source')

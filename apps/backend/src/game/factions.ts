@@ -1,16 +1,57 @@
-import { ashSkeletonBond, ashSkeletonOrder } from './ashSkeletonState'
+import {
+    ashSkeletonBond,
+    ashSkeletonOrder,
+    ashSkeletonOwnerId,
+} from './ashSkeletonState'
 import type { GameCharacter } from './character'
 import { hasRetaliationRight } from './crimeRelations'
+import { humanControlled } from './crimeRules'
 import { hasGroupHostility, hasPersonalHostility } from './personalHostility'
 
-/** A hare is prey only for wolves, including when a strike can hit bystanders. */
+export function isWildSkeleton(actor: GameCharacter): boolean {
+    return (
+        actor.archetype === 'skeleton' &&
+        actor.faction === 'monsters' &&
+        actor.trainingTarget === undefined &&
+        !humanControlled(actor) &&
+        ashSkeletonOwnerId(actor) === undefined
+    )
+}
+
+/** Both are monsters. The pack controller decides when a wolf fights back. */
+function wolfSkeletonConflict(
+    actor: GameCharacter,
+    target: GameCharacter
+): boolean {
+    return (
+        (actor.archetype === 'wolf' && isWildSkeleton(target)) ||
+        (target.archetype === 'wolf' && isWildSkeleton(actor))
+    )
+}
+
+/** Exclude friendly fire from effects that require an opposing combatant. */
+export function isHostileCombatPair(
+    actor: GameCharacter,
+    target: GameCharacter,
+    now: number
+): boolean {
+    return (
+        wolfSkeletonConflict(actor, target) ||
+        (actor.faction !== target.faction &&
+            canTargetByFaction(actor, target, now))
+    )
+}
+
+/** Protect hares from unauthorized hits, including collateral damage. */
 export function allowsWildlifeContact(
     actor: GameCharacter,
     target: GameCharacter
 ): boolean {
     return (
         actor.archetype !== 'hare' &&
-        (target.archetype !== 'hare' || actor.archetype === 'wolf')
+        (target.archetype !== 'hare' ||
+            actor.archetype === 'wolf' ||
+            isWildSkeleton(actor))
     )
 }
 
@@ -35,7 +76,7 @@ export function canTargetByFaction(
     ) {
         return true
     }
-    return factionEnemy(actor, target)
+    return wolfSkeletonConflict(actor, target) || factionEnemy(actor, target)
 }
 
 /** Practice and objective credit come only from intrinsic opposing allegiances. */
@@ -46,8 +87,9 @@ export function isPveOpponent(
     return (
         actor !== target &&
         allowsWildlifeContact(actor, target) &&
-        combatFaction(actor) !== combatFaction(target) &&
-        factionEnemy(actor, target)
+        (wolfSkeletonConflict(actor, target) ||
+            (combatFaction(actor) !== combatFaction(target) &&
+                factionEnemy(actor, target)))
     )
 }
 

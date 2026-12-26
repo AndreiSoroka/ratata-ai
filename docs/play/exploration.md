@@ -27,9 +27,14 @@ Danger increases farther from Novogorod. Some enemies can follow you across a bo
 
 ## Wolves, hares and skeletons
 
-When a region opens, look for surface skeletons near Savva’s refuge or on maps with a descent
-into the catacombs. Other dangerous surface maps start with packs of two or three wolves.
-Watch the gravestones there too. An active grave can raise its first skeleton after ten minutes.
+On the surface, old graves and skeletons mark maps with Savva’s refuge or a descent into the
+catacombs. Wolves and hares never settle there, even after you cleanse the grave. Other
+dangerous surface maps start with two or three wolves and four hares.
+
+After a hero or resident dies permanently, their grave can raise a skeleton even in town or
+in a wolf clearing. The first can rise after 30 seconds if there is room. Wild skeletons
+attack both wolves and hares. Both animals flee on sight. Once a skeleton hits a wolf,
+the wolf and its packmates within ten tiles fight back. Even a lethal first blow alerts the pack.
 
 If one wolf spots you, packmates within ten tiles of that wolf join the chase. Break their line
 of sight and move away from the last place they saw you. Wolves can search that spot for four
@@ -40,11 +45,12 @@ When wolves inhabit the Northern Outskirts, their clearing lies north of the mun
 away from the road from town. Wolves can still chase prey onto the road or among the beds.
 If the farmer spots one, she goes to Mira for help.
 
-Hares graze on grass throughout the dangerous surface region. Only wolves can hunt them.
+Hares graze on grass in wolf territory. Players cannot hurt them.
 A full wolf gets hungry after 45 minutes and runs out of food after an hour, three times as long
-as a human. Each kill feeds one nearby wolf, starting with the hungriest.
+as a human. When a wolf kills a hare, the hungriest nearby packmate eats. A skeleton's kill
+leaves the pack hungry.
 
-Each map starts with four hares and can support six. A pack can grow by one beyond its starting
+Each wolf territory can support six hares. A pack can grow by one beyond its starting
 size. With at least two survivors, another hare can appear after four minutes or a wolf after
 ten. With fewer survivors, the wait is 15–30 minutes for a hare or 30–90 for a wolf.
 New arrivals wait until all players leave the map. A wolf chasing you across a boundary still

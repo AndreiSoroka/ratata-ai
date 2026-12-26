@@ -393,7 +393,10 @@ export function generateWorldMap(definition, options = {}) {
     objects[at(40, 46)] = gid.objects + 3
     objects[at(44, 36)] = gid.objects + 3
     objects[at(55, 36)] = gid.objects + 4
-    objects[at(55, 35)] = gid.objects + 6
+    const hasOldGrave =
+        definition.dangerLevel > 0 &&
+        (westernRuins || options.dungeonEntrance !== undefined)
+    if (hasOldGrave) objects[at(55, 35)] = gid.objects + 6
     const settlementContext = {
         settings: WORLD_GENERATION_SETTINGS,
         roadSigns,
@@ -526,7 +529,7 @@ export function generateWorldMap(definition, options = {}) {
             ...createEncounterMetadata(
                 settlementContext,
                 definition,
-                depthProps
+                hasOldGrave ? depthProps : []
             ),
             ...(ashRefuge === undefined ? [] : [ashRefuge]),
             ...(dungeonPassages === undefined ? [] : [dungeonPassages]),

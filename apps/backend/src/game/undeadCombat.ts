@@ -9,7 +9,7 @@ import type { GameCharacter } from './character'
 import type { PendingAttackHit } from './characterState'
 import { invalidateWeaponAction } from './combatState'
 import { effectiveMaxEnergy } from './effectiveResources'
-import { canTargetByFaction } from './factions'
+import { isHostileCombatPair } from './factions'
 import { recordMartyrRecovery } from './martyr'
 import { restoreEnergy } from './resourcePractice'
 import {
@@ -40,8 +40,7 @@ function isHostileContact(
         !actor.tags.has('state.retired') &&
         !target.tags.has('offline') &&
         !target.tags.has('state.retired') &&
-        actor.faction !== target.faction &&
-        canTargetByFaction(actor, target, now)
+        isHostileCombatPair(actor, target, now)
     )
 }
 

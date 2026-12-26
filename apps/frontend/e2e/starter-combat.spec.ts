@@ -1,7 +1,7 @@
 import { ABILITY_DEFINITIONS, type ServerMessage } from '@my-game-ratata/contracts'
 import { expect, type Page, test } from '@playwright/test'
 
-import { travelParty } from './grave-targeting'
+import { travelParty, travelToMap } from './grave-targeting'
 
 function collectEvents(page: Page) {
     const events: Extract<ServerMessage, { type: 'event' }>[] = []
@@ -20,12 +20,15 @@ test('a southern wolf pack attacks together while hares remain neutral', async (
     test.setTimeout(170_000)
     const events = collectEvents(page)
     await joinMage(page)
-    const marker = await travelParty([page], 'south', 60_000)
-    const playerId = await page.evaluate((point) => {
+    const map = await travelToMap([page], 'south', 60_000)
+    expect(map.layers.find(({ name }) => name === 'Grave sources')?.objects).toEqual([])
+    // The southern pack's clearing is at tile (55, 35) in fortifications-browser-2026.
+    const clearing = { x: 55.5 * map.tilewidth, y: 35.5 * map.tileheight }
+    const playerId = await page.evaluate((target) => {
         const api = window.__ratataTest!
-        api.send({ type: 'move_to', target: { x: point.x + 16, y: point.y - 16 } })
+        api.send({ type: 'move_to', target })
         return api.getState().player!.id
-    }, marker)
+    }, clearing)
     const wolves = new Set<string>()
     const hares = new Set<string>()
     await expect

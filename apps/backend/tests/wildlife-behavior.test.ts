@@ -128,7 +128,7 @@ describe('wolf pack calls', () => {
     it('checks each listener’s own right to pursue the reported target', () => {
         const scout = make('wolf', 'scout', 392)
         const listener = make('wolf', 'listener', 232)
-        const target = make('skeleton', 'skeleton', 456)
+        const target = make('fat_zombie', 'zombie', 456)
         grantPersonalHostility(scout, target, 'threat', 1000)
         const { prepare } = fixture(scout, listener, target)
         prepare(100)
@@ -416,7 +416,7 @@ describe('hares', () => {
         expect(canTargetByFaction(hare, worker)).toBe(false)
         expect(
             canTargetByFaction(make('skeleton', 'skeleton', 184), hare)
-        ).toBe(false)
+        ).toBe(true)
         expect(isPveOpponent(wolf, hare)).toBe(true)
         setDeclaredHostility(worker, hare, true)
         expect(canAttackCharacter(worker, hare)).toBe(false)

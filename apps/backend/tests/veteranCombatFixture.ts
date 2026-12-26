@@ -34,9 +34,11 @@ export function prepareDuel(
     if (target === undefined) {
         throw new Error('Missing duel opponent')
     }
-    // Keep monsters from neighboring maps from arriving during the timed swap.
+    // Keep the duel isolated from roaming monsters and local prey the skeleton could chase.
     for (const enemy of frame.characters.values()) {
-        if (enemy.faction === 'monsters' && enemy !== target) {
+        const prey =
+            enemy.locationId === npc.locationId && enemy.archetype === 'hare'
+        if ((enemy.faction === 'monsters' || prey) && enemy !== target) {
             enemy.tags.add('offline')
         }
     }

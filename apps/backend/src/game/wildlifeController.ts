@@ -18,9 +18,13 @@ import { MobSpacing } from './mobSpacing'
 import type { NavigationService } from './navigation'
 import { requestNpcAttack } from './npcAbilities'
 import { advancePursuit, refreshPursuitObservation } from './pursuit'
-import { clearPursuit, pursuits } from './pursuitState'
+import { clearPursuit, pursuits, returnFromPursuit } from './pursuitState'
 import type { GameRoom } from './room'
-import { packReadyToFeed, wildlifeBehavior as rules } from './wildlifeBehavior'
+import {
+    packReadyToFeed,
+    wildlifeBehavior as rules,
+    wildWolf,
+} from './wildlifeBehavior'
 import { wildlifeView } from './wildlifePerception'
 export { prepareWildlifePerception } from './wildlifePerception'
 import { WildlifeRoaming } from './wildlifeRoaming'
@@ -80,12 +84,13 @@ class HareController implements CharacterController {
 class WolfController implements CharacterController {
     private readonly spacing = new MobSpacing()
     private nextPlan = 0
+    private nextEscapeAt = 0
     private investigation: Vector2 | undefined
     public constructor(private readonly roaming: WildlifeRoaming) {}
 
     public update(wolf: GameCharacter, room: GameRoom, now: number): void {
         const view = wildlifeView(wolf, now)
-        if (!available(wolf) || humanControlled(wolf) || view === undefined) {
+        if (!wildWolf(wolf) || view === undefined) {
             return
         }
         if (wolf.movement.dashUntil !== 0) {
@@ -93,6 +98,9 @@ class WolfController implements CharacterController {
             return
         }
         const navigation = room.navigationFor(wolf)
+        if (this.flee(wolf, view.escapeFrom, navigation, now)) {
+            return
+        }
         const decision = this.pursue(wolf, view.visible, room, now)
         const { target } = decision
         if (decision.returning) {
@@ -108,6 +116,34 @@ class WolfController implements CharacterController {
             const point = view.call?.point ?? lastHeardPoint(wolf, room, now)
             this.search(wolf, point, navigation, now)
         }
+    }
+
+    private flee(
+        wolf: GameCharacter,
+        threat: GameCharacter | undefined,
+        navigation: NavigationService,
+        now: number
+    ): boolean {
+        if (threat === undefined) {
+            if (this.nextEscapeAt !== 0) {
+                wolf.clearPath()
+                this.nextEscapeAt = 0
+                this.nextPlan = now
+            }
+            return false
+        }
+        if (now < this.nextEscapeAt) {
+            return true
+        }
+        this.investigation = undefined
+        if (pursuits.get(wolf)?.foreign !== undefined) {
+            returnFromPursuit(wolf)
+        } else {
+            clearPursuit(wolf)
+        }
+        planMobFlee(wolf, threat.position, navigation, now)
+        this.nextEscapeAt = now + rules.searchMs
+        return true
     }
 
     private pursue(

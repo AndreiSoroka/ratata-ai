@@ -1,26 +1,14 @@
-import {
-    type Vector2,
-    WILDERNESS_AGGRO_POLICY,
-} from '@my-game-ratata/contracts'
+import { WILDERNESS_AGGRO_POLICY } from '@my-game-ratata/contracts'
 
 import type { GameCharacter } from './character'
 import { satietyNeedsFood } from './characterHunger'
-import { visibilityRadius } from './characterSight'
 import { available } from './crimeRules'
-import { canTargetByFaction } from './factions'
+import { canTargetByFaction, isWildSkeleton } from './factions'
 import { distance } from './math'
 import type { NavigationService } from './navigation'
 import type { GameRoom } from './room'
 import { wildlifeBehavior as rules, wildWolf } from './wildlifeBehavior'
-
-interface PackCall {
-    locationId: string
-    targetId: string
-    targetLife: number
-    prey: boolean
-    point: Vector2
-    until: number
-}
+import { heard, type PackCall, packDefense, sees } from './wildlifeSignals'
 
 interface Sighting {
     scout: GameCharacter
@@ -33,6 +21,7 @@ interface WildlifeView {
     now: number
     wolves: GameCharacter[]
     visible: GameCharacter | undefined
+    escapeFrom?: GameCharacter
     call?: PackCall
 }
 
@@ -64,47 +53,37 @@ export function prepareWildlifePerception(
             continue
         }
         const navigation = room.navigationFor(first)
-        preparePack(group, wolves, navigation, now)
+        const skeletons = group.filter(isWildSkeleton)
+        preparePack(group, wolves, skeletons, navigation, now)
+        const predators = [...wolves, ...skeletons]
         for (const hare of hares) {
             const radius = rules.hareSightTiles * navigation.grid.tileWidth
-            const visible = wolves
-                .filter((wolf) => sees(hare, wolf, navigation, now, radius))
-                .sort(
-                    (a, b) =>
-                        distance(hare.position, a.position) -
-                        distance(hare.position, b.position)
-                )[0]
+            const visible = nearestThreat(
+                hare,
+                predators,
+                navigation,
+                now,
+                radius
+            )
             views.set(hare, { now, wolves, visible })
         }
     }
 }
 
-function sees(
+function nearestThreat(
     observer: GameCharacter,
-    target: GameCharacter,
+    threats: GameCharacter[],
     navigation: NavigationService,
     now: number,
     radius: number = WILDERNESS_AGGRO_POLICY.sightRadius
 ) {
-    return (
-        distance(observer.position, target.position) <=
-            visibilityRadius(observer, target, radius, now) &&
-        navigation.hasLineOfSight(observer.position, target.position)
-    )
-}
-
-function heard(
-    scout: GameCharacter,
-    wolf: GameCharacter,
-    navigation: NavigationService
-) {
-    return (
-        scout.spawnLocationId === wolf.spawnLocationId &&
-        Math.hypot(
-            (wolf.position.x - scout.position.x) / navigation.grid.tileWidth,
-            (wolf.position.y - scout.position.y) / navigation.grid.tileHeight
-        ) <= rules.callTiles
-    )
+    return threats
+        .filter((actor) => sees(observer, actor, navigation, now, radius))
+        .sort(
+            (a, b) =>
+                distance(observer.position, a.position) -
+                distance(observer.position, b.position)
+        )[0]
 }
 
 function observe(
@@ -119,6 +98,7 @@ function observe(
         const prey = target.archetype === 'hare'
         if (
             (prey && !hunting) ||
+            isWildSkeleton(target) ||
             !canTargetByFaction(scout, target, now) ||
             !sees(scout, target, navigation, now)
         ) {
@@ -144,13 +124,37 @@ function observe(
 function preparePack(
     group: GameCharacter[],
     wolves: GameCharacter[],
+    skeletons: GameCharacter[],
     navigation: NavigationService,
     now: number
 ): void {
-    const hungry = wolves.filter((wolf) => satietyNeedsFood(wolf))
+    const scouts: GameCharacter[] = []
+    for (const wolf of wolves) {
+        const defense = packDefense(wolf, skeletons, navigation, now)
+        if (defense !== undefined) {
+            views.set(wolf, { now, wolves, ...defense })
+            continue
+        }
+        const escapeFrom = nearestThreat(wolf, skeletons, navigation, now)
+        if (escapeFrom !== undefined) {
+            views.set(wolf, { now, wolves, visible: undefined, escapeFrom })
+        } else {
+            scouts.push(wolf)
+        }
+    }
+    prepareHunt(group, scouts, navigation, now)
+}
+
+function prepareHunt(
+    group: GameCharacter[],
+    scouts: GameCharacter[],
+    navigation: NavigationService,
+    now: number
+): void {
+    const hungry = scouts.filter((wolf) => satietyNeedsFood(wolf))
     const hunting = (scout: GameCharacter) =>
         hungry.some((wolf) => heard(scout, wolf, navigation))
-    const sightings = wolves.flatMap((scout) =>
+    const sightings = scouts.flatMap((scout) =>
         observe(scout, group, navigation, now, hunting(scout))
     )
     // Every listener ranks the same firsthand reports. Receiving a call never creates another.
@@ -162,7 +166,7 @@ function preparePack(
             ? a.call.targetId.localeCompare(b.call.targetId)
             : a.range - b.range
     })
-    for (const wolf of wolves) {
+    for (const wolf of scouts) {
         const fresh = sightings.find(
             ({ scout, target }) =>
                 heard(scout, wolf, navigation) &&
@@ -180,7 +184,7 @@ function preparePack(
                 : undefined
         views.set(wolf, {
             now,
-            wolves,
+            wolves: scouts,
             visible,
             ...(call === undefined ? {} : { call }),
         })
@@ -196,6 +200,7 @@ function rememberedCall(
     const old = views.get(wolf)?.call
     if (
         old === undefined ||
+        old.defense ||
         old.until <= now ||
         old.locationId !== wolf.locationId ||
         (old.prey && !hunting)

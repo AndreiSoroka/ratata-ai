@@ -6,6 +6,7 @@ import {
     CENTER_LOCATION_ID,
     encounterDifficulty,
     GRAVE_MAX_LIVING,
+    WESTERN_RUINS_LOCATION_ID,
     WORLD_LOCATION_DEFINITIONS,
 } from '@my-game-ratata/contracts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -17,7 +18,6 @@ import {
 import { distance } from '../src/game/math'
 import { loadNavigationService } from '../src/game/navigation'
 import { createLocationEnemies } from '../src/game/worldSpawns'
-import { withDungeonEntrance } from './wildernessFixture'
 
 interface SourceMap {
     width: number
@@ -46,7 +46,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('semantic grave sources and natural-water habitats', () => {
     it.each(WORLD_LOCATION_DEFINITIONS)(
-        '$id keeps graves separate from wolves and binds initial skeletons near a descent',
+        '$id keeps the old grave only at the refuge on maps without descents',
         (location) => {
             const map = read(location.id)
             const navigation = loadNavigationService(location.id)
@@ -66,64 +66,55 @@ describe('semantic grave sources and natural-water habitats', () => {
                 expect(content.slimeHabitats).toEqual([])
                 return
             }
-            expect(sources).toHaveLength(1)
-            const source = sources[0]
-            if (source === undefined) {
-                throw new Error('Missing grave source')
-            }
+            const refuge = location.id === WESTERN_RUINS_LOCATION_ID
+            expect(content.ashRefuge !== undefined).toBe(refuge)
+            expect(sources).toHaveLength(refuge ? 1 : 0)
             const props =
                 map.layers.find((layer) => layer.name === 'Depth props')
                     ?.objects ?? []
-            const prop = props.find(
-                (candidate) =>
-                    candidate.x + candidate.width / 2 === source.position.x &&
-                    candidate.y + candidate.height / 2 === source.position.y
-            )
-            expect(prop).toBeDefined()
-            expect(source.propId).toBe(
-                prop === undefined
-                    ? 'missing-rendered-prop'
-                    : property(prop, 'propId')
-            )
-            expect(source.propId).toBe(`${location.id}:prop:55:35`)
-            expect(
-                JSON.parse(
-                    String(prop === undefined ? '[]' : property(prop, 'tiles'))
+            const campProp = (row: number) =>
+                props.find(
+                    (prop) =>
+                        property(prop, 'propId') ===
+                        `${location.id}:prop:55:${String(row)}`
                 )
-            ).toContain(204)
-            expect(source.id).toBe(`${location.id}:grave:55:35`)
-            const refuge = content.ashRefuge !== undefined
+            expect(campProp(36)).toBeDefined()
+            const grave = campProp(35)
+            const source = sources[0]
+            if (refuge) {
+                if (grave === undefined) {
+                    throw new Error('Missing grave prop')
+                }
+                expect(property(grave, 'tiles')).toBe('[204]')
+                expect(source).toMatchObject({
+                    id: `${location.id}:grave:55:35`,
+                    propId: property(grave, 'propId'),
+                    position: {
+                        x: grave.x + grave.width / 2,
+                        y: grave.y + grave.height / 2,
+                    },
+                })
+                expect(enemies.length).toBeLessThanOrEqual(GRAVE_MAX_LIVING)
+            } else {
+                expect(grave).toBeUndefined()
+                expect(navigation.isSolidTile({ x: 55, y: 35 })).toBe(false)
+            }
             for (const { character, graveSourceId } of enemies) {
                 expect(character.archetype).toBe(refuge ? 'skeleton' : 'wolf')
-                expect(graveSourceId).toBe(refuge ? source.id : undefined)
+                expect(graveSourceId).toBe(source?.id)
                 expect(character.spawnLocationId).toBe(location.id)
-            }
-            const guards = createLocationEnemies(
-                withDungeonEntrance(navigation),
-                location
-            )
-            const skeletons = guards.filter(
-                ({ character }) => character.archetype === 'skeleton'
-            )
-            expect(skeletons.length).toBeLessThanOrEqual(GRAVE_MAX_LIVING)
-            for (const { character, graveSourceId } of skeletons) {
-                expect(graveSourceId).toBe(source.id)
                 expect(character.respawnPolicy).toBe('none')
-                expect(
-                    distance(character.position, source.position)
-                ).toBeLessThanOrEqual(96)
+                if (source !== undefined) {
+                    expect(
+                        distance(character.position, source.position)
+                    ).toBeLessThanOrEqual(96)
+                }
             }
             const terrain =
                 map.layers.find((layer) => layer.name === 'Paths and ponds')
                     ?.data ?? []
             const habitats = content.slimeHabitats
             expect(habitats.length).toBeGreaterThan(0)
-            expect(
-                guards.length === enemies.length &&
-                    guards.every(
-                        ({ character }) => character.archetype === 'skeleton'
-                    )
-            ).toBe(true)
             for (const { x: shoreX, y: shoreY, water } of habitats) {
                 const position = { x: shoreX, y: shoreY }
                 const { x, y } = navigation.worldToTile(position)
@@ -156,7 +147,7 @@ describe('semantic grave sources and natural-water habitats', () => {
 })
 
 it('rejects unsupported, duplicate, unrendered or off-map source metadata', () => {
-    const original = read('map-0-0')
+    const original = read(WESTERN_RUINS_LOCATION_ID)
     for (const variant of [
         'unknown',
         'duplicate',
@@ -183,7 +174,9 @@ it('rejects unsupported, duplicate, unrendered or off-map source metadata', () =
         if (variant === 'outside') {
             source.x = -1
         }
-        expect(() => readEncounterData(map, 'map-0-0')).toThrow()
+        expect(() =>
+            readEncounterData(map, WESTERN_RUINS_LOCATION_ID)
+        ).toThrow()
     }
 })
 

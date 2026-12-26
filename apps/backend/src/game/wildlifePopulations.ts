@@ -93,28 +93,20 @@ export class WildlifePopulations {
     ) {
         for (const location of world.locations.values()) {
             const { description, navigation } = location
-            if (
-                description.dangerLevel <= 0 ||
-                description.biome === 'dungeon' ||
-                description.biome === 'city'
-            ) {
+            if (!wolfHabitat(navigation, description)) {
                 continue
             }
-            const populations: Population[] = []
             const local = this.locals(description.id)
-            if (wolfHabitat(navigation, description)) {
-                const wolves = new Population(
-                    'wolf',
-                    initialWolfCount(description) +
-                        WILDLIFE_POLICY.wolf.extraCapacity,
-                    random
-                )
-                wolves.initialize(
-                    local.filter((actor) => actor.archetype === 'wolf'),
-                    now
-                )
-                populations.push(wolves)
-            }
+            const wolves = new Population(
+                'wolf',
+                initialWolfCount(description) +
+                    WILDLIFE_POLICY.wolf.extraCapacity,
+                random
+            )
+            wolves.initialize(
+                local.filter((actor) => actor.archetype === 'wolf'),
+                now
+            )
             const hares = new Population(
                 'hare',
                 WILDLIFE_POLICY.hare.capacity,
@@ -130,8 +122,7 @@ export class WildlifePopulations {
                 starters.push(hare)
             }
             hares.initialize(starters, now)
-            populations.push(hares)
-            this.habitats.push({ location, populations })
+            this.habitats.push({ location, populations: [wolves, hares] })
         }
     }
 

@@ -10,7 +10,7 @@ import type { AttackContext } from './combat'
 import { attackDelivery } from './combatDefense'
 import { undeadArrowArmor } from './constellationUndead'
 import { UNDEAD_ARROW_CATCH_CHANCE } from './constellationUndeadTacticsStars'
-import { canTargetByFaction } from './factions'
+import { isHostileCombatPair } from './factions'
 import { distance } from './math'
 
 interface UndeadDefenseState {
@@ -41,8 +41,7 @@ export function undeadContactMultiplier(
         (actor.archetype !== 'skeleton' && target.archetype !== 'skeleton') ||
         !target.alive ||
         target.trainingTarget !== undefined ||
-        actor.faction === target.faction ||
-        !canTargetByFaction(actor, target, now)
+        !isHostileCombatPair(actor, target, now)
     ) {
         return 1
     }
