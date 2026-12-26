@@ -2,6 +2,10 @@ import { ABILITY_DEFINITIONS, type ServerMessage } from '@my-game-ratata/contrac
 import { expect, type Page, test } from '@playwright/test'
 
 import { travelParty, travelToMap } from './grave-targeting'
+import { joinSocial } from './social-helpers'
+import { equipStarterBow, returnStarterBow } from './starter-market'
+import { captureInitialSnapshot } from './world-navigation'
+import { selectWorldTarget } from './world-target-ui'
 
 function collectEvents(page: Page) {
     const events: Extract<ServerMessage, { type: 'event' }>[] = []
@@ -76,6 +80,79 @@ test('a southern wolf pack attacks together while hares remain neutral', async (
             { timeout: 15_000 }
         )
         .toBeGreaterThanOrEqual(2)
+})
+
+test('a ranger can select a neutral hare with Tab and hit it with a sniper shot', async ({
+    page,
+}) => {
+    test.setTimeout(240_000)
+    const initial = captureInitialSnapshot(page)
+    const events = collectEvents(page)
+    const actorId = await joinSocial(page, 'Охотник на зайцев', 'ranger')
+    await equipStarterBow(page, initial()!)
+    const map = await travelToMap([page], 'east', 60_000)
+    // Approach the eastern grazing ground from the west, leaving the southern pack alone.
+    const hare = await page.evaluate(
+        async ({ target, range }) => {
+            const api = window.__ratataTest!
+            api.send({ type: 'move_to', target })
+            const until = api.getState().snapshot!.serverTime + 45_000
+            while (api.getState().player?.alive && api.getState().snapshot!.serverTime < until) {
+                const seen = api
+                    .observe()
+                    .targets.find(
+                        (entry) =>
+                            entry.kind === 'character' &&
+                            entry.details.archetype === 'hare' &&
+                            entry.details.alive === true &&
+                            entry.distance <= range
+                    )
+                if (seen) {
+                    api.stop()
+                    return seen
+                }
+                await api.waitFor({ type: 'tick', after: api.getState().snapshot!.tick })
+            }
+            throw new Error('No live hare in sight within bow range')
+        },
+        {
+            target: { x: 48.5 * map.tilewidth, y: 38.5 * map.tileheight },
+            // Leave room for the hare to wander during the draw.
+            range: ABILITY_DEFINITIONS.sniper_shot.range - 2 * map.tilewidth,
+        }
+    )
+    expect(hare.details.relationship).toBe('friendly')
+    await selectWorldTarget(page, hare.key)
+    await page.keyboard.press('Digit3')
+    const shot = () =>
+        events.find(
+            ({ event }) =>
+                event.kind === 'attack' &&
+                event.phase === 'started' &&
+                event.actorId === actorId &&
+                event.targetId === hare.id &&
+                event.abilityId === 'sniper_shot'
+        )?.event
+    await expect.poll(() => shot()?.actionId).toBeDefined()
+    const actionId = shot()!.actionId
+    await expect
+        .poll(() =>
+            events.some(
+                ({ event }) =>
+                    event.kind === 'damage' &&
+                    event.actionId === actionId &&
+                    event.actorId === actorId &&
+                    event.targetId === hare.id
+            )
+        )
+        .toBe(true)
+
+    // Other scenarios reuse this finite kit in the city.
+    const returned = await page.evaluate(() =>
+        window.__ratataTest!.travel('west', { timeoutMs: 60_000 })
+    )
+    expect(returned.status, returned.reason).toBe('arrived')
+    await returnStarterBow(page)
 })
 
 test('a starter Spark gives a skeleton time to close and hit the mage', async ({ page }) => {

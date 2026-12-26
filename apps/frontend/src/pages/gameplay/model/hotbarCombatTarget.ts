@@ -1,9 +1,4 @@
-import {
-    type AbilityId,
-    type CharacterSnapshot,
-    isFireSpell,
-    type WorldCombatTarget,
-} from '@my-game-ratata/contracts'
+import type { AbilityId, CharacterSnapshot, WorldCombatTarget } from '@my-game-ratata/contracts'
 
 import { aimedAttackInReach, attackableTarget } from '../../../game/ui/combatTargeting'
 import type { HotbarProps } from './hotbarActions'
@@ -51,7 +46,7 @@ function focusedCharacterAddress(
     abilityId: AbilityId | undefined
 ): CombatAddress | undefined {
     if (!target || !isLivingTarget(target) || canReach?.(target) === false) return undefined
-    if (!isFireSpell(abilityId ?? '') && !attackableTarget(target, player)) return undefined
+    if (!attackableTarget(target, player, abilityId)) return undefined
     return { targetId: target.id }
 }
 

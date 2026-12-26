@@ -31,6 +31,7 @@ import {
 import { wildlifeView } from '../src/game/wildlifePerception'
 import { unsafeWorkPoint } from '../src/game/workerRequestSafety'
 import { roomTickMs } from '../src/game/worldClock'
+import { abilityHero } from './abilityTestHelpers'
 
 const locationId = 'map-3-2'
 const tileSize = 16
@@ -435,36 +436,44 @@ describe('ordinary melee hunts', () => {
 })
 
 describe('hares', () => {
-    it('flees visible wolves, cancels grazing and eats again only after a quiet interval on grass', () => {
-        const wolf = make('wolf', 'wolf', 168)
-        const hare = make('hare', 'hare', 200)
-        hare.satietyReserveMs = hare.maxSatietyMs / 4
-        wolf.tags.add('offline')
-        const { decide, navigation, events } = fixture(wolf, hare)
-        navigation.grid.surfaces = Array<'stone' | 'grass'>(3200).fill('stone')
-        decide(500)
-        decide(2500)
-        expect(satietyPoints(hare)).toBe(25)
-        navigation.grid.surfaces.fill('grass')
-        decide(3000)
-        wolf.tags.delete('offline')
-        decide(4999)
-        expect(hare.path.at(-1)?.x).toBeGreaterThan(200)
-        wolf.tags.add('offline')
-        decide(5000)
-        decide(6999)
-        expect(satietyPoints(hare)).toBe(25)
-        decide(7000)
-        expect(satietyPoints(hare)).toBe(50)
-        expect(events).toHaveLength(0)
-        expect(hare.inventory).toEqual([])
-    })
+    it.each(['wolf', 'human'] as const)(
+        'flees a visible %s, cancels grazing and eats again only after a quiet interval on grass',
+        (species) => {
+            const threat = make(species, 'threat', 168)
+            const hare = make('hare', 'hare', 200)
+            hare.satietyReserveMs = hare.maxSatietyMs / 4
+            threat.tags.add('offline')
+            const { decide, navigation, events } = fixture(threat, hare)
+            navigation.grid.surfaces = Array<'stone' | 'grass'>(3200).fill(
+                'stone'
+            )
+            decide(500)
+            decide(2500)
+            expect(satietyPoints(hare)).toBe(25)
+            navigation.grid.surfaces.fill('grass')
+            decide(3000)
+            threat.tags.delete('offline')
+            decide(4999)
+            expect(hare.path.at(-1)?.x).toBeGreaterThan(200)
+            threat.tags.add('offline')
+            decide(5000)
+            decide(6999)
+            expect(satietyPoints(hare)).toBe(25)
+            decide(7000)
+            expect(satietyPoints(hare)).toBe(50)
+            expect(events).toHaveLength(0)
+            expect(hare.inventory).toEqual([])
+        }
+    )
 
-    it('is neutral to workers and cannot be hunted through a hostility declaration or collateral magic', () => {
+    it('stays neutral to workers while remaining prey for wild predators', () => {
         const hare = make('hare', 'hare', 200)
         const wolf = make('wolf', 'wolf', 208)
-        const worker = make('human', 'worker', 208)
+        const worker = abilityHero('vanguard', 'humanoid', 'scripted')
+        worker.locationId = locationId
+        worker.position = { x: 208, y: 200 }
         const { room, context } = fixture(worker, hare)
+        expect(room.findVisibleTarget(worker, 240, 100)).toBeUndefined()
         expect(
             unsafeWorkPoint(
                 worker,
@@ -475,18 +484,28 @@ describe('hares', () => {
             )
         ).toBe(false)
         expect(canTargetByFaction(hare, worker)).toBe(false)
+        expect(canTargetByFaction(worker, hare)).toBe(false)
+        expect(canAttackCharacter(worker, hare)).toBe(true)
+        expect(isPveOpponent(worker, hare)).toBe(false)
         expect(
             canTargetByFaction(make('skeleton', 'skeleton', 184), hare)
         ).toBe(true)
         expect(isPveOpponent(wolf, hare)).toBe(true)
-        setDeclaredHostility(worker, hare, true)
-        expect(canAttackCharacter(worker, hare)).toBe(false)
-        expect(
-            attemptAttack({ ...context(worker, 500), targetId: hare.id })
-        ).toEqual([])
         expect(attemptAttack(context(hare, 500))).toEqual([])
+    })
+
+    it('cannot be hunted by a lich through declared hostility or collateral magic', () => {
+        const hare = make('hare', 'hare', 200)
+        const lich = make('human', 'lich', 208)
+        lich.lich = true
+        const { context } = fixture(lich, hare)
+        setDeclaredHostility(lich, hare, true)
+        expect(canAttackCharacter(lich, hare)).toBe(false)
+        expect(
+            attemptAttack({ ...context(lich, 500), targetId: hare.id })
+        ).toEqual([])
         const result = resolveCharacterDamage({
-            actor: worker,
+            actor: lich,
             target: hare,
             now: 500,
             amount: 50,

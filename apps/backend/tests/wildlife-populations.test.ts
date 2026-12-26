@@ -7,6 +7,7 @@ import {
 } from '@my-game-ratata/contracts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { resolveCharacterDamage } from '../src/game/abilityDamage'
 import { GameCharacter } from '../src/game/character'
 import { CompanionService } from '../src/game/companions'
 import { NavigationService } from '../src/game/navigation'
@@ -26,6 +27,7 @@ import { WORKER_REQUEST_RADIUS } from '../src/game/workerRequestData'
 import { WorldLocations } from '../src/game/worldLocations'
 import { WorldMaps } from '../src/game/worldMaps'
 import { joinChestRoom } from './chestTestHelpers'
+import { required } from './containerTestHelpers'
 
 const minute = 60_000
 beforeEach(() => {
@@ -102,6 +104,35 @@ it('waits for a clearing instead of repopulating the farm approach', () => {
     for (const wolf of living('wolf')) {
         expect(wolf.spawnPosition.y).toBeLessThan(limit)
     }
+})
+
+it('replaces one hunted hare once, even after a second hit on the same body', () => {
+    const { population, living, join } = habitat()
+    const { growthMs, capacity } = WILDLIFE_POLICY.hare
+    population.advance(growthMs)
+    population.advance(2 * growthMs)
+    expect(living('hare')).toHaveLength(capacity)
+    const target = required(living('hare')[0])
+    const actor = join('Hunter')
+    actor.position = { ...target.position }
+    const hit = {
+        actor,
+        target,
+        amount: target.maxHp,
+        damageKind: 'physical' as const,
+        now: 2 * growthMs + 1,
+        respawnDelayMs: 0,
+    }
+    expect(resolveCharacterDamage(hit).hpDamage).toBe(target.maxHp)
+    expect(resolveCharacterDamage(hit).events).toEqual([])
+    actor.locationId = CENTER_LOCATION_ID
+    population.advance(hit.now + growthMs - 1)
+    expect(living('hare')).toHaveLength(capacity - 1)
+    population.advance(hit.now + growthMs)
+    expect(living('hare')).toHaveLength(capacity)
+    population.advance(hit.now + 2 * growthMs)
+    expect(living('hare')).toHaveLength(capacity)
+    expect(target.alive).toBe(false)
 })
 
 describe('wildlife populations by home map', () => {

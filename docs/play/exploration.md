@@ -45,12 +45,18 @@ When wolves inhabit the Northern Outskirts, their clearing lies north of the mun
 away from the road from town. Wolves can still chase prey onto the road or among the beds.
 If the farmer spots one, she goes to Mira for help.
 
-Hares graze on grass in wolf territory. Players cannot hurt them. At normal speed, a hare
-outruns a human, and a wolf is just fast enough to catch a hare on open ground.
+Hares graze in wolf territory. They flee from the nearest human, wolf or wild skeleton
+they see within four tiles. A hare outruns a human and is slightly slower than a wolf.
+Sneak or use cover to get closer.
+
+As a human, click a hare or select it with **Tab**, then use a melee attack, shot or
+combat spell. [Auto-repeat](combat.md#aim-and-repeat) works with a selected hare.
+Hares stay neutral, so **E** and automatic enemy selection skip them. A stray shot or
+area attack can still hit one. Hunting hares is legal and grants no combat practice,
+kill credit or trophy.
 
 A full wolf gets hungry after 45 minutes and runs out of food after an hour, three times as long
-as a human. When a wolf kills a hare, the hungriest nearby packmate eats. A skeleton's kill
-leaves the pack hungry.
+as a human. Only a wolf's killing bite feeds the hungriest nearby packmate.
 
 Each wolf territory can support six hares. A pack can grow by one beyond its starting
 size. With at least two survivors, another hare can appear after four minutes or a wolf after

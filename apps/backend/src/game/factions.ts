@@ -1,3 +1,5 @@
+import { canHuntHare } from '@my-game-ratata/contracts'
+
 import {
     ashSkeletonBond,
     ashSkeletonOrder,
@@ -42,8 +44,15 @@ export function isHostileCombatPair(
     )
 }
 
-/** Protect hares from unauthorized hits, including collateral damage. */
+/** Human attacks can hit neutral prey, including incidental contact. */
 export function allowsWildlifeContact(
+    actor: GameCharacter,
+    target: GameCharacter
+): boolean {
+    return canHuntHare(actor, target) || allowsWildlifeHostility(actor, target)
+}
+
+export function allowsWildlifeHostility(
     actor: GameCharacter,
     target: GameCharacter
 ): boolean {
@@ -62,7 +71,7 @@ export function canTargetByFaction(
 ): boolean {
     if (
         actor.id === target.id ||
-        !allowsWildlifeContact(actor, target) ||
+        !allowsWildlifeHostility(actor, target) ||
         ashSkeletonBond(actor)?.owner === target ||
         ashSkeletonBond(target)?.owner === actor
     ) {
@@ -86,7 +95,7 @@ export function isPveOpponent(
 ): boolean {
     return (
         actor !== target &&
-        allowsWildlifeContact(actor, target) &&
+        allowsWildlifeHostility(actor, target) &&
         (wolfSkeletonConflict(actor, target) ||
             (combatFaction(actor) !== combatFaction(target) &&
                 factionEnemy(actor, target)))

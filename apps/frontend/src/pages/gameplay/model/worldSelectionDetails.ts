@@ -41,9 +41,11 @@ export function worldSelectionDetails(
     const target = computed(() => {
         const focus = focused.value
         if (focus?.kind !== 'character') return undefined
-        return focus.relationship === 'self'
-            ? props.player
-            : props.characters.find((actor) => actor.id === focus.id)
+        if (focus.relationship === 'self') return props.player
+        const actor = props.characters.find((actor) => actor.id === focus.id)
+        // A nearby interaction prompt should never aim the hotbar at passing prey.
+        if (actor?.archetype === 'hare' && source.value !== 'manual') return undefined
+        return actor
     })
     const targetStatus = computed<TargetStatusData | undefined>(() => {
         const choice = selected.value

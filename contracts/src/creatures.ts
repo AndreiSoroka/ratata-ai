@@ -67,6 +67,18 @@ export function isCreatureType(value: unknown): value is CreatureType {
     )
 }
 
+/** Hunting depends on the creature, independently of its controller or allegiance. */
+export function canHuntHare(
+    actor: { archetype: CharacterArchetype; creatureType: CreatureType },
+    target: { archetype: CharacterArchetype }
+): boolean {
+    return (
+        target.archetype === 'hare' &&
+        actor.archetype === 'human' &&
+        actor.creatureType === 'humanoid'
+    )
+}
+
 /** A rules-defined group for these patrons, not a universal biological property. */
 export const livingCreatureTypes: readonly CreatureType[] =
     creatureTypes.filter((type) => type !== 'undead' && type !== 'construct')

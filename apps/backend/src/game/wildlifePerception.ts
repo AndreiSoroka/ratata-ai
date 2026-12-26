@@ -6,6 +6,7 @@ import { available } from './crimeRules'
 import { canTargetByFaction, isWildSkeleton } from './factions'
 import { distance } from './math'
 import type { NavigationService } from './navigation'
+import { isLivingHuman } from './personalHostility'
 import type { GameRoom } from './room'
 import { wildlifeBehavior as rules, wildWolf } from './wildlifeBehavior'
 import { heard, type PackCall, packDefense, sees } from './wildlifeSignals'
@@ -55,7 +56,11 @@ export function prepareWildlifePerception(
         const navigation = room.navigationFor(first)
         const skeletons = group.filter(isWildSkeleton)
         preparePack(group, wolves, skeletons, navigation, now)
-        const predators = [...wolves, ...skeletons]
+        const predators = [
+            ...wolves,
+            ...skeletons,
+            ...group.filter(isLivingHuman),
+        ]
         for (const hare of hares) {
             const radius = rules.hareSightTiles * navigation.grid.tileWidth
             const visible = nearestThreat(

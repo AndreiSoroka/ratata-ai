@@ -4,7 +4,7 @@ import type {
     DamageKind,
     GameEventPayload,
 } from '@my-game-ratata/contracts'
-import { MASTERY_REWARDS } from '@my-game-ratata/contracts'
+import { canHuntHare, MASTERY_REWARDS } from '@my-game-ratata/contracts'
 
 import { activeBarrier } from './abilityState'
 import type { GameCharacter } from './character'
@@ -90,8 +90,7 @@ export function resolveCharacterDamage(
     if (hostile && result.absorbed > 0) {
         resetMartyrStreak(actor)
     }
-    const authorizedRetaliation = hasRetaliationRight(actor, target, now)
-    markNonhostileContact(input, hostile, authorizedRetaliation)
+    const authorizedRetaliation = resolveRetaliation(input, hostile)
     result.hpDamage = guardedHpDamage(input, result.absorbed, hostile)
     if (result.hpDamage > 0 || result.absorbed > 0) {
         observeSavvaAssault(actor, target, now)
@@ -112,14 +111,19 @@ export function resolveCharacterDamage(
     return result
 }
 
-function markNonhostileContact(
+function resolveRetaliation(
     { actor, target, now }: CharacterDamageInput,
-    hostile: boolean,
-    authorizedRetaliation: boolean
-): void {
+    hostile: boolean
+): boolean | undefined {
+    // Hunting grants no right of retaliation and carries no assault marker for witnesses.
+    if (canHuntHare(actor, target)) {
+        return undefined
+    }
+    const authorizedRetaliation = hasRetaliationRight(actor, target, now)
     if (actor.id !== target.id && !hostile && !authorizedRetaliation) {
         grantRetaliation(target, actor, now + 30_000)
     }
+    return authorizedRetaliation
 }
 
 function guardedHpDamage(
@@ -141,7 +145,7 @@ function applyHpDamage(
     result: DamageResolution,
     hostile: boolean,
     advantage: boolean,
-    authorizedRetaliation: boolean
+    authorizedRetaliation: boolean | undefined
 ): void {
     const { actor, target, now } = input
     const tainted = Math.min(

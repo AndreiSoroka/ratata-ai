@@ -1,6 +1,7 @@
 import {
     type AbilityId,
     type AttackZone,
+    canHuntHare,
     type CharacterSnapshot,
     isArrowAbility,
     isFireSpell,
@@ -34,8 +35,15 @@ export function combatKeyBlocked(event: KeyboardEvent, blocked: boolean): boolea
     return blocked || gameKeyBlocked(event)
 }
 
-export function attackableTarget(character: CharacterSnapshot, player: CharacterSnapshot): boolean {
-    return character.trainingTarget !== undefined || relation(character, player) === 'hostile'
+export function attackableTarget(
+    character: CharacterSnapshot,
+    player: CharacterSnapshot,
+    abilityId?: AbilityId
+): boolean {
+    if (character.trainingTarget !== undefined) return true
+    if (character.archetype === 'hare')
+        return player.alive && character.alive && canHuntHare(player, character)
+    return relation(character, player) === 'hostile' || isFireSpell(abilityId ?? '')
 }
 
 export function basicRangedAbility(kind: CharacterSnapshot['basicAttackKind']) {

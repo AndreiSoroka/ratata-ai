@@ -1864,6 +1864,9 @@
                 "apps/backend/src/game/wildlifeBehavior.ts",
                 "apps/backend/src/game/wildlifeController.ts",
                 "apps/backend/src/game/wildlifePerception.ts",
+                "apps/backend/src/game/combatTargets.ts",
+                "apps/backend/src/game/factions.ts",
+                "apps/backend/src/game/abilityDamage.ts",
                 "apps/backend/src/game/wildlifeSpawns.ts",
                 "apps/backend/src/game/wildlifePopulations.ts",
                 "contracts/src/satiety.ts"
@@ -1871,6 +1874,7 @@
             "checks": [
                 "apps/backend/tests/wildlife-populations.test.ts",
                 "apps/backend/tests/wildlife-behavior.test.ts",
+                "apps/backend/tests/hare-hunting.test.ts",
                 "apps/backend/tests/character-hunger.test.ts"
             ],
             "facts": {}

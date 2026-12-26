@@ -1,12 +1,14 @@
+import { canHuntHare } from '@my-game-ratata/contracts'
+
 import type { GameCharacter } from './character'
-import { allowsWildlifeContact, canTargetByFaction } from './factions'
+import { allowsWildlifeHostility, canTargetByFaction } from './factions'
 import {
     hasDeclaredHostility,
     hasGroupHostility,
     hasPersonalHostility,
 } from './personalHostility'
 
-/** Explicit combat intentions may target a dummy without changing hostility. */
+/** Dummies and neutral prey can be attacked without becoming enemies. */
 export function canAttackCharacter(
     actor: GameCharacter,
     target: GameCharacter,
@@ -16,6 +18,7 @@ export function canAttackCharacter(
         actor.trainingTarget === undefined &&
         actor.id !== target.id &&
         (target.trainingTarget !== undefined ||
+            canHuntHare(actor, target) ||
             hasAttackRelationship(actor, target, now))
     )
 }
@@ -25,7 +28,7 @@ export function hasAttackRelationship(
     target: GameCharacter,
     now: number
 ): boolean {
-    if (!allowsWildlifeContact(actor, target)) {
+    if (!allowsWildlifeHostility(actor, target)) {
         return false
     }
     return (

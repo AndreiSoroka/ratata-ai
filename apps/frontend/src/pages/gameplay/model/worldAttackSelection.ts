@@ -2,7 +2,12 @@ import type { CharacterSnapshot, GameEventPayload, WorldSnapshot } from '@my-gam
 import type { ComputedRef } from 'vue'
 
 import type { RatataGame } from '../../../game/runtime/ratataGame'
-import { aimedAttackInReach, basicRangedAbility, relation } from '../../../game/ui/combatTargeting'
+import {
+    aimedAttackInReach,
+    attackableTarget,
+    basicRangedAbility,
+    relation,
+} from '../../../game/ui/combatTargeting'
 import {
     selectableWorldTargets,
     type WorldSelectionTarget,
@@ -20,6 +25,7 @@ interface AttackSelectionState {
     visible: WorldTargetVisibility
     tileSize: () => number
     focusedTarget: ComputedRef<WorldSelectionTarget | undefined>
+    target: ComputedRef<CharacterSnapshot | undefined>
     selectedTarget: ComputedRef<WorldSelectionTarget | undefined>
     selectionSource: ComputedRef<TargetStatusData['source'] | undefined>
     canSelect: (key: string | undefined) => boolean
@@ -38,13 +44,12 @@ export function createWorldAttackSelection(
         const focused = state.focusedTarget.value
         if (!focused)
             return acquireNearestTarget((props.player.basicAttackKind ?? 'melee') === 'melee')
-        const attackable = visibleHostile(focused) ? focused : focusedTrainingTarget(props, state)
-        if (!attackable) return undefined
-        if (state.selectionSource.value === 'manual') return attackable.id
-        if (!basicAttackInReach(props, state, attackable)) return undefined
+        if (!canAimAtFocus(props, state, focused)) return undefined
+        if (state.selectionSource.value === 'manual') return focused.id
+        if (!basicAttackInReach(props, state, focused)) return undefined
         return state.selectionSource.value === 'attack'
-            ? (acquireNearestTarget(false) ?? attackable.id)
-            : attackable.id
+            ? (acquireNearestTarget(false) ?? focused.id)
+            : focused.id
     }
     function acquireNearestTarget(training: boolean): string | undefined {
         const nearest = nearestTarget(props, state, training)
@@ -89,23 +94,20 @@ export function createWorldAttackSelection(
     }
 }
 
-function focusedTrainingTarget(props: AttackSelectionProps, state: AttackSelectionState) {
-    const target = state.focusedTarget.value
-    if (
-        target?.kind !== 'character' ||
-        !state.canSelect(target.key) ||
-        !attackVisible(props, state, target)
+function canAimAtFocus(
+    props: AttackSelectionProps,
+    state: AttackSelectionState,
+    focus: WorldSelectionTarget
+): boolean {
+    const actor = state.target.value
+    return (
+        focus.kind === 'character' &&
+        actor?.alive === true &&
+        !actor.life?.retired &&
+        attackableTarget(actor, props.player) &&
+        state.canSelect(focus.key) &&
+        attackVisible(props, state, focus)
     )
-        return undefined
-    return props.characters.some(
-        (actor) =>
-            actor.id === target.id &&
-            actor.alive &&
-            !actor.life?.retired &&
-            actor.trainingTarget !== undefined
-    )
-        ? target
-        : undefined
 }
 
 function nearestTarget(
