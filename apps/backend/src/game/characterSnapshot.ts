@@ -138,7 +138,7 @@ function snapshotCarriedItems(
     return {
         equipment,
         ...(ammunition !== undefined ? { ammunition } : {}),
-        inventory: character.inventory.map(snapshotItem),
+        inventory: includePrivate ? character.inventory.map(snapshotItem) : [],
         ...(lightSource === undefined ? {} : { lightSource }),
         ...(equipmentChange === undefined
             ? {}

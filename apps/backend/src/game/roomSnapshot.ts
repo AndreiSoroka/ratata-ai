@@ -1,9 +1,11 @@
 import type {
     AdventureSnapshot,
+    SetViewportClientMessage,
     WorldSnapshot,
 } from '@my-game-ratata/contracts'
 
 import type { AdventureService } from './adventure'
+import type { AdventureBroadcast } from './adventureViews'
 import type { GameCharacter } from './character'
 import { observeGraveCombat } from './combatObservation'
 import { dungeonDoorCryForObserver } from './dungeonDoorCry'
@@ -14,17 +16,20 @@ import { observeHerbItem } from './herbObservation'
 import type { NavigationService } from './navigation'
 import type { PartyService } from './parties'
 import { snapshotProfessionAction } from './professionAction'
-import { createSnapshot, type NonOwnerSnapshots } from './queries'
+import { createSnapshot } from './queries'
 import type { GameRoom } from './room'
 import type { RoomLife } from './roomLife'
-import { charactersInLocation } from './roomQueries'
 import { snapshotPlayerSlimeMealChests } from './roomSlimeFeeding'
 import { projectRoomCharacter } from './roomSnapshotCharacter'
 import type { RoomSocial } from './roomSocial'
 import { serverEpoch } from './serverEpoch'
+import { locationInputs, type SnapshotBroadcast } from './snapshotBroadcast'
 import type { TheftService } from './theft'
+import { projectViewport } from './viewportProjection'
 import type { WorldLocations } from './worldLocations'
 import { centerLocationId, type LocationState } from './worldLocations'
+
+export type { SnapshotBroadcast } from './snapshotBroadcast'
 
 export interface SnapshotContext {
     social?: RoomSocial
@@ -47,7 +52,8 @@ export function createRoomSnapshotter(
         now = room.gameplayNow(),
         locationId = centerLocationId,
         playerId?: string,
-        nonOwnerSnapshots?: NonOwnerSnapshots
+        broadcast?: SnapshotBroadcast,
+        viewport?: SetViewportClientMessage
     ): WorldSnapshot => {
         const state = context()
         const snapshot = roomSnapshot(
@@ -55,7 +61,8 @@ export function createRoomSnapshotter(
             now,
             locationId,
             playerId,
-            nonOwnerSnapshots
+            broadcast,
+            viewport
         )
         snapshot.realTime = room.realNow()
         const observer =
@@ -68,7 +75,11 @@ export function createRoomSnapshotter(
                     now,
                     snapshot.automation.markers
                 )
-                Object.assign(snapshot, room.construction.view(observer, now))
+                const local = broadcast?.locations.get(locationId)
+                Object.assign(
+                    snapshot,
+                    room.construction.view(observer, now, local)
+                )
                 const work = snapshotProfessionAction(observer, now)
                 if (work !== undefined) {
                     snapshot.professionAction = work
@@ -88,7 +99,8 @@ export function roomSnapshot(
     now: number,
     locationId: string,
     playerId?: string,
-    nonOwnerSnapshots?: NonOwnerSnapshots
+    broadcast?: SnapshotBroadcast,
+    viewport?: SetViewportClientMessage
 ): WorldSnapshot {
     const location = context.world.get(locationId)
     const observer =
@@ -100,11 +112,10 @@ export function roomSnapshot(
         now,
     }
     const identified = observer !== undefined && knowsHerbalism(observer)
+    const local = locationInputs(context, locationId, location, broadcast)
     const snapshot = createSnapshot(
-        charactersInLocation(context.characters, locationId).values(),
-        location.inventory
-            .snapshotItems()
-            .map((item) => observeHerbItem(item, identified)),
+        local.actors.values(),
+        local.items.map((item) => observeHerbItem(item, identified)),
         snapshotPlayerSlimeMealChests(
             context.debugWorld,
             observer,
@@ -116,18 +127,15 @@ export function roomSnapshot(
         now,
         location.navigation,
         playerId,
-        nonOwnerSnapshots
+        broadcast?.characters
     )
     const portals = context.world.portals.snapshot(locationId, now)
-    return {
+    const world: WorldSnapshot = {
         ...snapshot,
         serverEpoch: context.world.serverEpoch ?? serverEpoch,
         magicEffects: observedMagic(context, locationId, now, snapshot),
         graves: (context.life?.graves(locationId) ?? []).map((grave) =>
             observeGraveCombat(grave, combatView)
-        ),
-        characters: snapshot.characters.map((character) =>
-            projectRoomCharacter(context, character, combatView, playerId)
         ),
         location: location.description,
         ...(portals.length === 0 ? {} : { portals }),
@@ -148,7 +156,8 @@ export function roomSnapshot(
                       playerId,
                       observer,
                       location.navigation,
-                      now
+                      now,
+                      local.adventure
                   ),
                   party: context.parties.snapshot(playerId),
                   ...(observer === undefined || context.social === undefined
@@ -156,6 +165,9 @@ export function roomSnapshot(
                       : { social: context.social.snapshot(observer, now) }),
               }),
     }
+    return projectViewport(world, viewport, playerId, (character) =>
+        projectRoomCharacter(context, character, combatView, playerId)
+    )
 }
 
 function observedMagic(
@@ -177,13 +189,16 @@ function adventureForObserver(
     playerId: string,
     observer: GameCharacter | undefined,
     navigation: NavigationService,
-    now: number
+    now: number,
+    broadcast?: AdventureBroadcast
 ): AdventureSnapshot {
-    const adventure = context.adventure.snapshot(
+    const service = context.adventure
+    const adventure = service.snapshot(
         playerId,
         locationId,
         observer,
-        now
+        now,
+        broadcast
     )
     if (adventure.dialogue?.kind !== 'quest_board') {
         return adventure
@@ -192,12 +207,7 @@ function adventureForObserver(
     if (
         observer?.locationId !== locationId ||
         context.social === undefined ||
-        !context.adventure.canReadQuestBoard(
-            observer,
-            objectId,
-            navigation,
-            now
-        )
+        !service.canReadQuestBoard(observer, objectId, navigation, now)
     ) {
         return { ...adventure, dialogue: null }
     }

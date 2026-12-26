@@ -1,5 +1,6 @@
 import {
     type AdventureClientMessage,
+    type AdventureResourceNode,
     type AdventureSnapshot,
     authoredMessage,
     type FurnaceSnapshot,
@@ -26,6 +27,32 @@ import type { NavigationService } from './navigation'
 import { trophyDialogue, trophyProgress } from './trophyQuest'
 import type { WorldObjects } from './worldObjects'
 
+/** Only shared during the synchronous publication of one location. */
+export interface AdventureBroadcast {
+    resourceNodes: AdventureSnapshot['resourceNodes']
+    herbs: Array<{ index: number; node: AdventureResourceNode }>
+    farmPlots?: AdventureSnapshot['farmPlots']
+    worldObjects?: NonNullable<AdventureSnapshot['worldObjects']>
+}
+
+/** Keep common trees and rocks in order. Only living herbs require a per-viewer check. */
+export function prepareAdventureBroadcast(
+    nodes: AdventureResourceNode[]
+): AdventureBroadcast {
+    const resourceNodes: AdventureResourceNode[] = []
+    const herbs: AdventureBroadcast['herbs'] = []
+    for (const node of nodes) {
+        if (node.herbKind !== undefined) {
+            if (node.remaining <= 0) {
+                continue
+            }
+            herbs.push({ index: resourceNodes.length, node })
+        }
+        resourceNodes.push(node)
+    }
+    return { resourceNodes, herbs }
+}
+
 interface AdventureSnapshotContext {
     playerId: string
     canSubmitStory: boolean
@@ -35,6 +62,7 @@ interface AdventureSnapshotContext {
     economy: CityEconomyService
     trading: AdventureTrading
     resources: AdventureResources
+    broadcast: AdventureBroadcast | undefined
     worldObjects: WorldObjects
     furnaceStatus: (id: string) => FurnaceSnapshot
     ovenStatus: (id: string, viewer: GameCharacter | undefined) => OvenSnapshot
@@ -46,16 +74,7 @@ interface AdventureSnapshotContext {
 export function adventureSnapshot(
     context: AdventureSnapshotContext
 ): AdventureSnapshot {
-    const {
-        playerId,
-        state,
-        locationId,
-        actor,
-        economy,
-        resources,
-        cities,
-        now,
-    } = context
+    const { playerId, state, locationId, actor, economy, cities, now } = context
     const player = actor?.id === playerId ? actor : undefined
     const identified = player !== undefined && knowsHerbalism(player)
     const progress = trophyProgress(state, player, context.canSubmitStory)
@@ -75,11 +94,9 @@ export function adventureSnapshot(
         player,
         identified
     )
-    // resources.snapshot already detached the nodes, including their positions.
-    const { resourceNodes, ...crafting } = resourceView(
-        resources,
+    const { resourceNodes, worldObjects, farmPlots, crafting } = locationView(
+        context,
         player,
-        locationId,
         identified
     )
     const adventure = structuredClone({
@@ -88,8 +105,6 @@ export function adventureSnapshot(
         ...(workshop === undefined ? {} : { workshop }),
         ...market,
         ...(actor === undefined ? {} : { repairs: repairSnapshot(actor) }),
-        worldObjects: worldObjectView(context, player),
-        farmPlots: resources.snapshotFarms(locationId, now),
         gold: state.gold,
         ...(state.lastQuestRewardReceiptId === undefined
             ? {}
@@ -110,52 +125,56 @@ export function adventureSnapshot(
         trophies: progress.trophies,
         wardRestored: state.wardRestored,
     })
-    return { ...adventure, resourceNodes }
+    return { ...adventure, resourceNodes, worldObjects, farmPlots }
 }
 
-function worldObjectView(
-    {
-        worldObjects,
-        locationId,
-        furnaceStatus,
-        ovenStatus,
-    }: AdventureSnapshotContext,
-    player: GameCharacter | undefined
-): NonNullable<AdventureSnapshot['worldObjects']> {
-    return worldObjects.snapshot(
-        locationId,
-        ({ kind, id }) => {
-            if (kind === 'furnace') {
-                return { furnace: furnaceStatus(id) }
-            }
-            if (kind === 'oven') {
-                return { oven: ovenStatus(id, player) }
-            }
-            return {}
-        },
-        player
+/** These collections are already detached. Clone only the remaining player state. */
+function locationView(
+    context: AdventureSnapshotContext,
+    player: GameCharacter | undefined,
+    identified: boolean
+) {
+    const { broadcast, resources, locationId, now } = context
+    const { resourceNodes, ...crafting } = resourceView(
+        broadcast ?? prepareAdventureBroadcast(resources.snapshot(locationId)),
+        player,
+        identified
     )
+    const worldObjects = context.worldObjects.snapshot(locationId, {
+        viewer: player,
+        furnaceStatus: context.furnaceStatus,
+        ovenStatus: context.ovenStatus,
+        broadcast,
+    })
+    const farmPlots =
+        broadcast?.farmPlots ?? resources.snapshotFarms(locationId, now)
+    if (broadcast !== undefined) {
+        broadcast.farmPlots = farmPlots
+    }
+    return { crafting, resourceNodes, worldObjects, farmPlots }
 }
 
 function resourceView(
-    resources: AdventureResources,
+    { resourceNodes, herbs }: AdventureBroadcast,
     player: GameCharacter | undefined,
-    locationId: string,
     identified: boolean
 ): Pick<AdventureSnapshot, 'materials' | 'recipes' | 'resourceNodes'> {
     const materials = materialSnapshot(player)
     if (!identified) {
         materials.herbs = 0
+        if (herbs.length > 0) {
+            resourceNodes = resourceNodes.slice()
+            for (const { index, node } of herbs) {
+                resourceNodes[index] = observeHerbResource(node, identified)
+            }
+        }
     }
     return {
         materials,
         recipes: identified
             ? adventureRecipes
             : adventureRecipes.filter(({ id }) => id !== 'food'),
-        resourceNodes: resources
-            .snapshot(locationId)
-            .filter((node) => node.herbKind === undefined || node.remaining > 0)
-            .map((node) => observeHerbResource(node, identified)),
+        resourceNodes,
     }
 }
 

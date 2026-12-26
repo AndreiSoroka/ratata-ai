@@ -140,6 +140,7 @@ export class RuntimeSocket {
         this.clearJoin()
         this.clearResync()
         this.snapshots.clear()
+        this.metrics.movement.reset()
         this.motionProbes.stop()
         this.heartbeat.stop()
     }
@@ -160,6 +161,7 @@ export class RuntimeSocket {
             this.socket?.readyState === WebSocket.OPEN
         ) {
             this.socket.send(JSON.stringify(message))
+            this.metrics.input(message)
         }
     }
 
@@ -245,6 +247,7 @@ export class RuntimeSocket {
     private deliverSnapshot(receipt: SnapshotReceipt): void {
         if (receipt.kind === 'ignored') return
         if (receipt.kind === 'resync') {
+            this.metrics.movement.reset()
             this.motionProbes.stop()
             this.handlers.onSnapshotInvalidated?.()
             this.requestResync()
@@ -253,9 +256,11 @@ export class RuntimeSocket {
         const recovered = receipt.full && this.resyncTimer !== undefined
         if (receipt.full) this.clearResync()
         if (receipt.reset) {
+            this.metrics.movement.reset()
             this.motionProbes.stop()
             this.handlers.onStreamReset?.(receipt.snapshot)
         }
+        this.metrics.movement.observe(receipt.snapshot, this.playerId)
         this.handlers.onSnapshot(receipt.snapshot, receipt.reference)
         if (receipt.reset || recovered) this.startMotionProbes()
     }
@@ -301,6 +306,7 @@ export class RuntimeSocket {
         this.handlers.onStreamReset?.()
         this.initialized = true
         this.playerId = message.playerId
+        this.metrics.movement.observe(receipt.snapshot, this.playerId)
         this.updateLocale()
         this.handlers.onWorldInit({ ...message, snapshot: receipt.snapshot }, receipt.reference)
         if (this.initialized) this.heartbeat.start()

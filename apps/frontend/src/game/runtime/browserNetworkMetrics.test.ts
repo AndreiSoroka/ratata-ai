@@ -1,12 +1,72 @@
 import type { MotionPingClientMessage } from '@my-game-ratata/contracts'
 import { afterEach, expect, it, vi } from 'vitest'
 
+import { characterFixture, worldFixture } from '../testing/characterFixture'
 import { BrowserNetworkMetrics } from './browserNetworkMetrics'
 import { MotionReceiptProbes } from './motionReceiptProbes'
 
 afterEach(() => {
     vi.useRealTimers()
     vi.restoreAllMocks()
+})
+
+function ownerAt(x: number) {
+    return worldFixture([characterFixture('hero', { position: { x, y: 1 } })], 1000)
+}
+
+it('separates confirmed motion from the first drawn displacement and matches stop replies', () => {
+    vi.useFakeTimers()
+    const metrics = new BrowserNetworkMetrics()
+    const motion = metrics.movement
+    motion.observe(ownerAt(10), 'hero')
+    let drawn = { x: 10, y: 1 }
+    motion.readDrawn = () => drawn
+    metrics.input({ type: 'move_input', axis: { x: 1, y: 0 } })
+    vi.advanceTimersByTime(20)
+    motion.observe(ownerAt(9), 'hero')
+    vi.advanceTimersByTime(20)
+    motion.observe(ownerAt(14), 'hero')
+    metrics.frame()
+    vi.advanceTimersByTime(550)
+    drawn = { x: 14, y: 1 }
+    metrics.frame()
+    metrics.input({
+        type: 'move_input',
+        axis: { x: 0, y: 0 },
+        stopCorrection: { id: 2, position: drawn, seq: 3, streamId: 1 },
+    })
+    motion.observe({ ...ownerAt(14), stopCorrection: { id: 1, status: 'accepted' } }, 'hero')
+    vi.advanceTimersByTime(80)
+    motion.observe({ ...ownerAt(17), stopCorrection: { id: 2, status: 'clamped' } }, 'hero')
+    expect(motion.take()).toEqual({
+        inputConfirmedMaxMs: 40,
+        inputDrawnMaxMs: 590,
+        stopReplyMaxMs: 80,
+        stopCorrectionMaxPx: 3,
+    })
+    expect(motion.take()).toEqual({})
+})
+
+it('cancels interrupted movement measurements and omits unused optional fields', () => {
+    vi.useFakeTimers()
+    const metrics = new BrowserNetworkMetrics()
+    metrics.movement.observe(ownerAt(10), 'hero')
+    const walk = () => metrics.input({ type: 'move_input', axis: { x: 1, y: 0 } })
+    walk()
+    metrics.input({ type: 'release_input' })
+    metrics.movement.observe(ownerAt(11), 'hero')
+    walk()
+    metrics.setMapLoading(true)
+    metrics.movement.observe(ownerAt(12), 'hero')
+    metrics.setMapLoading(false)
+    walk()
+    metrics.visibility(true)
+    metrics.visibility(false)
+    metrics.movement.observe(ownerAt(13), 'hero')
+    walk()
+    vi.advanceTimersByTime(5100)
+    metrics.movement.observe(ownerAt(14), 'hero')
+    expect(metrics.sent(1, performance.now())).not.toHaveProperty('inputConfirmedMaxMs')
 })
 
 it('reports high and late RTT independently of the movement estimator', () => {

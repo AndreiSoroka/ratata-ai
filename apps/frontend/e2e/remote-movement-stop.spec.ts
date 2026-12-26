@@ -68,7 +68,8 @@ for (const width of [390, 1280]) {
                 held.every(({ position }) => ahead(axis, lastDelivered, position) <= tolerance)
             ).toBe(true)
             expect(distance(heldPose, lastDelivered)).toBeLessThan(tolerance)
-            expect(inbound.pending()).toBeGreaterThanOrEqual(4)
+            // The observer receives fewer snapshots on straight segments and after a stop.
+            await expect.poll(inbound.pending).toBeGreaterThanOrEqual(4)
             await expect
                 .poll(async () => {
                     const { player, rendered } = await readMotionPose(mover)

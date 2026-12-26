@@ -18,6 +18,8 @@ export interface SnapshotStream {
     streamId: number
     seq: number
     baseline: WorldSnapshot | undefined
+    baselineContent: { scene: string; characters: string } | undefined
+    deliveryPending: boolean
     scope: SnapshotScope | undefined
     keyframeOffset: number
     keyframeAt: number
@@ -43,6 +45,8 @@ export function snapshotStream(socket: RoomSocket): SnapshotStream {
             streamId: 0,
             seq: -1,
             baseline: undefined,
+            baselineContent: undefined,
+            deliveryPending: false,
             scope: undefined,
             keyframeOffset: socketPhase(socket),
             keyframeAt: 0,

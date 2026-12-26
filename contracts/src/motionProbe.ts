@@ -14,6 +14,11 @@ export interface BrowserNetworkReport {
     fps: number
     frameMaxMs: number
     longFrames: number
+    /** Optional local measurements; no input payloads or coordinates. */
+    inputConfirmedMaxMs?: number
+    inputDrawnMaxMs?: number
+    stopReplyMaxMs?: number
+    stopCorrectionMaxPx?: number
 }
 
 export interface MotionPingClientMessage {

@@ -105,8 +105,14 @@ export class RuntimeWorldPresentation {
                 this.view = view
                 const metrics = this.context.metrics?.()
                 if (metrics) {
+                    const readDrawn = () => view.sceneActors.lastDrawnOwnerPose()?.position
+                    metrics.movement.readDrawn = readDrawn
                     view.engine.on('postdraw', metrics.frame)
-                    view.run.addCleanup(() => view.engine.off('postdraw', metrics.frame))
+                    view.run.addCleanup(() => {
+                        view.engine.off('postdraw', metrics.frame)
+                        if (metrics.movement.readDrawn === readDrawn)
+                            metrics.movement.readDrawn = undefined
+                    })
                 }
                 const { motionTiming } = this.context.latest()
                 if (motionTiming) view.sceneActors.setMotionTiming(motionTiming)

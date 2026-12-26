@@ -176,6 +176,7 @@ describe('resync and rollback controls', () => {
         ].entries()) {
             sendSnapshot(f.socket, () => f.snapshot(index + 1), {
                 ...scope,
+                adaptive: false,
                 stepMs,
             })
             const last = f.last()

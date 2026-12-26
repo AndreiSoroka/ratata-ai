@@ -33,10 +33,7 @@ export function handleRuntimeKeyDown(event: KeyboardEvent, actions: RuntimeKeyCo
         })
     )
         return
-    if (movementKeys.has(event.code) && !event.repeat) {
-        actions.send({ type: 'cancel_control' })
-        actions.move(event.code)
-    }
+    if (movementKeys.has(event.code) && !event.repeat) actions.move(event.code)
 }
 
 function handleChat(event: KeyboardEvent, actions: RuntimeKeyContext): boolean {

@@ -8,9 +8,10 @@ import {
     type PlotPiece,
     type PlotSnapshot,
 } from '@my-game-ratata/contracts'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 
 import { AdventureService } from '../src/game/adventure'
+import { prepareAdventureBroadcast } from '../src/game/adventureViews'
 import type { GameCharacter } from '../src/game/character'
 import { snapshotControl } from '../src/game/characterControl'
 import {
@@ -166,6 +167,42 @@ it('keeps walls through resource refreshes, covers the interior and restores foo
     expect(f.navigation.surfaceAt(f.point(3, 3))).toBe('grass')
     expect(f.navigation.grid.buildings).toEqual([])
     expect(f.view(f.owner).worldObjects?.map((o) => o.id)).toEqual([site.id])
+})
+
+it('shares public workstations for one broadcast and projects keys, deeds and interiors per viewer', () => {
+    const f = fixture()
+    const act = f.build()
+    expect(giveDeed(f.owner, f.plot.id)).toBe(true)
+    expect(act(f.owner, 'claim_key')).toBe(true)
+    expect(act(f.owner, 'lock')).toBe(true)
+    f.guest.position = f.point(3, 5)
+    const expected = [f.view(f.owner), f.view(f.guest)]
+    const furnace = vi.spyOn(f.adventure.furnace, 'snapshot')
+    const broadcast = prepareAdventureBroadcast([])
+    const view = (actor: GameCharacter, cache = broadcast) =>
+        f.adventure.snapshot(actor.id, city, actor, 0, cache)
+    const owner = view(f.owner)
+    const guest = view(f.guest)
+    expect([owner, guest]).toEqual(expected)
+    expect(furnace).toHaveBeenCalledTimes(1)
+    const door = (snapshot: typeof owner) =>
+        snapshot.worldObjects?.find(({ kind }) => kind === 'door')?.door
+    expect(door(owner)?.lock).toMatchObject({
+        hasDeed: true,
+        hasKey: true,
+        inside: false,
+    })
+    expect(door(guest)?.lock).toMatchObject({
+        hasDeed: false,
+        hasKey: false,
+        inside: true,
+    })
+    expect(act(f.owner, 'unlock')).toBe(true)
+    expect(door(view(f.owner, prepareAdventureBroadcast([])))?.state).toBe(
+        'closed'
+    )
+    expect(door(owner)?.state).toBe('locked')
+    expect(furnace).toHaveBeenCalledTimes(2)
 })
 
 it('uses bearer deeds, matching keys and an inside bolt. Changing a lock invalidates every earlier copy', () => {

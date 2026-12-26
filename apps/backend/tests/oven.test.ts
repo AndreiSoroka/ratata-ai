@@ -13,6 +13,7 @@ import {
 } from '@my-game-ratata/contracts'
 import { describe, expect, it, vi } from 'vitest'
 
+import { prepareAdventureBroadcast } from '../src/game/adventureViews'
 import { parseAgentDecision } from '../src/game/agentDecisions'
 import { retireCharacter } from '../src/game/characterLife'
 import {
@@ -165,6 +166,42 @@ describe('oven timers and success', () => {
             expect(random).toHaveBeenCalledTimes(2)
         }
     )
+})
+
+it('keeps recipe skill and collection rights private in a shared location broadcast', () => {
+    const f = fixture()
+    f.supply(f.player)
+    fillBag(f.player)
+    expect(f.send(f.player, startCommand('full')).accepted).toBe(true)
+    fillBag(f.player)
+    f.advance(COOKING_BASE_DURATION_MS)
+    for (let count = 0; count < 3; count++) {
+        recordCookSuccess(f.other)
+    }
+    const broadcast = prepareAdventureBroadcast([])
+    const view = (actor: typeof f.player) =>
+        f.service
+            .snapshot(
+                actor.id,
+                firstOven.locationId,
+                actor,
+                COOKING_BASE_DURATION_MS,
+                broadcast
+            )
+            .worldObjects?.find(({ id }) => id === firstOven.id)?.oven
+    const owner = view(f.player)
+    const guest = view(f.other)
+    expect(owner).toEqual(f.snapshot(f.player))
+    expect(guest).toEqual(f.snapshot(f.other))
+    expect(owner).toMatchObject({
+        canCollect: true,
+        cooking: { successChance: 0.5 },
+    })
+    expect(guest).toMatchObject({
+        canCollect: false,
+        cooking: { successChance: 0.75 },
+    })
+    expect(broadcast.worldObjects?.[0]).not.toHaveProperty('oven')
 })
 
 describe('oven output', () => {

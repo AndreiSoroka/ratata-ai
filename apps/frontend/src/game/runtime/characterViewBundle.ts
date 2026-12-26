@@ -12,6 +12,7 @@ export interface CharacterBundle {
     body: Actor
     hpBack: Actor
     hpFill: Actor
+    hpRatio: number
     label: Label
 }
 
@@ -31,6 +32,7 @@ export function createBundle(): CharacterBundle {
         body: new Actor({ anchor: vec(0.5, 0.75), height: 48, width: 48 }),
         hpBack: createBar(Color.fromHex('#171717'), 32),
         hpFill: createBar(Color.Green, 32),
+        hpRatio: 1,
         label: createWorldNameLabel(),
     }
 }
@@ -89,15 +91,20 @@ function updateBundleHealth(
     const ratio = healthBarPercent(snapshot.health) / 100
     const opacity = isLocalPlayer || snapshot.trainingTarget ? 0 : snapshot.alive ? 1 : 0.35
 
-    bundle.hpFill.graphics.use(
-        new Rectangle({
-            color: ratio > 0.35 ? Color.Green : Color.Red,
-            height: 3,
-            width: Math.max(1, width * ratio),
-        })
-    )
-    bundle.hpBack.graphics.opacity = opacity
-    bundle.hpFill.graphics.opacity = opacity
+    if (bundle.hpRatio !== ratio) {
+        bundle.hpFill.graphics.use(
+            new Rectangle({
+                color: ratio > 0.35 ? Color.Green : Color.Red,
+                height: 3,
+                width: Math.max(1, width * ratio),
+            })
+        )
+        bundle.hpRatio = ratio
+    }
+    if (bundle.hpFill.graphics.opacity !== opacity) {
+        bundle.hpBack.graphics.opacity = opacity
+        bundle.hpFill.graphics.opacity = opacity
+    }
 }
 
 export function positionCharacterBundle(

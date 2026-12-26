@@ -15,13 +15,13 @@ import {
     createTrack,
     discontinuous,
     forcedMotion,
+    manualWalk,
     matchesMotionAxis,
     motionBlocked,
     type MotionTrack,
     ordinaryWalk,
     renderTrack,
     samePosition,
-    sameWalk,
     validStep,
 } from './motionTrack'
 import { type MotionTiming, OwnerMotionLead } from './ownerMotionLead'
@@ -31,7 +31,7 @@ import type { SnapshotReference } from './runtimeSnapshotStream'
 export type DrawnOwnerPose = SnapshotReference & { position: Vector2 }
 
 type ManualStop = { actorId: string; from: Vector2 } & (
-    | { phase: 'waiting'; requestId: number; deadline: number }
+    | { phase: 'waiting' | 'restarting'; requestId: number; deadline: number }
     | { phase: 'blending'; target: Vector2; startedAt: number }
 )
 
@@ -72,7 +72,7 @@ export class NetworkMotion {
         }
         this.playerId = playerId
         if (this.stop && (this.stop.actorId !== playerId || !active.has(this.stop.actorId)))
-            this.cancelStop()
+            this.stop = undefined
         for (const id of this.tracks.keys()) if (!active.has(id)) this.tracks.delete(id)
         for (const character of snapshot.characters)
             this.accept(character, snapshot, now, localTime, reference)
@@ -138,6 +138,12 @@ export class NetworkMotion {
     }
 
     public cancelStop(): void {
+        const axis = this.timing?.manualAxis()
+        if (this.stop && this.stop.phase !== 'blending' && axis && (axis.x !== 0 || axis.y !== 0)) {
+            // The input is already being sent. Suppress only the old, still in-flight velocity.
+            this.stop.phase = 'restarting'
+            return
+        }
         this.stop = undefined
     }
 
@@ -171,14 +177,14 @@ export class NetworkMotion {
         if (track.snapshot.id === this.playerId) {
             this.drawnOwner = undefined
             this.ownerLead.reset()
-            this.cancelStop()
+            this.stop = undefined
         }
         track.snapNext = true
         track.until = track.time
     }
 
     public hold(): void {
-        this.cancelStop()
+        this.stop = undefined
         this.drawnOwner = undefined
         this.ownerLead.reset()
         this.held = true
@@ -187,7 +193,7 @@ export class NetworkMotion {
     public reset(): void {
         this.tracks.clear()
         this.clock.reset()
-        this.cancelStop()
+        this.stop = undefined
         this.drawnOwner = undefined
         this.ownerLead.reset()
         this.held = false
@@ -216,13 +222,13 @@ export class NetworkMotion {
     ): void {
         const { snapshot, time } = track
         if (!previous?.remote) {
-            track.remote = new RemotePlayerMotion(snapshot, time)
+            track.remote = new RemotePlayerMotion(snapshot, time, step)
             return
         }
         const snap =
             this.held || step === 0 || discontinuous(previous, snapshot) || forcedMotion(snapshot)
         track.remote = previous.remote
-        track.remote.observe(snapshot, time, this.map, snap)
+        track.remote.observe(snapshot, time, this.map, snap, step)
         track.position = track.remote.position
     }
 
@@ -240,15 +246,11 @@ export class NetworkMotion {
             if (own) {
                 this.drawnOwner = undefined
                 this.ownerLead.reset()
-                this.cancelStop()
+                this.stop = undefined
             }
         } else if (!this.renderStop(track, localTime, receiptId)) {
             const playback = this.playbackTime(track, now, localTime)
-            const aligned =
-                previous.until >= playback &&
-                ((playback > now && sameWalk(previous, track)) ||
-                    (own && previous.snapshot.path.length > 0 && track.snapshot.path.length > 0))
-            correctTrack(track, previous, playback, this.map, aligned)
+            correctTrack(track, previous, playback, this.map, own)
         }
     }
 
@@ -266,7 +268,14 @@ export class NetworkMotion {
     private renderStop(track: MotionTrack, localTime: number, receiptId?: number): boolean {
         const stop = this.stop
         if (!stop || track.snapshot.id !== stop.actorId) return false
-        if (stop.phase === 'waiting' && localTime < stop.deadline) {
+        if (stop.phase !== 'blending' && localTime < stop.deadline) {
+            if (
+                stop.phase === 'restarting' &&
+                (receiptId === stop.requestId || forcedMotion(track.snapshot))
+            ) {
+                this.stop = undefined
+                return true
+            }
             if (receiptId === stop.requestId)
                 this.stop = {
                     actorId: stop.actorId,
@@ -278,20 +287,35 @@ export class NetworkMotion {
             track.position = stop.from
             return true
         }
-        if (stop.phase === 'blending' && samePosition(track.snapshot.position, stop.target)) {
-            const progress = (localTime - stop.startedAt) / STOP_CORRECTION_BLEND_MS
-            if (progress < 1) {
-                track.position = {
-                    x: stop.from.x + (stop.target.x - stop.from.x) * progress,
-                    y: stop.from.y + (stop.target.y - stop.from.y) * progress,
-                }
-                return true
-            }
-        }
-        this.cancelStop()
+        if (renderPendingStop(stop, track, localTime, receiptId)) return true
+        this.stop = undefined
         track.position = { ...track.snapshot.position }
         track.until = track.time
         track.correctionMs = 0
         return true
     }
+}
+
+function renderPendingStop(
+    stop: ManualStop,
+    track: MotionTrack,
+    localTime: number,
+    receiptId: number | undefined
+): boolean {
+    if (stop.phase !== 'blending') {
+        // After the deadline, use the actual position on every in-flight step.
+        // Extrapolating an old velocity here would restart a released key.
+        if (stop.phase !== 'waiting' || stop.requestId === receiptId || !manualWalk(track))
+            return false
+        track.position = track.snapshot.position
+        return true
+    }
+    if (!samePosition(track.snapshot.position, stop.target)) return false
+    const progress = (localTime - stop.startedAt) / STOP_CORRECTION_BLEND_MS
+    if (progress >= 1) return false
+    track.position = {
+        x: stop.from.x + (stop.target.x - stop.from.x) * progress,
+        y: stop.from.y + (stop.target.y - stop.from.y) * progress,
+    }
+    return true
 }
