@@ -126,4 +126,11 @@
     .touch-label {
         order: 1;
     }
+    .game-screen:has(.minimap-open):not(:has(.gameplay-party-panel)) .touch-context {
+        top: calc(var(--game-hud-top) + 112px);
+    }
+    /* Leave one row above the party list. The hand retains the full accessible label. */
+    .game-screen:has(.gameplay-party-panel) .touch-label {
+        display: none;
+    }
 }

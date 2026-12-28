@@ -81,6 +81,7 @@ test('activates the first slot and sneak once per tap, and selects a nearby play
             'data-selected-target-key',
             `character:${peerId}`
         )
+        await checkPartyLayout(page, peer, peerId)
         await page.setViewportSize({ width: 568, height: 294 })
         await page.locator('.touch-interact').tap()
         await expect(page.locator('.nearby-action-panel [role="menu"]')).toBeVisible()
@@ -89,6 +90,30 @@ test('activates the first slot and sneak once per tap, and selects a nearby play
         await peer.close()
     }
 })
+
+async function checkPartyLayout(page: Page, peer: Page, peerId: string) {
+    await page.setViewportSize({ width: 375, height: 667 })
+    await page.evaluate(
+        (targetId) => window.__ratataTest!.send({ type: 'party_invite', targetId }),
+        peerId
+    )
+    await peer.waitForFunction(
+        () => window.__ratataTest!.getState().snapshot?.party?.invitations.length
+    )
+    await peer.evaluate(() => {
+        const invitationId = window.__ratataTest!.getState().snapshot!.party!.invitations[0]!.id
+        window.__ratataTest!.send({ type: 'party_answer', invitationId, accept: true })
+    })
+    const party = page.locator('.gameplay-party-panel')
+    await expect(party).toBeVisible()
+    await expect(page.locator('.touch-interact')).toBeVisible()
+    const panel = await party.boundingBox()
+    const prompt = await page.locator('.touch-context').boundingBox()
+    const sneak = await page.locator('.touch-sneak').boundingBox()
+    if (!panel || !prompt || !sneak) throw new Error('Missing party or touch controls')
+    expect(prompt.y + prompt.height).toBeLessThanOrEqual(panel.y)
+    expect(panel.y + panel.height).toBeLessThanOrEqual(sneak.y)
+}
 
 test.describe('native multi-touch', () => {
     // eslint-disable-next-line playwright/no-skipped-test -- Only Chromium exposes CDP.

@@ -93,9 +93,28 @@
 
 @media (pointer: coarse) {
     .gameplay-party-panel {
-        top: calc(var(--game-hud-top) + 56px);
+        --party-top: calc(var(--game-hud-top) + 56px);
+        top: var(--party-top);
         max-height: max(72px, calc(100% - var(--game-hud-top) - 232px));
         overflow-y: auto;
         overscroll-behavior: contain;
+    }
+}
+
+@media (pointer: coarse) and (max-width: 529px) {
+    .gameplay-party-panel {
+        /* Reserve space for the stick, sneak and interaction buttons above the hotbar. */
+        --touch-clearance: 248px;
+        max-height: max(
+            64px,
+            calc(100% - var(--party-top) - var(--game-hotbar-top) - var(--touch-clearance))
+        );
+    }
+
+    @media (max-height: 700px) {
+        .game-screen:has(.touch-context) .gameplay-party-panel {
+            --party-top: calc(var(--game-hud-top) + 124px);
+            --touch-clearance: 184px;
+        }
     }
 }
