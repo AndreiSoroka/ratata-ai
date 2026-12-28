@@ -296,6 +296,8 @@ const clearColors: UiButtonColors = {
 
 @media (pointer: coarse) {
     .hotbar-clear {
+        /* Keep the clear target above the slot center even in a narrow tray. */
+        inset-block-start: min(-3px, calc(50% - 27px));
         inline-size: 22px;
         block-size: 22px;
     }

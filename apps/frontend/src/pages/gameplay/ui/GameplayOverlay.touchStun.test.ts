@@ -23,6 +23,41 @@ it('resumes once if every snapshot during the reported stun was skipped', async 
     expect(sendCommand.mock.calls).toEqual([[left]])
 })
 
+it.each([1, 2])(
+    'ignores %i prayer taps during an event-only stun without arming repeat',
+    async (count) => {
+        const { wrapper, sendCommand, observe, receipt } = holdStick({
+            health: { kind: 'exact', current: 3, max: 24 },
+            abilities: { known: ['pray'], cooldowns: {}, casting: null, barrier: null },
+        })
+        const slot = wrapper.findAll('.hotbar-slot')[1]!
+        const tap = () =>
+            slot.element.dispatchEvent(
+                new PointerEvent('pointerdown', {
+                    pointerType: 'touch',
+                    pointerId: 8,
+                    isPrimary: false,
+                })
+            )
+        wrapper.vm.receive(stun)
+        await nextTick()
+        for (let index = 0; index < count; index++) tap()
+        expect(sendCommand).not.toHaveBeenCalled()
+        expect(slot.attributes('aria-disabled')).toBe('true')
+        await observe(100_450)
+        expect(sendCommand.mock.calls).toEqual([[left]])
+        expect(slot.attributes('aria-pressed')).toBe('false')
+        sendCommand.mockClear()
+        tap()
+        expect(sendCommand.mock.calls).toEqual([
+            [{ type: 'use_ability', abilityId: 'pray', targeting: { mode: 'triage' } }],
+        ])
+        expect(receipt()).not.toBeNull()
+        await observe(100_500, {}, null)
+        expect(sendCommand).toHaveBeenCalledTimes(1)
+    }
+)
+
 it('waits for the latest stun deadline and resumes in the last direction', async () => {
     const { wrapper, observe, point, sendCommand } = holdStick()
     wrapper.vm.receive({ ...stun, expiresAt: 100_700 })

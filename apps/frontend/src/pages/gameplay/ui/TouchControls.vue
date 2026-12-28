@@ -3,7 +3,7 @@ import type { CharacterSnapshot, ClientMessage } from '@my-game-ratata/contracts
 import { computed } from 'vue'
 
 import type { QuickAction } from '@/entities/quick-actions'
-import { worldPointerBlocked } from '@/game/ui/keyboardOwnership'
+import { hasOpenGameWindow, worldPointerBlocked } from '@/game/ui/keyboardOwnership'
 import { tGame } from '@/shared/lib/i18n'
 import { touchAction } from '@/shared/lib/input'
 import { darkPanelButtonColors, UiButton } from '@/shared/ui/common'
@@ -41,6 +41,13 @@ const { stick, stunned, prepareCommand, observeStun } = useTouchMovement(
 )
 const { thumb, offset, active, update, end, reset } = stick
 
+function leaveSpeech() {
+    // A touch on the controls prevents native focus transfer from a readable bubble.
+    const focused = document.activeElement
+    if (focused instanceof HTMLElement && focused.matches('.speech-text') && !hasOpenGameWindow())
+        focused.blur()
+}
+
 function start(event: PointerEvent) {
     // During stun no movement command will cancel a click-to-walk route.
     if (stick.start(event) && stunned.value) emit('start')
@@ -66,7 +73,7 @@ const interact = touchButton(() => {
     reset()
     emit('interact')
 })
-defineExpose({ reset, prepareCommand, observeStun })
+defineExpose({ reset, prepareCommand, observeStun, stunned })
 </script>
 <template>
     <div
@@ -74,6 +81,7 @@ defineExpose({ reset, prepareCommand, observeStun })
         role="group"
         :aria-label="tGame('game.world.touchControls')"
         @contextmenu.prevent
+        @pointerdown.capture="leaveSpeech"
         @pointerdown.stop
     >
         <div
@@ -165,8 +173,9 @@ defineExpose({ reset, prepareCommand, observeStun })
                 class="touch-label"
                 size="small"
                 :colors="darkPanelButtonColors"
-                >{{ prompt }}</UiButton
             >
+                <span>{{ prompt }}</span>
+            </UiButton>
             <KenneyMobileButton
                 v-if="selected"
                 v-bind="cancel"

@@ -60,6 +60,7 @@ export interface HotbarProps {
     characters: CharacterSnapshot[]
     canReach?: (target: CharacterSnapshot) => boolean
     blocked: boolean
+    stunned?: boolean
     realTime?: number
 }
 export interface HotbarEmit {
@@ -223,6 +224,7 @@ function canAct(props: HotbarProps, binding: HotbarBinding): boolean {
         return false
     return (
         !props.blocked &&
+        !props.stunned &&
         props.player.alive &&
         props.player.cooldowns.stunMsLeft <= 0 &&
         !guardBlocksBinding(binding, props)

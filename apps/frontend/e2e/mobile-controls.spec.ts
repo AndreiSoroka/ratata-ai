@@ -1,4 +1,4 @@
-import { type Browser, expect, type Page, test } from '@playwright/test'
+import { type Browser, expect, type Locator, type Page, test } from '@playwright/test'
 
 import { recordEvents } from './debug-world-dungeon-fixtures'
 import { actWhileSteering, axes, expectStopped, joinMobile, stickGesture } from './mobile-gestures'
@@ -78,7 +78,19 @@ test('activates the first slot and sneak once per tap, and selects a nearby play
     }
 })
 
+async function expectTouchableCenter(target: Locator) {
+    const receivesTouch = () =>
+        target.evaluate((element) => {
+            const { x, y, width, height } = element.getBoundingClientRect()
+            return element.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+        })
+    await expect.poll(receivesTouch, { message: `Touch at the center of ${target}` }).toBe(true)
+}
+
 async function checkPartyLayout(page: Page, peer: Page, peerId: string) {
+    await page.setViewportSize({ width: 512, height: 360 })
+    await expect(page.locator('.touch-interact')).toBeVisible()
+    await expectTouchableCenter(page.locator('.touch-stick'))
     await page.setViewportSize({ width: 375, height: 667 })
     await page.evaluate(
         (targetId) => window.__ratataTest!.send({ type: 'party_invite', targetId }),
@@ -100,7 +112,60 @@ async function checkPartyLayout(page: Page, peer: Page, peerId: string) {
     if (!panel || !prompt || !sneak) throw new Error('Missing party or touch controls')
     expect(prompt.y + prompt.height).toBeLessThanOrEqual(panel.y)
     expect(panel.y + panel.height).toBeLessThanOrEqual(sneak.y)
+
+    for (const viewport of [
+        { width: 480, height: 300 },
+        { width: 512, height: 360 },
+        { width: 568, height: 460 },
+        { width: 844, height: 390 },
+    ]) {
+        await page.setViewportSize(viewport)
+        await expectTouchableCenter(party)
+        for (const selector of ['.touch-stick', '.touch-sneak', '.touch-interact'])
+            await expectTouchableCenter(page.locator(selector))
+        const overlaps = await party.evaluate((element) => {
+            const panel = element.getBoundingClientRect()
+            return [...document.querySelectorAll('.touch-controls button, .touch-stick')]
+                .filter((control) => {
+                    const box = control.getBoundingClientRect()
+                    return (
+                        box.left < panel.right &&
+                        box.right > panel.left &&
+                        box.top < panel.bottom &&
+                        box.bottom > panel.top
+                    )
+                })
+                .map((control) => control.className)
+        })
+        expect(overlaps).toEqual([])
+    }
 }
+
+test('a center tap casts the assigned spell on short screens', async ({ page }) => {
+    const events = recordEvents(page)
+    await joinMobile(page, 'Touch slots', 'arcanist')
+    const actorId = await page.evaluate(() => window.__ratataTest!.getState().localPlayerId!)
+    const slots = page.locator('.hotbar-slot:not(.hotbar-slot--empty)')
+    const spark = page.locator('.hotbar-slot[aria-label^="2:"]')
+    await expect(spark).toBeVisible()
+    for (const viewport of [
+        { width: 480, height: 300 },
+        { width: 530, height: 440 },
+        { width: 539, height: 320 },
+        { width: 533, height: 320 },
+    ]) {
+        await page.setViewportSize(viewport)
+        for (const slot of await slots.all()) await expectTouchableCenter(slot)
+    }
+    const box = (await spark.boundingBox())!
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+    await expect
+        .poll(() => events)
+        .toContainEqual(
+            expect.objectContaining({ actorId, abilityId: 'spark', phase: 'completed' })
+        )
+    await expect(spark).not.toHaveClass(/hotbar-slot--empty/)
+})
 
 test.describe('native multi-touch', () => {
     // eslint-disable-next-line playwright/no-skipped-test -- Only Chromium exposes CDP.
@@ -228,6 +293,25 @@ test.describe('native multi-touch', () => {
 })
 
 function registerOverlappingTouchTests() {
+    test('takes back movement from a focused speech bubble on the first drag', async ({ page }) => {
+        const sent = await joinMobile(page, 'Touch speech')
+        await page.evaluate(() => window.__ratataTest!.send({ type: 'chat', text: 'Привет!' }))
+        const speech = page.locator('.speech-text').filter({ hasText: 'Привет!' }).first()
+        await speech.tap()
+        await expect(speech).toBeFocused()
+        const touch = await stickGesture(page)
+        await touch.start()
+        await touch.drag(1, 0)
+        await touch.tap('.touch-sneak')
+        await touch.end()
+        await expectStopped(page)
+        expect(axes(sent)).toEqual([
+            [1, 0],
+            [0, 0],
+        ])
+        expect(sent.filter(({ type }) => type === 'movement_mode')).toHaveLength(1)
+    })
+
     for (const [name, selector, action] of [
         ['attack', '.touch-primary', { type: 'attack' }],
         ['dash', '.touch-dash', { type: 'dash' }],

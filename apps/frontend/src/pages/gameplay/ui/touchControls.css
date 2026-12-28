@@ -91,7 +91,15 @@
     padding: 6px 10px;
     font-size: 14px;
 }
-@media (max-width: 599px) and (min-height: 420px), (max-width: 529px) {
+/* Keep the controls beside the tray on short landscape screens. */
+@media (480px <= width < 568px) {
+    .touch-controls {
+        --touch-size: 44px;
+        --touch-left: max(6px, env(safe-area-inset-left, 0px));
+        --touch-right: max(6px, env(safe-area-inset-right, 0px));
+    }
+}
+@media (width < 480px) {
     .touch-controls {
         --touch-size: clamp(48px, 14vw, 58px);
         bottom: calc(var(--game-hotbar-top) - var(--game-hotbar-bottom) + 6px);
@@ -103,18 +111,27 @@
     }
 }
 /* Keep the prompt clear of the character in the middle of short viewports. */
-@media (min-width: 530px) and (max-height: 456px) {
+@media (min-width: 480px) and (max-height: 510px) {
     .touch-context {
         inset: var(--game-hud-top) auto auto 70px;
         transform: none;
         max-width: min(300px, calc(100% - 242px));
+    }
+    .touch-context .kenney-mobile-button {
+        width: 48px;
+    }
+    .touch-label span {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
     .game-screen:has(.cartography-minimap) .touch-context {
         left: 174px;
         max-width: min(260px, calc(100% - 346px));
     }
 }
-@media (max-width: 529px) and (max-height: 700px) {
+@media (width < 480px) and (max-height: 700px) {
     .touch-context {
         bottom: auto;
         top: calc(var(--game-hud-top) + 60px);
@@ -132,5 +149,10 @@
     /* Leave one row above the party list. The hand retains the full accessible label. */
     .game-screen:has(.gameplay-party-panel) .touch-label {
         display: none;
+    }
+}
+@media (width < 480px) and (max-height: 510px) {
+    .touch-controls {
+        --touch-size: 48px;
     }
 }

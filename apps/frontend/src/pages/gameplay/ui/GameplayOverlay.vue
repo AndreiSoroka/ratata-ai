@@ -265,6 +265,7 @@ defineExpose({
             (target) => game?.isInteractionVisible(target.position, undefined, Infinity) ?? false
         "
         :blocked="blocked"
+        :stunned="touch?.stunned ?? false"
         @command="send"
         @open-menu="emit('openMenu')"
         @plant="emit('plant')"

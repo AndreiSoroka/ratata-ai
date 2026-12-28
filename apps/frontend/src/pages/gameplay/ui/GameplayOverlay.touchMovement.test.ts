@@ -445,6 +445,49 @@ it('waits for prayer repeat to end before restoring the held direction', async (
     expect(sendCommand.mock.calls).toEqual([[{ type: 'move_input', axis: { x: -1, y: 0 } }]])
 })
 
+it.each(['hold', 'turn', 'release'])(
+    'honors a deliberate turn after an uninterruptible repeated prayer (%s)',
+    async (gesture) => {
+        const abilities: NonNullable<CharacterSnapshot['abilities']> = {
+            known: ['pray'],
+            cooldowns: {},
+            casting: null,
+            barrier: null,
+        }
+        const { wrapper, sendCommand, point, observe } = holdStick({
+            health: { kind: 'exact', current: 3, max: 24 },
+            abilities,
+        })
+        tapAbility(wrapper)
+        tapAbility(wrapper)
+        expect(sendCommand).toHaveBeenLastCalledWith({ type: 'auto_action', action: prayer })
+        sendCommand.mockClear()
+        const control = { mode: 'action', targetId: null, action: prayer } as const
+        const casting = {
+            abilityId: 'pray',
+            targetId: 'hero',
+            startedAt: 100_100,
+            completesAt: 102_500,
+            uninterruptible: true,
+        } as const
+        await observe(100_200, { control, abilities: { ...abilities, casting } })
+        if (gesture !== 'hold') point('pointermove', 50, 20)
+        await observe(102_499, { control, abilities: { ...abilities, casting } })
+        expect(sendCommand).not.toHaveBeenCalled()
+        if (gesture === 'release') {
+            point('pointerup')
+            sendCommand.mockClear()
+        }
+        await observe(102_500, { control: { ...control, waiting: 'action' } })
+        await observe(102_550, { control: { ...control, waiting: 'target' } })
+        const slot = wrapper.findAll('.hotbar-slot')[1]!
+        expect(sendCommand.mock.calls).toEqual(
+            gesture === 'turn' ? [[{ type: 'move_input', axis: { x: 0, y: -1 } }]] : []
+        )
+        expect(slot.attributes('aria-pressed')).toBe(gesture === 'turn' ? 'false' : 'true')
+    }
+)
+
 it.each([
     [true, false],
     [false, false],

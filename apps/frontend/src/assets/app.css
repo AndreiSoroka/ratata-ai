@@ -95,13 +95,14 @@
     .gameplay-party-panel {
         --party-top: calc(var(--game-hud-top) + 56px);
         top: var(--party-top);
-        max-height: max(72px, calc(100% - var(--game-hud-top) - 232px));
+        /* Sneak reaches 2.95 button heights above the bottom edge. */
+        max-height: max(64px, calc(100% - var(--party-top) - var(--game-hotbar-bottom) - 176px));
         overflow-y: auto;
         overscroll-behavior: contain;
     }
 }
 
-@media (pointer: coarse) and (max-width: 529px) {
+@media (pointer: coarse) and (width < 480px) {
     .gameplay-party-panel {
         /* Reserve space for the stick, sneak and interaction buttons above the hotbar. */
         --touch-clearance: 248px;

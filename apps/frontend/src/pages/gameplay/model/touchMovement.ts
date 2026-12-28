@@ -36,7 +36,7 @@ export function useTouchMovement(
     )
     let held: Vector2 | undefined
     let axisSent = false
-    let pending: { receiptId?: string } | undefined
+    let pending: { receiptId?: string; turn?: boolean } | undefined
 
     function observeStun(event: GameEventPayload): boolean {
         if (
@@ -74,7 +74,8 @@ export function useTouchMovement(
         }
         held = axis
         if (locked.value) {
-            pending ??= {}
+            // The server discards input during a hard lock. Apply the turn when it lifts.
+            pending = { ...pending, turn: true }
             return
         }
         // A deliberate turn supersedes the old action and its pending resume.
@@ -103,7 +104,8 @@ export function useTouchMovement(
             // An entire action can pass between snapshots. An idle frame from before
             // the latest command must never interrupt its queue or paid windup.
             if (pending.receiptId && receipt !== pending.receiptId) return
-            if (!manualControlAvailable(player, now) || worldPointerBlocked()) return
+            if (!manualControlAvailable(player, now, pending.turn) || worldPointerBlocked()) return
+            if (pending.turn) onTurn()
             steer(held, false)
         }
     )
@@ -117,9 +119,9 @@ function spellBlocksMovement({ abilities }: CharacterSnapshot, now: number) {
     )
 }
 
-function manualControlAvailable(player: CharacterSnapshot, now: number) {
+function manualControlAvailable(player: CharacterSnapshot, now: number, turn = false) {
     const { control, combat, equipmentChange } = player
-    if (control && control.mode !== 'none') return false
+    if (!turn && control && control.mode !== 'none') return false
     if (equipmentChange || spellBlocksMovement(player, now)) return false
     const action = combat?.action
     // The server explicitly allows walking throughout a mobile quick shot.
