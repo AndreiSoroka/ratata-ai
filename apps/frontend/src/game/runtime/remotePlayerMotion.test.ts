@@ -180,22 +180,31 @@ describe('sparse remote playback', () => {
         expect(motion.position.x).toBe(85)
     })
 
-    it('widens and restores the playback delay without stopping a moving character', () => {
+    it.each([0, 35])('keeps walking across cadence changes with %i ms jitter', (jitter) => {
         const { map } = setup()
-        const motion = new RemotePlayerMotion(player(80, { velocity }), 1000, 50)
+        const at = (time: number) => player(80 + time * 0.09, { velocity: { x: 4.5, y: 0 } })
+        let latest = at(0)
+        const motion = new RemotePlayerMotion(latest, 1000, 50)
         const positions: number[] = []
-        for (let time = 0; time <= 1000; time += 10) {
-            const sparse = time > 300 && time <= 700
-            if (time % (sparse ? 100 : 50) === 0)
-                motion.observe(player(80 + time / 10, { velocity }), 1000 + time, map, false, 50)
+        let next = 50
+        for (let frame = 0; frame <= 60; frame++) {
+            const time = (frame * 1000) / 60
+            if (time >= next + (next === 400 ? jitter : 0)) {
+                latest = at(next)
+                motion.observe(latest, 1000 + next, map, false, 50)
+                next += next >= 300 && next < 700 ? 100 : 50
+            }
             motion.frame(1000 + time, time, 50, map)
             positions.push(motion.position.x)
+            expect(motion.position.x).toBeLessThanOrEqual(latest.position.x)
+            expect(motion.presentation(latest).animation.action).toBe(time < 100 ? 'idle' : 'walk')
         }
-        for (let i = 11; i < positions.length; i++) {
+        for (let i = 7; i < positions.length; i++) {
             expect(positions[i]).toBeGreaterThan(positions[i - 1]!)
         }
-        expect(positions[60]).toBeCloseTo(80 + (600 - 150) / 10)
-        expect(positions.at(-1)).toBeCloseTo(80 + (1000 - 100) / 10)
+        expect(positions[18]).toBeCloseTo(at(300 - 100).position.x)
+        expect(positions[36]).toBeCloseTo(at(600 - 150).position.x)
+        expect(positions.at(-1)).toBeCloseTo(at(1000 - 100).position.x)
     })
 
     it.each([

@@ -211,6 +211,7 @@ it('reuses raw non-owner snapshots within one tick and keeps each player view pr
     const owner = joinScenarioRoom(room, 'Pack observer', 'ranger')
     const second = joinScenarioRoom(room, 'Second witness')
     owner.actor.inventory.push(createItemInstance('wood'))
+    owner.actor.progression.constellations.opened.add('prayer.omen1')
     first.actor.exactCombatNumbers = true
     second.actor.exactCombatNumbers = false
     const snapshot = vi.spyOn(owner.actor, 'snapshot')
@@ -224,12 +225,20 @@ it('reuses raw non-owner snapshots within one tick and keeps each player view pr
     )
     expect(view(owner)?.inventory.length).toBeGreaterThan(0)
     expect(view(owner)?.relationship).toBe('self')
+    const deity = view(owner)?.progression?.deity
+    expect(deity?.perception).toBe('hint')
+    expect(deity?.omenMessage?.key).toMatch(
+        /^game\.omen\.(benevolent|neutral|wrathful)$/
+    )
     for (const other of [first, second]) {
         expect(view(other)).toMatchObject({
             inventory: [],
             relationship: 'friendly',
         })
         expect(view(other)?.resources.satiety).toBeUndefined()
+        expect(view(other)?.progression?.deity).not.toHaveProperty(
+            'omenMessage'
+        )
     }
 
     owner.actor.hp -= 1

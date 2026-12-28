@@ -22,10 +22,7 @@ interface MovementScope {
     locationId: string | undefined
 }
 
-const replacementMovementCommands = new Set<ClientMessage['type']>([
-    'move_to',
-    'release_input',
-    'dash',
+const automaticControlCommands = new Set<ClientMessage['type']>([
     'auto_action',
     'auto_attack',
     'follow',
@@ -34,6 +31,7 @@ const replacementMovementCommands = new Set<ClientMessage['type']>([
 export class RuntimeMovementControls {
     private readonly pressedKeys = new Set<string>()
     private lastAxis: Vector2 = { x: 0, y: 0 }
+    private automaticControlRequested = false
     private stopRequestId = 0
     private sneaking = false
     private dead = false
@@ -122,6 +120,7 @@ export class RuntimeMovementControls {
         const wasMoving = !isIdle(this.lastAxis)
         this.lastAxis = message.axis
         if (!isIdle(message.axis)) {
+            this.automaticControlRequested = false
             presentation?.cancelStop()
             return message
         }
@@ -131,19 +130,25 @@ export class RuntimeMovementControls {
     }
 
     private replaceMovement(message: ClientMessage, presentation?: StopPresentation): void {
-        if (replacementMovementCommands.has(message.type)) presentation?.cancelStop()
         if (message.type === 'move_to' || message.type === 'release_input') {
             this.pressedKeys.clear()
             this.lastAxis = { x: 0, y: 0 }
-        }
+            this.automaticControlRequested = false
+        } else if (automaticControlCommands.has(message.type)) {
+            // The server can clear its axis even while the original key is still held.
+            this.automaticControlRequested = true
+        } else if (message.type !== 'dash') return
+        presentation?.cancelStop()
     }
 
-    private flush(cancelIfIdle = false): void {
-        if (this.stunned || this.dead) return
+    private flush(fromKeyDown = false): void {
+        if (this.dead) return
         const axis = axisFromKeys(this.pressedKeys)
-        // Nonzero input already cancels control on the server. Opposing keys can sum to zero.
-        if (cancelIfIdle && isIdle(axis)) this.send({ type: 'cancel_control' })
-        if (axis.x !== this.lastAxis.x || axis.y !== this.lastAxis.y)
+        // Only a nonzero move_input cancels a route implicitly.
+        if (fromKeyDown && (this.stunned || isIdle(axis))) this.send({ type: 'cancel_control' })
+        if (this.stunned) return
+        const reclaim = fromKeyDown && this.automaticControlRequested && !isIdle(axis)
+        if (reclaim || axis.x !== this.lastAxis.x || axis.y !== this.lastAxis.y)
             this.send({ axis, type: 'move_input' })
     }
 }

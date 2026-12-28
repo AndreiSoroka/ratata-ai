@@ -14,6 +14,11 @@ interface View {
     snapshot: WorldSnapshot
 }
 
+interface Packet {
+    playerId: string
+    payload: string
+}
+
 const frames = 100
 const warmup = 20
 const players = 5
@@ -21,7 +26,7 @@ const players = 5
 // Each stream stays on the same thread. Only the test sink assumes reliable delivery.
 function encoder() {
     const sockets = new Map<string, RoomSocket>()
-    const replies: string[] = []
+    const replies: Packet[] = []
     return (batch: View[]) => {
         replies.length = 0
         for (const { playerId, snapshot } of batch) {
@@ -30,7 +35,8 @@ function encoder() {
                 socket = {
                     data: { socketId: playerId },
                     getBufferedAmount: () => 0,
-                    send: (payload: string) => replies.push(payload),
+                    send: (payload: string) =>
+                        replies.push({ playerId, payload }),
                 } as unknown as RoomSocket
                 sockets.set(playerId, socket)
             }
@@ -91,6 +97,12 @@ async function cityFrames() {
                 if (cache) data.push(views)
             }
         }
+        // Check the final observer views outside the measured projection loop.
+        assert.deepStrictEqual(
+            project({ characters: new Map(), locations: new Map() }),
+            project(),
+            'Shared projection changed a player view'
+        )
         console.info(
             JSON.stringify({
                 players,
@@ -107,11 +119,11 @@ async function cityFrames() {
     }
 }
 
-function dispatch(worker: Worker, batch: View[]): Promise<string[]> {
+function dispatch(worker: Worker, batch: View[]): Promise<Packet[]> {
     return new Promise((resolve, reject) => {
         const failed = (error: Error) => reject(error)
         worker.once('error', failed)
-        worker.once('message', (payloads: string[]) => {
+        worker.once('message', (payloads: Packet[]) => {
             worker.off('error', failed)
             resolve(payloads)
         })
@@ -149,7 +161,12 @@ async function measure(data: View[][], count: number) {
             // Stream IDs are allocated independently in each isolate.
             sent.push(
                 payloads
-                    .map((p) => p.replace(/"streamId":\d+/, '"streamId":0'))
+                    .map(
+                        ({ playerId, payload }) =>
+                            playerId +
+                            ':' +
+                            payload.replace(/"streamId":\d+/, '"streamId":0')
+                    )
                     .sort()
             )
         }

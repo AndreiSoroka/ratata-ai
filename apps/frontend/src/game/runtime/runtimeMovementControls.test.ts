@@ -28,6 +28,25 @@ describe('shared movement commands', () => {
             { type: 'move_input', axis: { x: 0, y: 0 } },
         ])
     })
+    it('reasserts the same direction when a new movement key interrupts auto-gathering', () => {
+        const commands: ClientMessage[] = []
+        const controls = new RuntimeMovementControls((command) => {
+            commands.push(controls.prepareCommand(command))
+        })
+        controls.move('KeyD')
+        controls.sendCommand({
+            type: 'auto_action',
+            action: { kind: 'gather', nodeId: 'orchard', operation: 'pick_apples' },
+        })
+        commands.length = 0
+        controls.move('ArrowRight')
+        controls.keyUp('KeyD')
+        controls.keyUp('ArrowRight')
+        expect(commands).toEqual([
+            { type: 'move_input', axis: { x: 1, y: 0 } },
+            { type: 'move_input', axis: { x: 0, y: 0 } },
+        ])
+    })
     it('ignores both Shift keys and keeps sneak and dash as separate explicit actions', () => {
         const send = vi.fn<(command: ClientMessage) => void>()
         const controls = new RuntimeMovementControls(send)
@@ -86,6 +105,21 @@ describe('shared movement commands', () => {
 })
 
 describe('stunned movement', () => {
+    it('cancels a route on a tap during stun without moving after recovery', () => {
+        const sent = vi.fn<(command: ClientMessage) => void>()
+        const controls = new RuntimeMovementControls(sent)
+        const hero = characterFixture('hero')
+        controls.observe({
+            ...hero,
+            path: [{ x: 180, y: 80 }],
+            cooldowns: { ...hero.cooldowns, stunMsLeft: 100 },
+        })
+        controls.move('KeyD')
+        expect(sent).toHaveBeenCalledExactlyOnceWith({ type: 'cancel_control' })
+        controls.keyUp('KeyD')
+        controls.observe(hero)
+        expect(sent).toHaveBeenCalledTimes(1)
+    })
     it('suspends held movement during stun and resumes the remaining direction', () => {
         const sent = vi.fn<(command: ClientMessage) => void>()
         const controls = new RuntimeMovementControls((command) =>
@@ -101,7 +135,8 @@ describe('stunned movement', () => {
         expect(controls.manualAxis).toEqual({ x: 0, y: 0 })
         controls.move('KeyD')
         controls.keyUp('KeyW')
-        expect(sent).not.toHaveBeenCalled()
+        expect(sent).toHaveBeenCalledExactlyOnceWith({ type: 'cancel_control' })
+        sent.mockClear()
         controls.observe(hero)
         expect(sent).toHaveBeenCalledExactlyOnceWith({
             type: 'move_input',

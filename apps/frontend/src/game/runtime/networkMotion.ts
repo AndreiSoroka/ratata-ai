@@ -15,6 +15,7 @@ import {
     createTrack,
     discontinuous,
     forcedMotion,
+    limitRestartMotion,
     manualWalk,
     matchesMotionAxis,
     motionBlocked,
@@ -273,6 +274,7 @@ export class NetworkMotion {
                 stop.phase === 'restarting' &&
                 (receiptId === stop.requestId || forcedMotion(track.snapshot))
             ) {
+                limitRestartMotion(track, this.timing?.manualAxis())
                 this.stop = undefined
                 return true
             }

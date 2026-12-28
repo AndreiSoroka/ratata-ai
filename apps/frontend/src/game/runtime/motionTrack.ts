@@ -112,15 +112,22 @@ export function matchesMotionAxis({ velocity }: MotionTrack, axis: Readonly<Vect
     return dot > 0.99 * Math.hypot(axis.x, axis.y) * Math.hypot(velocity.x, velocity.y)
 }
 
+/** A restart tick may still have net displacement along the released input. */
+export function limitRestartMotion(track: MotionTrack, axis: Readonly<Vector2> | undefined): void {
+    if (axis && manualWalk(track) && !matchesMotionAxis(track, axis)) track.until = track.time
+}
+
 function ownerOrigin(
     previous: MotionTrack,
     track: MotionTrack,
     now: number,
     map: MotionMap | undefined
 ): Vector2 | undefined {
-    // The first confirmed step must be visible even when each draw follows a new packet.
+    // Show the first step from rest immediately, but blend a handoff from a moving route.
     const manual = manualWalk(track)
-    if (manual && !manualWalk(previous)) return undefined
+    const stopped =
+        previous.until === previous.time || (previous.velocity.x === 0 && previous.velocity.y === 0)
+    if (manual && stopped) return undefined
     // Compare both trajectories at the same instant, including when there is no RTT estimate.
     const walking = manual && matchesMotionAxis(previous, track.velocity)
     const followingPath = previous.snapshot.path.length > 0 && track.snapshot.path.length > 0

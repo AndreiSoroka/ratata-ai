@@ -61,7 +61,7 @@ export class MovementMetrics {
         this.position = owner.position
         if (!this.start && !this.stop) return
         const now = performance.now()
-        this.observeStop(snapshot, owner.position, now)
+        if (this.stop) return this.observeStop(snapshot, owner.position, now)
         const start = this.start
         if (!start || start.confirmed) return
         if (now - start.at > expiresMs) this.start = undefined
@@ -72,7 +72,7 @@ export class MovementMetrics {
     }
 
     private observeStop(snapshot: WorldSnapshot, position: Vector2, now: number): void {
-        if (this.stop && now - this.stop.at > expiresMs) this.stop = undefined
+        if (this.stop && now - this.stop.at > expiresMs) return this.cancel()
         if (this.stop && snapshot.stopCorrection?.id === this.stop.request.id) {
             const point = this.stop.request.position
             this.record('stopReplyMaxMs', now - this.stop.at)
@@ -80,6 +80,13 @@ export class MovementMetrics {
                 'stopCorrectionMaxPx',
                 Math.hypot(position.x - point.x, position.y - point.y)
             )
+            // Until this receipt, displacement may belong to the previous input.
+            // Keep the restart timestamp but exclude the correction itself from both samples.
+            if (this.start) {
+                this.start.origin = position
+                if (advanced(this.start.drawn, position, this.start.axis))
+                    this.start.drawn = position
+            }
             this.stop = undefined
         }
     }

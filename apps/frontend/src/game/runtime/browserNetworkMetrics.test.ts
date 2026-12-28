@@ -47,6 +47,37 @@ it('separates confirmed motion from the first drawn displacement and matches sto
     expect(motion.take()).toEqual({})
 })
 
+it('ignores in-flight displacement and stop correction when measuring a quick restart', () => {
+    vi.useFakeTimers()
+    const metrics = new BrowserNetworkMetrics()
+    const motion = metrics.movement
+    motion.observe(ownerAt(10), 'hero')
+    let drawn = { x: 10, y: 1 }
+    motion.readDrawn = () => drawn
+    metrics.input({
+        type: 'move_input',
+        axis: { x: 0, y: 0 },
+        stopCorrection: { id: 7, position: drawn, seq: 3, streamId: 1 },
+    })
+    vi.advanceTimersByTime(10)
+    metrics.input({ type: 'move_input', axis: { x: 1, y: 0 } })
+    vi.advanceTimersByTime(20)
+    motion.observe({ ...ownerAt(14), stopCorrection: { id: 6, status: 'accepted' } }, 'hero')
+    vi.advanceTimersByTime(20)
+    motion.observe({ ...ownerAt(16), stopCorrection: { id: 7, status: 'clamped' } }, 'hero')
+    drawn = { x: 16, y: 1 }
+    metrics.frame()
+    expect(motion.take()).toEqual({ stopReplyMaxMs: 50, stopCorrectionMaxPx: 6 })
+
+    vi.advanceTimersByTime(20)
+    motion.observe(ownerAt(20), 'hero')
+    metrics.frame()
+    vi.advanceTimersByTime(20)
+    drawn = { x: 20, y: 1 }
+    metrics.frame()
+    expect(motion.take()).toEqual({ inputConfirmedMaxMs: 60, inputDrawnMaxMs: 80 })
+})
+
 it('cancels interrupted movement measurements and omits unused optional fields', () => {
     vi.useFakeTimers()
     const metrics = new BrowserNetworkMetrics()

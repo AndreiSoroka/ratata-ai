@@ -154,8 +154,10 @@ its snapshot reference, holds that position for up to 300 ms, then reaches the
 confirmed position in 100 ms. Repeated stationary frames share that deadline.
 Pressing a direction again sends the input immediately. Until the stop reply
 or the original deadline, the display holds the released point to avoid replaying
-the old velocity. Stream, map and life transitions clear that state. Death and
-forced displacements apply immediately.
+the old velocity. If a single tick contains both directions, the client displays
+the confirmed endpoint without extending a displacement that disagrees with the
+new input. Stream, map and life transitions clear that state. Death and forced
+displacements apply immediately.
 
 After joining, a visible browser sends a `motion_ping` every second. The server
 answers that connection with `motion_pong` carrying the probe ID and gameplay time
@@ -175,14 +177,18 @@ obtain the owner's average velocity.
 The owner continues the last confirmed movement for at most 200 ms
 from the sample's server time, then freezes. Ordinary walking changes to idle
 after that limit. The bounded server-clock estimate starts fresh on stream
-changes. The first confirmed walking step appears on the next draw. Later
-samples compare both trajectories at the same playback instant, even before
+changes. The first confirmed step from rest appears on the next draw. Taking
+over a moving route with the keyboard blends from the existing motion. A
+movement key pressed during stun cancels the route immediately. Only keys
+still held on recovery can resume walking. Later samples compare both
+trajectories at the same playback instant, even before
 the first valid RTT estimate. A new snapshot just before each draw can no
 longer restart the blend from the previous painted position.
 
 All other characters, including residents, companions and monsters, play between
 confirmed snapshots, normally two nominal server ticks behind (100 ms).
-Sparse motion temporarily increases that delay by one tick (150 ms total).
+When a walking update is late, the client starts increasing that delay gradually
+by up to one tick (150 ms total), even before the first sparse sample arrives.
 The latest confirmed displacement and step duration locate the start of the
 last step after idle or a turn. They hold their last
 confirmed point when data runs out and resume at up to 1.5 times normal playback

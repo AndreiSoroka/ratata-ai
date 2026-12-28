@@ -22,8 +22,15 @@ function ownerWalk(rtt?: number, mode: 'walking' | 'sneaking' = 'walking') {
         manualAxis: () => axis,
         estimateReceiptTime: (t) => (rtt === undefined ? undefined : t + 1000 + down),
     })
-    function observe(time: number, x: number, dx: number, stopCorrection?: StopCorrectionReceipt) {
+    function observe(
+        time: number,
+        x: number,
+        dx: number,
+        stopCorrection?: StopCorrectionReceipt,
+        path: CharacterSnapshot['path'] = []
+    ) {
         const character = characterFixture('hero', {
+            path,
             position: { x, y: 80 },
             velocity: { x: dx, y: 0 },
             animation: { action: dx ? 'walk' : 'idle', startedAt: 1000 },
@@ -97,6 +104,40 @@ it('shows a partial first step and keeps up for a 590 ms press with a snapshot b
         displayed = x
     }
     expect(displayed - 80).toBeCloseTo(590 * 0.09, 2)
+})
+
+it.each([undefined, 80])('smooths a reversal from a click route to keys with %s ms RTT', (rtt) => {
+    const { observe, draw, axis } = ownerWalk(rtt)
+    axis.x = 0
+    observe(0, 80, 4.5, undefined, [{ x: 180, y: 80 }])
+    let displayed = draw(0)
+    let largestStep = 0
+    axis.x = -1
+    // At 90 px/s the transition tick contains 10 ms right and 40 ms left.
+    for (let t = 10; t <= 500; t += 10) {
+        if (t % 50 === 0) observe(t, 77.3 - (t - 50) * 0.09, t === 50 ? -2.7 : -4.5)
+        const x = draw(t)
+        largestStep = Math.max(largestStep, Math.abs(x - displayed))
+        displayed = x
+    }
+    expect(largestStep).toBeLessThan(2)
+    expect(displayed).toBeCloseTo(77.3 - (450 + (rtt ?? 0)) * 0.09, 1)
+})
+
+it('does not extrapolate the old direction from a rejected stop on a mixed step', () => {
+    const { motion, axis, observe, draw } = ownerWalk()
+    observe(0, 80, 4.5)
+    draw(40)
+    axis.x = 0
+    motion.beginStop('hero', 1, 40)
+    axis.x = -1
+    motion.cancelStop()
+    // 40 ms right, 5 ms still, 5 ms left. The net step still points right.
+    observe(50, 83.15, 3.15, { id: 1, status: 'rejected' })
+    expect(draw(50)).toBeCloseTo(83.15)
+    expect(draw(90)).toBeCloseTo(83.15)
+    observe(100, 78.65, -4.5)
+    expect(draw(100)).toBeCloseTo(78.65)
 })
 
 it.each([1, -1])(

@@ -92,10 +92,7 @@ export class RemotePlayerMotion {
         const previousFrameAt = this.lastFrameAt ?? localTime
         const elapsed = Math.min(2 * tickMs, Math.max(0, localTime - previousFrameAt))
         this.lastFrameAt = Math.max(localTime, previousFrameAt)
-        // Grow the buffer gradually during playback so a cadence change does not freeze a frame.
-        const extra = this.newest.time < this.sparseUntil ? tickMs : 0
-        this.extraDelay = this.walking ? Math.min(extra, this.extraDelay + elapsed / 2) : extra
-        const target = serverTime - bufferTicks * tickMs - this.extraDelay
+        const target = serverTime - this.playbackDelay(serverTime, tickMs, elapsed)
         this.cursor = Math.max(
             this.cursor,
             Math.min(target, this.newest.time, this.cursor + catchupRate * elapsed)
@@ -139,6 +136,19 @@ export class RemotePlayerMotion {
         )
             return latest
         return { ...latest, facing, animation: { action: renderedAction, startedAt } }
+    }
+
+    private playbackDelay(serverTime: number, tickMs: number, elapsed: number): number {
+        // Waiting for the first sparse packet can exhaust the confirmed segment under jitter.
+        // Start growing the buffer when the next walking update is overdue.
+        const overdue =
+            this.walking &&
+            this.newest.animation.action === 'walk' &&
+            this.newest.stepMs > 0 &&
+            serverTime - this.newest.time > tickMs + 1
+        const extra = overdue || this.newest.time < this.sparseUntil ? tickMs : 0
+        this.extraDelay = this.walking ? Math.min(extra, this.extraDelay + elapsed / 2) : extra
+        return bufferTicks * tickMs + this.extraDelay
     }
 
     private pinBracket(): void {

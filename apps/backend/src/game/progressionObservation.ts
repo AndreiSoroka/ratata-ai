@@ -101,6 +101,7 @@ export function publicProgression(
     delete description.constellations
     delete description.otherDeities
     delete deity.hearthPrayerChances
+    delete deity.omenMessage
     return {
         ...description,
         deity: {
