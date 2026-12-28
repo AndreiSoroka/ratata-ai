@@ -16,13 +16,16 @@ interface PendingAttack {
     acknowledged: boolean
 }
 
+type MovementPause = PendingAttack | 'cast'
+
 export function useTouchMovement(
     props: { player: CharacterSnapshot; serverTime: number },
     move: (axis: Vector2, starting: boolean) => void
 ) {
     const stunned = computed(() => props.player.cooldowns.stunMsLeft > 0)
+    const castPaused = computed(() => castStopsMovement(props.player))
     let held: Vector2 | undefined
-    let pending: PendingAttack | undefined
+    let pending: MovementPause | undefined
 
     const stick = useTouchStick((axis, starting) => {
         held = axis.x !== 0 || axis.y !== 0 ? axis : undefined
@@ -42,13 +45,17 @@ export function useTouchMovement(
                 once: command.action.once === true,
                 acknowledged: false,
             }
-        } else if (pending && (command.type === 'cancel_control' || command.type === 'dash')) {
+        } else if (
+            pending &&
+            pending !== 'cast' &&
+            ['cancel_control', 'dash'].includes(command.type)
+        ) {
             pending.acknowledged = true
         }
     }
 
     function receive(event: GameEventPayload) {
-        if (!pending || event.actorId !== props.player.id) return
+        if (!pending || pending === 'cast' || event.actorId !== props.player.id) return
         const rejected =
             event.kind === 'notice' &&
             event.textMessage?.key === 'authored.combat.actionTargetUnavailable' &&
@@ -57,20 +64,37 @@ export function useTouchMovement(
             pending.acknowledged = true
     }
 
-    watch([stunned, () => props.player, () => props.serverTime], ([stun], [wasStunned]) => {
-        if (stun) {
+    watch(
+        [stunned, castPaused, () => props.player, () => props.serverTime],
+        ([stun, casting, player, now], [wasStunned, wasCasting]) => {
+            if (stun || !held) {
+                pending = undefined
+                return
+            }
+            // Ready abilities can fire while walking. Only a queued action or a
+            // stationary cast in a server snapshot confirms that the axis was cleared.
+            if (casting) {
+                if (!wasCasting || wasStunned) pending = 'cast'
+                return
+            }
+            if (!wasStunned && !pending) return
+            if (pending && !canResume(pending, player, now)) return
             pending = undefined
-            return
+            if (!worldPointerBlocked()) move(held, false)
         }
-        if (!held || (!wasStunned && !pending)) return
-        if (pending && !canResumeAfterAttack(pending, props.player, props.serverTime)) return
-        pending = undefined
-        if (!worldPointerBlocked()) move(held, false)
-    })
+    )
     return { stick, stunned, beforeCommand, receive }
 }
 
-function canResumeAfterAttack(pending: PendingAttack, player: CharacterSnapshot, now: number) {
+function castStopsMovement({ control, abilities }: CharacterSnapshot) {
+    const queued = control?.action?.kind
+    if (control?.mode === 'action' && (queued === 'ability' || queued === 'prayer')) return true
+    const { magicChannel, ashCasting, casting } = abilities ?? {}
+    return Boolean(magicChannel || ashCasting || (casting && !casting.walkWhileCasting))
+}
+
+function canResume(pending: MovementPause, player: CharacterSnapshot, now: number) {
+    if (pending === 'cast') return manualControlAvailable(player, now)
     const queued = player.control?.action
     const action = player.combat?.action
     if (queued?.kind === 'attack' && (queued.once === true) === pending.once)

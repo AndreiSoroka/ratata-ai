@@ -22,7 +22,7 @@ export function useTouchStick(move: (axis: Vector2, starting: boolean) => void) 
     let axis = idle
     let grip: { id: number; element: HTMLElement; x: number; y: number; radius: number } | undefined
 
-    function start(event: PointerEvent) {
+    function start(event: PointerEvent): boolean {
         const element = event.currentTarget
         if (
             grip ||
@@ -30,13 +30,14 @@ export function useTouchStick(move: (axis: Vector2, starting: boolean) => void) 
             !(element instanceof HTMLElement) ||
             worldPointerBlocked()
         )
-            return
+            return false
         element.setPointerCapture(event.pointerId)
         const { left, top, width } = element.getBoundingClientRect()
         const { clientX: x, clientY: y } = event
         grip = { element, id: event.pointerId, x, y, radius: width / 4 }
         offset.value = { x: x - left - width / 2, y: y - top - width / 2 }
         active.value = true
+        return true
     }
 
     function update(event: PointerEvent) {

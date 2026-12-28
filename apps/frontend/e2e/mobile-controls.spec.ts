@@ -1,5 +1,5 @@
-import type { ClientMessage } from '@my-game-ratata/contracts'
-import { expect, type Page, test } from '@playwright/test'
+import type { ClientMessage, HeroClass } from '@my-game-ratata/contracts'
+import { type Browser, expect, type Page, test } from '@playwright/test'
 
 import { recordEvents } from './debug-world-dungeon-fixtures'
 import { joinSocial } from './social-helpers'
@@ -9,7 +9,7 @@ const portrait = { width: 390, height: 844 }
 test.use({ hasTouch: true, viewport: portrait })
 test.setTimeout(60_000)
 
-async function joinMobile(page: Page, name: string) {
+async function joinMobile(page: Page, name: string, heroClass?: HeroClass) {
     const sent: ClientMessage[] = []
     page.on('websocket', (socket) => {
         if (new URL(socket.url()).pathname !== '/ws') return
@@ -19,7 +19,7 @@ async function joinMobile(page: Page, name: string) {
             if (command.type !== 'join') sent.push(command)
         })
     })
-    await joinSocial(page, name)
+    await joinSocial(page, name, heroClass)
     // The test-only panel occupies the same corner as the stick.
     await page.addStyleTag({ content: '.test-panel { display: none !important }' })
     await expect(page.locator('.touch-stick')).toBeVisible()
@@ -168,7 +168,7 @@ test.describe('native multi-touch', () => {
         try {
             const targetId = await joinSocial(peer, 'Touch opponent')
             const x = await approachOpponent(page, peer, targetId)
-            const inputs = await strikeWhileSteering(page, sent, x)
+            const inputs = await actWhileSteering(page, sent, x, 'attack')
             // A cancelled windup also spends the cooldown. Require a resolved contact.
             expect(
                 events.find(
@@ -188,6 +188,8 @@ test.describe('native multi-touch', () => {
             await peer.close()
         }
     })
+
+    test('resumes a held stick after a queued spark from the hotbar', checkQueuedSpark)
 
     test('cancellation, focus loss and opening a menu discard the old gesture', async ({
         page,
@@ -230,7 +232,43 @@ test.describe('native multi-touch', () => {
     })
 })
 
-async function strikeWhileSteering(page: Page, sent: ClientMessage[], x: number) {
+async function checkQueuedSpark({ page, browser }: { page: Page; browser: Browser }) {
+    const events = recordEvents(page)
+    const sent = await joinMobile(page, 'Touch caster', 'arcanist')
+    const actorId = await page.evaluate(() => window.__ratataTest!.getState().localPlayerId!)
+    const peer = await browser.newPage()
+    try {
+        const targetId = await joinSocial(peer, 'Spark opponent')
+        const x = await approachOpponent(page, peer, targetId)
+        const inputs = await actWhileSteering(page, sent, x, 'spark')
+        expect(
+            events.filter(
+                (event) =>
+                    event.actorId === actorId &&
+                    event.abilityId === 'spark' &&
+                    event.phase === 'completed'
+            )
+        ).toHaveLength(2)
+        expect(inputs).toMatchObject([
+            { type: 'use_ability', abilityId: 'spark' },
+            {
+                type: 'auto_action',
+                action: { kind: 'ability', abilityId: 'spark', targetId, once: true },
+            },
+            { type: 'move_input', axis: { x, y: 0 } },
+            { type: 'move_input', axis: { x: 0, y: 0 } },
+        ])
+    } finally {
+        await peer.close()
+    }
+}
+
+async function actWhileSteering(
+    page: Page,
+    sent: ClientMessage[],
+    x: number,
+    action: 'attack' | 'spark'
+) {
     const touch = await stickGesture(page)
     await touch.start()
     await touch.drag(x, 0)
@@ -239,13 +277,22 @@ async function strikeWhileSteering(page: Page, sent: ClientMessage[], x: number)
         x
     )
     const before = sent.length
-    await touch.press('.touch-primary')
-    await expect
-        .poll(() => axes(sent.slice(before)), { intervals: [20] })
-        .toEqual([
-            [0, 0],
-            [x, 0],
-        ])
+    if (action === 'spark') {
+        // Start a real cast so the next, targeted spark must queue behind it.
+        await page.evaluate(() =>
+            window.__ratataTest!.send({ type: 'use_ability', abilityId: 'spark' })
+        )
+        await touch.press('.hotbar-slot[aria-label^="2:"]')
+        await page.waitForFunction(
+            () => {
+                const queued = window.__ratataTest!.getState().player!.control?.action
+                return queued?.kind === 'ability' && queued.abilityId === 'spark'
+            },
+            undefined,
+            { timeout: 5000 }
+        )
+    } else await touch.press('.touch-primary')
+    await expect.poll(() => axes(sent.slice(before)).at(-1), { intervals: [20] }).toEqual([x, 0])
     await page.waitForFunction(
         (direction) => {
             const player = window.__ratataTest!.getState().player!
@@ -258,6 +305,7 @@ async function strikeWhileSteering(page: Page, sent: ClientMessage[], x: number)
     await expectStopped(page)
     const inputs = [
         'attack',
+        'use_ability',
         'auto_action',
         'move_input',
         'move_to',

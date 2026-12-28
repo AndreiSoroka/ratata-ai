@@ -10,8 +10,8 @@ import { characterFixture, worldFixture } from '@/game/testing/characterFixture'
 
 import GameplayOverlay from './GameplayOverlay.vue'
 
-function holdStick() {
-    const player = characterFixture('hero')
+function holdStick(overrides: Partial<CharacterSnapshot> = {}) {
+    const player = characterFixture('hero', overrides)
     const enemy = characterFixture('enemy', {
         faction: 'monsters',
         relationship: 'hostile',
@@ -114,6 +114,21 @@ it.each(['pointerup', 'pointercancel'])('does not resume after %s during stun', 
     expect(sendCommand).not.toHaveBeenCalled()
 })
 
+it('cancels a route with a short stick tap during stun without starting movement', async () => {
+    const { point, sendCommand, observe } = holdStick()
+    point('pointerup')
+    sendCommand.mockClear()
+    await observe(100_100, {
+        control: { mode: 'route', targetId: null },
+        cooldowns: { attackMsLeft: 0, respawnMsLeft: 0, stunMsLeft: 300 },
+    })
+    point('pointerdown')
+    point('pointerdown')
+    point('pointerup')
+    await observe(100_400)
+    expect(sendCommand.mock.calls).toEqual([[{ type: 'cancel_control' }]])
+})
+
 const swing = {
     defensiveStance: false,
     action: {
@@ -195,3 +210,140 @@ it('never sends movement between repeated strikes', async () => {
     await observe(100_800, { control: { mode: 'none', targetId: null } })
     expect(sendCommand.mock.calls).toEqual([[{ type: 'move_input', axis: { x: -1, y: 0 } }]])
 })
+
+const spark = { kind: 'ability', abilityId: 'spark', targetId: 'enemy', once: true } as const
+const prayer = { kind: 'prayer', abilityId: 'pray', targeting: { mode: 'triage' } } as const
+const idle = { mode: 'none', targetId: null } as const
+
+function tapAbility(wrapper: ReturnType<typeof holdStick>['wrapper']) {
+    wrapper.findAll('.hotbar-slot')[1]!.element.dispatchEvent(
+        new PointerEvent('pointerdown', {
+            pointerType: 'touch',
+            pointerId: 8,
+            isPrimary: false,
+        })
+    )
+}
+
+async function requestSpark() {
+    const controls = holdStick({
+        abilities: { known: ['spark'], cooldowns: {}, casting: null, barrier: null },
+    })
+    const { wrapper, sendCommand } = controls
+    await wrapper.get('.touch-hostile').trigger('click')
+    sendCommand.mockClear()
+    tapAbility(wrapper)
+    expect(sendCommand.mock.calls).toEqual([[{ type: 'auto_action', action: spark }]])
+    sendCommand.mockClear()
+    return controls
+}
+
+it('resumes once after a spark queued behind a previous action, without another drag', async () => {
+    const { observe, sendCommand } = await requestSpark()
+    await observe(100_050, { control: idle })
+    const control = { mode: 'action', targetId: 'enemy', action: spark, waiting: 'action' } as const
+    await observe(100_100, { control, combat: swing })
+    await observe(100_350, { control, combat: swing })
+    expect(sendCommand).not.toHaveBeenCalled()
+    await observe(100_800, { control: idle })
+    await observe(100_900, { control: idle })
+    expect(sendCommand.mock.calls).toEqual([[{ type: 'move_input', axis: { x: -1, y: 0 } }]])
+})
+
+it('leaves walking uninterrupted for an instant spark and still stops on release', async () => {
+    const { observe, sendCommand, point } = await requestSpark()
+    await observe(100_100, {
+        control: idle,
+        combat: {
+            defensiveStance: false,
+            action: { ...swing.action, origin: 'ability', abilityId: 'spark' },
+        },
+    })
+    await observe(100_800, { control: idle })
+    expect(sendCommand).not.toHaveBeenCalled()
+    point('pointerup')
+    expect(sendCommand.mock.calls).toEqual([[{ type: 'move_input', axis: { x: 0, y: 0 } }]])
+})
+
+it('does not resume after releasing the stick while a spark is queued', async () => {
+    const { observe, sendCommand, point } = await requestSpark()
+    await observe(100_100, {
+        control: { mode: 'action', targetId: 'enemy', action: spark, waiting: 'action' },
+    })
+    point('pointerup')
+    sendCommand.mockClear()
+    await observe(100_800, { control: idle })
+    expect(sendCommand).not.toHaveBeenCalled()
+})
+
+it('waits for a stationary magic channel to end even when control is idle', async () => {
+    const { observe, sendCommand } = holdStick()
+    const abilities: NonNullable<CharacterSnapshot['abilities']> = {
+        known: ['chains'],
+        cooldowns: {},
+        casting: null,
+        barrier: null,
+        magicChannel: { abilityId: 'chains', startedAt: 100_100, completesAt: 102_000 },
+    }
+    await observe(100_100, { control: idle, abilities })
+    await observe(101_000, { control: idle, abilities })
+    expect(sendCommand).not.toHaveBeenCalled()
+    await observe(102_000, { control: idle })
+    expect(sendCommand.mock.calls).toEqual([[{ type: 'move_input', axis: { x: -1, y: 0 } }]])
+})
+
+it('waits for prayer repeat to end before restoring the held direction', async () => {
+    const { wrapper, sendCommand, observe } = holdStick({
+        health: { kind: 'exact', current: 2, max: 24 },
+        abilities: { known: ['pray'], cooldowns: {}, casting: null, barrier: null },
+    })
+    tapAbility(wrapper)
+    tapAbility(wrapper)
+    expect(sendCommand.mock.calls).toEqual([
+        [{ type: 'use_ability', abilityId: 'pray', targeting: prayer.targeting }],
+        [{ type: 'auto_action', action: prayer }],
+    ])
+    sendCommand.mockClear()
+    const control = { mode: 'action', targetId: null, action: prayer } as const
+    await observe(100_100, { control: { ...control, waiting: 'action' } })
+    await observe(100_500, { control: { ...control, waiting: 'target' } })
+    expect(sendCommand).not.toHaveBeenCalled()
+    await observe(100_800, { control: idle })
+    expect(sendCommand.mock.calls).toEqual([[{ type: 'move_input', axis: { x: -1, y: 0 } }]])
+})
+
+it.each([true, false])(
+    'respects a single prayer with walkWhileCasting=%s',
+    async (walkWhileCasting) => {
+        const abilities: NonNullable<CharacterSnapshot['abilities']> = {
+            known: ['pray'],
+            cooldowns: {},
+            casting: null,
+            barrier: null,
+        }
+        const { wrapper, sendCommand, observe } = holdStick({
+            health: { kind: 'exact', current: 2, max: 24 },
+            abilities,
+        })
+        tapAbility(wrapper)
+        expect(sendCommand.mock.calls).toEqual([
+            [{ type: 'use_ability', abilityId: 'pray', targeting: prayer.targeting }],
+        ])
+        sendCommand.mockClear()
+        const casting = {
+            abilityId: 'pray',
+            targetId: 'hero',
+            startedAt: 100_100,
+            completesAt: 100_800,
+            walkWhileCasting,
+        } as const
+        await observe(100_100, { control: idle, abilities: { ...abilities, casting } })
+        await observe(100_700, { control: idle, abilities: { ...abilities, casting } })
+        expect(sendCommand).not.toHaveBeenCalled()
+        await observe(100_800, { control: idle })
+        await observe(100_900, { control: idle })
+        expect(sendCommand.mock.calls).toEqual(
+            walkWhileCasting ? [] : [[{ type: 'move_input', axis: { x: -1, y: 0 } }]]
+        )
+    }
+)

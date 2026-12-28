@@ -33,7 +33,12 @@ const { stick, stunned, beforeCommand, receive } = useTouchMovement(props, (axis
     if (starting) emit('start')
     emit('command', { type: 'move_input', axis })
 })
-const { thumb, offset, active, start, update, end, reset } = stick
+const { thumb, offset, active, update, end, reset } = stick
+
+function start(event: PointerEvent) {
+    // During stun no movement command will cancel a click-to-walk route.
+    if (stick.start(event) && stunned.value) emit('start')
+}
 
 function touchButton(action: () => void) {
     return {
