@@ -1,113 +1,107 @@
-import type {
-    CharacterSnapshot,
-    ClientMessage,
-    GameEventPayload,
-    Vector2,
+import {
+    type CharacterSnapshot,
+    type ClientMessage,
+    isTrackableAction,
+    type TrackedActionMessage,
+    type Vector2,
 } from '@my-game-ratata/contracts'
 import { computed, watch } from 'vue'
 
 import { worldPointerBlocked } from '@/game/ui/keyboardOwnership'
+import { createRandomId } from '@/shared/lib/random-id'
 
 import { useTouchStick } from './touchStick'
 
-interface PendingAttack {
-    previousId?: string
-    once: boolean
-    acknowledged: boolean
+interface TouchMovementProps {
+    player: CharacterSnapshot
+    serverTime: number
+    actionReceiptId: string | undefined
 }
 
-type MovementPause = PendingAttack | 'cast'
-
 export function useTouchMovement(
-    props: { player: CharacterSnapshot; serverTime: number },
+    props: TouchMovementProps,
     move: (axis: Vector2, starting: boolean) => void
 ) {
     const stunned = computed(() => props.player.cooldowns.stunMsLeft > 0)
-    const castPaused = computed(() => castStopsMovement(props.player))
+    const locked = computed(
+        () =>
+            stunned.value ||
+            props.player.combat?.defensiveStance === true ||
+            props.player.abilities?.casting?.uninterruptible === true
+    )
     let held: Vector2 | undefined
-    let pending: MovementPause | undefined
+    let axisSent = false
+    let pending: { receiptId?: string } | undefined
 
-    const stick = useTouchStick((axis, starting) => {
-        held = axis.x !== 0 || axis.y !== 0 ? axis : undefined
-        // A deliberate turn still overrides an approach. A release must never restart it.
-        const alreadyStopped = pending !== undefined && !held
-        pending = undefined
-        if (!stunned.value && !alreadyStopped) move(axis, starting)
-    })
-
-    function beforeCommand(command: ClientMessage) {
-        if (!held || stunned.value) return
-        if (command.type === 'auto_action' && command.action?.kind === 'attack') {
-            // Manual movement preempts melee on the server. Stop before requesting the swing.
-            if (!pending) move({ x: 0, y: 0 }, false)
-            pending = {
-                previousId: props.player.combat?.action?.id,
-                once: command.action.once === true,
-                acknowledged: false,
-            }
-        } else if (
-            pending &&
-            pending !== 'cast' &&
-            ['cancel_control', 'dash'].includes(command.type)
-        ) {
-            pending.acknowledged = true
-        }
+    function stop() {
+        // A snapshot can predate our last turn. Only an explicit stop balances that input.
+        if (axisSent) move({ x: 0, y: 0 }, false)
+        axisSent = false
     }
 
-    function receive(event: GameEventPayload) {
-        if (!pending || pending === 'cast' || event.actorId !== props.player.id) return
-        const rejected =
-            event.kind === 'notice' &&
-            event.textMessage?.key === 'authored.combat.actionTargetUnavailable' &&
-            event.textMessage.params?.['requestedAbilityId'] === undefined
-        if (rejected || (pending.once && event.kind === 'attack' && event.attackOrigin === 'basic'))
-            pending.acknowledged = true
+    function steer(axis: Vector2, starting: boolean) {
+        pending = undefined
+        axisSent = true
+        move(axis, starting)
+    }
+
+    const stick = useTouchStick((axis, starting) => {
+        if (!axis.x && !axis.y) {
+            held = undefined
+            pending = undefined
+            stop()
+            return
+        }
+        held = axis
+        if (locked.value) {
+            pending ??= {}
+            return
+        }
+        // A deliberate turn supersedes the old action and its pending resume.
+        steer(axis, starting)
+    })
+
+    function prepareCommand(command: ClientMessage): ClientMessage | TrackedActionMessage {
+        if (!held || stunned.value || !isTrackableAction(command)) return command
+        // A nonzero manual axis would preempt a selected-target melee attack.
+        if (command.type === 'auto_action' && command.action?.kind === 'attack') stop()
+        const actionReceiptId = createRandomId()
+        pending = { receiptId: actionReceiptId }
+        return { ...command, actionReceiptId }
     }
 
     watch(
-        [stunned, castPaused, () => props.player, () => props.serverTime],
-        ([stun, casting, player, now], [wasStunned, wasCasting]) => {
-            if (stun || !held) {
-                pending = undefined
+        [locked, () => props.player, () => props.serverTime, () => props.actionReceiptId],
+        ([blocked, player, now, receipt]) => {
+            if (!held) return
+            if (blocked) {
+                pending ??= {}
                 return
             }
-            // Ready abilities can fire while walking. Only a queued action or a
-            // stationary cast in a server snapshot confirms that the axis was cleared.
-            if (casting) {
-                if (!wasCasting || wasStunned) pending = 'cast'
-                return
-            }
-            if (!wasStunned && !pending) return
-            if (pending && !canResume(pending, player, now)) return
-            pending = undefined
-            if (!worldPointerBlocked()) move(held, false)
+            if (!pending) return
+            // An entire action can pass between snapshots. An idle frame from before
+            // the latest command must never interrupt its queue or paid windup.
+            if (pending.receiptId && receipt !== pending.receiptId) return
+            if (!manualControlAvailable(player, now) || worldPointerBlocked()) return
+            steer(held, false)
         }
     )
-    return { stick, stunned, beforeCommand, receive }
+    return { stick, stunned, prepareCommand }
 }
 
-function castStopsMovement({ control, abilities }: CharacterSnapshot) {
-    const queued = control?.action?.kind
-    if (control?.mode === 'action' && (queued === 'ability' || queued === 'prayer')) return true
-    const { magicChannel, ashCasting, casting } = abilities ?? {}
-    return Boolean(magicChannel || ashCasting || (casting && !casting.walkWhileCasting))
+function spellBlocksMovement({ abilities }: CharacterSnapshot, now: number) {
+    const { magicChannel, ashCasting, casting, rootedUntil = 0 } = abilities ?? {}
+    return Boolean(
+        magicChannel || ashCasting || (casting && !casting.walkWhileCasting) || rootedUntil > now
+    )
 }
 
-function canResume(pending: MovementPause, player: CharacterSnapshot, now: number) {
-    if (pending === 'cast') return manualControlAvailable(player, now)
-    const queued = player.control?.action
-    const action = player.combat?.action
-    if (queued?.kind === 'attack' && (queued.once === true) === pending.once)
-        pending.acknowledged = true
-    // A close target can skip the queued snapshot. Ignore idle snapshots from before the request.
-    if (pending.once && action?.origin === 'basic' && action.id !== pending.previousId)
-        pending.acknowledged = true
-    return pending.acknowledged && manualControlAvailable(player, now)
-}
-
-function manualControlAvailable({ control, combat }: CharacterSnapshot, now: number) {
+function manualControlAvailable(player: CharacterSnapshot, now: number) {
+    const { control, combat, equipmentChange } = player
     if (control && control.mode !== 'none') return false
-    // One-shot control ends at windup start. Moving before contact would cancel the paid hit.
+    if (equipmentChange || spellBlocksMovement(player, now)) return false
     const action = combat?.action
+    // The server explicitly allows walking throughout a mobile quick shot.
+    if (action?.abilityId === 'shot' && action.movementAt === action.startedAt) return true
     return !action || now >= Math.max(action.hitAt, action.movementAt)
 }

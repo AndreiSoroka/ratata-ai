@@ -4,6 +4,8 @@
 
 When touch is the primary input, drag the stick at the bottom left to walk. You can start anywhere on the stick. Pull in one of eight directions and lift your thumb to stop. Use the buttons on the right with your other thumb as you move.
 
+Keep the stick tilted through an attack, spell or stun to resume walking as soon as your hero can move. During a repeated action or a defensive stance, walking waits until it ends. Lift your thumb before then to stay put.
+
 ![The movement stick, action buttons and hotbar in landscape mode](../images/touch-controls.png)
 
 | To…             | Tap…                                                                                                                             |

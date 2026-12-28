@@ -1,7 +1,7 @@
 # Network synchronization
 
-Protocol **0.28.0** adds wolves, hares, the wildlife faction and wolf fangs to
-snapshots. Update the client and server together and reload open tabs after
+Protocol **0.29.0** adds action receipts for held touch input.
+Update the client and server together and reload open tabs after
 restarting the server. The transport remains WebSocket over HTTP or HTTPS with
 negotiated per-message compression. HTTP/3 is optional.
 
@@ -106,6 +106,20 @@ leg checks doors, collision, pursuit boundaries, chains and cart movement. Floor
 hazards, stairs and pond encounters observe each traveled segment, including
 turns. A blocked leg ends the step without skipping the waypoint. At 90 pixels
 per second a clear route covers 90 pixels in 20 steps of 50 ms.
+
+## Resuming a held stick
+
+While the player steers with the stick, each hotbar action carries a fresh
+`actionReceiptId` (32 lowercase hex digits). After dispatch the server echoes
+the latest ID only in that player's snapshot stream, including when gameplay
+rules rejected the action. The ID confirms processing. Check the actual result
+in the character state and events.
+
+The client waits for the matching ID even if the entire action happened between
+frames. Once manual movement is available, it sends the held direction once,
+without starting a new gesture. This avoids interrupting a pending attack with
+an older idle snapshot. A newer action supersedes the pending receipt. Releasing
+the stick or losing focus discards it.
 
 ## Manual stop correction
 

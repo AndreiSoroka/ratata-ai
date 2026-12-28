@@ -79,8 +79,7 @@ const pendingControl = computed(() => {
 })
 function send(command: ClientMessage): void {
     if (command.type === 'dash') hotbar.value?.resetGesture()
-    touch.value?.beforeCommand(command)
-    props.game?.sendCommand(command)
+    props.game?.sendCommand(touch.value?.prepareCommand(command) ?? command)
 }
 function cancel(clear = false): void {
     hotbar.value?.resetGesture()
@@ -139,7 +138,6 @@ function visibility(): void {
     if (document.hidden) release()
 }
 function receive(event: GameEventPayload): void {
-    touch.value?.receive(event)
     hotbar.value?.rejectAbilityAction(event)
     const key = rejectedAttackTargetKey(event, props.player.id)
     const recovery = key && hotbar.value?.rejectAttackRetarget(key)
@@ -286,6 +284,7 @@ defineExpose({
                 :key="player.id + ':' + snapshot.location?.id"
                 :player="player"
                 :server-time="snapshot.serverTime"
+                :action-receipt-id="snapshot.actionReceiptId"
                 :primary="primary"
                 :prompt="interactionPrompt"
                 :selected="Boolean(selectedKey)"

@@ -14,6 +14,7 @@ import { useTouchMovement } from '../model/touchMovement'
 const props = defineProps<{
     player: CharacterSnapshot
     serverTime: number
+    actionReceiptId: string | undefined
     primary: QuickAction | null | undefined
     prompt: string | undefined
     selected: boolean
@@ -29,7 +30,7 @@ const emit = defineEmits<{
 }>()
 const sneaking = computed(() => props.player.movement?.mode === 'sneaking')
 const dashCooldown = computed(() => props.player.movement?.dashCooldownMsLeft ?? 0)
-const { stick, stunned, beforeCommand, receive } = useTouchMovement(props, (axis, starting) => {
+const { stick, stunned, prepareCommand } = useTouchMovement(props, (axis, starting) => {
     if (starting) emit('start')
     emit('command', { type: 'move_input', axis })
 })
@@ -60,7 +61,7 @@ const interact = touchButton(() => {
     reset()
     emit('interact')
 })
-defineExpose({ reset, beforeCommand, receive })
+defineExpose({ reset, prepareCommand })
 </script>
 <template>
     <div

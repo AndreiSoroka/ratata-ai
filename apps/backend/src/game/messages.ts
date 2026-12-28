@@ -1,4 +1,8 @@
-import { type ClientMessage, type Vector2 } from '@my-game-ratata/contracts'
+import {
+    type ClientMessage,
+    isTrackableAction,
+    type Vector2,
+} from '@my-game-ratata/contracts'
 
 import { parseCartographyCommand } from './cartographyCommands'
 import { parseControlCommand } from './characterControl'
@@ -23,6 +27,7 @@ export interface ParseResult {
     error?: string
     message?: ClientMessage
     invalidStopCorrectionId?: number
+    actionReceiptId?: string
 }
 
 export function parseClientMessage(
@@ -42,6 +47,27 @@ export function parseClientMessage(
     if (record === undefined) {
         return { error: 'Message must be an object' }
     }
+    if (!Object.hasOwn(record, 'actionReceiptId')) {
+        return parseCommand(record, hasLocation)
+    }
+    const { actionReceiptId, ...command } = record
+    if (
+        typeof actionReceiptId !== 'string' ||
+        !/^[0-9a-f]{32}$/u.test(actionReceiptId)
+    ) {
+        return { error: 'Invalid action receipt' }
+    }
+    const result = parseCommand(command, hasLocation)
+    if (result.message === undefined || !isTrackableAction(result.message)) {
+        return { error: 'Invalid tracked action' }
+    }
+    return { ...result, actionReceiptId }
+}
+
+function parseCommand(
+    record: Record<string, unknown>,
+    hasLocation?: (id: string) => boolean
+): ParseResult {
     const location = parseLocationBoundary(record, hasLocation)
     if (location !== undefined) {
         return location

@@ -1,30 +1,16 @@
-import type { ClientMessage, HeroClass } from '@my-game-ratata/contracts'
 import { type Browser, expect, type Page, test } from '@playwright/test'
 
 import { recordEvents } from './debug-world-dungeon-fixtures'
+import { actWhileSteering, axes, expectStopped, joinMobile, stickGesture } from './mobile-gestures'
 import { joinSocial } from './social-helpers'
+import { equipStarterBow, returnStarterBow } from './starter-market'
+import { waitForAttackIdle } from './training-ground-fixture'
+import { captureInitialSnapshot, walkTo } from './world-navigation'
 import { selectedWorldTarget } from './world-target-ui'
 
 const portrait = { width: 390, height: 844 }
 test.use({ hasTouch: true, viewport: portrait })
 test.setTimeout(60_000)
-
-async function joinMobile(page: Page, name: string, heroClass?: HeroClass) {
-    const sent: ClientMessage[] = []
-    page.on('websocket', (socket) => {
-        if (new URL(socket.url()).pathname !== '/ws') return
-        socket.on('framesent', ({ payload }) => {
-            if (typeof payload !== 'string') return
-            const command = JSON.parse(payload) as ClientMessage
-            if (command.type !== 'join') sent.push(command)
-        })
-    })
-    await joinSocial(page, name, heroClass)
-    // The test-only panel occupies the same corner as the stick.
-    await page.addStyleTag({ content: '.test-panel { display: none !important }' })
-    await expect(page.locator('.touch-stick')).toBeVisible()
-    return sent
-}
 
 test('activates the first slot and sneak once per tap, and selects a nearby player after rotation', async ({
     page,
@@ -168,7 +154,9 @@ test.describe('native multi-touch', () => {
         try {
             const targetId = await joinSocial(peer, 'Touch opponent')
             const x = await approachOpponent(page, peer, targetId)
-            const inputs = await actWhileSteering(page, sent, x, 'attack')
+            const inputs = await actWhileSteering(page, sent, x, (touch) =>
+                touch.press('.touch-primary')
+            )
             // A cancelled windup also spends the cooldown. Require a resolved contact.
             expect(
                 events.find(
@@ -190,6 +178,10 @@ test.describe('native multi-touch', () => {
     })
 
     test('resumes a held stick after a queued spark from the hotbar', checkQueuedSpark)
+    test(
+        'resumes a held stick after a ready sniper shot without cancelling the draw',
+        checkSniperShot
+    )
 
     test('cancellation, focus loss and opening a menu discard the old gesture', async ({
         page,
@@ -240,7 +232,21 @@ async function checkQueuedSpark({ page, browser }: { page: Page; browser: Browse
     try {
         const targetId = await joinSocial(peer, 'Spark opponent')
         const x = await approachOpponent(page, peer, targetId)
-        const inputs = await actWhileSteering(page, sent, x, 'spark')
+        const inputs = await actWhileSteering(page, sent, x, async (touch) => {
+            // Start a real cast so the next, targeted spark must queue behind it.
+            await page.evaluate(() =>
+                window.__ratataTest!.send({ type: 'use_ability', abilityId: 'spark' })
+            )
+            await touch.press('.hotbar-slot[aria-label^="2:"]')
+            await page.waitForFunction(
+                () => {
+                    const queued = window.__ratataTest!.getState().player!.control?.action
+                    return queued?.kind === 'ability' && queued.abilityId === 'spark'
+                },
+                undefined,
+                { timeout: 5000 }
+            )
+        })
         expect(
             events.filter(
                 (event) =>
@@ -263,56 +269,39 @@ async function checkQueuedSpark({ page, browser }: { page: Page; browser: Browse
     }
 }
 
-async function actWhileSteering(
-    page: Page,
-    sent: ClientMessage[],
-    x: number,
-    action: 'attack' | 'spark'
-) {
-    const touch = await stickGesture(page)
-    await touch.start()
-    await touch.drag(x, 0)
-    await page.waitForFunction(
-        (direction) => window.__ratataTest!.getState().player!.velocity.x * direction > 0,
-        x
-    )
-    const before = sent.length
-    if (action === 'spark') {
-        // Start a real cast so the next, targeted spark must queue behind it.
-        await page.evaluate(() =>
-            window.__ratataTest!.send({ type: 'use_ability', abilityId: 'spark' })
-        )
-        await touch.press('.hotbar-slot[aria-label^="2:"]')
-        await page.waitForFunction(
-            () => {
-                const queued = window.__ratataTest!.getState().player!.control?.action
-                return queued?.kind === 'ability' && queued.abilityId === 'spark'
-            },
-            undefined,
-            { timeout: 5000 }
-        )
-    } else await touch.press('.touch-primary')
-    await expect.poll(() => axes(sent.slice(before)).at(-1), { intervals: [20] }).toEqual([x, 0])
-    await page.waitForFunction(
-        (direction) => {
-            const player = window.__ratataTest!.getState().player!
-            return player.control?.mode === 'none' && player.velocity.x * direction > 0
-        },
-        x,
-        { timeout: 5000 }
-    )
-    await touch.end()
-    await expectStopped(page)
-    const inputs = [
-        'attack',
-        'use_ability',
-        'auto_action',
-        'move_input',
-        'move_to',
-        'cancel_control',
-        'release_input',
-    ]
-    return sent.slice(before).filter(({ type }) => inputs.includes(type))
+async function checkSniperShot({ page }: { page: Page }) {
+    test.setTimeout(180_000)
+    const initial = captureInitialSnapshot(page)
+    const events = recordEvents(page)
+    const sent = await joinMobile(page, 'Touch archer', 'ranger')
+    const hero = await page.evaluate(() => window.__ratataTest!.getState().player!)
+    // Keep the merchant in the narrow viewport when approaching the shop entrance.
+    expect(await page.evaluate(() => window.__ratataGameDebug?.setCameraZoom?.(1))).toBe(true)
+    await equipStarterBow(page, initial()!)
+    try {
+        await walkTo(page, hero.position, 1)
+        const inputs = await actWhileSteering(page, sent, 1, async (touch) => {
+            await touch.press('.hotbar-slot[aria-label^="3:"]')
+            const phases = () =>
+                events
+                    .filter(
+                        (event) =>
+                            event.kind === 'attack' &&
+                            event.actorId === hero.id &&
+                            event.abilityId === 'sniper_shot'
+                    )
+                    .map((event) => event.phase)
+            await expect.poll(phases, { intervals: [20] }).toEqual(['started', 'completed'])
+        })
+        expect(inputs).toMatchObject([
+            { type: 'use_ability', abilityId: 'sniper_shot' },
+            { type: 'move_input', axis: { x: 1, y: 0 } },
+            { type: 'move_input', axis: { x: 0, y: 0 } },
+        ])
+    } finally {
+        await waitForAttackIdle(page)
+        await returnStarterBow(page)
+    }
 }
 
 async function approachOpponent(page: Page, peer: Page, targetId: string) {
@@ -346,48 +335,4 @@ async function approachOpponent(page: Page, peer: Page, targetId: string) {
     )
     // Walk back towards the previous spawn, away from the cemetery fence.
     return origin.x < meeting.x ? -1 : 1
-}
-
-function axes(sent: ClientMessage[]) {
-    return sent
-        .filter((command) => command.type === 'move_input')
-        .map(({ axis }) => [axis.x, axis.y])
-}
-
-async function expectStopped(page: Page) {
-    const tick = await page.evaluate(() => window.__ratataTest!.getState().snapshot!.tick)
-    await page.waitForFunction((after) => {
-        const { player, snapshot } = window.__ratataTest!.getState()
-        return (
-            snapshot!.tick > after + 2 &&
-            player!.velocity.x === 0 &&
-            player!.velocity.y === 0 &&
-            player!.path.length === 0
-        )
-    }, tick)
-}
-
-async function stickGesture(page: Page) {
-    const client = await page.context().newCDPSession(page)
-    async function center(selector: string, id: number) {
-        const box = await page.locator(selector).boundingBox()
-        if (!box) throw new Error(`Missing ${selector}`)
-        return { id, x: box.x + box.width / 2, y: box.y + box.height / 2 }
-    }
-    const origin = await center('.touch-stick', 1)
-    let thumb = origin
-    const dispatch = (
-        type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel',
-        ...touchPoints: (typeof origin)[]
-    ) => client.send('Input.dispatchTouchEvent', { type, touchPoints })
-    return {
-        start: () => dispatch('touchStart', origin),
-        drag(x: number, y: number) {
-            thumb = { id: origin.id, x: origin.x + 36 * x, y: origin.y + 36 * y }
-            return dispatch('touchMove', thumb)
-        },
-        press: async (selector: string) => dispatch('touchStart', thumb, await center(selector, 2)),
-        end: () => dispatch('touchEnd'),
-        cancel: () => dispatch('touchCancel'),
-    }
 }

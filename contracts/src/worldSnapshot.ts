@@ -60,6 +60,8 @@ export interface WorldSnapshot {
     stepMs?: number
     /** Owner-only result. The same snapshot contains the resolved character position. */
     stopCorrection?: StopCorrectionReceipt
+    /** Latest tracked action processed on this socket, including actions rejected by game rules. */
+    actionReceiptId?: string
     /** Expanded server interest bounds. Missing spatial entries outside these are omitted, not removed. */
     viewBounds?: ViewportBounds
     footstepSources?: FootstepSourceSnapshot[]

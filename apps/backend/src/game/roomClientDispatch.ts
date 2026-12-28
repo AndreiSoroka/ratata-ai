@@ -19,6 +19,7 @@ import {
     sendError,
 } from './roomMessaging'
 import { setSocketViewport } from './roomViewport'
+import { snapshotStream } from './snapshotStreamState'
 import {
     beginManualStopEpisode,
     hasMovementAxis,
@@ -65,10 +66,8 @@ export function createRoomMessageHandler(
             sendError(ws, 'invalid_message')
             return
         }
-        const { message, invalidStopCorrectionId } = parseClientMessage(
-            text,
-            current.room.hasLocation
-        )
+        const { message, invalidStopCorrectionId, actionReceiptId } =
+            parseClientMessage(text, current.room.hasLocation)
         if (message === undefined) {
             sendError(ws, 'invalid_message')
             return
@@ -97,6 +96,7 @@ export function createRoomMessageHandler(
             ws,
             message,
             invalidStopCorrectionId,
+            actionReceiptId,
             now
         )
         onDispatched()
@@ -111,6 +111,7 @@ function dispatchRoomClientMessage(
         { type: 'motion_ping' | 'connection_ping' }
     >,
     invalidStopCorrectionId: number | undefined,
+    actionReceiptId: string | undefined,
     now: number
 ): void {
     if (message.type === 'join') {
@@ -141,6 +142,12 @@ function dispatchRoomClientMessage(
         return
     }
     dispatchCharacterCommand(context, ws, player, message, now)
+    if (actionReceiptId !== undefined) {
+        snapshotStream(ws).actionReceipt = {
+            playerId: player.id,
+            id: actionReceiptId,
+        }
+    }
 }
 
 function dispatchCharacterCommand(

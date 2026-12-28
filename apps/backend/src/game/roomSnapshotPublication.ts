@@ -8,6 +8,7 @@ import type { JoinContext } from './roomIdentity'
 import { type RoomSocket, sendSnapshot, sendWorldInit } from './roomMessaging'
 import type { SimulationContext } from './roomSimulation'
 import { socketViewport } from './roomViewport'
+import { snapshotStream } from './snapshotStreamState'
 import {
     recordStopCorrectionAnchor,
     resetStopCorrectionStream,
@@ -45,13 +46,18 @@ export function publishRoomSnapshots(
                     ),
                     motionDeadlines
                 )
-                const receipt =
-                    actor === undefined
-                        ? undefined
-                        : ownerStopCorrection(ws, actor)
-                return receipt === undefined
-                    ? snapshot
-                    : { ...snapshot, stopCorrection: receipt }
+                if (actor === undefined) {
+                    return snapshot
+                }
+                const action = snapshotStream(ws).actionReceipt
+                const ownerView =
+                    action?.playerId === actor.id
+                        ? { ...snapshot, actionReceiptId: action.id }
+                        : snapshot
+                const stopCorrection = ownerStopCorrection(ws, actor)
+                return stopCorrection === undefined
+                    ? ownerView
+                    : { ...ownerView, stopCorrection }
             },
             {
                 playerId: id,
@@ -83,6 +89,7 @@ export function sendInitialRoomState(
     credentials?: PlayerCredentials
 ): boolean {
     resetStopCorrectionStream(socket, character)
+    delete snapshotStream(socket).actionReceipt
     return sendWorldInit(
         socket,
         {
