@@ -2,55 +2,54 @@ import type { CartographyMapSnapshot, Vector2 } from '@my-game-ratata/contracts'
 
 import { kenneyCartographySymbols } from '@/shared/ui/external'
 
+import { terrainPaths } from './cartographyContours'
+import {
+    type MapSymbol,
+    overviewRoads,
+    type SurfaceMode,
+    surfaceStamps,
+} from './cartographySymbols'
 import type { AtlasPersonalMarker } from './cartographyView'
 
 type Area = CartographyMapSnapshot['areas'][number]
 type Floor = CartographyMapSnapshot['floors'][number]
 type Stair = CartographyMapSnapshot['stairs'][number]
-type Symbol = keyof typeof kenneyCartographySymbols
-const symbols: Record<string, Symbol> = {
-    city: 'castle',
-    town: 'houses',
-    building: 'house',
-    village: 'houses',
-    settlement: 'houses',
-    mine: 'mine',
-    ruin: 'ruins',
-    ruins: 'ruins',
-    dungeon: 'tower',
-    tower: 'tower',
-    forest: 'trees',
-    water: 'lake',
-    lookout: 'flag',
-    gate: 'castle',
-}
-
-const imageCache = new Map<Symbol, HTMLImageElement>()
+const imageCache = new Map<MapSymbol, HTMLImageElement>()
+let ready: Promise<unknown> | undefined
 export function loadMapSymbols(onLoad: () => void): void {
-    for (const [symbol, url] of Object.entries(kenneyCartographySymbols)) {
-        const name = symbol as Symbol
-        let image = imageCache.get(name)
-        if (!image) {
-            image = new Image()
-            imageCache.set(name, image)
-            image.src = url
-        }
-        if (!image.complete) image.addEventListener('load', onLoad, { once: true })
-    }
+    ready ??= Promise.allSettled(
+        Object.entries(kenneyCartographySymbols).map(([name, { src }]) => {
+            const image = new Image()
+            imageCache.set(name as MapSymbol, image)
+            image.src = src
+            return image.decode()
+        })
+    )
+    void ready.then(onLoad)
 }
 
 export function mapSymbol(
     context: CanvasRenderingContext2D,
-    name: Symbol,
+    name: MapSymbol,
     x: number,
     y: number,
     size: number
 ): void {
     const image = imageCache.get(name)
     if (!image?.complete || !image.naturalWidth) return
-    const width = (size * image.naturalWidth) / Math.max(image.naturalWidth, image.naturalHeight)
-    const height = (size * image.naturalHeight) / Math.max(image.naturalWidth, image.naturalHeight)
-    context.drawImage(image, x - width / 2, y - height / 2, width, height)
+    const { left, top, width, height } = kenneyCartographySymbols[name]
+    const scale = size / Math.max(width, height)
+    context.drawImage(
+        image,
+        left,
+        top,
+        width,
+        height,
+        x - (width * scale) / 2,
+        y - (height * scale) / 2,
+        width * scale,
+        height * scale
+    )
 }
 
 export function mapColor(canvas: HTMLCanvasElement, name: string) {
@@ -101,7 +100,7 @@ function drawBridges(
     if (!bridges.length) return
     const timber = mapColor(context.canvas, 'timber')
     const ink = mapColor(context.canvas, 'ink')
-    const seam = mapColor(context.canvas, 'road')
+    const seam = mapColor(context.canvas, 'faint-ink')
     const scale = pixelsPerTile
     for (const { x, y, width, height } of bridges) {
         context.save()
@@ -109,7 +108,7 @@ function drawBridges(
         if (height > width) context.rotate(Math.PI / 2)
         const deck = Math.min(width, height) * scale
         const length = Math.max(width, height) * scale + 2 * Math.round(deck / 4)
-        const rail = Math.max(1, Math.round(deck / (compact ? 3 : 9)))
+        const rail = Math.max(1, Math.round(deck / (compact ? 4 : 9)))
         const planks = Math.max(3, Math.round(length / (compact ? 10 : 5)))
         context.fillStyle = timber
         context.fillRect(-length / 2, -deck / 2, length, deck)
@@ -130,134 +129,136 @@ function drawBridges(
     }
 }
 
-function landmarkMarker(drawing: Area['drawing'], landmark: Vector2, size: number) {
-    const { width, height, road, water } = drawing
-    const blocked = new Set([...road, ...water])
-    const reach = size / 2
-    function atLandmark(radius: number) {
-        return {
-            x: Math.max(radius, Math.min(landmark.x, width - radius)),
-            y: Math.max(radius, Math.min(landmark.y, height - radius)),
-            size: radius * 2,
-        }
-    }
-
-    for (const radius of [reach, reach * 0.75, reach / 2]) {
-        let nearest: ReturnType<typeof atLandmark> | undefined
-        let distance = Infinity
-        function consider(x: number, y: number) {
-            const shift = Math.hypot(x - landmark.x, y - landmark.y)
-            if (shift > reach || shift >= distance) return
-            for (let row = Math.floor(y - radius); row < y + radius; row++)
-                for (let col = Math.floor(x - radius); col < x + radius; col++)
-                    if (blocked.has(row * width + col)) return
-            nearest = { x, y, size: radius * 2 }
-            distance = shift
-        }
-
-        // The real centre can be fractional. Try it before aligning the box to tile edges.
-        const anchor = atLandmark(radius)
-        consider(anchor.x, anchor.y)
-        if (nearest) return nearest
-        const left = Math.max(0, Math.ceil(landmark.x - reach - radius))
-        const top = Math.max(0, Math.ceil(landmark.y - reach - radius))
-        const right = Math.min(width - 2 * radius, landmark.x + reach - radius)
-        const bottom = Math.min(height - 2 * radius, landmark.y + reach - radius)
-        for (let row = top; row <= bottom; row++)
-            for (let col = left; col <= right; col++) consider(col + radius, row + radius)
-        if (nearest) return nearest
-    }
-
-    // Keep an identifiable landmark even when every nearby tile is occupied.
-    return atLandmark(reach / 2)
+// A subpixel stroke can disappear when the browser scales a small overview.
+function penWidth(context: CanvasRenderingContext2D, tiles: number) {
+    return Math.max(tiles, 1.3 / context.getTransform().a)
 }
 
-function terrainMarkerPosition(drawing: Area['drawing'], size: number) {
-    const { width, height, road, trees, water } = drawing
-    const terrain = new Int8Array(width * height)
-    for (const cell of trees.length ? trees : water) terrain[cell] = 1
-    if (trees.length) {
-        for (const cell of water) terrain[cell] = -1
-    }
-    for (const cell of road) terrain[cell] = -1
+function drawWater(context: CanvasRenderingContext2D, drawing: Area['drawing'], compact: boolean) {
+    const { width, height, water, road } = drawing
+    if (!water.length) return
+    const { wash, outline } = terrainPaths(drawing, water)
+    context.fillStyle = mapColor(context.canvas, 'water')
+    context.fill(wash)
+    context.strokeStyle = mapColor(context.canvas, 'ink')
+    context.lineWidth = penWidth(context, Math.min(width, height) * (compact ? 0.008 : 0.004))
+    context.stroke(outline)
 
-    // Sample the symbol's whole footprint, keeping its edges inside this area.
-    const radius = Math.ceil(size / 2)
-    const step = Math.max(1, Math.floor(radius / 2))
-    function score(x: number, y: number) {
-        let coverage = 0
-        for (let row = y - radius; row < y + radius; row++) {
-            for (let col = x - radius; col < x + radius; col++) {
-                const cell = terrain[row * width + col]!
-                if (cell < 0) return -Infinity
-                coverage += cell
-            }
-        }
-        return coverage - Math.hypot(x - width / 2, y - height / 2) / (width + height)
+    const spacing = Math.max(2, Math.round(height * (compact ? 0.095 : 0.065)))
+    const candidates = rippleCenters(water, road, width, spacing)
+    const occupied = new Set<number>()
+    context.lineWidth *= 0.7
+    context.beginPath()
+    for (const { cell, depth } of candidates.sort((a, b) => b.depth - a.depth)) {
+        if (occupied.has(cell)) continue
+        const col = cell % width
+        const x = col + 0.5
+        const y = Math.floor(cell / width) + 0.75
+        const r = Math.min(spacing * 0.3, depth * 0.72)
+        context.moveTo(x - r, y)
+        context.quadraticCurveTo(x - r * 0.45, y, x, y - r * 0.52)
+        context.quadraticCurveTo(x + r * 0.45, y, x + r, y)
+        for (let dy = -spacing; dy <= spacing; dy++)
+            for (let dx = -spacing; dx <= spacing; dx++)
+                if (dx * dx + dy * dy < spacing * spacing && col + dx >= 0 && col + dx < width)
+                    occupied.add(cell + dy * width + dx)
     }
-
-    let best = -Infinity
-    let point: Vector2 | undefined
-    for (let y = radius + 1; y < height - radius; y += step) {
-        for (let x = radius + 1; x < width - radius; x += step) {
-            const value = score(x, y)
-            if (value > best) {
-                point = { x, y }
-                best = value
-            }
-        }
-    }
-    return point
+    context.stroke()
 }
 
-export function overviewMarker(
-    drawing: Area['drawing']
-): (Vector2 & { name: Symbol; size: number }) | undefined {
-    const { width, height, trees, water } = drawing
-    const landmark = drawing.symbols.find(({ kind }) => kind !== 'building')
-    const name = landmark
-        ? symbols[landmark.kind]
-        : trees.length
-          ? 'trees'
-          : water.length
-            ? 'lake'
-            : undefined
-    if (!name) return
+function rippleCenters(water: number[], road: number[], width: number, spacing: number) {
+    const wet = new Set(water)
+    for (const cell of road) wet.delete(cell)
+    // Repeat short crests inside both narrow streams and isolated pools.
+    const half = Math.max(1, Math.floor(spacing / 4))
+    const candidates = []
+    for (const cell of wet) {
+        const col = cell % width
+        // Start in deep water so the ripples stay away from the shoreline.
+        let depth = 0
+        for (let i = 1; i <= spacing; i++) {
+            if (
+                col < i ||
+                col + i >= width ||
+                !wet.has(cell - i) ||
+                !wet.has(cell + i) ||
+                !wet.has(cell - i * width) ||
+                !wet.has(cell + i * width)
+            )
+                break
+            depth = i
+        }
+        if (depth >= half) candidates.push({ cell, depth })
+    }
+
+    return candidates
+}
+
+function drawPaving(
+    context: CanvasRenderingContext2D,
+    { road, width, height }: Area['drawing'],
+    wash: Path2D
+) {
     const span = Math.min(width, height)
-    if (landmark?.kind === 'town') {
-        return { name, x: width / 2, y: height / 2, size: (span * 2.6) / pixelsPerTile }
+    // Use the pack's masonry hatch for the broad paved squares.
+    const paving = new Set(road)
+    const radius = Math.max(1, Math.round(span * 0.04))
+    const step = radius * 3
+    context.save()
+    context.clip(wash)
+    for (let y = radius; y < height - radius; y += step) {
+        for (let x = radius; x < width - radius; x += step) {
+            const cell = y * width + x
+            if (
+                [0, -radius, radius, -radius * width, radius * width].every((d) =>
+                    paving.has(cell + d)
+                )
+            )
+                mapSymbol(context, 'bricks', x, y, step * 0.86)
+        }
     }
-    const size = span * 0.2
-    if (landmark) return { name, ...landmarkMarker(drawing, landmark, size) }
-    const point = terrainMarkerPosition(drawing, size)
-    if (point) return { name, ...point, size }
+    context.restore()
 }
 
 export function drawSurface(
     context: CanvasRenderingContext2D,
     drawing: Area['drawing'],
-    mode: 'overview' | 'detail' | 'miniature'
+    mode: SurfaceMode,
+    compass = mode === 'detail'
 ) {
-    const { width, water, trees, road } = drawing
-    const scale = pixelsPerTile
-    const color = (name: string) => mapColor(context.canvas, name)
-    drawCells(context, trees, width, scale, color('forest'))
-    drawCells(context, water, width, scale, color('water'))
-    drawCells(context, road, width, scale, color('road'))
-    if (mode === 'overview') {
-        const marker = overviewMarker(drawing)
-        if (marker) {
-            mapSymbol(context, marker.name, marker.x * scale, marker.y * scale, marker.size * scale)
+    if (mode === 'overview') drawing = { ...drawing, road: overviewRoads(drawing) }
+    const { width, height, road } = drawing
+    const compact = mode !== 'detail'
+    const span = Math.min(width, height)
+    context.save()
+    context.scale(pixelsPerTile, pixelsPerTile)
+    context.lineJoin = 'round'
+    context.lineCap = 'round'
+    context.imageSmoothingQuality = 'high'
+    drawWater(context, drawing, compact)
+    if (road.length) {
+        const { outline, wash } = terrainPaths(drawing, road)
+        context.fillStyle = mapColor(context.canvas, 'road')
+        context.fill(wash)
+        context.strokeStyle = mapColor(context.canvas, 'ink')
+        context.lineWidth = penWidth(context, span * (compact ? 0.0085 : 0.0035))
+        context.stroke(outline)
+        const town = drawing.symbols.find((s) => s.kind === 'town')
+        if (town && mode !== 'overview') {
+            drawPaving(context, drawing, wash)
         }
     }
-    // Keep the crossing visible even if a crowded landmark has to overlap it.
-    drawBridges(context, drawing, mode !== 'detail')
-    if (mode === 'overview') return
-    for (const { kind, x, y } of drawing.symbols) {
-        const name = symbols[kind] ?? 'house'
-        const size = name === 'house' ? 23 : 31
-        mapSymbol(context, name, x * scale, y * scale, size)
+    for (const { x, y, name, size } of surfaceStamps(drawing, mode, compass)) {
+        if (name === 'mine') {
+            mapSymbol(context, 'rocks', x - size * 0.12, y - size * 0.3, size * 0.4)
+            mapSymbol(context, name, x, y + size * 0.19, size * 0.9)
+        } else if (name === 'spire') {
+            mapSymbol(context, 'spire', x + size * 0.17, y - size * 0.05, size * 0.89)
+            mapSymbol(context, 'pine', x - size * 0.18, y + size * 0.14, size * 0.72)
+        } else mapSymbol(context, name, x, y, size)
     }
+    context.restore()
+    drawBridges(context, drawing, compact)
 }
 
 export function drawFloor(

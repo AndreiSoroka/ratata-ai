@@ -118,9 +118,12 @@ their work or walk. They visit one at a time. You can still drink while a reside
 
 - Carry a map in your bag and press **M** or use **Open map** to read it. The minimap shows the
   mapped parts of your current location. Learning cartography adds your position on surveyed ground.
-- Trace roads, rivers and lake shores across the thin grid lines on the regional map. Look for
-  bridges to plan your crossings. The drawing ends where the survey ends. Select a mapped
-  location for a closer look.
+- Follow the paired lines across the regional map to trace roads. Ripples mark rivers and lakes,
+  and planks mark bridges. The drawing ends where the survey ends.
+- Look for a castle beside the city crossroads, a timbered entrance below rocks for a mine,
+  a tower for a dungeon entrance and broken stonework for ruins. Select a mapped location
+  for side streets, individual houses and a closer look at the surrounding woods.
+  [See a fully surveyed region](../images/cartography-region.png). Your world's layout may differ.
 - Visit Nestor in Novogorod and choose **Learn cartography**. Bring **Map paper**, a **Quill** and
   **Map ink**. Approach a flag and click it or select it and press **F**. Choose a sheet to
   record a viewpoint outdoors or sketch the room underground. Progress belongs to the individual sheet.

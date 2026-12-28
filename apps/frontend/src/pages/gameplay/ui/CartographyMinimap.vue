@@ -52,6 +52,7 @@ const name = computed(() =>
         >
             <CartographyDrawing
                 miniature
+                :sheet="map"
                 :area="area"
                 :floor="floor"
                 :stairs="map.stairs"

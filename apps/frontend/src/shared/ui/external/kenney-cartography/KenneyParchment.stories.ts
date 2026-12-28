@@ -34,7 +34,7 @@ export const Default: StoryObj<Args> = {
                                     { style: 'min-height:120px;padding:24px' },
                                     content === 'symbol'
                                         ? h('img', {
-                                              src: kenneyCartographySymbols.compass,
+                                              src: kenneyCartographySymbols.compass.src,
                                               alt: 'Compass',
                                           })
                                         : content === 'empty'

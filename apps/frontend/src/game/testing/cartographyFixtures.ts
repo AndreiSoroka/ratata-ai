@@ -123,7 +123,11 @@ const easternRoad: CartographyArea = {
         ],
         water: patch(0, 19, 5, 4),
         trees: [...patch(9, 21, 3, 2), ...patch(24, 7, 4, 4)],
-        symbols: [],
+        symbols: [
+            { kind: 'dungeon', x: 10, y: 11 },
+            { kind: 'mine', x: 24, y: 12 },
+            { kind: 'ruins', x: 7, y: 5 },
+        ],
     },
 }
 // Expand the small regional sketch into world tiles for the bridge detail stories.

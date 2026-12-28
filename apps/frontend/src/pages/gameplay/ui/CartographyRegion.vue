@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CartographyMapSnapshot } from '@my-game-ratata/contracts'
-import { computed, onMounted, useTemplateRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 
 import { locationName, tGame } from '@/shared/lib/i18n'
 import { KenneyParchment } from '@/shared/ui/external'
@@ -26,15 +26,18 @@ const cells = computed(() => {
     }))
 })
 
-// Keep whole pixels per tile, even for small drawings on a high-density screen.
+// Avoid minifying a full desktop canvas on phones. Use whole pixels per
+// tile so that banks on opposite sides of a boundary meet exactly.
 const drawingSize = computed(() => props.sheet.areas[0]?.drawing ?? { width: 96, height: 80 })
-const scale = computed(() => Math.ceil(1000 / (props.columns * drawingSize.value.width)))
+const target = ref(1000)
+const scale = computed(() => Math.ceil(target.value / (props.columns * drawingSize.value.width)))
 const width = computed(() => drawingSize.value.width * scale.value * props.columns)
 const height = computed(() => drawingSize.value.height * scale.value * props.rows)
 
+const loaded = ref(false)
 function draw(): void {
     const context = canvas.value?.getContext('2d')
-    if (!context) return
+    if (!context || !loaded.value) return
     const cellWidth = width.value / props.columns
     const cellHeight = height.value / props.rows
     context.clearRect(0, 0, width.value, height.value)
@@ -48,16 +51,38 @@ function draw(): void {
             cellWidth / (drawing.width * pixelsPerTile),
             cellHeight / (drawing.height * pixelsPerTile)
         )
-        drawSurface(context, drawing, 'overview')
+        drawSurface(context, drawing, 'overview', row === 0 && column === props.columns - 1)
         context.restore()
     }
 }
 
-onMounted(() => loadMapSymbols(draw))
-// Player movement sends fresh snapshots without changing the map's drawing.
-watch([canvas, width, height, () => props.sheet.instanceId, () => props.sheet.revision], draw, {
-    flush: 'post',
+let resize: ResizeObserver | undefined
+onMounted(() => {
+    resize = new ResizeObserver(([entry]) => {
+        if (entry?.contentRect.width)
+            target.value = Math.min(1920, entry.contentRect.width * window.devicePixelRatio * 1.25)
+    })
+    if (canvas.value) resize.observe(canvas.value)
+    loadMapSymbols(() => {
+        loaded.value = true
+    })
 })
+onBeforeUnmount(() => resize?.disconnect())
+// Player movement sends fresh snapshots without changing the map's drawing.
+watch(
+    [
+        () => canvas.value,
+        loaded,
+        width,
+        height,
+        () => props.sheet.instanceId,
+        () => props.sheet.revision,
+    ],
+    draw,
+    {
+        flush: 'post',
+    }
+)
 
 function focusArea(id: string): void {
     buttons.value?.find((button) => button.dataset.area === id)?.focus()
@@ -75,6 +100,7 @@ defineExpose({ focusArea })
             :width="width"
             :height="height"
             role="img"
+            :aria-busy="!loaded"
             :aria-label="tGame('game.cartography.overview')"
         />
         <div v-for="cell in cells" :key="cell.column + ':' + cell.row" class="map-square">
@@ -113,7 +139,7 @@ defineExpose({ focusArea })
     display: grid;
     grid-template-columns: repeat(var(--columns), 1fr);
     grid-template-rows: repeat(var(--rows), 1fr);
-    width: min(100%, 500px);
+    width: min(100%, clamp(420px, 120dvh - 426px, 840px));
     margin-inline: auto;
     border: 1px solid var(--ui-cartography-faint-ink);
 }
@@ -133,6 +159,7 @@ defineExpose({ focusArea })
 }
 /* Draw over the grid lines, beneath the transparent focusable hit areas. */
 canvas {
+    image-rendering: auto;
     position: absolute;
     inset: 0;
     width: 100%;
