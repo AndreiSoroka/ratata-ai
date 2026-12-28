@@ -9,6 +9,7 @@ import {
     worldPointerBlocked,
 } from '@/game/ui/keyboardOwnership'
 import { tGame } from '@/shared/lib/i18n'
+import { touchAction } from '@/shared/lib/input'
 import { hudPanelButtonColors, UiButton } from '@/shared/ui/common'
 import { ChatWidget } from '@/widgets/chats'
 
@@ -18,9 +19,11 @@ const props = defineProps<{ state: ChatInputState; entries: readonly ChatHistory
 const emit = defineEmits<{ draft: [value: string]; suspend: []; begin: [] }>()
 const collapsed = ref(true)
 
-function openChat(): void {
-    if (worldPointerBlocked()) return
-    emit('begin')
+const chatButton = {
+    ...worldHudButtonAttrs,
+    ...touchAction(() => {
+        if (!worldPointerBlocked()) emit('begin')
+    }),
 }
 
 watch(
@@ -66,13 +69,12 @@ onBeforeUnmount(() => window.removeEventListener('mouseup', returnToGame, true))
 <template>
     <UiButton
         v-if="collapsed && !state.active"
-        v-bind="worldHudButtonAttrs"
+        v-bind="chatButton"
         class="game-chat-open"
         appearance="panel"
         panel="panel-001"
         :colors="hudPanelButtonColors"
         :aria-label="tGame('game.conversation.expandChatHistory')"
-        @click="openChat"
     >
         <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path

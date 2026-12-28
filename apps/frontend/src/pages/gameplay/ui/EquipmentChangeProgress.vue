@@ -3,6 +3,7 @@ import type { CharacterSnapshot } from '@my-game-ratata/contracts'
 import { computed } from 'vue'
 
 import { itemName, tGame } from '@/shared/lib/i18n'
+import { touchAction } from '@/shared/lib/input'
 import { GameBar, UiButton } from '@/shared/ui/common'
 import { darkPanelThemeStyle, useDarkPanelTheme } from '@/shared/ui/theme'
 
@@ -11,6 +12,7 @@ const props = defineProps<{
     serverTime?: number
 }>()
 const emit = defineEmits<{ cancel: [] }>()
+const cancel = touchAction(() => emit('cancel'))
 const theme = useDarkPanelTheme()
 const actionLabels = {
     equip: 'game.character.equipmentEquipping',
@@ -54,7 +56,7 @@ const percent = computed(() => {
         <UiButton
             size="small"
             :aria-label="tGame('game.character.cancelEquipmentChange')"
-            @click="emit('cancel')"
+            v-bind="cancel"
         >
             {{ tGame('game.trade.cancel') }}
         </UiButton>

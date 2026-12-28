@@ -1,11 +1,12 @@
 import {
     type CharacterSnapshot,
     type ClientMessage,
+    type GameEventPayload,
     isTrackableAction,
     type TrackedActionMessage,
     type Vector2,
 } from '@my-game-ratata/contracts'
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import { worldPointerBlocked } from '@/game/ui/keyboardOwnership'
 import { createRandomId } from '@/shared/lib/random-id'
@@ -20,9 +21,13 @@ interface TouchMovementProps {
 
 export function useTouchMovement(
     props: TouchMovementProps,
-    move: (axis: Vector2, starting: boolean) => void
+    move: (axis: Vector2, starting: boolean) => void,
+    onTurn: () => void
 ) {
-    const stunned = computed(() => props.player.cooldowns.stunMsLeft > 0)
+    const stunUntil = ref(0)
+    const stunned = computed(
+        () => props.player.cooldowns.stunMsLeft > 0 || props.serverTime < stunUntil.value
+    )
     const locked = computed(
         () =>
             stunned.value ||
@@ -32,6 +37,21 @@ export function useTouchMovement(
     let held: Vector2 | undefined
     let axisSent = false
     let pending: { receiptId?: string } | undefined
+
+    function observeStun(event: GameEventPayload): boolean {
+        if (
+            event.kind !== 'status' ||
+            event.statusId !== 'stun' ||
+            event.targetId !== props.player.id ||
+            event.expiresAt === undefined ||
+            event.expiresAt <= Math.max(props.serverTime, stunUntil.value)
+        )
+            return false
+        // Backpressure can skip every snapshot during the stun. Keep any action receipt.
+        stunUntil.value = event.expiresAt
+        if (held) pending ??= {}
+        return true
+    }
 
     function stop() {
         // A snapshot can predate our last turn. Only an explicit stop balances that input.
@@ -58,6 +78,7 @@ export function useTouchMovement(
             return
         }
         // A deliberate turn supersedes the old action and its pending resume.
+        if (!starting) onTurn()
         steer(axis, starting)
     })
 
@@ -86,7 +107,7 @@ export function useTouchMovement(
             steer(held, false)
         }
     )
-    return { stick, stunned, prepareCommand }
+    return { stick, stunned, prepareCommand, observeStun }
 }
 
 function spellBlocksMovement({ abilities }: CharacterSnapshot, now: number) {

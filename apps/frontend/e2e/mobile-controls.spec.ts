@@ -109,6 +109,8 @@ test.describe('native multi-touch', () => {
         'Touch sequences require Chromium CDP'
     )
 
+    registerOverlappingTouchTests()
+
     test('steers in eight directions, dashes with a second finger and stops on release', async ({
         page,
     }) => {
@@ -178,6 +180,7 @@ test.describe('native multi-touch', () => {
     })
 
     test('resumes a held stick after a queued spark from the hotbar', checkQueuedSpark)
+    test('a turn cancels a rapid spark repeat and leaves the slot usable', checkTurnDuringRepeat)
     test(
         'resumes a held stick after a ready sniper shot without cancelling the draw',
         checkSniperShot
@@ -223,6 +226,89 @@ test.describe('native multi-touch', () => {
         }
     })
 })
+
+function registerOverlappingTouchTests() {
+    for (const [name, selector, action] of [
+        ['attack', '.touch-primary', { type: 'attack' }],
+        ['dash', '.touch-dash', { type: 'dash' }],
+        ['spell', '.hotbar-slot[aria-label^="2:"]', { type: 'use_ability', abilityId: 'spark' }],
+    ] as const) {
+        test(`activates ${name} once when the button is touched before the stick`, async ({
+            page,
+        }) => {
+            const sent = await joinMobile(page, `Button first ${name}`, 'arcanist')
+            const touch = await stickGesture(page)
+            await touch.startWithButton(selector)
+            await touch.drag(1, 0)
+            await page.waitForFunction(() => window.__ratataTest!.getState().player!.velocity.x > 0)
+            await touch.end()
+            await expectStopped(page)
+            expect(axes(sent)).toEqual([
+                [1, 0],
+                [0, 0],
+            ])
+            expect(
+                sent.filter(({ type }) =>
+                    ['attack', 'dash', 'use_ability', 'auto_action'].includes(type)
+                )
+            ).toMatchObject([action])
+        })
+    }
+
+    for (const [name, button, surface] of [
+        ['menu', '.hotbar-menu', '[role="dialog"][aria-label="Игровое меню"]'],
+        ['chat', '.game-chat-open', 'input[data-public-chat-input]'],
+    ] as const) {
+        test(`opens ${name} with a second finger and releases the stick`, async ({ page }) => {
+            const sent = await joinMobile(page, `Touch ${name}`)
+            const touch = await stickGesture(page)
+            await touch.start()
+            await touch.drag(1, 0)
+            await page.waitForFunction(() => window.__ratataTest!.getState().player!.velocity.x > 0)
+            await touch.tap(button)
+            await expect(page.locator(surface)).toBeVisible()
+            await expect(page.locator('.touch-stick')).toHaveCount(0)
+            await expectStopped(page)
+            await page.keyboard.press('Escape')
+            await expect(page.locator('.touch-stick')).toBeVisible()
+            const before = sent.length
+            await touch.drag(0, -1)
+            await touch.end()
+            await expectStopped(page)
+            expect(axes(sent.slice(before))).toEqual([])
+        })
+    }
+}
+
+async function checkTurnDuringRepeat({ page }: { page: Page }) {
+    const sent = await joinMobile(page, 'Touch turn', 'arcanist')
+    const slot = '.hotbar-slot[aria-label^="2:"]'
+    const touch = await stickGesture(page)
+    await touch.start()
+    await touch.drag(1, 0)
+    await touch.tap(slot)
+    await touch.tap(slot)
+    await touch.drag(0, -1)
+    await touch.end()
+    await expectStopped(page)
+    const actions = () =>
+        sent.filter(({ type }) => type === 'use_ability' || type === 'auto_action')
+    const spark = { type: 'use_ability', abilityId: 'spark' }
+    const repeat = { type: 'auto_action', action: { kind: 'ability', abilityId: 'spark' } }
+    expect(actions()).toMatchObject([spark, repeat])
+    await page.waitForFunction(() => {
+        const { player } = window.__ratataTest!.getState()
+        return (
+            player?.control?.mode === 'none' &&
+            !player.combat?.action &&
+            !player.abilities?.cooldowns.spark &&
+            player.resourceChecks?.abilities.spark === 'ready'
+        )
+    })
+    await expect(page.locator(slot)).toHaveAttribute('aria-pressed', 'false')
+    await page.locator(slot).tap()
+    await expect.poll(actions).toMatchObject([spark, repeat, spark])
+}
 
 async function checkQueuedSpark({ page, browser }: { page: Page; browser: Browser }) {
     const events = recordEvents(page)

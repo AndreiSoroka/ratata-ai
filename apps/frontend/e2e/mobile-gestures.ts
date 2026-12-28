@@ -49,6 +49,7 @@ export async function actWhileSteering(
     const inputs = [
         'attack',
         'use_ability',
+        'cancel_magic',
         'auto_action',
         'move_input',
         'move_to',
@@ -91,12 +92,27 @@ export async function stickGesture(page: Page) {
         ...touchPoints: (typeof origin)[]
     ) => client.send('Input.dispatchTouchEvent', { type, touchPoints })
     return {
-        start: () => dispatch('touchStart', origin),
+        start() {
+            thumb = origin
+            return dispatch('touchStart', thumb)
+        },
+        async startWithButton(selector: string) {
+            const button = await center(selector, 2)
+            await dispatch('touchStart', button)
+            thumb = origin
+            await dispatch('touchStart', button, thumb)
+            await dispatch('touchEnd', button)
+        },
         drag(x: number, y: number) {
             thumb = { id: origin.id, x: origin.x + 36 * x, y: origin.y + 36 * y }
             return dispatch('touchMove', thumb)
         },
         press: async (selector: string) => dispatch('touchStart', thumb, await center(selector, 2)),
+        async tap(selector: string) {
+            const button = await center(selector, 2)
+            await dispatch('touchStart', thumb, button)
+            await dispatch('touchEnd', button)
+        },
         end: () => dispatch('touchEnd'),
         cancel: () => dispatch('touchCancel'),
     }

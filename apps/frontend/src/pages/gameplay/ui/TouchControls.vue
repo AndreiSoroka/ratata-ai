@@ -22,6 +22,7 @@ const props = defineProps<{
 const emit = defineEmits<{
     command: [message: ClientMessage]
     start: []
+    turn: []
     primary: []
     cycle: [group: 'hostile' | 'non-hostile']
     interact: []
@@ -30,10 +31,14 @@ const emit = defineEmits<{
 }>()
 const sneaking = computed(() => props.player.movement?.mode === 'sneaking')
 const dashCooldown = computed(() => props.player.movement?.dashCooldownMsLeft ?? 0)
-const { stick, stunned, prepareCommand } = useTouchMovement(props, (axis, starting) => {
-    if (starting) emit('start')
-    emit('command', { type: 'move_input', axis })
-})
+const { stick, stunned, prepareCommand, observeStun } = useTouchMovement(
+    props,
+    (axis, starting) => {
+        if (starting) emit('start')
+        emit('command', { type: 'move_input', axis })
+    },
+    () => emit('turn')
+)
 const { thumb, offset, active, update, end, reset } = stick
 
 function start(event: PointerEvent) {
@@ -61,7 +66,7 @@ const interact = touchButton(() => {
     reset()
     emit('interact')
 })
-defineExpose({ reset, prepareCommand })
+defineExpose({ reset, prepareCommand, observeStun })
 </script>
 <template>
     <div

@@ -6,6 +6,8 @@ When touch is the primary input, drag the stick at the bottom left to walk. You 
 
 Keep the stick tilted through an attack, spell or stun to resume walking as soon as your hero can move. During a repeated action or a defensive stance, walking waits until it ends. Lift your thumb before then to stay put.
 
+Double-tap a repeatable action to start **Auto-repeat**. To stop repeating and take over movement, turn the stick in a new direction. You can also use your other thumb to interrupt a spell, open chat or bring up the game menu. Opening chat or the menu releases the stick. Touch it again when you return to the game.
+
 ![The movement stick, action buttons and hotbar in landscape mode](../images/touch-controls.png)
 
 | To…             | Tap…                                                                                                                             |

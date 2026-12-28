@@ -138,14 +138,12 @@ function visibility(): void {
     if (document.hidden) release()
 }
 function receive(event: GameEventPayload): void {
+    if (touch.value?.observeStun(event)) hotbar.value?.resetGesture()
     hotbar.value?.rejectAbilityAction(event)
     const key = rejectedAttackTargetKey(event, props.player.id)
     const recovery = key && hotbar.value?.rejectAttackRetarget(key)
     if (recovery) restoreAttackSelection(recovery.targetKey, recovery.manual)
     speech.value?.receive(event)
-}
-function translate(translation: SpeechTranslationServerMessage): void {
-    speech.value?.translate(translation)
 }
 function assignItem(slot: number, itemId: HotbarItemId): void {
     hotbar.value?.assignItem(slot, itemId)
@@ -213,7 +211,7 @@ onBeforeUnmount(() => {
     release()
 })
 defineExpose({
-    translate,
+    translate: (message: SpeechTranslationServerMessage) => speech.value?.translate(message),
     selectedKey,
     selectedId,
     selectedGraveId,
@@ -293,6 +291,7 @@ defineExpose({
                 @cancel="cancel(true)"
                 @primary="activateSlot(0, !primary)"
                 @start="cancel()"
+                @turn="hotbar?.resetGesture()"
                 @sneak="game?.toggleSneak()"
                 @command="send"
             />
