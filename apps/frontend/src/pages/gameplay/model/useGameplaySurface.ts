@@ -1,6 +1,7 @@
 import type { ClientMessage } from '@my-game-ratata/contracts'
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
+import { provideItemFreshnessClock } from '@/entities/items'
 import { focusWorldInput } from '@/game/ui/keyboardOwnership'
 
 import { useCartographyShortcut } from './cartographyView'
@@ -11,6 +12,7 @@ export function useGameplaySurface(session: ReturnType<typeof useGameplaySession
     const { connectionRecovery, gameMenu, gameWindows, isStarted, snapshot, status, windows } =
         session
     const nearbyTargetKey = ref<string>()
+    provideItemFreshnessClock(() => snapshot.value?.realTime)
     const openingKey = provideChestOpeningKey()
     watch(
         [
@@ -65,5 +67,33 @@ export function useGameplaySurface(session: ReturnType<typeof useGameplaySession
         gameWindows.value?.command(command)
     }
 
-    return { nearbyTargetKey, surfaceInert, interact }
+    const touch = useCoarsePointer()
+    const touchControls = computed(
+        () =>
+            touch.value &&
+            !surfaceInert.value &&
+            !session.graphicsRecovery.value &&
+            !session.planting.value &&
+            !session.interaction.value?.menuOpen
+    )
+    function beginChat() {
+        if (
+            touchControls.value &&
+            !session.worldInputBlocked.value &&
+            session.localCharacter.value?.alive
+        )
+            session.game.value?.beginChat()
+    }
+    return { nearbyTargetKey, surfaceInert, interact, touchControls, beginChat }
+}
+
+function useCoarsePointer() {
+    const coarse = window.matchMedia?.('(pointer: coarse)')
+    const touch = ref(coarse?.matches ?? false)
+    const updatePointer = () => {
+        touch.value = coarse.matches
+    }
+    coarse?.addEventListener('change', updatePointer)
+    onBeforeUnmount(() => coarse?.removeEventListener('change', updatePointer))
+    return touch
 }

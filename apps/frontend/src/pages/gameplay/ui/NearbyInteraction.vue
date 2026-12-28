@@ -277,7 +277,7 @@ watchEffect(() =>
     emit('targetChange', !props.blocked && !props.selectedKey ? target.value : undefined)
 )
 onBeforeUnmount(() => emit('targetChange', undefined))
-defineExpose({ canOpenFor, openMenu, prompt })
+defineExpose({ canOpenFor, openMenu, prompt, menuOpen: computed(() => Boolean(opened.value)) })
 </script>
 <template>
     <NearbyActionMenu

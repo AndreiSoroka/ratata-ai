@@ -198,6 +198,16 @@ defineExpose({
 </script>
 <template>
     <div class="hotbar">
+        <slot
+            v-if="
+                !blocked &&
+                player.alive &&
+                player.cooldowns.stunMsLeft <= 0 &&
+                editing === undefined
+            "
+            name="touch"
+            :primary="actions[0]"
+        />
         <div ref="dockContent" class="hotbar-content">
             <div
                 v-if="

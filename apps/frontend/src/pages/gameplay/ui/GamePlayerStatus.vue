@@ -172,4 +172,11 @@ const patrons = computed(() => projectPlayerPatrons(props.character))
         --soul-badge-icon-size: 10px;
     }
 }
+@media (pointer: coarse) and (min-width: 530px) and (max-width: 740px) and (max-height: 390px) {
+    .game-player-status__target {
+        position: absolute;
+        top: 72px;
+        right: 158px;
+    }
+}
 </style>

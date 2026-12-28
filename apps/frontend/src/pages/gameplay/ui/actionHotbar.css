@@ -24,6 +24,12 @@
     pointer-events: auto;
 }
 
+@media (pointer: coarse) and (min-width: 530px) and (max-width: 640px) {
+    .hotbar-content {
+        width: calc(100% - 280px);
+    }
+}
+
 .hotbar-menu {
     --game-menu-button-size: var(--quick-action-size);
 }

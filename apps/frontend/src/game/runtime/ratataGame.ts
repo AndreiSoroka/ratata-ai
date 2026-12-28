@@ -162,6 +162,7 @@ export class RatataGame {
         if (import.meta.env.DEV) delete window.__ratataGameDebug
     }
 
+    public readonly beginChat = (): void => this.chat.begin()
     public readonly cancelChat = (): void => this.chat.cancel()
 
     public readonly suspendChat = (): void => this.chat.suspend()
@@ -169,6 +170,7 @@ export class RatataGame {
     public readonly updateChatDraft = (text: string): void => this.chat.setDraft(text)
 
     public readonly releaseUiControls = (): void => this.releaseInputs()
+    public readonly toggleSneak = (): void => this.movement.toggleSneak()
 
     public playUiSound(id: UiSoundId): void {
         const view = this.view
@@ -198,11 +200,7 @@ export class RatataGame {
     public readonly isPositionVisible = (position: Vector2): boolean =>
         this.isMapReady && (this.view?.sceneActors?.isPositionVisible(position) ?? false)
 
-    public isInteractionVisible(
-        position: Vector2,
-        bounds?: WorldObjectBounds,
-        range = 48
-    ): boolean {
+    public isInteractionVisible(position: Vector2, bounds?: WorldObjectBounds, range = 48) {
         if (!this.isMapReady) return false
         return this.view?.sceneActors?.isInteractionVisible(position, bounds, range) ?? false
     }

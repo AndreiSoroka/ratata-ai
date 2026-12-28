@@ -11,21 +11,18 @@ import {
 } from '@my-game-ratata/contracts'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-import { tGame } from '@/shared/lib/i18n'
-import { UiKeyHint } from '@/shared/ui/common'
-import { KenneyInputPrompt } from '@/shared/ui/external'
-
 import { movementKeys } from '../../../game/runtime/input'
 import type { RatataGame } from '../../../game/runtime/ratataGame'
 import { combatKeyBlocked } from '../../../game/ui/combatTargeting'
 import type { HotbarItemId } from '../model/hotbarBindings'
 import { useEscapeOwner } from '../model/uiEscapeOwners'
-import { worldHudButtonAttrs } from '../model/uiKeyboard'
 import { useWorldTargetSelection } from '../model/useWorldTargetSelection'
 import { rejectedAttackTargetKey } from '../model/worldAttackSelection'
 import ActionChannelStatus from './ActionChannelStatus.vue'
 import ActionHotbar from './ActionHotbar.vue'
+import KeyboardTargetGuide from './KeyboardTargetGuide.vue'
 import SpeechBubbles from './SpeechBubbles.vue'
+import TouchControls from './TouchControls.vue'
 
 const props = defineProps<{
     game?: RatataGame
@@ -33,12 +30,14 @@ const props = defineProps<{
     player: CharacterSnapshot
     characters: CharacterSnapshot[]
     blocked: boolean
+    touchControls?: boolean
     inventoryOpen?: boolean
     interactionPrompt?: string
     nearbyTargetKey?: string
 }>()
 const emit = defineEmits<{ interact: [id: string]; requestInteract: []; openMenu: []; plant: [] }>()
 const hotbar = ref<InstanceType<typeof ActionHotbar>>()
+const touch = ref<InstanceType<typeof TouchControls>>()
 const speech = ref<InstanceType<typeof SpeechBubbles>>()
 const prayerCast = computed(
     () => props.player.abilities?.ashCasting ?? props.player.abilities?.casting
@@ -79,6 +78,7 @@ const pendingControl = computed(() => {
     return key !== undefined && hotbar.value?.hasPendingAttack(key) === true
 })
 function send(command: ClientMessage): void {
+    if (command.type === 'dash') hotbar.value?.resetGesture()
     props.game?.sendCommand(command)
 }
 function cancel(clear = false): void {
@@ -87,6 +87,7 @@ function cancel(clear = false): void {
     if (clear) clearSelection()
 }
 function release(): void {
+    touch.value?.reset()
     hotbar.value?.resetGesture()
     send({ type: 'release_input' })
 }
@@ -274,27 +275,26 @@ defineExpose({
         @preview-change="game?.setPrayerPreview?.($event)"
         @shot-preview-change="game?.setShotPreview?.($event)"
     >
-        <template #guide>
-            <button
-                v-if="interactionPrompt"
-                v-bind="worldHudButtonAttrs"
-                type="button"
-                class="target-help nearby-prompt"
-                aria-keyshortcuts="F"
-                @click="emit('requestInteract')"
-            >
-                <KenneyInputPrompt icon="F" :size="20" />
-                {{ interactionPrompt }}
-            </button>
-            <span v-else class="target-help">
-                <UiKeyHint
-                    :text="tGame('game.world.targetControlsHint')"
-                    :keys="['Q', 'Tab', 'E', 'Shift', 'F']"
-                    :size="16"
-                />
-            </span>
+        <template v-if="!touchControls" #guide>
+            <KeyboardTargetGuide :prompt="interactionPrompt" @interact="emit('requestInteract')" />
+        </template>
+        <template v-if="touchControls" #touch="{ primary }">
+            <TouchControls
+                ref="touch"
+                :key="player.id + ':' + snapshot.location?.id"
+                :player="player"
+                :primary="primary"
+                :prompt="interactionPrompt"
+                :selected="Boolean(selectedKey)"
+                @cycle="cycle($event, false)"
+                @interact="emit('requestInteract')"
+                @cancel="cancel(true)"
+                @primary="activateSlot(0, !primary)"
+                @start="cancel()"
+                @sneak="game?.toggleSneak()"
+                @command="send"
+            />
         </template>
     </ActionHotbar>
     <SpeechBubbles ref="speech" :game="game" :snapshot="snapshot" :player="player" />
 </template>
-<style scoped src="./gameplayOverlay.css"></style>

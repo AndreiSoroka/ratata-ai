@@ -25,3 +25,9 @@ export {
     type KenneyInputPromptProps,
     type KenneyKeyboardIcon,
 } from './kenney-input-prompts-pixel'
+export {
+    KenneyMobileButton,
+    type KenneyMobileButtonIcon,
+    type KenneyMobileButtonProps,
+} from './kenney-mobile-controls/button'
+export { KenneyMobileStick, type KenneyMobileStickProps } from './kenney-mobile-controls/stick'

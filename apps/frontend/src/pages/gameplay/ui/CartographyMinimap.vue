@@ -115,4 +115,29 @@ const name = computed(() =>
         bottom: calc(var(--game-hotbar-bottom) + 79px);
     }
 }
+@media (pointer: coarse) {
+    .cartography-minimap {
+        bottom: auto;
+        top: var(--game-hud-top);
+        right: auto;
+        left: calc(max(12px, env(safe-area-inset-left, 0px)) + 54px);
+    }
+    .game-screen:has(.gameplay-party-panel) .minimap-open {
+        width: 76px;
+        max-height: 48px;
+        overflow: hidden;
+    }
+    .game-screen:has(.gameplay-party-panel) .minimap-open > span {
+        display: none;
+    }
+    .minimap-collapse {
+        min-width: 32px;
+        min-height: 32px;
+    }
+}
+@media (pointer: coarse) and (max-width: 350px) {
+    .minimap-open {
+        width: 84px;
+    }
+}
 </style>
