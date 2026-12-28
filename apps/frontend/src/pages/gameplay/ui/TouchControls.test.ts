@@ -60,7 +60,8 @@ it('targets, attacks, interacts and clears selection through the existing world 
         await wrapper.setProps({
             player: { ...player, cooldowns: { ...player.cooldowns, stunMsLeft: 1 } },
         })
-        expect(wrapper.find('.touch-controls').exists()).toBe(false)
+        expect(wrapper.find('.touch-stick').exists()).toBe(true)
+        expect(wrapper.findAll('.touch-controls button:enabled')).toHaveLength(0)
     } finally {
         wrapper.unmount()
     }

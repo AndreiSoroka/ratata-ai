@@ -1,6 +1,7 @@
 import type { ClientMessage } from '@my-game-ratata/contracts'
 import { expect, type Page, test } from '@playwright/test'
 
+import { recordEvents } from './debug-world-dungeon-fixtures'
 import { joinSocial } from './social-helpers'
 import { selectedWorldTarget } from './world-target-ui'
 
@@ -144,7 +145,7 @@ test.describe('native multi-touch', () => {
             [1, 1],
         ] as const
         for (const [x, y] of directions) await touch.drag(x, y)
-        await touch.dash()
+        await touch.press('.touch-dash')
         await touch.end()
         await page.waitForFunction(
             () => (window.__ratataTest!.getState().player!.movement?.dashCooldownMsLeft ?? 0) > 0
@@ -154,6 +155,38 @@ test.describe('native multi-touch', () => {
         expect(sent.filter(({ type }) => type === 'dash' || type === 'move_to')).toEqual([
             { type: 'dash' },
         ])
+    })
+
+    test('resumes the held direction after a selected-target strike without another drag', async ({
+        page,
+        browser,
+    }) => {
+        const events = recordEvents(page)
+        const sent = await joinMobile(page, 'Touch strike')
+        const actorId = await page.evaluate(() => window.__ratataTest!.getState().localPlayerId!)
+        const peer = await browser.newPage()
+        try {
+            const targetId = await joinSocial(peer, 'Touch opponent')
+            const x = await approachOpponent(page, peer, targetId)
+            const inputs = await strikeWhileSteering(page, sent, x)
+            // A cancelled windup also spends the cooldown. Require a resolved contact.
+            expect(
+                events.find(
+                    (event) =>
+                        event.actorId === actorId &&
+                        event.targetId === targetId &&
+                        ['damage', 'parry', 'miss'].includes(event.kind)
+                )
+            ).toBeDefined()
+            expect(inputs).toMatchObject([
+                { type: 'move_input', axis: { x: 0, y: 0 } },
+                { type: 'auto_action', action: { kind: 'attack', targetId, once: true } },
+                { type: 'move_input', axis: { x, y: 0 } },
+                { type: 'move_input', axis: { x: 0, y: 0 } },
+            ])
+        } finally {
+            await peer.close()
+        }
     })
 
     test('cancellation, focus loss and opening a menu discard the old gesture', async ({
@@ -197,6 +230,76 @@ test.describe('native multi-touch', () => {
     })
 })
 
+async function strikeWhileSteering(page: Page, sent: ClientMessage[], x: number) {
+    const touch = await stickGesture(page)
+    await touch.start()
+    await touch.drag(x, 0)
+    await page.waitForFunction(
+        (direction) => window.__ratataTest!.getState().player!.velocity.x * direction > 0,
+        x
+    )
+    const before = sent.length
+    await touch.press('.touch-primary')
+    await expect
+        .poll(() => axes(sent.slice(before)), { intervals: [20] })
+        .toEqual([
+            [0, 0],
+            [x, 0],
+        ])
+    await page.waitForFunction(
+        (direction) => {
+            const player = window.__ratataTest!.getState().player!
+            return player.control?.mode === 'none' && player.velocity.x * direction > 0
+        },
+        x,
+        { timeout: 5000 }
+    )
+    await touch.end()
+    await expectStopped(page)
+    const inputs = [
+        'attack',
+        'auto_action',
+        'move_input',
+        'move_to',
+        'cancel_control',
+        'release_input',
+    ]
+    return sent.slice(before).filter(({ type }) => inputs.includes(type))
+}
+
+async function approachOpponent(page: Page, peer: Page, targetId: string) {
+    const meeting = await peer.evaluate(() => window.__ratataTest!.getState().player!.position)
+    await page.bringToFront()
+    const origin = await page.evaluate(() => window.__ratataTest!.getState().player!.position)
+    const result = await page.evaluate(
+        (point) => window.__ratataTest!.navigate(point, { tolerance: 0 }),
+        meeting
+    )
+    expect(result.status, result.reason).toBe('arrived')
+    await page.evaluate(
+        (id) =>
+            window.__ratataTest!.send({
+                type: 'set_personal_hostility',
+                targetId: id,
+                hostile: true,
+            }),
+        targetId
+    )
+    await page.waitForFunction(
+        (id) =>
+            window.__ratataTest!.getState().snapshot?.characters.find((actor) => actor.id === id)
+                ?.personalHostile,
+        targetId
+    )
+    await page.locator('.touch-hostile').tap()
+    await expect(selectedWorldTarget(page)).toHaveAttribute(
+        'data-selected-target-key',
+        `character:${targetId}`
+    )
+    // Walk back towards the previous spawn, away from the cemetery fence.
+    return origin.x < meeting.x ? -1 : 1
+}
+
 function axes(sent: ClientMessage[]) {
     return sent
         .filter((command) => command.type === 'move_input')
@@ -235,7 +338,7 @@ async function stickGesture(page: Page) {
             thumb = { id: origin.id, x: origin.x + 36 * x, y: origin.y + 36 * y }
             return dispatch('touchMove', thumb)
         },
-        dash: async () => dispatch('touchStart', thumb, await center('.touch-dash', 2)),
+        press: async (selector: string) => dispatch('touchStart', thumb, await center(selector, 2)),
         end: () => dispatch('touchEnd'),
         cancel: () => dispatch('touchCancel'),
     }

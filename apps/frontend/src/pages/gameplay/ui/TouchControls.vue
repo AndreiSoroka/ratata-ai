@@ -9,10 +9,11 @@ import { touchAction } from '@/shared/lib/input'
 import { darkPanelButtonColors, UiButton } from '@/shared/ui/common'
 import { KenneyMobileButton, KenneyMobileStick } from '@/shared/ui/external'
 
-import { useTouchStick } from '../model/touchStick'
+import { useTouchMovement } from '../model/touchMovement'
 
 const props = defineProps<{
     player: CharacterSnapshot
+    serverTime: number
     primary: QuickAction | null | undefined
     prompt: string | undefined
     selected: boolean
@@ -28,17 +29,18 @@ const emit = defineEmits<{
 }>()
 const sneaking = computed(() => props.player.movement?.mode === 'sneaking')
 const dashCooldown = computed(() => props.player.movement?.dashCooldownMsLeft ?? 0)
-const { thumb, offset, active, start, update, end, reset } = useTouchStick((axis, starting) => {
+const { stick, stunned, beforeCommand, receive } = useTouchMovement(props, (axis, starting) => {
     if (starting) emit('start')
     emit('command', { type: 'move_input', axis })
 })
+const { thumb, offset, active, start, update, end, reset } = stick
 
 function touchButton(action: () => void) {
     return {
         'data-world-hud-button': '',
         tabindex: -1,
         ...touchAction(() => {
-            if (!worldPointerBlocked()) action()
+            if (!stunned.value && !worldPointerBlocked()) action()
         }),
     }
 }
@@ -53,7 +55,7 @@ const interact = touchButton(() => {
     reset()
     emit('interact')
 })
-defineExpose({ reset })
+defineExpose({ reset, beforeCommand, receive })
 </script>
 <template>
     <div
@@ -85,7 +87,7 @@ defineExpose({ reset })
             :label="tGame('game.world.sneak')"
             :active="sneaking"
             :aria-pressed="sneaking"
-            :disabled="player.abilities?.casting?.walkWhileCasting && !sneaking"
+            :disabled="stunned || (player.abilities?.casting?.walkWhileCasting && !sneaking)"
         >
             <svg viewBox="0 0 24 24" fill="currentColor">
                 <path
@@ -96,12 +98,14 @@ defineExpose({ reset })
         <div class="touch-actions">
             <KenneyMobileButton
                 v-bind="friendly"
+                :disabled="stunned"
                 class="touch-friendly"
                 icon="search"
                 :label="tGame('game.world.nextFriendly')"
             />
             <KenneyMobileButton
                 v-bind="hostile"
+                :disabled="stunned"
                 class="touch-hostile"
                 icon="crosshair"
                 :label="tGame('game.world.nextHostile')"
@@ -111,7 +115,7 @@ defineExpose({ reset })
                 class="touch-dash"
                 icon="chevrons"
                 :label="tGame('game.world.dash')"
-                :disabled="dashCooldown > 0"
+                :disabled="stunned || dashCooldown > 0"
             >
                 <template v-if="dashCooldown > 0" #default>{{
                     Math.ceil(dashCooldown / 1000)
@@ -119,6 +123,7 @@ defineExpose({ reset })
             </KenneyMobileButton>
             <KenneyMobileButton
                 v-bind="usePrimary"
+                :disabled="stunned"
                 class="touch-primary"
                 icon="sword"
                 :label="primary?.label ?? tGame('game.world.assignSlotNumber', { number: 1 })"
@@ -137,6 +142,7 @@ defineExpose({ reset })
             <KenneyMobileButton
                 v-if="prompt"
                 v-bind="interact"
+                :disabled="stunned"
                 icon="hand"
                 class="touch-interact"
                 :label="prompt"
@@ -144,6 +150,7 @@ defineExpose({ reset })
             <UiButton
                 v-if="prompt"
                 v-bind="interact"
+                :disabled="stunned"
                 class="touch-label"
                 size="small"
                 :colors="darkPanelButtonColors"
@@ -152,6 +159,7 @@ defineExpose({ reset })
             <KenneyMobileButton
                 v-if="selected"
                 v-bind="cancel"
+                :disabled="stunned"
                 class="touch-cancel"
                 :label="tGame('game.world.cancelTarget')"
                 >×</KenneyMobileButton
