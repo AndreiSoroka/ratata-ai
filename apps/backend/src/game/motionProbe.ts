@@ -44,6 +44,15 @@ const numericFields = [
     'longFrames',
 ] as const
 
+const optionalFields = [
+    'inputConfirmedMaxMs',
+    'inputDrawnMaxMs',
+    'stopReplyMaxMs',
+    'stopCorrectionMaxPx',
+] as const
+
+const reportFields = [...numericFields, ...optionalFields] as const
+
 /** Ignore malformed reports without breaking a valid movement probe. */
 function parseReport(input: unknown): BrowserNetworkReport | undefined {
     if (input === null || typeof input !== 'object') {
@@ -55,9 +64,12 @@ function parseReport(input: unknown): BrowserNetworkReport | undefined {
     if (typeof hidden !== 'boolean' || typeof mapLoading !== 'boolean') {
         return
     }
-    const metrics = {} as Record<(typeof numericFields)[number], number>
-    for (const key of numericFields) {
+    const metrics = {} as Record<(typeof reportFields)[number], number>
+    for (const key of reportFields) {
         const n = record[key]
+        if (n === undefined && optionalFields.some((field) => field === key)) {
+            continue
+        }
         if (
             typeof n !== 'number' ||
             !Number.isFinite(n) ||

@@ -10,7 +10,8 @@ import {
 } from './snapshotStreamFixture'
 import { receivedSnapshot } from './snapshotTestHelpers'
 
-const scope = { playerId: 'hero', stepMs: 50 }
+// Exercise the transport at full publication rate, including unchanged frames.
+const scope = { playerId: 'hero', stepMs: 50, adaptive: false }
 
 describe('accepted snapshot baselines', () => {
     it('seeds the exact detached initial wire image and sends field changes only', () => {

@@ -1,7 +1,9 @@
 import type { AdventureResourceNode, WorldObjectSnapshot } from '@my-game-ratata/contracts'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
+import { adventureFixture, worldFixture } from '../testing/characterFixture'
 import {
+    createObstacleUpdater,
     interactionHasLineOfSight,
     mapHasLineOfSight,
     type MapVisibility,
@@ -19,6 +21,43 @@ function arena(): MapVisibility {
 }
 const footprint = { x: 64, y: 64, width: 16, height: 16 }
 const center = { x: 72, y: 72 }
+
+it('skips unchanged obstacle branches and rechecks bounds, doors, plots and revealed terrain', () => {
+    const map = arena()
+    const update = createObstacleUpdater(map)
+    const adventure = adventureFixture()
+    const world = { ...worldFixture([]), adventure }
+    expect(update(world)).toBe(true)
+    const reconcile = vi.spyOn(map.resourceInterest!, 'update')
+    expect(update({ ...world, adventure: { ...adventure, gold: 9 }, tick: 2 })).toBe(false)
+    expect(reconcile).not.toHaveBeenCalled()
+
+    const door: WorldObjectSnapshot = {
+        id: 'door',
+        kind: 'door',
+        name: 'Door',
+        position: center,
+        bounds: footprint,
+        depleted: false,
+        door: { state: 'closed' },
+    }
+    const closed = { ...world, adventure: { ...adventure, worldObjects: [door] } }
+    expect(update(closed)).toBe(true)
+    expect(map.solid[4 * map.width + 4]).toBe(true)
+    const view = { ...closed, viewBounds: { left: 0, top: 0, right: 100, bottom: 100 } }
+    update(view)
+    const plots = { ...view, plots: [] }
+    update(plots)
+    const resources = { ...plots, adventure: { ...closed.adventure, resourceNodes: [] } }
+    update(resources)
+    update(resources)
+    expect(reconcile).toHaveBeenCalledTimes(4)
+    map.resourceBase![1] = true
+    delete map.obstacleSignature
+    expect(update(resources)).toBe(true)
+    expect(map.solid[1]).toBe(true)
+    expect(map.solid[4 * map.width + 4]).toBe(true)
+})
 
 describe('interaction visibility uses reachable geometry', () => {
     it('checks point targets against their actual action range and intervening walls', () => {

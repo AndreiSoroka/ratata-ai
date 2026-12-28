@@ -21,9 +21,9 @@ import { type InteractionObjectImages, InteractionObjectViews } from './interact
 import { InteractionTargetViews, type TargetHighlight } from './interactionTargetViews'
 import type { MagicViews } from './magicViews'
 import {
+    createObstacleUpdater,
     interactionHasLineOfSight,
     type MapVisibility,
-    updateObstacleVisibility,
 } from './mapVisibility'
 import type { MotionTiming } from './ownerMotionLead'
 import { PlotViews } from './plotViews'
@@ -51,6 +51,7 @@ export class SceneActors {
     private trainingAreas: TrainingAreaDefinition[] = []
     private readonly combatTarget: InteractionTargetViews
     private mapVisibility: MapVisibility | undefined
+    private updateObstacles: ReturnType<typeof createObstacleUpdater> | undefined
     private playerPosition: Vector2 | undefined
     private readonly mapView: SceneMapView
     private mapBounds = new BoundingBox()
@@ -139,6 +140,7 @@ export class SceneActors {
         this.combatTarget.dispose()
         this.mapVisibility?.resourceInterest?.clear()
         this.mapVisibility = this.playerPosition = undefined
+        this.updateObstacles = undefined
         this.gravePositions.clear()
     }
     public showDamage(event: GameEventPayload): void {
@@ -160,6 +162,7 @@ export class SceneActors {
         this.trainingAreas = map.training.areas
         this.mapVisibility?.resourceInterest?.clear()
         this.mapVisibility = map.visibility
+        this.updateObstacles = createObstacleUpdater(map.visibility)
         this.characters.setMap(map.visibility, map.dungeonLights !== undefined)
         this.playerPosition = undefined
         this.gravePositions.clear()
@@ -250,19 +253,16 @@ export class SceneActors {
     public readonly cancelStop = () => this.characters.cancelStop()
 
     private updateResourceViews(snapshot: WorldSnapshot): void {
-        const { adventure, graves, serverTime, viewBounds, plots } = snapshot
-        const objects = adventure?.worldObjects
+        const { adventure, graves, serverTime, viewBounds } = snapshot
         const terrainChanged = this.mapView.revealDungeon(snapshot.dungeonReveals)
         if (terrainChanged) this.depthProps.syncMasonryColumns()
-        this.mapView.syncDungeonFixtures(serverTime, objects)
+        this.mapView.syncDungeonFixtures(serverTime, adventure?.worldObjects)
         this.gravePositions = new Map((graves ?? []).map((grave) => [grave.id, grave.position]))
         const nodes = adventure?.resourceNodes ?? []
         this.depthProps.updateResources(nodes, viewBounds)
         this.depthProps.updateGraves(graves ?? [], viewBounds)
-        const obstaclesChanged =
-            this.mapVisibility &&
-            updateObstacleVisibility(this.mapVisibility, nodes, viewBounds, objects, plots)
-        if (terrainChanged || obstaclesChanged) this.mapView.refreshDungeonOcclusion()
+        if (this.updateObstacles?.(snapshot) || terrainChanged)
+            this.mapView.refreshDungeonOcclusion()
     }
 
     private updateObserver(player: CharacterSnapshot | undefined, snapshot: WorldSnapshot): void {

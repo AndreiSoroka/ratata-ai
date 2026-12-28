@@ -17,7 +17,14 @@ import { verifyBunWire } from './snapshot-benchmark-wire'
 
 // 36 logical seconds at 20 Hz includes each connection's 30–35 s keyframe.
 const frames = 720
-const scenarios: BenchmarkScenario[] = ['idle-timers', 'walking', 'combat']
+const scenarios: BenchmarkScenario[] = [
+    'idle',
+    'idle-timers',
+    'remote-walking',
+    'walking',
+    'combat',
+]
+const quick = process.argv.includes('--quick')
 
 function streamSocket(id: string, metrics: StreamMetrics): RoomSocket {
     return {
@@ -42,17 +49,20 @@ function benchmark(
     const fixture = createBenchmarkFixture(actorCount)
     const full = createMetrics()
     const delta = createMetrics()
+    const adaptive = createMetrics()
     const sockets = Array.from({ length: observers }, (_, index) => ({
         full: streamSocket(`full-${index}`, full),
         delta: streamSocket(`delta-${index}`, delta),
+        adaptive: streamSocket(`adaptive-${index}`, adaptive),
     }))
     try {
         for (let frame = 0; frame < frames; frame += 1) {
             fixture.step(frame, scenario)
             for (const [observer, socket] of sockets.entries()) {
-                for (const [deltas, transport, metrics] of [
-                    [false, socket.full, full],
-                    [true, socket.delta, delta],
+                for (const [transport, metrics] of [
+                    [socket.full, full],
+                    [socket.delta, delta],
+                    [socket.adaptive, adaptive],
                 ] as const) {
                     const start = performance.now()
                     const compressionBefore = metrics.compressionMs.length
@@ -62,7 +72,8 @@ function benchmark(
                         {
                             playerId: fixture.playerId,
                             stepMs: 50,
-                            deltas,
+                            deltas: metrics !== full,
+                            adaptive: metrics === adaptive,
                         }
                     )
                     // Exclude the independently reported compressor work from encoding.
@@ -77,6 +88,21 @@ function benchmark(
         const memory = process.memoryUsage()
         assert.equal(full.frames, frames * observers)
         assert.equal(delta.frames, frames * observers)
+        assert.ok(adaptive.fullFrames >= observers * 2)
+        if (scenario === 'idle' || scenario === 'idle-timers') {
+            assert.ok(
+                adaptive.frames <= (frames / 5 + 2) * observers,
+                `${scenario} sent ${adaptive.frames} frames`
+            )
+        }
+        if (scenario === 'remote-walking') {
+            assert.ok(
+                adaptive.frames <= frames * observers * 0.6,
+                `remote walk sent ${adaptive.frames} frames`
+            )
+            assert.ok(adaptive.frames >= (frames * observers) / 2)
+        }
+        if (scenario === 'walking') assert.equal(adaptive.frames, delta.frames)
         assert.ok(
             delta.fullFrames >= observers * 2,
             'Periodic full keyframes must be included'
@@ -100,6 +126,10 @@ function benchmark(
             ...counts,
             full: reportStream(full),
             delta: reportStream(delta),
+            adaptive: reportStream(adaptive),
+            adaptiveSavingsVsDeltaPercent: round(
+                (1 - adaptive.compressedBytes / delta.compressedBytes) * 100
+            ),
             samples: { full: full.samples, delta: delta.samples },
         }
     } finally {
@@ -110,8 +140,8 @@ function benchmark(
 const started = performance.now()
 const reports = []
 let samples: { full: string[]; delta: string[] } | undefined
-for (const actors of [8, 50]) {
-    for (const observers of [1, 10]) {
+for (const actors of quick ? [8] : [8, 50]) {
+    for (const observers of quick ? [1] : [1, 10]) {
         for (const scenario of scenarios) {
             const result = benchmark(actors, observers, scenario)
             samples ??= result.samples

@@ -13,6 +13,7 @@ interface WireFrame {
 /** A real Bun upgrade verifies negotiated compression and actual server frame sizes. */
 export async function verifyBunWire(payloads: string[]) {
     assert.equal(payloads.length, 10)
+    let sendNext: (() => void) | undefined
     const server = Bun.serve({
         hostname: '127.0.0.1',
         port: 0,
@@ -24,15 +25,24 @@ export async function verifyBunWire(payloads: string[]) {
         websocket: {
             perMessageDeflate: true,
             open(socket) {
-                for (const payload of payloads)
+                // Large bursts can saturate a local TCP buffer on Windows. The probe
+                // compares frame bytes, so keep just one unconsumed frame in flight.
+                let index = 0
+                sendNext = () => {
+                    const payload = payloads[index++]
+                    assert.ok(payload)
                     assert.notEqual(socket.send(payload, true), 0)
+                }
+                sendNext()
             },
             message() {},
         },
     })
     try {
         assert.ok(server.port)
-        const captured = await captureFrames(server.port, payloads.length)
+        const captured = await captureFrames(server.port, payloads.length, () =>
+            sendNext?.()
+        )
         assert.match(
             captured.headers,
             /Sec-WebSocket-Extensions:.*permessage-deflate/i
@@ -74,7 +84,7 @@ export async function verifyBunWire(payloads: string[]) {
     }
 }
 
-function captureFrames(port: number, count: number) {
+function captureFrames(port: number, count: number, next: () => void) {
     return new Promise<{ headers: string; frames: WireFrame[] }>(
         (resolve, reject) => {
             const socket = createConnection({ host: '127.0.0.1', port })
@@ -82,7 +92,12 @@ function captureFrames(port: number, count: number) {
             let pending = Buffer.alloc(0)
             const frames: WireFrame[] = []
             const timer = setTimeout(
-                () => finish(new Error('Bun WebSocket probe timed out')),
+                () =>
+                    finish(
+                        new Error(
+                            `Bun WebSocket probe timed out after ${frames.length} of ${count} frames`
+                        )
+                    ),
                 5000
             )
             function finish(error?: Error) {
@@ -129,6 +144,7 @@ function captureFrames(port: number, count: number) {
                 let frame = readFrame(pending)
                 while (frame !== undefined) {
                     frames.push(frame)
+                    if (frames.length < count) next()
                     pending = pending.subarray(frame.bytes)
                     frame = readFrame(pending)
                 }

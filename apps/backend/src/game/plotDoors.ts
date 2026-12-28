@@ -22,7 +22,7 @@ function inside(actor: GameCharacter, door: Door, lock: PlotLock) {
 }
 
 export function snapshotDoor(
-    object: WorldObjectDefinition,
+    object: Pick<WorldObjectDefinition, 'id' | 'doorState'>,
     navigation?: NavigationService,
     actor?: GameCharacter
 ): Pick<WorldObjectSnapshot, 'door'> {

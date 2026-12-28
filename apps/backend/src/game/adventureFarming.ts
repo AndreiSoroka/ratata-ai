@@ -96,7 +96,8 @@ export class AdventureFarming {
             .map((plot) => {
                 const sowingUntil = this.sowing.until(plot.id)
                 return {
-                    ...structuredClone(plot),
+                    ...plot,
+                    position: { ...plot.position },
                     phase: phaseAt(plot, now),
                     ...(sowingUntil === undefined ? {} : { sowingUntil }),
                 }

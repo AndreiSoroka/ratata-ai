@@ -17,7 +17,7 @@ import { createAdventureRequests } from './adventureRequestServices'
 import type { AdventureResources } from './adventureResources'
 import { createAdventureSessions } from './adventureSessions'
 import { type PlayerAdventure } from './adventureState'
-import { adventureSnapshot } from './adventureViews'
+import { type AdventureBroadcast, adventureSnapshot } from './adventureViews'
 import {
     createAdventureWalletActions,
     getAdventureState,
@@ -181,7 +181,8 @@ export class AdventureService {
         playerId: string,
         locationId: string = CENTER_LOCATION_ID,
         actor?: GameCharacter,
-        now = this.now()
+        now = this.now(),
+        broadcast?: AdventureBroadcast
     ): AdventureSnapshot {
         return adventureSnapshot({
             playerId,
@@ -192,6 +193,7 @@ export class AdventureService {
             economy: this.economy,
             trading: this.commandServices.trading,
             resources: this.resources,
+            broadcast,
             worldObjects: this.worldObjects,
             furnaceStatus: (id) => this.furnace.snapshot(id),
             ovenStatus: (id, viewer) => this.oven.snapshot(id, viewer, now),

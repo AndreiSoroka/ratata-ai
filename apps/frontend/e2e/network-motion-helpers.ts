@@ -106,6 +106,9 @@ export function capturePausedMotion(page: Page) {
             y: number
             pageX: number
             pageY: number
+            confirmed: Vector2 | undefined
+            velocity: Vector2 | undefined
+            stepMs: number | undefined
             serverTime: number
         }[] = []
         const started = performance.now()
@@ -120,6 +123,9 @@ export function capturePausedMotion(page: Page) {
             samples.push({
                 at: performance.now() - started,
                 ...position,
+                confirmed: state.player?.position,
+                velocity: state.player?.velocity,
+                stepMs: state.snapshot!.stepMs,
                 pageX: projected.x,
                 pageY: projected.y,
                 serverTime: state.snapshot!.serverTime,

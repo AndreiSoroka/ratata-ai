@@ -10,8 +10,10 @@ import {
 } from '@my-game-ratata/contracts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { AdventureService } from '../src/game/adventure'
 import { AdventureResources } from '../src/game/adventureResources'
 import { createAdventureState } from '../src/game/adventureState'
+import { prepareAdventureBroadcast } from '../src/game/adventureViews'
 import { GameCharacter } from '../src/game/character'
 import { creditsDefeat } from '../src/game/damageEvents'
 import {
@@ -33,6 +35,40 @@ const regrowthMs = 20 * 60_000
 afterEach(() => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
+})
+
+it('filters depleted herbs once and hides species independently of observer order', () => {
+    const novice = gatherer('novice')
+    const expert = gatherer('expert')
+    enableHerbalism(expert)
+    const service = new AdventureService({
+        resourceNodes: [
+            { ...herbPlant('common'), id: 'harvested', remaining: 0 },
+            {
+                id: 'tree',
+                kind: 'wood',
+                locationId: CENTER_LOCATION_ID,
+                position: { x: 55, y: 80 },
+                remaining: 0,
+            },
+            herbPlant('magical'),
+        ],
+        worldObjects: [],
+    })
+    const broadcast = prepareAdventureBroadcast(
+        service.resourceSnapshot(CENTER_LOCATION_ID)
+    )
+    const view = (actor: GameCharacter) =>
+        service.snapshot(actor.id, CENTER_LOCATION_ID, actor, 0, broadcast)
+            .resourceNodes
+    const first = view(novice)
+    const trained = view(expert)
+    expect(first.map(({ id }) => id)).toEqual(['tree', 'fixture-herb'])
+    expect(first[0]).toBe(trained[0])
+    expect(first[1]).not.toHaveProperty('herbKind')
+    expect(trained[1]?.herbKind).toBe('magical')
+    expect(view(novice)).toEqual(first)
+    expect(trained[1]?.herbKind).toBe('magical')
 })
 
 describe('shared herb gathering', () => {

@@ -44,6 +44,7 @@ vi.mock('excalibur', () => ({
 interface FakeActor {
     pos: { x: number; y: number }
     z: number
+    graphics: { use: () => void; opacity: number }
 }
 function setup() {
     let time = 0
@@ -94,6 +95,34 @@ function setup() {
 afterEach(() => {
     vi.restoreAllMocks()
     graphics.update.mockClear()
+})
+
+it('reuses unchanged health graphics and updates opacity independently of the visible ratio', () => {
+    const { views, actors } = setup()
+    try {
+        const back = actors[2]!.graphics
+        const fill = actors[3]!.graphics
+        const sync = (snapshot: CharacterSnapshot, playerId?: string) =>
+            views.sync(worldFixture([snapshot]), playerId, () => true)
+        sync(characterFixture('npc', { position: { x: 91, y: 80 } }))
+        expect(fill.use).toHaveBeenCalledOnce()
+
+        const injured = characterFixture('npc', { health: { kind: 'percent', percent: 35 } })
+        sync(injured)
+        expect(fill.use).toHaveBeenCalledTimes(2)
+        sync({ ...injured, alive: false })
+        expect(fill.opacity).toBe(0.35)
+        expect(back.opacity).toBe(0.35)
+        sync(injured, injured.id)
+        expect(fill.opacity).toBe(0)
+        sync({ ...injured, trainingTarget: { areaId: 'arena' } })
+        expect(back.opacity).toBe(0)
+        sync(injured)
+        expect(fill.opacity).toBe(1)
+        expect(fill.use).toHaveBeenCalledTimes(2)
+    } finally {
+        views.dispose()
+    }
 })
 
 describe('scene character presentation scheduling', () => {

@@ -15,6 +15,7 @@
         "benchmark:five-players": "node scripts/five-players-benchmark.mjs",
         "benchmark:room": "bun scripts/room-tick-benchmark.ts",
         "benchmark:snapshots": "bun scripts/snapshot-network-benchmark.ts",
+        "benchmark:workers": "bun scripts/snapshot-workers-benchmark.ts",
         "start": "bun scripts/start-game.ts start",
         "dev:backend": "bun scripts/start-game.ts dev:backend",
         "admin:code": "bun apps/backend/src/adminCode.ts",

@@ -14,24 +14,30 @@ import { viewportFootsteps } from './viewportFootsteps'
 const prefetchRatio = 0.15
 const spriteMargin = 32
 
-/** Reduce an already authorized view; this never queries or reveals new world state. */
+type ProjectCharacter = (character: CharacterSnapshot) => CharacterSnapshot
+
+/** Sight is already checked. Every rendered character still needs its personal projection. */
 export function projectViewport(
     snapshot: WorldSnapshot,
     hint: SetViewportClientMessage | undefined,
-    playerId: string | undefined
+    playerId: string | undefined,
+    project?: ProjectCharacter
 ): WorldSnapshot {
     if (hint === undefined || snapshot.location?.id !== hint.locationId) {
-        return snapshot
+        return project === undefined
+            ? snapshot
+            : { ...snapshot, characters: snapshot.characters.map(project) }
     }
     const bounds = expandedBounds(hint.bounds)
     const visible = (entry: SpatialEntry) => spatialIntersects(entry, bounds)
     const result: WorldSnapshot = {
         ...snapshot,
         viewBounds: bounds,
-        characters: snapshot.characters.filter(
-            (character) =>
-                character.id === playerId ||
-                characterIntersects(character, bounds)
+        characters: visibleCharacters(
+            snapshot.characters,
+            bounds,
+            playerId,
+            project
         ),
         items: snapshot.items.filter(visible),
         chests: snapshot.chests.filter(visible),
@@ -77,6 +83,28 @@ export function projectViewport(
                               visible(object)
                       ),
                   }),
+        }
+    }
+    return result
+}
+
+function visibleCharacters(
+    authorized: CharacterSnapshot[],
+    bounds: ViewportBounds,
+    playerId: string | undefined,
+    project?: ProjectCharacter
+) {
+    const result: CharacterSnapshot[] = []
+    for (const actor of authorized) {
+        // Prayer range can depend on projected ability parameters. Resolve active
+        // casts before culling and retain the complete authorized list for audio.
+        const casting = actor.abilities?.casting != null
+        const candidate =
+            casting && project !== undefined ? project(actor) : actor
+        if (actor.id === playerId || characterIntersects(candidate, bounds)) {
+            result.push(
+                !casting && project !== undefined ? project(actor) : candidate
+            )
         }
     }
     return result

@@ -8,6 +8,7 @@ import {
 
 import { connectionMetrics } from '../network/connectionMetrics'
 import type { RoomSocket } from './roomMessaging'
+import { type SnapshotSuppression, suppressSnapshot } from './snapshotCadence'
 import {
     encodeFullSnapshot,
     encodeWorldInit,
@@ -30,6 +31,8 @@ export interface SnapshotSendOptions {
     clockResumeRevision?: number
     stepMs?: number
     deltas?: boolean
+    adaptive?: boolean
+    urgent?: boolean
     onSent?: (
         reference: { streamId: number; seq: number },
         serverTime: number
@@ -52,7 +55,7 @@ export function sendWorldInit(
     if (!sendState(socket, payload, 'init')) {
         return false
     }
-    commitFrame(stream, normalized.snapshot, scope, streamId, 0, true)
+    commitFrame(stream, normalized, scope, streamId, 0, true)
     const metrics = connectionMetrics(socket)
     if (metrics !== undefined) {
         metrics.characterId = message.playerId
@@ -77,39 +80,35 @@ export function sendSnapshot(
     build: () => WorldSnapshot,
     options: SnapshotSendOptions = {}
 ): void {
+    const stream = snapshotStream(socket)
     if (hasPendingData(socket)) {
+        stream.deliveryPending = true
         return
     }
     const started = performance.now()
     const raw = build()
-    const normalized = prepareSnapshot(raw, options.stepMs ?? raw.stepMs ?? 0)
-    const stream = snapshotStream(socket)
+    const normalized = prepareSnapshot(
+        raw,
+        options.stepMs ?? raw.stepMs ?? 0,
+        stream
+    )
     const scope = snapshotScope(normalized.snapshot, options)
     prepareFullReason(stream, scope, normalized.snapshot.serverTime)
     const reset = stream.pendingFull === 'reset'
     const streamId = reset ? nextSnapshotStreamId() : stream.streamId
     const seq = reset ? 0 : stream.seq + 1
-    const full = encodeFullSnapshot(normalized, streamId, seq)
-    const payload = chooseFrame(
-        stream,
-        normalized,
-        full,
-        streamId,
-        seq,
-        options
-    )
-    connectionMetrics(socket)?.prepared(performance.now() - started)
-    if (!sendState(socket, payload)) {
+    const frame = chooseFrame(stream, normalized, streamId, seq, options)
+    const metrics = connectionMetrics(socket)
+    metrics?.prepared(performance.now() - started)
+    if (typeof frame === 'string') {
+        metrics?.suppressed(frame)
         return
     }
-    commitFrame(
-        stream,
-        normalized.snapshot,
-        scope,
-        streamId,
-        seq,
-        payload === full
-    )
+    if (!sendState(socket, frame.payload)) {
+        stream.deliveryPending = true
+        return
+    }
+    commitFrame(stream, normalized, scope, streamId, seq, frame.full)
     options.onSent?.({ streamId, seq }, normalized.snapshot.serverTime)
 }
 
@@ -147,44 +146,100 @@ function prepareFullReason(
 function chooseFrame(
     stream: SnapshotStream,
     normalized: NormalizedSnapshot,
-    full: string,
     streamId: number,
     seq: number,
     options: SnapshotSendOptions
-): string {
+): { payload: string; full: boolean } | SnapshotSuppression {
+    const full = () => ({
+        payload: encodeFullSnapshot(normalized, streamId, seq),
+        full: true,
+    })
     if (
         stream.pendingFull !== undefined ||
         stream.baseline === undefined ||
         !deltasEnabled(options)
     ) {
-        return full
+        return full()
     }
     try {
-        const patch = diffSnapshots(stream.baseline, normalized.snapshot)
-        const message: SnapshotDeltaServerMessage = {
-            type: 'snapshot_delta',
+        const patch = normalized.unchanged
+            ? undefined
+            : diffSnapshots(stream.baseline, normalized.snapshot)
+        if (adaptiveEnabled(stream, options)) {
+            const reason = suppressSnapshot(
+                stream.baseline,
+                normalized.snapshot,
+                patch,
+                options.playerId
+            )
+            if (reason !== undefined) {
+                return reason
+            }
+        }
+        const delta = encodeDelta(
+            normalized.snapshot,
             streamId,
-            baseSeq: stream.seq,
             seq,
-            tick: normalized.snapshot.tick,
-            serverTime: normalized.snapshot.serverTime,
-            ...(normalized.snapshot.realTime === undefined
-                ? {}
-                : { realTime: normalized.snapshot.realTime }),
-            stepMs: normalized.snapshot.stepMs ?? 0,
-            ...(patch === undefined ? {} : { patch }),
+            stream.seq,
+            patch
+        )
+        const deltaBytes = Buffer.byteLength(delta)
+        // The UTF-8 envelope is always longer than the JSON body's UTF-16 length.
+        if (
+            deltaBytes <=
+            normalized.content.scene.length +
+                normalized.content.characters.length
+        ) {
+            return { payload: delta, full: false }
         }
-        const delta = JSON.stringify(message)
-        if (Buffer.byteLength(delta) < Buffer.byteLength(full)) {
-            return delta
+        const candidate = full()
+        if (deltaBytes < Buffer.byteLength(candidate.payload)) {
+            return { payload: delta, full: false }
         }
+        requireFullSnapshot(stream, 'size')
+        return candidate
     } catch (error) {
         if (!(error instanceof SnapshotPatchError)) {
             throw error
         }
     }
     requireFullSnapshot(stream, 'size')
-    return full
+    return full()
+}
+
+function encodeDelta(
+    snapshot: WorldSnapshot,
+    streamId: number,
+    seq: number,
+    baseSeq: number,
+    patch: SnapshotDeltaServerMessage['patch']
+): string {
+    const message: SnapshotDeltaServerMessage = {
+        type: 'snapshot_delta',
+        streamId,
+        baseSeq,
+        seq,
+        tick: snapshot.tick,
+        serverTime: snapshot.serverTime,
+        ...(snapshot.realTime === undefined
+            ? {}
+            : { realTime: snapshot.realTime }),
+        stepMs: snapshot.stepMs ?? 0,
+        ...(patch === undefined ? {} : { patch }),
+    }
+    return JSON.stringify(message)
+}
+
+function adaptiveEnabled(
+    stream: SnapshotStream,
+    options: SnapshotSendOptions
+): boolean {
+    return (
+        !stream.deliveryPending &&
+        !stream.pendingResync &&
+        options.urgent !== true &&
+        (options.adaptive ?? process.env['GAME_SNAPSHOT_CADENCE'] !== '0')
+    )
 }
 
 function deltasEnabled(options: SnapshotSendOptions): boolean {
@@ -193,13 +248,16 @@ function deltasEnabled(options: SnapshotSendOptions): boolean {
 
 function commitFrame(
     stream: SnapshotStream,
-    snapshot: WorldSnapshot,
+    normalized: NormalizedSnapshot,
     scope: SnapshotScope,
     streamId: number,
     seq: number,
     full: boolean
 ): void {
+    const { snapshot, content } = normalized
     stream.baseline = snapshot
+    stream.baselineContent = content
+    stream.deliveryPending = false
     stream.scope = scope
     stream.streamId = streamId
     stream.seq = seq

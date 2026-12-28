@@ -37,21 +37,29 @@ for (const width of [390, 1280]) {
             window.__ratataTest!.send({ type: 'move_input', axis: direction })
             return tick
         }, axis)
-        await expect
-            .poll(async () => {
-                const { player, tick } = await readMotionPose(page)
-                return tick !== undefined && tick > beforeTick && player?.path.length === 0
-                    ? player.velocity.x * axis.x + player.velocity.y * axis.y
-                    : 0
-            })
-            .toBeGreaterThan(0)
+        // Pause on a fresh walking step. Playwright's default polling backoff can
+        // already exhaust the 200 ms continuation window on a busy renderer.
+        await page.waitForFunction(
+            ({ direction, tick }) => {
+                const { player, snapshot } = window.__ratataTest!.getState()
+                return (
+                    snapshot &&
+                    snapshot.tick > tick &&
+                    player?.path.length === 0 &&
+                    player.movement?.continuationUntil === undefined &&
+                    player.velocity.x * direction.x + player.velocity.y * direction.y > 0
+                )
+            },
+            { direction: axis, tick: beforeTick },
+            { polling: 'raf', timeout: 5000 }
+        )
         inbound.pause()
         const samples = await capturePausedMotion(page)
         await info.attach('motion-pause.json', {
             body: JSON.stringify({ width, axis, samples }),
             contentType: 'application/json',
         })
-        expect(inbound.pending()).toBeGreaterThan(2)
+        await expect.poll(inbound.pending).toBeGreaterThan(2)
         const first = samples[0]!
         const continued = samples.find((sample) => sample.at >= 110)!
         const frozen = samples.find((sample) => sample.at >= 300)!

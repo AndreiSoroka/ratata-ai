@@ -18,6 +18,8 @@ function emptyWindow() {
         dropped: 0,
         snapshots: 0,
         skipped: 0,
+        suppressedIdle: 0,
+        suppressedMotion: 0,
         resyncs: 0,
         prepareMs: 0,
         prepareMaxMs: 0,
@@ -67,6 +69,14 @@ export class ConnectionMetrics {
         this.samples.prepareMaxMs = Math.max(this.samples.prepareMaxMs, elapsed)
     }
 
+    public suppressed(reason: 'idle' | 'motion'): void {
+        if (reason === 'idle') {
+            this.samples.suppressedIdle++
+        } else {
+            this.samples.suppressedMotion++
+        }
+    }
+
     public sent(payload: string, result: number, snapshot = false): void {
         if (result === 0) {
             this.samples.dropped++
@@ -96,6 +106,7 @@ export class ConnectionMetrics {
             characterId: this.characterId ?? null,
             hidden: this.hidden,
             ...stats,
+            prepareTotalMs: Math.round(100 * prepareMs) / 100,
             prepareAvgMs:
                 prepared > 0
                     ? Math.round((100 * prepareMs) / prepared) / 100

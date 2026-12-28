@@ -17,6 +17,7 @@ import {
     transferInventoryQuantity,
 } from './inventory'
 import { canConsumeInventoryItems } from './inventoryStacks'
+import { hasDeed } from './plotItems'
 import { availableInventoryQuantity } from './rewardReservations'
 
 export interface Site {
@@ -25,6 +26,38 @@ export interface Site {
     inventory: InventoryItemInstance[]
     receipts: Set<string>
     pending: PlotPiece[]
+}
+
+export interface PlotBroadcast {
+    plots?: PlotSnapshot[]
+}
+
+/** Reuse the public part of local plots only during this synchronous broadcast. */
+export function plotsForObserver(
+    sites: Iterable<Site>,
+    actor: GameCharacter,
+    broadcast?: PlotBroadcast
+): PlotSnapshot[] {
+    const plots = broadcast?.plots ?? []
+    if (broadcast?.plots === undefined) {
+        for (const { plot } of sites) {
+            if (plot.locationId === actor.locationId) {
+                plots.push({ ...plot, canEdit: false })
+            }
+        }
+        if (broadcast !== undefined) {
+            broadcast.plots = plots
+        }
+    }
+    if (
+        plots.length === 0 ||
+        !actor.inventory.some((item) => item.itemId === 'plot_deed')
+    ) {
+        return plots
+    }
+    return plots.map((plot) =>
+        hasDeed(actor, plot.id) ? { ...plot, canEdit: true } : plot
+    )
 }
 
 export function subtract(required: PlotCost, paid: PlotCost): PlotCost {

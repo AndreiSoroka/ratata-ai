@@ -182,9 +182,12 @@ it('sends one visible stop request after the final held direction and cancels it
         handlers.keyDown(new KeyboardEvent('keydown', { code: 'KeyW' }))
         handlers.keyUp(new KeyboardEvent('keyup', { code: 'KeyW' }))
         expect(calls.beginStop).not.toHaveBeenCalled()
-        expect(
-            calls.send.mock.calls.filter(([command]) => command.type === 'cancel_control')
-        ).toHaveLength(2)
+        expect(calls.send).not.toHaveBeenCalledWith({ type: 'cancel_control' })
+        expect(calls.send.mock.calls.filter(([command]) => command.type === 'move_input')).toEqual([
+            [{ type: 'move_input', axis: { x: 1, y: 0 } }],
+            [{ type: 'move_input', axis: { x: 1, y: -1 } }],
+            [{ type: 'move_input', axis: { x: 1, y: 0 } }],
+        ])
         handlers.keyUp(new KeyboardEvent('keyup', { code: 'KeyD' }))
         handlers.keyUp(new KeyboardEvent('keyup', { code: 'KeyD' }))
         const requestId = calls.beginStop.mock.lastCall?.[0]

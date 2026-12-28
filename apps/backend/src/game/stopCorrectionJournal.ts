@@ -88,6 +88,15 @@ export function ownerStopCorrection(
     return state.outgoing[0] ?? state.receipt
 }
 
+/** An explicit retry can queue an answer identical to the last wire state. */
+export function hasQueuedStopCorrection(
+    socket: RoomSocket,
+    actor: GameCharacter
+): boolean {
+    const state = sockets.get(socket)
+    return state?.actor === actor && state.outgoing.length > 0
+}
+
 export function replayStopOutcome(
     socket: RoomSocket,
     actor: GameCharacter,

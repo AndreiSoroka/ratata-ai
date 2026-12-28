@@ -48,12 +48,24 @@ it('keeps only bounded measurements, even when the probe includes extra fields',
     expect(
         parse({ token: 'secret', characterId: 'impostor', chat: 'message' })
     ).toEqual({ ...ping, diagnostics: report })
+    const motion = {
+        inputConfirmedMaxMs: 42,
+        inputDrawnMaxMs: 58,
+        stopReplyMaxMs: 94,
+        stopCorrectionMaxPx: 2.5,
+    }
+    expect(parse({ ...motion, position: { x: 8 } })).toEqual({
+        ...ping,
+        diagnostics: { ...report, ...motion },
+    })
     for (const extra of [
         { fps: -1 },
         { gapMaxMs: 1e15 },
         { hidden: 0 },
         { replies: {} },
         { longFrames: null },
+        { inputDrawnMaxMs: -1 },
+        { stopCorrectionMaxPx: 'secret' },
     ]) {
         expect(parse(extra)).toEqual(ping)
     }
@@ -111,6 +123,8 @@ it('correlates slow and healthy peers, tracks congestion and records pause separ
         },
     })
     connectionMetrics(first.ws)?.observeBrowser(report)
+    connectionMetrics(first.ws)?.suppressed('idle')
+    connectionMetrics(first.ws)?.suppressed('motion')
     network.tick(start, start + 10, false)
     network.tick(start + 450, start + 525, false)
     network.tick(start + 1000, start + 1005, true)
@@ -129,6 +143,8 @@ it('correlates slow and healthy peers, tracks congestion and records pause separ
         connectionId: 'first',
         snapshots: 2,
         skipped: 2,
+        suppressedIdle: 1,
+        suppressedMotion: 1,
         queued: 1,
         dropped: 1,
         bufferedMaxBytes: 4000,

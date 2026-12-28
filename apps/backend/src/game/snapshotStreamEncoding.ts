@@ -1,27 +1,61 @@
-import type {
-    LocalizedMessage,
-    SnapshotServerMessage,
-    WorldInitServerMessage,
-    WorldSnapshot,
+import {
+    applySnapshotPatch,
+    type LocalizedMessage,
+    type SnapshotServerMessage,
+    type WorldInitServerMessage,
+    type WorldSnapshot,
 } from '@my-game-ratata/contracts'
+
+import type { SnapshotStream } from './snapshotStreamState'
 
 export interface NormalizedSnapshot {
     snapshot: WorldSnapshot
-    json: string
+    content: NonNullable<SnapshotStream['baselineContent']>
+    unchanged: boolean
 }
 
-/** Detach the exact JSON wire image, including omission of undefined properties. */
+/** Keep clocks outside the comparison. Only accepted, detached wire data can be shared. */
 export function prepareSnapshot(
     snapshot: WorldSnapshot,
-    stepMs: number
+    stepMs: number,
+    stream?: SnapshotStream
 ): NormalizedSnapshot {
-    const json = JSON.stringify({
+    // Keep independently changing branches separate. A walking actor should not
+    // force another JSON.parse and recursive diff of all items and world objects.
+    const characters = JSON.stringify(snapshot.characters)
+    const scene = JSON.stringify({
         ...snapshot,
-        stepMs: validStepMs(stepMs),
+        characters: undefined,
+        tick: undefined,
+        serverTime: undefined,
+        realTime: undefined,
+        stepMs: undefined,
         adventure: projectNotice(snapshot.adventure),
         party: projectNotice(snapshot.party),
     })
-    return { snapshot: JSON.parse(json) as WorldSnapshot, json }
+    const { tick, serverTime, realTime } = snapshot
+    const meta = {
+        tick,
+        serverTime,
+        stepMs: validStepMs(stepMs),
+        ...(realTime === undefined ? {} : { realTime }),
+    }
+    const base = stream?.baseline
+    const sameScene =
+        base !== undefined && stream?.baselineContent?.scene === scene
+    const sameActors =
+        base !== undefined && stream?.baselineContent?.characters === characters
+    const detached = sameScene
+        ? applySnapshotPatch(base, undefined, meta)
+        : Object.assign(JSON.parse(scene) as WorldSnapshot, meta)
+    detached.characters = sameActors
+        ? base.characters
+        : (JSON.parse(characters) as WorldSnapshot['characters'])
+    return {
+        snapshot: detached,
+        content: { scene, characters },
+        unchanged: sameScene && sameActors,
+    }
 }
 
 function projectNotice<
@@ -44,7 +78,7 @@ export function encodeFullSnapshot(
         streamId,
         seq,
     }
-    return encodeSnapshotEnvelope(envelope, normalized.json)
+    return encodeSnapshotEnvelope(envelope, normalized)
 }
 
 export function encodeWorldInit(
@@ -67,12 +101,14 @@ export function encodeWorldInit(
         streamId,
         seq: 0,
     }
-    return encodeSnapshotEnvelope(envelope, normalized.json)
+    return encodeSnapshotEnvelope(envelope, normalized)
 }
 
 function encodeSnapshotEnvelope(
     envelope: object,
-    snapshotJson: string
+    { content, snapshot }: NormalizedSnapshot
 ): string {
-    return `${JSON.stringify(envelope).slice(0, -1)},"snapshot":${snapshotJson}}`
+    const { tick, serverTime, realTime, stepMs } = snapshot
+    const clocks = JSON.stringify({ tick, serverTime, realTime, stepMs })
+    return `${JSON.stringify(envelope).slice(0, -1)},"snapshot":${content.scene.slice(0, -1)},"characters":${content.characters},${clocks.slice(1)}}`
 }

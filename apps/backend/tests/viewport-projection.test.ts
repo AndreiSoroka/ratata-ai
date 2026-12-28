@@ -184,6 +184,31 @@ function ids(entries: Array<{ id: string }> | undefined) {
     return entries?.map((entry) => entry.id)
 }
 
+it('projects only rendered actors and preserves off-screen footsteps and missing hints', () => {
+    const snapshot = fixture()
+    const seen: string[] = []
+    const project = (actor: WorldSnapshot['characters'][number]) => {
+        seen.push(actor.id)
+        return { ...actor, inventory: [], nickname: 'projected' }
+    }
+    const expected = projectViewport(
+        { ...snapshot, characters: snapshot.characters.map(project) },
+        viewport,
+        playerId
+    )
+    seen.length = 0
+    const actual = projectViewport(snapshot, viewport, playerId, project)
+    expect(seen).toEqual([playerId, 'inside', 'margin'])
+    expect(actual).toEqual(expected)
+    expect(ids(actual.footstepSources)).toContain('outside')
+    for (const hint of [undefined, { ...viewport, locationId: 'stale' }]) {
+        const all = projectViewport(snapshot, hint, playerId, project)
+        expect(
+            all.characters.every((actor) => actor.nickname === 'projected')
+        ).toBe(true)
+    }
+})
+
 it('keeps compatibility without a hint and ignores a hint from the previous map', () => {
     const snapshot = fixture()
     expect(projectViewport(snapshot, undefined, playerId)).toEqual(snapshot)
