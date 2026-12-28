@@ -125,6 +125,7 @@ async function selectArea(id?: string): Promise<void> {
         <div v-if="selectedArea || selectedFloor" class="map-detail-scroll">
             <CartographyDrawing
                 :style="{ width: drawingSize * 100 + '%' }"
+                :sheet="sheet"
                 :area="selectedArea"
                 :floor="selectedFloor"
                 :stairs="sheet.stairs"
@@ -162,6 +163,9 @@ async function selectArea(id?: string): Promise<void> {
     justify-content: space-between;
 }
 .map-detail-scroll {
+    width: min(100%, clamp(380px, 120dvh - 478px, 840px));
+    min-width: 0;
+    margin-inline: auto;
     max-height: 55dvh;
     overflow: auto;
 }

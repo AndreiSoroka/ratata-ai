@@ -34,8 +34,15 @@ export function createCartographySurface(
     const townRange = tilesetRange(map, 'KenneyTinyTown/town.json')
     const paving = tilesetRange(map, '/paving.json')
     const road = new Set(navigation.grid.roads)
+    // House floors share the outdoor paving tileset. Leave room for their
+    // symbols on the sheet without changing the navigation grid or streets.
+    const interiors = new Set(
+        navigation.grid.buildings?.flatMap(({ bounds }) =>
+            navigation.cellsInBounds(bounds)
+        )
+    )
     for (const [index, tile] of terrain.entries()) {
-        if (inTileset(tile, paving)) {
+        if (inTileset(tile, paving) && !interiors.has(index)) {
             road.add(index)
         }
     }

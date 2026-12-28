@@ -23,7 +23,8 @@ import { waterComponents } from './waterComponents'
 function surveyedEdges(maps: WorldMaps, id: string) {
     const asset = maps.asset(maps.epoch, id)
     const drawing = maps.cartographySurface(id)?.drawing
-    const { width, height, roads, solid, surfaces } = maps.navigation(id).grid
+    const navigation = maps.navigation(id)
+    const { width, height, roads, solid, surfaces, buildings } = navigation.grid
     assert(
         asset !== undefined && drawing !== undefined && roads !== undefined,
         id
@@ -51,10 +52,15 @@ function surveyedEdges(maps: WorldMaps, id: string) {
         ),
         id
     )
+    const interiors = new Set(
+        buildings?.flatMap(({ bounds }) => navigation.cellsInBounds(bounds))
+    )
     assert.deepEqual(
         drawing.road,
         terrain.flatMap((gid, cell) =>
-            roads.has(cell) || gid === paving ? [cell] : []
+            roads.has(cell) || (gid === paving && !interiors.has(cell))
+                ? [cell]
+                : []
         ),
         id
     )

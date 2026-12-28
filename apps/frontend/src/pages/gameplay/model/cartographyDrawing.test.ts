@@ -1,7 +1,13 @@
 import type { CartographySurfaceDrawing } from '@my-game-ratata/contracts'
 import { expect, it } from 'vitest'
 
-import { bridgeFootprints, overviewMarker } from './cartographyDrawing'
+import { contours } from './cartographyContours'
+import { bridgeFootprints } from './cartographyDrawing'
+import { overviewRoads, surfaceStamps } from './cartographySymbols'
+
+function overviewMarker(drawing: CartographySurfaceDrawing) {
+    return surfaceStamps(drawing, 'overview')[0]
+}
 
 const crossing: CartographySurfaceDrawing = {
     width: 40,
@@ -106,19 +112,114 @@ it('uses the exact fractional location when clear or when no nearby opening exis
     })
 })
 
-it('locates the forest sign in the densest grove and keeps the city in the center', () => {
+it('locates the forest sign in the densest grove without showing individual tree cells', () => {
     const grove = Array.from({ length: 36 }, (_, i) => (5 + Math.floor(i / 6)) * 40 + 4 + (i % 6))
-    expect(overviewMarker({ ...crossing, trees: [25, 29, ...grove] })).toMatchObject({
-        name: 'trees',
-        x: 7,
-        y: 8,
-    })
-    expect(
-        overviewMarker({ ...crossing, symbols: [{ kind: 'town', x: 21, y: 16 }] })
-    ).toMatchObject({
-        name: 'houses',
-        x: 20,
-        y: 15,
-    })
+    const stamps = surfaceStamps({ ...crossing, trees: [25, 29, ...grove] }, 'overview')
+    expect(stamps).toHaveLength(1)
+    expect(stamps[0]).toMatchObject({ x: 7, y: 8 })
     expect(overviewMarker(crossing)).toBeUndefined()
+})
+
+it.each(['overview', 'detail', 'miniature'] as const)(
+    'places the town beside the junction on the %s map',
+    (mode) => {
+        const town = { kind: 'town' as const, x: 21, y: 16 }
+        const water = [11 * 40 + 24]
+        const [stamp] = surfaceStamps({ ...crossing, water, symbols: [town] }, mode)
+        expect(stamp?.name).toBe('town')
+        for (const cell of [...crossing.road, ...water]) {
+            const dx = Math.abs((cell % crossing.width) + 0.5 - stamp!.x)
+            const dy = Math.abs(Math.floor(cell / crossing.width) + 0.5 - stamp!.y)
+            expect(Math.max(dx, dy)).toBeGreaterThanOrEqual(stamp!.size / 2 + 0.5 - 1e-6)
+        }
+    }
+)
+
+it('preserves mines, descents and ruins on one sheet without duplicating buildings', () => {
+    const house = { kind: 'building' as const, x: 68, y: 27 }
+    const stamps = surfaceStamps(
+        {
+            width,
+            height: 80,
+            trees: [],
+            water: [],
+            road: [],
+            symbols: [
+                { kind: 'dungeon', x: 16, y: 20 },
+                { kind: 'mine', x: 32, y: 60 },
+                { kind: 'ruins', x: 60, y: 57 },
+                house,
+                house,
+            ],
+        },
+        'overview'
+    )
+    expect(stamps.map((s) => s.name).sort()).toEqual(['house', 'mine', 'ruins', 'tower'])
+})
+
+it.each(['overview', 'miniature', 'detail'] as const)(
+    'leaves room for adjacent mine and dungeon signs on the %s map',
+    (mode) => {
+        const stamps = surfaceStamps(
+            {
+                width,
+                height: 80,
+                trees: [],
+                water: [],
+                road: [],
+                symbols: [
+                    { kind: 'dungeon', x: 12.5, y: 39.5 },
+                    { kind: 'mine', x: 8.5, y: 38 },
+                ],
+            },
+            mode
+        )
+        const [mine, dungeon] = stamps
+        expect(stamps.map((s) => s.name)).toEqual(['mine', 'tower'])
+        expect(
+            Math.max(Math.abs(mine!.x - dungeon!.x), Math.abs(mine!.y - dungeon!.y))
+        ).toBeGreaterThanOrEqual((mine!.size + dungeon!.size) / 2)
+    }
+)
+
+it('keeps a tower inside the narrow gap between two streets and shows separate ruins on the minimap', () => {
+    const stamps = surfaceStamps(
+        {
+            width,
+            height: 80,
+            trees: [],
+            water: [],
+            road: [...rectangle(0, 39, 96, 3), ...rectangle(0, 48, 96, 2)],
+            symbols: [
+                { kind: 'dungeon', x: 26.5, y: 47.5 },
+                { kind: 'ruins', x: 18, y: 15 },
+                { kind: 'ruins', x: 72, y: 63 },
+            ],
+        },
+        'miniature'
+    )
+    const tower = stamps[0]!
+    expect(stamps.map((s) => s.name)).toEqual(['tower', 'ruins', 'ruins'])
+    expect(tower.y - tower.size / 2).toBeGreaterThanOrEqual(42)
+    expect(tower.y + tower.size / 2).toBeLessThanOrEqual(48)
+})
+
+it('keeps bends and crossings when simplifying town paving', () => {
+    const town = {
+        ...crossing,
+        road: [...crossing.road, 14 * 40 + 12],
+        symbols: [{ kind: 'town' as const, x: 20, y: 15 }],
+    }
+    expect(overviewRoads(town)).toEqual(crossing.road)
+    expect(overviewRoads({ ...town, water: [14 * 40 + 12] })).toEqual(town.road)
+    const offset = [...town.road, 14 * 40]
+    expect(overviewRoads({ ...town, road: offset })).toEqual(offset)
+    expect(overviewRoads({ ...town, symbols: [] })).toEqual(town.road)
+})
+
+it('traces outer banks and holes once, including diagonal contacts and row boundaries', () => {
+    const donut = [0, 1, 2, 40, 42, 80, 81, 82]
+    const rings = contours(crossing, [...donut, 123, 39, 39])
+    expect(rings.map((r) => r.length).sort((a, b) => a - b)).toEqual([4, 4, 4, 12])
+    expect(contours(crossing, [])).toEqual([])
 })
