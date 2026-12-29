@@ -1,5 +1,9 @@
 # Repository Instructions
 
+## Pull requests
+
+- Write all pull request titles and descriptions in English.
+
 ## Browser compatibility
 
 - Use `createRandomId()` from `@/shared/lib/random-id` for browser-generated IDs and random seeds. It uses `crypto.getRandomValues()` and works on LAN HTTP. Do not call `crypto.randomUUID()` from code shipped to browsers, because it requires a secure context. Server-only code can use `randomUUID` from `node:crypto`.
