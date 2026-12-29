@@ -19,6 +19,30 @@ it('waits for click on a first tap and handles the other thumb exactly once', ()
     expect(activate).toHaveBeenCalledTimes(3)
 })
 
+it('ignores a legacy click after each secondary tap without debouncing the next tap', () => {
+    const activate = vi.fn<() => void>()
+    const handlers = touchAction(activate)
+    for (const pointerId of [8, 9]) {
+        handlers.onPointerdown(
+            new PointerEvent('pointerdown', { pointerType: 'touch', isPrimary: false, pointerId })
+        )
+        handlers.onClick(new MouseEvent('click', { detail: 1 }))
+    }
+    expect(activate).toHaveBeenCalledTimes(2)
+})
+
+it('keeps keyboard and mouse clicks when no follow-up click arrives', () => {
+    const activate = vi.fn<() => void>()
+    const handlers = touchAction(activate)
+    handlers.onPointerdown(
+        new PointerEvent('pointerdown', { pointerType: 'touch', isPrimary: false, pointerId: 8 })
+    )
+    handlers.onClick(new MouseEvent('click', { detail: 0 }))
+    handlers.onPointerdown(new PointerEvent('pointerdown', { pointerType: 'mouse' }))
+    handlers.onClick(new MouseEvent('click', { detail: 1 }))
+    expect(activate).toHaveBeenCalledTimes(3)
+})
+
 function overlappingTaps() {
     const activate = vi.fn<() => void>()
     const handlers = touchAction(activate)
@@ -57,6 +81,17 @@ it('fires once when a second finger overlaps a primary tap even without a browse
     first('pointerup')
     expect(activate).toHaveBeenCalledTimes(1)
     first('click')
+    expect(activate).toHaveBeenCalledTimes(2)
+})
+
+it('ignores a legacy click after an overlapping primary tap and accepts a fresh single tap', () => {
+    const { activate, first, button } = overlappingTaps()
+    first('pointerup')
+    button.dispatchEvent(new MouseEvent('click', { detail: 1 }))
+    expect(activate).toHaveBeenCalledTimes(1)
+    first('pointerdown')
+    first('pointerup')
+    button.dispatchEvent(new MouseEvent('click', { detail: 2 }))
     expect(activate).toHaveBeenCalledTimes(2)
 })
 

@@ -26,7 +26,15 @@ export function touchAction(action: () => void) {
             }
         },
         onClick(event: MouseEvent) {
-            if ('pointerId' in event && event.pointerId === handled) return
+            // Older WebKit sends a MouseEvent without a pointer ID. A new press
+            // resets handled above, and keyboard clicks have a count of zero.
+            if (
+                handled !== undefined &&
+                ('pointerId' in event ? event.pointerId === handled : event.detail > 0)
+            ) {
+                handled = undefined
+                return
+            }
             action()
         },
     }
