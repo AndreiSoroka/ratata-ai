@@ -1,0 +1,37 @@
+:where(.kenney-mobile-button, .kenney-mobile-stick) {
+    position: relative;
+    box-sizing: border-box;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(
+        --kenney-mobile-surface,
+        color-mix(in srgb, var(--game-ui-surface) 72%, transparent)
+    );
+    color: var(--kenney-mobile-color, var(--ui-light-border-cream));
+    box-shadow: var(--ui-speech-shadow);
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.kenney-mobile-button::before,
+.kenney-mobile-stick::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: currentColor;
+    opacity: 0.72;
+}
+
+.kenney-mobile-button:enabled:is(:active, [data-active='true']),
+.kenney-mobile-stick[data-active='true'] {
+    color: var(--kenney-mobile-accent, var(--game-ui-focus));
+}
+
+.kenney-mobile-button:enabled:is(:active, [data-active='true'])::before,
+.kenney-mobile-stick[data-active='true']::before {
+    opacity: 1;
+}

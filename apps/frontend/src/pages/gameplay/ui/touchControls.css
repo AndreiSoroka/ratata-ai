@@ -1,0 +1,158 @@
+.touch-controls {
+    --touch-size: clamp(48px, 6.7vw, 58px);
+    --touch-pad: calc(var(--touch-size) * 2.55);
+    --touch-left: max(14px, env(safe-area-inset-left, 0px));
+    --touch-right: max(14px, env(safe-area-inset-right, 0px));
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    pointer-events: none;
+    font: 600 18px/1 var(--game-ui-control-font);
+}
+.touch-controls button,
+.touch-stick {
+    pointer-events: auto;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+.touch-controls .kenney-mobile-button {
+    width: var(--touch-size);
+}
+.touch-stick {
+    position: absolute;
+    bottom: 0;
+    left: var(--touch-left);
+    width: calc(2.2 * var(--touch-size));
+    aspect-ratio: 1;
+    border-radius: 50%;
+}
+.touch-stick > * {
+    width: 100%;
+    pointer-events: none;
+}
+.touch-sneak {
+    position: absolute;
+    bottom: calc(1.95 * var(--touch-size));
+    left: calc(var(--touch-left) + 1.75 * var(--touch-size));
+}
+.touch-sneak svg,
+.touch-primary img {
+    width: 100%;
+    image-rendering: pixelated;
+}
+.touch-actions {
+    position: absolute;
+    bottom: 0;
+    right: var(--touch-right);
+    width: var(--touch-pad);
+    height: var(--touch-pad);
+}
+.touch-actions button {
+    position: absolute;
+}
+.touch-actions .touch-primary {
+    --kenney-mobile-surface: color-mix(in srgb, var(--ui-dark-action-danger-top) 85%, transparent);
+    width: calc(1.42 * var(--touch-size));
+    right: 0;
+    bottom: 0;
+    font-size: 30px;
+}
+.touch-hostile {
+    top: 0;
+    right: 8%;
+}
+.touch-friendly {
+    top: 10%;
+    left: 10%;
+}
+.touch-dash {
+    bottom: 8%;
+    left: 0;
+}
+.touch-context {
+    position: absolute;
+    bottom: calc(var(--game-hotbar-top) - var(--game-hotbar-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: min(320px, calc(100% - var(--touch-pad) * 2 - 40px));
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.touch-context .kenney-mobile-button {
+    flex: none;
+    font-size: 26px;
+}
+.touch-label {
+    min-height: 48px;
+    min-width: 0;
+    padding: 6px 10px;
+    font-size: 14px;
+}
+/* Keep the controls beside the tray on short landscape screens. */
+@media (480px <= width < 568px) {
+    .touch-controls {
+        --touch-size: 44px;
+        --touch-left: max(6px, env(safe-area-inset-left, 0px));
+        --touch-right: max(6px, env(safe-area-inset-right, 0px));
+    }
+}
+@media (width < 480px) {
+    .touch-controls {
+        --touch-size: clamp(48px, 14vw, 58px);
+        bottom: calc(var(--game-hotbar-top) - var(--game-hotbar-bottom) + 6px);
+    }
+    .touch-context {
+        bottom: calc(var(--touch-pad) + 24px);
+        width: max-content;
+        max-width: calc(100% - 24px);
+    }
+}
+/* Keep the prompt clear of the character in the middle of short viewports. */
+@media (min-width: 480px) and (max-height: 510px) {
+    .touch-context {
+        inset: var(--game-hud-top) auto auto 70px;
+        transform: none;
+        max-width: min(300px, calc(100% - 242px));
+    }
+    .touch-context .kenney-mobile-button {
+        width: 48px;
+    }
+    .touch-label span {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .game-screen:has(.cartography-minimap) .touch-context {
+        left: 174px;
+        max-width: min(260px, calc(100% - 346px));
+    }
+}
+@media (width < 480px) and (max-height: 700px) {
+    .touch-context {
+        bottom: auto;
+        top: calc(var(--game-hud-top) + 60px);
+        left: 12px;
+        max-width: calc(100% - 184px);
+        transform: none;
+        flex-wrap: wrap;
+    }
+    .touch-label {
+        order: 1;
+    }
+    .game-screen:has(.minimap-open):not(:has(.gameplay-party-panel)) .touch-context {
+        top: calc(var(--game-hud-top) + 112px);
+    }
+    /* Leave one row above the party list. The hand retains the full accessible label. */
+    .game-screen:has(.gameplay-party-panel) .touch-label {
+        display: none;
+    }
+}
+@media (width < 480px) and (max-height: 510px) {
+    .touch-controls {
+        --touch-size: 48px;
+    }
+}

@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 
 import { tGame } from '@/shared/lib/i18n'
+import { touchAction } from '@/shared/lib/input'
 import { UiButton, type UiButtonColors } from '@/shared/ui/common'
 import { isKenneyKeyboardIcon, KenneyInputPrompt } from '@/shared/ui/external'
 
@@ -40,6 +41,7 @@ function activate(): void {
     else emit('assign')
 }
 
+const activation = touchAction(activate)
 const slotColors: UiButtonColors = {
     normal: {
         text: 'var(--quick-action-ink)',
@@ -99,7 +101,8 @@ const clearColors: UiButtonColors = {
                     number: number,
                 })
             "
-            @click="activate"
+            @pointerdown="activation.onPointerdown"
+            @click="activation.onClick"
             @contextmenu.prevent="!blocked && emit('assign')"
         >
             <kbd aria-hidden="true">
@@ -293,6 +296,8 @@ const clearColors: UiButtonColors = {
 
 @media (pointer: coarse) {
     .hotbar-clear {
+        /* Keep the clear target above the slot center even in a narrow tray. */
+        inset-block-start: min(-3px, calc(50% - 27px));
         inline-size: 22px;
         block-size: 22px;
     }

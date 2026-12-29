@@ -72,7 +72,7 @@ export class RuntimeChatInput {
         return false
     }
 
-    private begin(): void {
+    public begin(): void {
         this.active = true
         this.onBegin?.()
         this.emitState()

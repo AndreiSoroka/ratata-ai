@@ -198,7 +198,7 @@ it('cancels a busy retry and rejects stale or duplicate replies after another at
     f.runtime.close()
 })
 
-it.each(['0.1.0', '0.2.0', '0.15.0', '0.26.0', '0.27.0'])(
+it.each(['0.1.0', '0.2.0', '0.15.0', '0.26.0', '0.27.0', '0.28.0'])(
     'rejects protocol %s before delivering snapshots to presentation',
     (protocolVersion) => {
         const f = socketFixture()

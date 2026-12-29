@@ -27,6 +27,7 @@ export interface SnapshotStream {
     pendingResync: boolean
     resyncEligibleAt: number
     lastResyncAt: number
+    actionReceipt?: { playerId: string; id: string }
 }
 
 const streams = new WeakMap<RoomSocket, SnapshotStream>()

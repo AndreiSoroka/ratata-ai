@@ -2,7 +2,6 @@
 import type { CharacterArchetype, HeroClass } from '@my-game-ratata/contracts'
 import { provide, ref } from 'vue'
 
-import { provideItemFreshnessClock } from '@/entities/items'
 import { PartyPanel } from '@/entities/parties'
 import { tGame } from '@/shared/lib/i18n'
 
@@ -53,7 +52,8 @@ const session = useGameplaySession(
     () => props.canEnterWorld(),
     () => props.debugCharacterSelection === true
 )
-const { nearbyTargetKey, surfaceInert, interact } = useGameplaySurface(session)
+const { nearbyTargetKey, surfaceInert, interact, touchControls, beginChat } =
+    useGameplaySurface(session)
 const {
     gameplay,
     interaction,
@@ -101,7 +101,6 @@ const {
     leaveSession,
     joinGame,
 } = session
-provideItemFreshnessClock(() => snapshot.value?.realTime)
 </script>
 
 <template>
@@ -178,6 +177,7 @@ provideItemFreshnessClock(() => snapshot.value?.realTime)
                     :blocked="worldInputBlocked"
                     :inventory-open="inventoryOpen"
                     :nearby-target-key="nearbyTargetKey"
+                    :touch-controls="touchControls"
                     :interaction-prompt="interaction?.prompt"
                     @interact="windows.openNearbyMenu"
                     @request-interact="windows.openNearbyMenu(undefined, true)"
@@ -248,6 +248,7 @@ provideItemFreshnessClock(() => snapshot.value?.realTime)
                     v-if="!connectionRecovery"
                     :state="chatInput"
                     :entries="chatHistory.entries.value"
+                    @begin="beginChat"
                     @draft="game?.updateChatDraft($event)"
                     @suspend="game?.suspendChat()"
                 />

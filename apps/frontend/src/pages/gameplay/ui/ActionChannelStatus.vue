@@ -3,6 +3,7 @@ import { type CharacterSnapshot } from '@my-game-ratata/contracts'
 import { computed } from 'vue'
 
 import { abilityName, tGame } from '@/shared/lib/i18n'
+import { touchAction } from '@/shared/lib/input'
 import { UiButton, UiKeyHint } from '@/shared/ui/common'
 import { darkPanelThemeStyle, useDarkPanelTheme } from '@/shared/ui/theme'
 
@@ -34,10 +35,12 @@ const castSeconds = computed(() => {
           )
         : 0
 })
-function cancelTimedCast(): void {
+const cancelTimedCast = touchAction(() => {
     if (ashCasting.value) emit('cancelPrayer')
     else emit('cancelMagic')
-}
+})
+const cancelPrayer = touchAction(() => emit('cancelPrayer'))
+const cancelRoute = touchAction(() => emit('cancelRoute'))
 function cancelEquipment(): void {
     emit('cancelEquipment')
     focusWorldInput()
@@ -75,7 +78,7 @@ const remainingSeconds = computed(() => {
             :aria-label="
                 tGame(ashCasting ? 'game.world.interruptPrayer' : 'game.world.interruptSpell')
             "
-            @click="cancelTimedCast"
+            v-bind="cancelTimedCast"
         >
             <UiKeyHint :text="tGame('game.world.interruptEsc')" :keys="['Esc']" />
         </UiButton>
@@ -87,7 +90,7 @@ const remainingSeconds = computed(() => {
         icon
         :aria-label="tGame('game.world.interruptPrayer')"
         @keydown.esc.stop.prevent="emit('cancelPrayer')"
-        @click="emit('cancelPrayer')"
+        v-bind="cancelPrayer"
     >
         ×
     </UiButton>
@@ -104,9 +107,7 @@ const remainingSeconds = computed(() => {
             {{ tGame('game.knowledge.s') }}</template
         >
         <UiKeyHint :text="tGame('game.world.escStop')" :keys="['Esc']" />
-        <UiButton size="small" @click="emit('cancelRoute')">{{
-            tGame('game.world.stopRoute')
-        }}</UiButton>
+        <UiButton size="small" v-bind="cancelRoute">{{ tGame('game.world.stopRoute') }}</UiButton>
     </div>
 </template>
 <style scoped>

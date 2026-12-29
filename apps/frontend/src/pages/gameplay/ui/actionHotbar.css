@@ -24,6 +24,20 @@
     pointer-events: auto;
 }
 
+@media (pointer: coarse) and (480px <= width < 568px) {
+    .hotbar-content {
+        /* Reserve 106px for the stick and 122px for the wider action cluster. */
+        width: calc(100% - 228px);
+        margin-right: 16px;
+    }
+}
+
+@media (pointer: coarse) and (min-width: 568px) and (max-width: 640px) {
+    .hotbar-content {
+        width: calc(100% - 280px);
+    }
+}
+
 .hotbar-menu {
     --game-menu-button-size: var(--quick-action-size);
 }

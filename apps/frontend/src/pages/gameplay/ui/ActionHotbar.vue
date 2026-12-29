@@ -46,6 +46,7 @@ const props = defineProps<{
     characters: CharacterSnapshot[]
     canReach?: (target: CharacterSnapshot) => boolean
     blocked: boolean
+    stunned?: boolean
     realTime?: number
 }>()
 const emit = defineEmits<{
@@ -198,6 +199,11 @@ defineExpose({
 </script>
 <template>
     <div class="hotbar">
+        <slot
+            v-if="!blocked && player.alive && editing === undefined"
+            name="touch"
+            :primary="actions[0]"
+        />
         <div ref="dockContent" class="hotbar-content">
             <div
                 v-if="
@@ -226,7 +232,7 @@ defineExpose({
             <QuickActionBar
                 class="hotbar__tray"
                 :actions="actions"
-                :blocked="blocked || !player.alive"
+                :blocked="blocked || stunned || !player.alive"
                 :waiting="waiting"
                 :waiting-slot="waitingSlot"
                 :button-attrs="worldHudButtonAttrs"

@@ -319,6 +319,7 @@ export type ClientMessage =
     | MoveToClientMessage
     | PickupItemClientMessage
 
+export * from './actionReceipt'
 export * from './bladeTechniques'
 export * from './dungeonMasonry'
 export * from './weapons'

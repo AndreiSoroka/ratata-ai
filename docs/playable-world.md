@@ -25,7 +25,7 @@ While disconnected, your hero stays in the world as a vulnerable Echo. A running
 - [Keyboard and mouse](play/keyboard-and-mouse.md) · <a name="speech-bubbles-and-dialogue-keys"></a>[Dialogue controls](play/keyboard-and-mouse.md#dialogue-controls)
 - [Touch controls](play/touch-controls.md)
 
-Gamepad and joystick input are currently unsupported.
+Physical gamepads and hardware joysticks are currently unsupported.
 
 ## Gameplay
 

@@ -45,12 +45,15 @@ export class RuntimeMovementControls {
         return this.lastAxis
     }
 
+    public toggleSneak(): void {
+        if (this.walkingPrayer && !this.sneaking) return
+        this.sneaking = !this.sneaking
+        this.send({ type: 'movement_mode', mode: this.sneaking ? 'sneaking' : 'walking' })
+    }
+
     public keyDown(event: KeyboardEvent): boolean {
         if (event.code === 'KeyC') {
-            if (!event.repeat && (!this.walkingPrayer || this.sneaking)) {
-                this.sneaking = !this.sneaking
-                this.send({ type: 'movement_mode', mode: this.sneaking ? 'sneaking' : 'walking' })
-            }
+            if (!event.repeat) this.toggleSneak()
         } else if (event.code === 'Space') {
             if (!event.repeat) this.send({ type: 'dash' })
         } else return false

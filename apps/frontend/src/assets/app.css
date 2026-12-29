@@ -1,5 +1,5 @@
 .app-shell {
-    min-height: 100vh;
+    min-height: var(--ratata-viewport-height);
     background: linear-gradient(180deg, rgba(18, 24, 22, 0.9), rgba(10, 12, 11, 0.96)), #121816;
     color: #eef7ee;
 }
@@ -27,8 +27,7 @@
         var(--game-hotbar-bottom) + var(--ratata-hotbar-height, 0px) + var(--game-footer-gap)
     );
     position: relative;
-    min-height: 100vh;
-    height: 100vh;
+    height: var(--ratata-viewport-height);
     display: grid;
     grid-template-rows: minmax(0, 1fr);
     overflow: hidden;
@@ -89,5 +88,34 @@
     .game-screen {
         --game-party-panel-width: 164px;
         --game-party-panel-left: 8px;
+    }
+}
+
+@media (pointer: coarse) {
+    .gameplay-party-panel {
+        --party-top: calc(var(--game-hud-top) + 56px);
+        top: var(--party-top);
+        /* Sneak reaches 2.95 button heights above the bottom edge. */
+        max-height: max(64px, calc(100% - var(--party-top) - var(--game-hotbar-bottom) - 176px));
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+}
+
+@media (pointer: coarse) and (width < 480px) {
+    .gameplay-party-panel {
+        /* Reserve space for the stick, sneak and interaction buttons above the hotbar. */
+        --touch-clearance: 248px;
+        max-height: max(
+            64px,
+            calc(100% - var(--party-top) - var(--game-hotbar-top) - var(--touch-clearance))
+        );
+    }
+
+    @media (max-height: 700px) {
+        .game-screen:has(.touch-context) .gameplay-party-panel {
+            --party-top: calc(var(--game-hud-top) + 124px);
+            --touch-clearance: 184px;
+        }
     }
 }
