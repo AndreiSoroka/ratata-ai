@@ -1,13 +1,12 @@
 import {
-    type CharacterSnapshot,
-    type GameEventPayload,
     healthNeedsRestoration,
     healthPercent,
     type ServerMessage,
 } from '@my-game-ratata/contracts'
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
-import { selectSocialTarget } from './social-helpers'
+import { joinSocial, selectSocialTarget } from './social-helpers'
+import { walkTo } from './world-navigation'
 import { selectedWorldTarget } from './world-target-ui'
 
 test.describe('shared gameplay controls', () => {
@@ -19,7 +18,7 @@ test.describe('shared gameplay controls', () => {
             await page.setViewportSize(
                 mobile ? { width: 390, height: 844 } : { width: 1280, height: 800 }
             )
-            await join(page, `keys-${info.workerIndex}-${mobile}`, 'arcanist')
+            await joinSocial(page, `keys-${info.workerIndex}-${mobile}`, 'arcanist')
             const hud = page.locator('.game-player-status')
             await expect(hud.locator('.hud-frame')).toBeVisible()
             await expect(hud.getByRole('list', { name: 'Эффекты игрока' })).toHaveCount(0)
@@ -68,12 +67,10 @@ test('forms a party, cancels follow on manual input and allows a deliberate hit 
     const secondContext = await browser.newContext()
     const first = await firstContext.newPage()
     const second = await secondContext.newPage()
-    const misses = observeMisses(first)
+    const events = observeCombat(first)
     try {
-        await join(first, `party-a-${info.workerIndex}`, 'cleric')
-        await join(second, `party-b-${info.workerIndex}`, 'vanguard')
-        const firstId = await first.evaluate(() => window.__ratataTest!.getState().localPlayerId!)
-        const secondId = await second.evaluate(() => window.__ratataTest!.getState().localPlayerId!)
+        const firstId = await joinSocial(first, `party-a-${info.workerIndex}`, 'cleric')
+        const secondId = await joinSocial(second, `party-b-${info.workerIndex}`, 'vanguard')
         await first.evaluate(
             (targetId) => window.__ratataTest!.send({ type: 'party_invite', targetId }),
             secondId
@@ -119,7 +116,7 @@ test('forms a party, cancels follow on manual input and allows a deliberate hit 
         await expect
             .poll(() => first.evaluate(() => window.__ratataTest!.getState().player?.control?.mode))
             .toBe('none')
-        await hitPartyMember(first, second, firstId, secondId, party, misses)
+        await hitPartyMember(first, second, firstId, secondId, party, events)
         await leaveParty(first)
     } finally {
         await firstContext.close()
@@ -129,88 +126,112 @@ test('forms a party, cancels follow on manual input and allows a deliberate hit 
 
 test('basic attack swings with self selected and hits after selecting a declared enemy', async ({
     page,
+    browser,
 }, info) => {
     test.setTimeout(60_000)
-    const resident = 'npc_merchant_1'
-    const initiallyObserved = initialCharacter(page, resident)
-    const misses = observeMisses(page)
-    await join(page, `city-combat-${info.workerIndex}`, 'vanguard')
+    const events = observeCombat(page)
+    const playerId = await joinSocial(page, `city-combat-${info.workerIndex}`)
+    // A roaming merchant can leave interaction range while the hero walks to its spawn.
+    const peer = await browser.newPage()
+    try {
+        const targetId = await joinSocial(peer, `opponent-${info.workerIndex}`)
+        const meeting = await peer.evaluate(() => window.__ratataTest!.getState().player!.position)
+        await page.bringToFront()
+        const arrival = await page.evaluate(
+            (point) => window.__ratataTest!.navigate(point, { tolerance: 0 }),
+            meeting
+        )
+        expect(arrival.status, arrival.reason).toBe('arrived')
+        await checkBasicAttack(page, playerId, targetId, events)
+    } finally {
+        await peer.close()
+    }
+})
+
+async function checkBasicAttack(
+    page: Page,
+    playerId: string,
+    targetId: string,
+    events: CombatEvent[]
+) {
     const snapshot = () =>
         page.evaluate(
             (id) =>
                 window
                     .__ratataTest!.getState()
                     .snapshot?.characters.find((actor) => actor.id === id),
-            resident
+            targetId
         )
-    const initial = initiallyObserved()
-    expect(initial).toBeDefined()
-    expect(
-        await page.evaluate(
-            (position) => window.__ratataTest!.navigate(position, { tolerance: 22 }),
-            initial!.position
-        )
-    ).toMatchObject({ status: 'arrived' })
-    await expect.poll(snapshot).toMatchObject({ id: resident, relationship: 'friendly' })
+    await expect.poll(snapshot).toMatchObject({ id: targetId, relationship: 'friendly' })
     const before = (await snapshot())!
-    await page.locator('canvas[data-game-canvas=true]').focus()
-    await selectSocialTarget(page, resident)
+    await selectSocialTarget(page, targetId)
     await page.keyboard.press('KeyF')
     await page.getByRole('menuitem', { name: 'Объявить врагом', exact: true }).click()
     await expect.poll(snapshot).toMatchObject({ personalHostile: true })
-    await page.evaluate((position) => {
-        const api = window.__ratataTest!
-        const player = api.getState().player!.position
-        const dx = player.x - position.x
-        const dy = player.y - position.y
-        const away =
-            Math.abs(dx) >= Math.abs(dy) ? { x: Math.sign(dx), y: 0 } : { x: 0, y: Math.sign(dy) }
-        return api.moveFor(away, 100)
-    }, before.position)
+
+    // Keep the opponent within knife reach, but behind the forward swing.
+    const tileHeight = await page.evaluate(
+        () => window.__ratataTest!.getState().location!.map.tileHeight
+    )
+    const { x, y } = before.position
+    await walkTo(page, { x, y: y + tileHeight / 2 }, 0)
+    expect(await page.evaluate(() => window.__ratataTest!.getState().player!.facing)).toBe('down')
     await page.locator('canvas[data-game-canvas=true]').focus()
     await page.keyboard.press('KeyQ')
-    const playerId = await page.evaluate(() => window.__ratataTest!.getState().localPlayerId!)
     await expect(selectedWorldTarget(page)).toHaveAttribute(
         'data-selected-target-key',
         `character:${playerId}`
     )
     await page.keyboard.press('Digit1')
-    await expectForwardMiss(page, playerId, playerId, misses)
+    await expectForwardMiss(page, playerId, playerId, events)
     expect(healthPercent((await snapshot())!.health)).toBe(healthPercent(before.health))
     await page.keyboard.press('Escape')
     await expect(selectedWorldTarget(page)).toHaveCount(0)
     await page.keyboard.press('KeyE')
     await expect(selectedWorldTarget(page)).toHaveAttribute(
         'data-selected-target-key',
-        `character:${resident}`
+        `character:${targetId}`
     )
     const targetPanel = page.getByRole('region', { name: 'Выбранная цель' })
-    await expect(targetPanel).toHaveAttribute('data-target-key', `character:${resident}`)
+    await expect(targetPanel).toHaveAttribute('data-target-key', `character:${targetId}`)
     await expect(targetPanel).toHaveAttribute('data-selection-source', 'manual')
     await expect(targetPanel.getByRole('progressbar')).not.toHaveAttribute(
         'aria-valuetext',
         /\d+\/\d+/
     )
-    await page.keyboard.press('Digit1')
+    await hitDeclaredEnemy(page, playerId, targetId, events)
     await expect
         .poll(async () => healthPercent((await snapshot())!.health), { timeout: 10_000 })
         .toBeLessThan(healthPercent(before.health))
     await page.keyboard.press('Escape')
     await expect(targetPanel).toHaveCount(0)
-})
+}
 
-/** Retain a position the server initially disclosed before the moving camera narrows interest. */
-function initialCharacter(page: Page, id: string): () => CharacterSnapshot | undefined {
-    let observed: CharacterSnapshot | undefined
-    page.on('websocket', (socket) => {
-        if (new URL(socket.url()).pathname !== '/ws') return
-        socket.on('framereceived', ({ payload }) => {
-            const message = JSON.parse(String(payload)) as ServerMessage
-            if (message.type === 'world_init')
-                observed = message.snapshot.characters.find((character) => character.id === id)
-        })
-    })
-    return () => observed
+async function hitDeclaredEnemy(
+    page: Page,
+    playerId: string,
+    targetId: string,
+    events: CombatEvent[]
+) {
+    // A single press can legitimately be dodged. Never repeat a missing or misdirected swing.
+    for (let attempt = 0; attempt < 5; attempt++) {
+        const start = events.length
+        await page.keyboard.press('Digit1')
+        const outcome = () =>
+            events
+                .slice(start)
+                .find(
+                    ({ event }) =>
+                        event.actorId === playerId &&
+                        ['damage', 'miss', 'parry'].includes(event.kind)
+                )
+        await expect.poll(outcome).toBeDefined()
+        const { event, serverTime } = outcome()!
+        expect(event).toMatchObject({ targetId, attackOrigin: 'basic', delivery: 'melee_physical' })
+        if (event.kind === 'damage') return
+        await waitForRecovery(page, serverTime)
+    }
+    throw new Error('All five basic attacks were defended')
 }
 
 async function hitPartyMember(
@@ -219,7 +240,7 @@ async function hitPartyMember(
     playerId: string,
     targetId: string,
     party: Locator,
-    misses: GameEventPayload[]
+    events: CombatEvent[]
 ) {
     await first.bringToFront()
     expect(
@@ -249,7 +270,7 @@ async function hitPartyMember(
     await first.locator('canvas[data-game-canvas=true]').focus()
     expect(await target()).toMatchObject({ relationship: 'friendly' })
     await first.keyboard.press('Digit1')
-    await expectForwardMiss(first, playerId, targetId, misses)
+    await expectForwardMiss(first, playerId, targetId, events)
     expect(healthNeedsRestoration((await target())!.health)).toBe(false)
     await first.keyboard.press('KeyF')
     const declare = first.getByRole('menuitem', { name: 'Объявить врагом', exact: true })
@@ -277,36 +298,42 @@ async function hitPartyMember(
     await expect(party.getByRole('button', { name: /party-b-/u })).toBeVisible()
 }
 
-function observeMisses(page: Page): GameEventPayload[] {
-    const misses: GameEventPayload[] = []
+type CombatEvent = Extract<ServerMessage, { type: 'event' }>
+
+function observeCombat(page: Page): CombatEvent[] {
+    const events: CombatEvent[] = []
     page.on('websocket', (socket) => {
         if (new URL(socket.url()).pathname !== '/ws') return
         socket.on('framereceived', ({ payload }) => {
             const message = JSON.parse(String(payload)) as ServerMessage
-            if (message.type === 'event' && message.event.kind === 'miss')
-                misses.push(message.event)
+            if (message.type === 'event') events.push(message)
         })
     })
-    return misses
+    return events
 }
 
 async function expectForwardMiss(
     page: Page,
     actorId: string,
     selectedId: string,
-    misses: GameEventPayload[]
+    events: CombatEvent[]
 ): Promise<void> {
-    await expect
-        .poll(() => misses.find((event) => event.actorId === actorId))
-        .toMatchObject({ kind: 'miss', hitQuality: 'miss' })
-    expect(misses.find((event) => event.actorId === actorId)).not.toHaveProperty('targetId')
+    const miss = () =>
+        events.find(({ event }) => event.actorId === actorId && event.kind === 'miss')
+    await expect.poll(miss).toMatchObject({ event: { hitQuality: 'miss' } })
+    expect(miss()!.event).not.toHaveProperty('targetId')
     await expect(selectedWorldTarget(page)).toHaveAttribute(
         'data-selected-target-key',
         `character:${selectedId}`
     )
-    await page.waitForFunction(
-        () => window.__ratataTest!.getState().player?.cooldowns.attackMsLeft === 0
-    )
+    await waitForRecovery(page, miss()!.serverTime)
+}
+
+async function waitForRecovery(page: Page, resolvedAt: number) {
+    await page.waitForFunction((time) => {
+        const { snapshot, player } = window.__ratataTest!.getState()
+        return snapshot && snapshot.serverTime >= time && player?.cooldowns.attackMsLeft === 0
+    }, resolvedAt)
 }
 
 async function leaveParty(page: Page): Promise<void> {
@@ -378,14 +405,4 @@ async function expectPrivateBarrier(page: Page): Promise<void> {
     expect(
         await page.evaluate(() => window.__ratataTest!.getState().player?.abilities?.barrier)
     ).not.toHaveProperty('remaining')
-}
-
-async function join(page: Page, name: string, heroClass: 'arcanist' | 'cleric' | 'vanguard') {
-    await page.goto('/?test=1')
-    await page.waitForFunction(() => Boolean(window.__ratataTest))
-    await page.evaluate(async ({ name, heroClass }) => window.__ratataTest!.join(name, heroClass), {
-        name,
-        heroClass,
-    })
-    await expect(page.locator('canvas[data-game-canvas=true]')).toBeVisible()
 }
